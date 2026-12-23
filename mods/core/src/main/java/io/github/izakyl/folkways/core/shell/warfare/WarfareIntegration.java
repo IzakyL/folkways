@@ -7,9 +7,7 @@ import io.github.izakyl.folkways.core.combat.api.LandingSites;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.Controls;
-import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.facility.api.Ports;
-import io.github.izakyl.folkways.core.facility.api.RoutineCards;
 import io.github.izakyl.folkways.core.facility.api.RuntimeFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -80,10 +78,8 @@ public final class WarfareIntegration {
         } else if (vehicle.getContainerSize() > 0) {
             controls.put("ammo", new WarfareAmmo(vehicle));
         }
-        return Optional.of(new RuntimeFacilities.RuntimeFacility(
-            RoutineCards.destinationAndDeposit(vehicle.getUUID(), "warfare_" + vehicle.getUUID(),
-                WorldSpaces.at(vehicle), controls, "destination", List.of(), List.of(vehicle.getUUID())), vehicle.getDisplayName(), Visibility.HIDDEN, seats,
-            Optional.of((player, routine) -> WarfareVehicles.provider().routineStarted(colony, player, vehicle,
-                routine)), Optional.of(new VehicleCrew(vehicle, colony))));
+        return Optional.of(RuntimeFacilities.vehicle(vehicle.getUUID(), "warfare_" + vehicle.getUUID(),
+            vehicle.getDisplayName(), WorldSpaces.at(vehicle), controls, List.of(vehicle.getUUID()), seats,
+            Optional.of(new VehicleCrew(vehicle, colony))));
     }
 }

@@ -12,7 +12,6 @@ import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
 import io.github.izakyl.folkways.core.facility.api.Lease;
 import io.github.izakyl.folkways.core.facility.api.Operations;
-import io.github.izakyl.folkways.core.facility.api.RoutineCards;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
@@ -29,7 +28,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -161,8 +159,14 @@ public final class ControlHubGameTests {
         helper.startSequence().thenWaitUntil(site::assertReceiverReady).thenExecute(() -> {
             var hub = site.connect(button);
             helper.assertTrue(hub.stations().equals(List.of(button)), "placed hub remembers the button");
-            var card = RoutineCards.signals(level, WorldPos.of(level, button), UUID.randomUUID(), NAME).orElseThrow();
-            var problems = service.apply(service.preview(NAME, Optional.of(card.data())));
+            var at = WorldPos.of(level, button);
+            var data = Map.of("name", NAME, "extent", DefinitionCodec.extent(FacilityExtent.blocks(List.of(at))),
+                "controls", Map.of("switch", Map.of("part", "button", "offset", List.of(0, 0, 0))),
+                "routines", Map.of("sound", Map.of("use", "folkways_core:move_to",
+                    "with", Map.of("drive", "switch", "target", Map.of("pulse", true)))),
+                "triggers", Map.of("sound", Map.of("kind", "manual", "routine", "sound")),
+                "ui", Map.of("card", Map.of("control", List.of(Map.of("button", "sound", "label", "Sound alarm")))));
+            var problems = service.apply(service.preview(NAME, Optional.of(data)));
             helper.assertTrue(problems.isEmpty(), "install the button card: " + problems);
             Cleanup.on(helper, service.posts().request(HubPosts.key(level, hub)));
         }).thenWaitUntil(() -> helper.assertTrue(site.staffed(), "resident takes the helm")).thenExecute(() -> {
@@ -173,7 +177,7 @@ public final class ControlHubGameTests {
             var id = service.facilities().stream().filter(f -> f.name().equals(NAME)).findFirst().orElseThrow().id();
             var buttonCard = Operations.find(site.fixture.colony, id).orElseThrow();
             var refusal = CardOrders.apply(FakePlayerFactory.getMinecraft(level), buttonCard,
-                new CardOrders.Press.Run(0, "button"));
+                new CardOrders.Press.Run(0, "sound"));
             helper.assertTrue(refusal.isEmpty(), "pilot accepts button order: " + refusal);
         }).thenWaitUntil(() -> {
             helper.assertTrue(level.getBlockState(button).getValue(BlockStateProperties.POWERED),

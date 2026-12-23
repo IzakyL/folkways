@@ -5,9 +5,7 @@ import com.jusipat.astikorcartsredux.entity.AbstractDrawnEntity;
 import com.jusipat.astikorcartsredux.entity.PlowEntity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Controls;
-import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.facility.api.Ports;
-import io.github.izakyl.folkways.core.facility.api.RoutineCards;
 import io.github.izakyl.folkways.core.facility.api.RuntimeFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -73,13 +71,11 @@ public final class CartIntegration {
             controls.put("plowing", new CartPlowing(plow));
             controls.put("tools", new CartTools(plow));
         }
-        List<String> cargoPorts = controls.containsKey("cargo") ? List.of("cargo") : List.of();
         List<Stances.Seat> seats = puller instanceof AbstractHorse
             ? List.of(new Stances.Seat(puller.getUUID(), 0), new Stances.Seat(cart.getUUID(), 0))
             : List.of(new Stances.Seat(cart.getUUID(), 0));
-        return Optional.of(new RuntimeFacilities.RuntimeFacility(
-            RoutineCards.destinationAndDeposit(cart.getUUID(), "cart_" + cart.getUUID(), drive.anchor(), controls,
-                "destination", cargoPorts, List.of(cart.getUUID())), cart.getDisplayName(), Visibility.SHOWN, seats, Optional.empty()));
+        return Optional.of(RuntimeFacilities.vehicle(cart.getUUID(), "cart_" + cart.getUUID(), cart.getDisplayName(),
+            drive.anchor(), controls, List.of(cart.getUUID()), seats, Optional.empty()));
     }
 
     public static boolean belongsTo(Colony colony, AbstractDrawnEntity cart) {

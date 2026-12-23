@@ -3,7 +3,7 @@
   "minVersion": "0.8.5",
   "package": "io.github.izakyl.folkways.vanilla.droppod.create.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ContraptionMixin", "PistonContraptionMixin", "ContraptionColliderMixin", "CbcLoaderMixin"],
+  "mixins": ["ContraptionMixin", "PistonContraptionMixin", "ContraptionColliderMixin"],
   "injectors": {"defaultRequire": 1},
   "plugin": "io.github.izakyl.folkways.vanilla.droppod.create.PodCreateMixinPlugin"
 }

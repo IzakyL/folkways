@@ -64,10 +64,6 @@ public final class ClientUnits {
         return send(unit, UnitRequest.Operation.BOARD, residents, -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
-    public static long launch(UUID squad) {
-        return send(squad, UnitRequest.Operation.LAUNCH, List.of(), -1, -1, STOP, "", WeaponRules.DEFAULT);
-    }
-
     public static long disband(UUID squad, List<UUID> residents) {
         return send(squad, UnitRequest.Operation.DISBAND, residents, -1, -1, STOP, "", WeaponRules.DEFAULT);
     }

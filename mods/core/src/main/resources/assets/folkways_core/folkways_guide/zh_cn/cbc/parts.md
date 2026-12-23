@@ -81,7 +81,10 @@ CBC 装填大炮的其他方式：
 从 `folkways_core:cbc/refusal` 读取拒绝原因。这两种火炮都不报告 `ballistics`。
 
 ## `fire`
-<!-- guide:parts/fire requires=createbigcannons -->
+<!-- guide:parts/fire requires=create,createbigcannons -->
+
+先检查方块类型。空投舱发射管下半部的 `fire` 接受脉冲。用机械动力活塞推入空投舱后，检查
+`loaded`、`blocked_below`、`kind`、`payload` 和预计落点 `landing`，只触发玩家指定的发射管。
 
 让炮架上的火炮开火：大炮为脉冲，自动炮为强度。
 在大炮上为无参数脉冲。要求已水平组装的大炮，装填需从可点燃的发射药开始，连续延伸至弹体。

@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
+import io.github.izakyl.folkways.core.facility.api.CardPlaces;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.facility.api.FacilityDefinition;
@@ -191,13 +192,13 @@ public final class FacilityOrders {
                 }
                 units.add(new UnitSnapshot.Unit(facility.id(), UnitSnapshot.Kind.FACILITY,
                     runtime.map(definition -> definition.title()).orElseGet(() -> Component.literal(facility.name())),
-                    facility.anchor(), Optional.of(colony.id()), List.of(), List.of(),
+                    CardPlaces.site(level, facility), Optional.of(colony.id()), List.of(), List.of(),
                     new Vehicles.Capabilities(false, Vehicles.Airframe.GROUND, false, List.of()),
                     new Vehicles.Status(0, 0, 0, 0, Map.of(), ""), Map.of(), Map.of(), Optional.empty(),
                     crew.releaseIdle(), Vehicles.Altitude.DEFAULT, Optional.of(new UnitSnapshot.FacilityUnit(
-                        runtime.flatMap(definition -> definition.selection()).orElse(facility.extent()),
+                        facility.extent(),
                         facility.card(), triggers, parameters, crew.posts(level),
-                        crew.staffed(level))), false, false));
+                        crew.staffed(level))), false));
             }
         });
         return units;

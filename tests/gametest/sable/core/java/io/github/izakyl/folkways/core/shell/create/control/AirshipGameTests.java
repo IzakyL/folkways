@@ -20,7 +20,6 @@ import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
-import io.github.izakyl.folkways.core.facility.api.FacilityDefinition;
 import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
 import io.github.izakyl.folkways.core.solve.control.AirshipPilot;
 import io.github.izakyl.folkways.core.solve.control.CraftModel;
@@ -259,27 +258,16 @@ public final class AirshipGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 300)
-    public static void linkedStationsAreCardsOfTheColonyAboard(GameTestHelper helper) {
+    public static void linkedStationsSupplyNoCards(GameTestHelper helper) {
         var fittings = helm();
         List<BlockPos> buttons = List.of(new BlockPos(2, 0, 0), new BlockPos(2, 0, 2));
         buttons.forEach(button -> fittings.put(button, "minecraft:stone_button[face=floor]"));
         Deck deck = deck(helper, new BlockPos(40, 100, 40), 3, fittings);
-        Colony stranger = Colonies.mint(deck.level().getServer());
-        Cleanup.on(helper, stranger::raze);
         Colony colony = crew(helper, deck);
-        Set<WorldPos> cells = buttons.stream().map(button -> deck.at(deck.deck().offset(button))).collect(Collectors.toSet());
-        helper.startSequence().thenWaitUntil(() -> link(helper, deck, buttons)).thenWaitUntil(() ->
-            helper.assertValueEqual(cards(colony), cells, "each linked button has a card")
-        ).thenExecute(() -> {
-            helper.assertTrue(cards(stranger).isEmpty(), "a colony with nothing aboard has no cards");
-            BlockLinks.linker().orElseThrow().link(deck.level(), writer(deck).getBlockPos(), List.of());
-        }).thenWaitUntil(() -> helper.assertTrue(cards(colony).isEmpty(), "unlinked buttons lose their cards"))
-            .thenSucceed();
-    }
-
-    private static Set<WorldPos> cards(Colony colony) {
-        return DefinedFacilities.of(colony).orElseThrow().facilities().stream().map(FacilityDefinition::anchor)
-            .collect(Collectors.toSet());
+        helper.startSequence().thenWaitUntil(() -> link(helper, deck, buttons)).thenIdle(25).thenExecute(() -> {
+            helper.assertTrue(DefinedFacilities.of(colony).orElseThrow().facilities().isEmpty(),
+                "linking buttons does not declare facilities");
+        }).thenSucceed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 300)
@@ -326,10 +314,9 @@ public final class AirshipGameTests {
         Colony colony = crew(helper, deck);
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
             deck.level().isPositionEntityTicking(new BlockPos(240, 100, 320)), "a resident can board")
-        ).thenWaitUntil(() -> link(helper, deck, List.of(burner.east()))).thenWaitUntil(() ->
-            helper.assertTrue(DefinedFacilities.of(colony).orElseThrow().runtime(writer(deck).id()).isPresent(),
-                "the linked helm has a card")
-        ).thenExecute(() -> {
+        ).thenWaitUntil(() -> link(helper, deck, List.of(burner.east()))).thenIdle(25).thenExecute(() -> {
+            helper.assertTrue(DefinedFacilities.of(colony).orElseThrow().facilities().isEmpty(),
+                "a linked typewriter has no default commands");
             HelmFixture.checkSingleDrive(helper, writer(deck));
             HelmFixture.checkOrders(helper, colony, writer(deck));
         }).thenWaitUntil(() -> HelmFixture.checkStaffed(helper, colony, writer(deck)))

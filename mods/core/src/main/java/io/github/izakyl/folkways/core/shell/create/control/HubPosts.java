@@ -175,7 +175,7 @@ public final class HubPosts {
             return Optional.empty();
         }
         return PostDefinition.atSeatBlock(level, WorldSpaces.at(level, hub.seat()), key(level, hub), ref ->
-            ref.part().startsWith("flight/") && ref.at().equals(WorldSpaces.at(level, hub.getBlockPos()))
+            ref.part().equals(HelmServo.PART) && ref.at().equals(WorldSpaces.at(level, hub.getBlockPos()))
                 || ref.at().in(level) && hub.coversStation(ref.at().block(level))
                     && Controls.signal(level, ref.at(), ref.part()).filter(Links::linkable).isPresent()
                 || ref.part().equals(PART)

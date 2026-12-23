@@ -7,19 +7,21 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
-import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import io.github.izakyl.folkways.core.command.combat.group.Deployment;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
 import io.github.izakyl.folkways.core.command.combat.net.SelectionOrders;
 import io.github.izakyl.folkways.core.command.combat.net.UnitOrders;
-import io.github.izakyl.folkways.core.command.combat.net.UnitRequest;
+import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.facility.api.control.Signal;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysPlayerAttachments;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestFrame;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
@@ -130,7 +132,7 @@ public final class SquadDropTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void squadCardLaunchesOnlyItsOwnReadyPods(GameTestHelper helper) {
+    public static void aLaunchSignalOnlyFiresTheAddressedTube(GameTestHelper helper) {
         var colony = colony(helper);
         var player = keeper(helper, colony);
         var first = resident(helper, colony, 1);
@@ -146,16 +148,17 @@ public final class SquadDropTests {
         ownership.select(player, List.of(first.id(), second.id()));
         helper.assertTrue(ownership.selected(player, first) && ownership.selected(player, second),
             "the seated squad can be selected");
-        var card = UnitOrders.snapshot(player, colony).units().stream()
-            .filter(unit -> unit.id().equals(squad.id())).findFirst().orElseThrow();
-        helper.assertTrue(card.launchable(), "the squad offers launch");
-        var stop = new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1, Optional.empty(), Optional.empty());
-        var reply = UnitOrders.handle(player, new UnitRequest(1, colony.id(), squad.id(), UnitRequest.Operation.LAUNCH,
-            List.of(), -1, -1, stop, "", WeaponRules.DEFAULT, Optional.empty()));
-        helper.assertTrue(reply.result().accepted(), "launch accepted");
-        helper.assertTrue(!left.loaded() && !right.loaded() && unrelated.loaded(), "only this squad launched");
-        helper.assertTrue(reply.snapshot().orElseThrow().units().stream()
-            .noneMatch(unit -> unit.id().equals(squad.id()) && unit.launchable()), "launch is no longer offered");
+        helper.assertTrue(UnitOrders.snapshot(player, colony).units().stream()
+            .noneMatch(unit -> unit.id().equals(squad.id())),
+            "boarding every member does not expose a squad command card");
+        var level = helper.getLevel();
+        var fire = Controls.signal(level, WorldSpaces.at(level, left.getBlockPos()), "fire").orElseThrow();
+        var operator = resident(helper, colony, 4);
+        helper.assertTrue(fire.write(level, operator, Value.PULSE) == Signal.Write.WRITTEN, "the operator fires the tube");
+        helper.assertTrue(!left.loaded() && right.loaded() && unrelated.loaded(), "squad membership does not link triggers");
+        helper.assertTrue(groups.ofResident(first.id()).orElseThrow() == squad
+            && groups.ofResident(second.id()).orElseThrow() == squad,
+            "the rider in flight and the seated rider remain in the same squad");
         helper.succeed();
     }
 

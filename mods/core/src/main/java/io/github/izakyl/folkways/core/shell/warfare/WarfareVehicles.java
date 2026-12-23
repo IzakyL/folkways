@@ -26,7 +26,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -296,9 +295,6 @@ public class WarfareVehicles implements Vehicles.Provider {
 
     protected Vehicles.Result destination(VehicleEntity vehicle, WorldPos destination) {
         return Vehicles.Result.refused("unsupported");
-    }
-
-    protected void routineStarted(Colony colony, ServerPlayer player, VehicleEntity vehicle, String routine) {
     }
 
     protected void tickCrew(VehicleEntity vehicle, VehicleController pilot) {

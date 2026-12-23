@@ -35,9 +35,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * The rows of the selection's windows. The command card has a movement group fitted to the selection's airframes
- * (and, for aircraft, the altitude band), then a crew group (board, disembark, unload squads, profile, release when idle);
- * health and energy are drawn in the world. The details window holds what is set once and rarely read: seats, weapon rules, stock and members.
+ * The selection manages residents, squad orders and vehicle crews. A vehicle's machinery is operated through
+ * the card of the facility that declares it.
  */
 final class UnitPanel implements UnitWindow.Panel {
     static final String KEY = "folkways.rts.unit.";
@@ -53,9 +52,6 @@ final class UnitPanel implements UnitWindow.Panel {
     private static final float CREW_WIDTH = 130;
     // The window's frame and the scroll view's padding around the card's rows.
     private static final float FRAME_WIDTH = 16;
-    private static final Map<Vehicles.Action, net.minecraft.world.item.Item> ICONS = Map.of(
-        Vehicles.Action.LAND, Items.FEATHER, Vehicles.Action.LOITER, Items.COMPASS,
-        Vehicles.Action.DECOY, Items.FIREWORK_STAR, Vehicles.Action.SPRINT, Items.SUGAR);
     private static final String EDIT_PROFILES = "edit_profiles";
 
     private final UnitWindow owner;
@@ -116,19 +112,13 @@ final class UnitPanel implements UnitWindow.Panel {
         UnitWindow.Host host = owner.host();
         boolean anyVehicle = !vehicles.isEmpty();
 
-        // Where to go comes first and depends on what is selected: ground vehicles drive, helicopters hover and land,
-        // fixed wing loiter and land. Only what every selected vehicle can do is offered.
         UIElement movement = Rows.table();
         Tokens.name(movement, KEY + "movement");
-        for (String order : orders()) {
-            movement.addChildren(switch (order) {
-                case "move" -> movement("move", Items.LEATHER_BOOTS, CombatController.Command.MOVE, false, host);
-                case "attack" -> movement("attack", Items.IRON_SWORD, CombatController.Command.ATTACK, true, host);
-                case "stop" -> stopButton(host);
-                default -> special(Vehicles.Action.valueOf(order.toUpperCase(Locale.ROOT)), host);
-            });
-        }
         if (!people.isEmpty() && !anyVehicle) {
+            movement.addChildren(
+                movement("move", Items.LEATHER_BOOTS, CombatController.Command.MOVE, false, host),
+                movement("attack", Items.IRON_SWORD, CombatController.Command.ATTACK, true, host),
+                stopButton(host));
             CommandButton loot = icon("loot", Items.CHEST, Component.translatable(KEY + "loot"),
                 Component.translatable(KEY + "loot.tip", UnitGroups.MAX_LOOT_SIDE));
             if (host.armed() == CombatController.Command.LOOT) {
@@ -150,13 +140,7 @@ final class UnitPanel implements UnitWindow.Panel {
             page.addChildren(movement);
             grow(groupHeight(movement));
         }
-        if (anyVehicle && vehicles.stream().allMatch(vehicle -> vehicle.capabilities().flying())) {
-            page.addChildren(altitude());
-        }
-        // Weapons (strikes on a point, a line or an area) will get a group of their own here, between where to go
-        // and who rides.
 
-        // Separate crew commands from movement with the page's group gap.
         UIElement seats = Rows.table();
         Tokens.name(seats, KEY + "crew");
         CommandButton board = icon("board", Items.MINECART, Component.translatable(KEY + "board"),
@@ -177,12 +161,6 @@ final class UnitPanel implements UnitWindow.Panel {
                 Component.translatable(KEY + "disband.tip"));
             act(disband, "disband", () -> owner.track(ClientUnits.disband(unit.id(), unit.members()), unit.id()));
             seats.addChildren(disband);
-        }
-        if (unit != null && unit.kind() == UnitSnapshot.Kind.SQUAD && unit.launchable()) {
-            CommandButton launch = icon("launch", Items.FIREWORK_ROCKET, Component.translatable(KEY + "launch"),
-                Component.translatable(KEY + "launch.tip"));
-            act(launch, "launch", () -> owner.track(ClientUnits.launch(unit.id()), unit.id()));
-            seats.addChildren(launch);
         }
         if (anyVehicle) {
             CommandButton leave = icon("disembark", Items.OAK_DOOR, Component.translatable(KEY + "disembark"),
@@ -345,81 +323,11 @@ final class UnitPanel implements UnitWindow.Panel {
         return strip;
     }
 
-    /**
-     * The movement orders every selected vehicle's airframe offers, in card order; residents alone move like
-     * ground vehicles. Boost and decoys follow when every selected vehicle has them.
-     */
-    private List<String> orders() {
-        if (vehicles.isEmpty()) {
-            return List.of("move", "attack", "stop");
-        }
-        List<String> shown = new ArrayList<>(List.of("move", "attack", "stop", "loiter", "land", "sprint", "decoy"));
-        for (UnitSnapshot.Unit vehicle : vehicles) {
-            List<String> offered = new ArrayList<>(switch (vehicle.capabilities().airframe()) {
-                case GROUND -> List.of("move", "attack", "stop");
-                case HELICOPTER -> List.of("move", "attack", "stop", "land");
-                case FIXED_WING -> List.of("loiter", "land");
-            });
-            for (Vehicles.Action extra : List.of(Vehicles.Action.SPRINT, Vehicles.Action.DECOY)) {
-                if (vehicle.capabilities().actions().contains(extra)) {
-                    offered.add(lower(extra));
-                }
-            }
-            offered.removeIf(order -> !order.equals("move") && !order.equals("attack") && !order.equals("stop")
-                && !vehicle.capabilities().actions().contains(Vehicles.Action.valueOf(order.toUpperCase(Locale.ROOT))));
-            shown.retainAll(offered);
-        }
-        return shown;
-    }
-
-    /** Stop: a ground vehicle halts, a helicopter hovers where it is at its current height. */
     private CommandButton stopButton(UnitWindow.Host host) {
-        boolean hover = !vehicles.isEmpty() && vehicles.stream()
-            .allMatch(vehicle -> vehicle.capabilities().airframe() == Vehicles.Airframe.HELICOPTER);
         CommandButton stop = icon("stop", Items.BARRIER, Component.translatable(KEY + "stop"),
-            Component.translatable(hover ? KEY + "stop.hover.tip" : KEY + "stop.tip"));
+            Component.translatable(KEY + "stop.tip"));
         act(stop, "stop", host::stop);
         return stop;
-    }
-
-    /** Loiter arms a world click; Land, Boost and Decoy act at once on every selected vehicle. */
-    private CommandButton special(Vehicles.Action action, UnitWindow.Host host) {
-        String name = "op." + lower(action);
-        CommandButton press = icon(name, ICONS.get(action), Component.translatable(KEY + name),
-            Component.translatable(KEY + name + ".tip"));
-        if (action == Vehicles.Action.LOITER) {
-            if (host.armed() == CombatController.Command.LOITER) {
-                press.addClass("folkways_chosen");
-            }
-            act(press, name, () -> host.arm(CombatController.Command.LOITER));
-        } else {
-            act(press, name, () -> special(press, action));
-        }
-        return press;
-    }
-
-    /** Low, Cruise or High over the terrain, shown when every selection is an aircraft; set per vehicle. */
-    private UIElement altitude() {
-        UIElement line = Rows.strip();
-        line.layout(layout -> layout.gapAll(1).height(16).flexShrink(0));
-        Tokens.name(line, KEY + "altitude");
-        // Three segments read as one control; the bands name themselves, the tooltip says what they hold.
-        UIElement bands = line;
-        for (Vehicles.Altitude band : Vehicles.Altitude.values()) {
-            String name = "altitude." + lower(band);
-            Button press = button(Component.translatable(KEY + name), KEY + name);
-            press.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0).height(16));
-            press.style(style -> style.tooltips(Component.translatable(KEY + "altitude").append(": ")
-                .append(Component.translatable(KEY + name)), Component.translatable(KEY + name + ".tip")));
-            if (vehicles.stream().allMatch(vehicle -> vehicle.altitude() == band)) {
-                press.addClass("folkways_chosen");
-            }
-            press.setOnClick(event -> vehicles.forEach(vehicle ->
-                owner.track(ClientUnits.altitude(vehicle.id(), band), vehicle.id())));
-            bands.addChildren(press);
-        }
-        grow(16 + 5);
-        return line;
     }
 
     private CommandButton profileButton(UnitSnapshot.Unit vehicle) {
@@ -455,29 +363,6 @@ final class UnitPanel implements UnitWindow.Panel {
                 }));
         });
         return change;
-    }
-
-    private void special(UIElement anchor, Vehicles.Action action) {
-        if (action == Vehicles.Action.LAND && vehicles.size() == 1) {
-            UnitSnapshot.Unit vehicle = vehicles.getFirst();
-            var airports = ClientUnits.snapshot().stream().flatMap(snapshot -> snapshot.landingSites().stream())
-                .map(site -> site.airport()).distinct().toList();
-            if (airports.size() > 1) {
-                List<Picker.Row> rows = new ArrayList<>();
-                rows.add(new Picker.Row("home", Component.translatable(KEY + "home_airport"), ItemStack.EMPTY));
-                airports.forEach(airport -> rows.add(new Picker.Row(airport.id(),
-                    Component.literal(airport.name()), ItemStack.EMPTY)));
-                owner.popup(Picker.open(anchor, Component.translatable(KEY + "op.land"), rows, "home",
-                    picked -> order(vehicle, action, picked.equals("home") ? Optional.empty() : Optional.of(picked))));
-                return;
-            }
-        }
-        vehicles.forEach(vehicle -> order(vehicle, action, Optional.empty()));
-    }
-
-    private void order(UnitSnapshot.Unit vehicle, Vehicles.Action action, Optional<String> airport) {
-        owner.track(ClientUnits.order(vehicle.id(), new Vehicles.Order(action, List.of(), -1, Optional.empty(),
-            airport)), vehicle.id());
     }
 
     // ---------------------------------------------------------------- details

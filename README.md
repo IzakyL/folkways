@@ -72,8 +72,9 @@ from builds that shipped them as separate jars, remove the old `folkways-golems-
 `folkways-carving-*.jar`, `folkways-chiselsandbits-*.jar`, `folkways-cookery-*.jar`, `folkways-carts-*.jar`,
 `folkways-firearms-*.jar` and `folkways-create-*.jar`.
 
-With Create, Vanilla also adds drop pods; see [Drop pods](docs/INTEGRATIONS.md#drop-pods). Residents also operate
-[shipboard machinery](docs/INTEGRATIONS.md#shipboard-machinery) you build from vanilla and modded blocks.
+With Create, Vanilla also adds [drop pods](docs/INTEGRATIONS.md#drop-pods). For a custom
+[shipboard machine](docs/INTEGRATIONS.md#shipboard-machinery) or vehicle, tell the AI agent what you want
+residents to do. The agent can define a facility with those operations on its card.
 
 ## Installation
 

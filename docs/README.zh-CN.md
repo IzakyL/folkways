@@ -56,7 +56,8 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的聚落模组。
 `folkways-golems-*.jar`、`folkways-epicfight-*.jar`、`folkways-carving-*.jar`、`folkways-chiselsandbits-*.jar`、
 `folkways-cookery-*.jar`、`folkways-carts-*.jar`、`folkways-firearms-*.jar` 和 `folkways-create-*.jar`。
 
-安装机械动力后，Vanilla 还提供空投舱；见[空投舱](INTEGRATIONS.zh-CN.md#空投舱)。居民还可以操作你用原版和其他模组方块搭建的[船上机械](INTEGRATIONS.zh-CN.md#船上机械)。
+安装机械动力后，Vanilla 还提供[空投舱](INTEGRATIONS.zh-CN.md#空投舱)。对于自建的[船上机械](INTEGRATIONS.zh-CN.md#船上机械)或载具，
+告诉 AI 智能体你希望居民做什么。它可以据此定义设施，并在设施卡片上提供相应操作。
 
 ## 安装
 

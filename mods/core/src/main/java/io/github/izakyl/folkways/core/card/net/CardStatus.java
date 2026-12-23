@@ -171,7 +171,7 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         }
         List<Line> lines = level == null || card.elements().stream().noneMatch(Card.Element.Lines.class::isInstance)
             ? List.of() : operating.facility().lines(level, taken);
-        WorldPos at = operating.facility().site();
+        WorldPos at = level == null ? operating.facility().site() : CardPlaces.site(level, operating.facility());
         Optional<GlobalPos> site = level == null || at.equals(WorldPos.of(Level.OVERWORLD, BlockPos.ZERO))
             ? Optional.empty() : Optional.of(GlobalPos.of(level.dimension(), at.block(level)));
         return new CardStatus(colony.id(), operating.id(), operating.title(), card, operating.parameters(),

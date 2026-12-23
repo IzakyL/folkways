@@ -98,7 +98,11 @@ before dropping the same kind of round again, so a deposit reports busy until th
 Read refusals from `folkways_core:cbc/refusal`. Neither weapon reports `ballistics`.
 
 ## `fire`
-<!-- guide:parts/fire requires=createbigcannons -->
+<!-- guide:parts/fire requires=create,createbigcannons -->
+
+Check the block first. On the lower half of a Launch Tube, `fire` takes a pulse. Load with a Create
+mechanical piston. Check `loaded`, `blocked_below`, `kind`, `payload` and the predicted `landing` point.
+Trigger only the tubes the player requested.
 
 Fires the cannon on a mount: a pulse on a big cannon, a level on an autocannon.
 On a big cannon it is a pulse with no argument. It requires a horizontal assembled big cannon with an ignitable

@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.core.build;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.build.draft.Draft;
-import io.github.izakyl.folkways.core.facility.api.Controls;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,15 +39,6 @@ public record Marks(Map<String, List<BlockPos>> cells) {
     /** Entrance cells, in the same coordinate frame as the other marks. */
     public List<BlockPos> entry() {
         return cells.getOrDefault("label:entry", cells.getOrDefault("part:entry", List.of()));
-    }
-
-    /** Cells labelled for a signal facility, either explicitly or by the signal adapter's name. */
-    public List<BlockPos> stations() {
-        return cells.entrySet().stream()
-            .filter(mark -> mark.getKey().startsWith("label:"))
-            .filter(mark -> mark.getKey().equals("label:facility")
-                || Controls.signalLabel(mark.getKey().substring("label:".length())))
-            .flatMap(mark -> mark.getValue().stream()).distinct().toList();
     }
 
     public Marks moved(BlockPos origin) {

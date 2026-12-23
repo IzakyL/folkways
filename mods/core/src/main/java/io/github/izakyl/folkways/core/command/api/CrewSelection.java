@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.core.command.api;
 
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroup;
@@ -9,7 +8,6 @@ import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import java.util.List;
 import java.util.UUID;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
 /** Hands residents from direct command to a vehicle: crew leave their squad, embarked squads stay squads. */
@@ -20,10 +18,6 @@ public final class CrewSelection {
     public static boolean commanded(Colony colony, UUID resident) {
         return CombatSelectionOwnership.of(colony).reserved(resident)
             || ResidentCommands.of(colony).current(resident).isPresent();
-    }
-
-    public static void trackVehicle(Colony colony, ServerPlayer player, Entity vehicle, Vehicles.Order order) {
-        CombatSelectionOwnership.of(colony).trackVehicle(player, vehicle, order);
     }
 
     /** A resident taking a seat on its own leaves direct command and any squad. */

@@ -47,3 +47,13 @@ Available when linkage analysis identifies a monotone, unambiguous effect. Zero 
 effect; one requests its maximum. The terminal writes the closest raw strength and feedback is the normalized
 effect, not necessarily the exact requested value. Inspect `typewriters/<id>/linkage` for its tables and located
 rejections. A minimum effect is not necessarily a stopped machine; check the actual effect before operating.
+
+## `setpoint`
+<!-- guide:parts/setpoint requires=create -->
+
+An Anonymous Typewriter with linked propulsion terminals on a moving structure exposes this physical controller.
+Check `typewriters/<id>/linkage`, power and the seat first. When bound as `servo`, read `readings["servo.pose"]`
+for world `position`, `yaw` in degrees and `destination` (current position when no position is tracked).
+Write an object with `yaw` and either `position` or `velocity`, a world-space triple in blocks or blocks per second.
+Writing `{}` releases control. Confirm the craft is moored first. A seated resident executes the write.
+Handle `readings["_failure"]` when propulsion is insufficient. The controller does not avoid obstacles.

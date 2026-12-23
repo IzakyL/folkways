@@ -47,3 +47,10 @@ tasks.named("compileCoreGametestJava", JavaCompile) {
     inputs.file(core.file("src/main/java/io/github/izakyl/folkways/core/base/persist/upgrade/DataVersion.java"))
         .withPropertyName("dataVersion")
 }
+
+tasks.named("processSableCoreTestResources") {
+    from(rootProject.file("tests/promo/sortie")) {
+        include "helm.json", "helm.star"
+        into "sortie"
+    }
+}

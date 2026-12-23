@@ -65,7 +65,7 @@ public final class DropPodCbcGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
-    public static void bothNativeLoadersAndCbcCannonWorkTogether(GameTestHelper helper) {
+    public static void onlyPistonsLoadPodsWhileCbcLoadsCannons(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos first = helper.absolutePos(new BlockPos(3, 2, 3));
         BlockPos second = first.east(4);
@@ -86,7 +86,7 @@ public final class DropPodCbcGameTests {
         actuator(level, cannon.above(5), true);
         helper.succeedWhen(() -> {
             helper.assertTrue(create.loaded(), "Create piston loaded the Folkways tube with CBC installed");
-            helper.assertTrue(cbc.loaded(), "CBC loader loaded the Folkways tube");
+            helper.assertTrue(!cbc.loaded(), "CBC loader cannot insert pods into a launch tube");
             var bottom = (BigCannonBehavior) ((IBigCannonBlockEntity) level.getBlockEntity(cannon)).cannonBehavior();
             var top = (BigCannonBehavior) ((IBigCannonBlockEntity) level.getBlockEntity(cannon.above())).cannonBehavior();
             helper.assertTrue(bottom.block().state().is(block("createbigcannons:solid_shot").getBlock()),

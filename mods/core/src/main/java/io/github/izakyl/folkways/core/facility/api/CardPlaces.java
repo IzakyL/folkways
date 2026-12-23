@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -27,9 +28,24 @@ public final class CardPlaces {
         return at(level, facility, Card.Side.CONTROL, Card.Face.CONTROL);
     }
 
+    /** An entity-only facility travels with its first loaded body, even after its original block unloads. */
+    public static WorldPos site(ServerLevel level, Facility facility) {
+        if (facility instanceof FacilityDefinition definition && definition.extent().firstBlock().isEmpty()) {
+            for (var part : definition.extent().elements()) {
+                if (part instanceof FacilityExtent.Entity body) {
+                    var entity = level.getEntity(body.id());
+                    if (entity != null) {
+                        return WorldSpaces.at(entity);
+                    }
+                }
+            }
+        }
+        return facility.site();
+    }
+
     /** Where a declared face stands, in storage coordinates. */
     public static Optional<Vec3> at(ServerLevel level, Facility facility, Card.Side side, Card.Face face) {
-        return at(level, facility.site(), facility.extent(level), facility.card().places(), side, face);
+        return at(level, site(level, facility), facility.extent(level), facility.card().places(), side, face);
     }
 
     /** The same placement from a client-side facility snapshot. */

@@ -45,7 +45,7 @@ public final class ControlHub {
     public static void install(IEventBus bus) {
         HubPosts.install();
         if (net.neoforged.fml.ModList.get().isLoaded("aeronautics") && net.neoforged.fml.ModList.get().isLoaded("sable")) {
-            HelmOrders.install();
+            HelmServo.install();
         }
         BlockLinks.install(new TypewriterLinks());
         ITEMS.register("anonymous_typewriter",

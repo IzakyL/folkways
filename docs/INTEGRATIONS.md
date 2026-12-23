@@ -77,11 +77,9 @@ Residents keep out of moving contraptions. With Create installed:
   can look after the result.
 - **Trains.** With the book in the off hand, use a Train Schedule on the driver's seat of a train without one.
   Residents with the **Drive** trade run it and others ride as passengers. It needs at least two named stations and
-  only time-based waits. Use an empty hand on the seat to take the schedule back. A destination order on the
-  facility card goes to the driver and calls one to the seat if it is empty. To load a carriage or cart from its
-  card, pick a dropped item within three blocks of the cargo port. A resident picks it up and carries it to the
-  vehicle, or a resident at a post covering the port loads it from there. If the item disappears or the vehicle
-  leaves, the order fails.
+  only time-based waits. Use an empty hand on the seat to take the schedule back.
+  For additional operations, ask the AI agent to define a facility around the train. For example, a facility can
+  send a destination to the driver or have a resident load a dropped item within three blocks of a cargo port.
 - **Elevators.** Left-click a powered Create elevator's pulley with **Take in** picked. Residents walk in, ride
   and walk out; landings must be clear and walkable.
 - **Rail laying.** Draw a path with **Pattern** picked and choose **Railway**, or paint a **Railway** district.
@@ -120,9 +118,11 @@ avoids colony entities and blocks.
 ### Drop pods
 
 With Create, Vanilla adds the **Launch Tube**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
-In **Control**, select a launch tube to see the predicted landing point. Firing from the
-facility card orders a resident to operate the tube. On an airship, **Launch** on the squad card lets the
-riders launch their own pods. Only ready Crew Pods carrying members of that squad launch.
+Only a Create **Mechanical Piston** or **Sticky Mechanical Piston** can push a pod into the tube.
+A nearby container cannot load it. Each tube has its own `fire` control and predicted landing point.
+Ask the AI agent to define a facility that shows the landing point and lets you order a resident to fire.
+
+A facility can bind several tubes and fire them individually or together. Redstone can also trigger a tube.
 Members who ride in separate Crew Pods stay in the same squad. Each member holds at their own landing site
 as soon as they leave the pod.
 
@@ -131,8 +131,6 @@ there until the pod expires. Breaking the pod or letting it expire drops the rem
 
 Residents stand in the Crew Pod. On impact, the pod sinks into the ground, its roof slides open and a platform lifts the resident to the surface. From a hovering ship, pods descend at three blocks per tick, matching the default Liberate speed.
 Vanilla optionally supports Create: Liberate 26.2.607-fix1 for the **Emplacement Pod**.
-Each launch tube has its own `fire` control. An empty tube reloads itself within two seconds from a pod
-item in any container within four blocks aboard, such as a barrel beside it.
 
 ### Shipboard machinery
 
@@ -150,25 +148,19 @@ Residents walk onto and off ships and other sub-levels and keep working aboard w
 travel with the ship. Residents can hop between safe footholds within four blocks to cross between structures or to
 the shore.
 
-A colony uses a ship once a block aboard is registered to it, such as a bed or a barrel. The typewriters and linked
-stations aboard then appear in **Control**.
+For a Create Aeronautics airship, tell the AI agent how you want residents to fly it. For example, ask for a
+facility that lets you pick a destination on the ground while keeping the current altitude. The facility defines
+which orders appear in **Control**. Registering a barrel aboard or linking a typewriter creates no flight menu.
 
-With Create Aeronautics, switch to **Control** in the overhead view. Select an airship the colony uses and right-click
-the ground or the water to fly there at the current altitude and hover. The card also offers **Hover**, **Climb 5 blocks**,
-**Descend 5 blocks** and **Face point**. Pick a direction for cruise at 4 or 8 blocks per second. Use **Hover**
-to brake. **End flight** releases the flight controls, so secure the ship first.
+Link a separate receiver to the Anonymous Typewriter for each drive. Place one directly on each hot air burner
+(one burner per balloon) and one on the clutch of each powered, running propeller. A resident operates the drives
+from the typewriter seat. Leaving the seat cuts the signals.
 
-A resident operates the Anonymous Typewriter from its seat. The order calls a resident to the post, or you can
-call the crew in advance. Leaving the seat cuts the signals.
-
-You can build your own hull. Link a separate receiver to the typewriter for each drive. Place one directly on
-each hot air burner (one burner per balloon) and one on the clutch of each powered, running propeller.
-The helm appears before the pilot checks the drives. The pilot tests up to 64 drives for 10% spare lift,
-balanced thrust in both directions along both horizontal axes and the
-ability to turn both ways. Lift decreases with altitude. While still moored, order **Hover** and let the balloons
-fill before casting off. The pilot does not release moorings or avoid obstacles. When the mass changes,
-the pilot checks whether the same drives can still balance the ship. Automatic control ends if this check
-fails, a drive loses power or the ship unloads.
+For automatic control, the ship needs about 10% spare lift, balanced thrust in both directions along both
+horizontal axes and the ability to turn both ways. The controller supports up to 64 drives. Lift decreases with
+altitude. Let the balloons fill before casting off and secure the ship before releasing control. You handle
+moorings and obstacle clearance. If the mass changes, the controller checks whether the drives can still balance
+the ship. Automatic control ends if this check fails, a drive loses power or the ship unloads.
 
 ### Let it Walk!
 
@@ -193,7 +185,7 @@ carts need a tamed adult horse from a pasture. The cart stops at every station t
 Routes need wide gateways and room at corners; jumps, drops and climbs are refused, and carts do not ride trains or
 elevators.
 
-On a colony cart's facility card, a destination order goes straight to the animal pulling it. A horse can go
+If a facility offers a destination order, the animal pulling the cart takes it directly. A horse can go
 alone or with a resident riding it. The cart refuses the order if it has no puller or a player is driving.
 Loading works like [loading a train carriage](#create). A facility can also raise, lower and stock a plow.
 
@@ -308,12 +300,14 @@ avoids colony entities and blocks.
   MLE-1934, FH-77BW, mortar and HPJ-11 emplacements. Point at an emplacement and choose **Independent weapon
   station**, or place it inside a sentry post; the operator keeps it supplied with carried shells.
 
-Colony-owned Superb Warfare vehicles are facilities. Enable **Vehicle crew** for residents who may board; the
-**Vehicle profile** page sets each vehicle type's required seats, crew equipment and supplies. Driver and armed seats are crew posts by default; other seats are
-passenger berths needing no trade. **Board** fills empty crew posts. A destination order on the facility card
-goes to the driver. If the driver's seat is empty, the order calls a crew member to it. In **Control** mode a
-vehicle's command card fits its airframe (**Move**, **Attack**, **Stop**, **Loiter**, **Land**), and aircraft take off
-and land at colony airports. **Release ownership** on the command card gives a vehicle up.
+Enable **Vehicle crew** for residents who may crew a Superb Warfare vehicle. The **Vehicle profile** page sets
+each vehicle type's required seats, crew equipment and supplies. Driver and armed seats are crew posts by default.
+Other seats take passengers who need no trade. **Board** fills empty crew posts and **Release ownership** gives
+up the vehicle.
+
+Ask the AI agent to define the operations you want for a vehicle. For example, a facility can send a destination
+to the driver and call a crew member to the driver's seat if it is empty. Aircraft use colony airports for
+takeoff and landing.
 
 ### Epic Fight
 
@@ -374,8 +368,9 @@ an API key if the endpoint needs one. Then ask things like "Why is Anna idle?" o
   changes parameters. Machines that turn goods into others can become workshops for orders, custom lifts and ferries
   can carry residents, and residents walk through such a gate while it is open. Saved facilities work for every
   member, with or without the agent.
-- **Vehicles.** Loaded colony vehicles, such as crewed Superb Warfare vehicles, hitched carts and Create trains, are
-  facilities the agent can send to a destination.
+- **Vehicles.** Ask the agent to bind a facility to a loaded colony vehicle, such as a Superb Warfare vehicle,
+  a hitched cart or a Create train. Specify which operations to put on the card. For example, you can ask for
+  a cart that accepts loading orders only.
 
 ## Resident talk
 

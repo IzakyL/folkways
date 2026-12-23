@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.combat.api;
 
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.LinkedHashMap;
@@ -216,14 +215,8 @@ public final class Vehicles {
         }
     }
 
-    /** A passenger stays with their squad while this vehicle carries them to the ground. */
-    public interface Launchable extends Provider {
-        /** A pulse from a rider, only while the occupied vehicle is ready for launch. */
-        Optional<Signal> launcher(Entity vehicle, Colony colony);
-    }
-
     public static boolean carried(Body body) {
-        return body.mob().isPassenger() && of(body.mob().getVehicle()).orElse(null) instanceof Launchable;
+        return body.mob().isPassenger() && of(body.mob().getVehicle()).map(Provider::carriesIndividual).orElse(false);
     }
 
     public interface Provider {
@@ -242,6 +235,11 @@ public final class Vehicles {
         boolean accepts(Entity entity);
 
         List<Seat> seats(Entity entity);
+
+        /** Carries a member separately while the rest of their squad continues on the ground. */
+        default boolean carriesIndividual() {
+            return false;
+        }
 
         default boolean ownsSeat(Body body) {
             return false;

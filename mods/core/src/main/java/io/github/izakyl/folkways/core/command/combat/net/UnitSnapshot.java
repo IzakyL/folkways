@@ -25,7 +25,7 @@ public record UnitSnapshot(UUID colony, List<Unit> units, List<Resident> residen
                        Vehicles.Status status, Map<String, Component> weapons,
                        Map<String, WeaponRules.Rule> weaponRules, Optional<Vehicles.Readiness> vehicle,
                        boolean releaseWhenIdle, Vehicles.Altitude altitude, Optional<FacilityUnit> facility,
-                       boolean passengers, boolean launchable) {
+                       boolean passengers) {
         public Unit {
             members = List.copyOf(members);
             seats = List.copyOf(seats);
@@ -39,7 +39,7 @@ public record UnitSnapshot(UUID colony, List<Unit> units, List<Resident> residen
                     Map<String, WeaponRules.Rule> weaponRules, Optional<Vehicles.Readiness> vehicle,
                     boolean releaseWhenIdle, Vehicles.Altitude altitude) {
             this(id, kind, name, position, owner, members, seats, capabilities, status, weapons, weaponRules,
-                vehicle, releaseWhenIdle, altitude, Optional.empty(), false, false);
+                vehicle, releaseWhenIdle, altitude, Optional.empty(), false);
         }
     }
 

@@ -40,7 +40,6 @@ import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -67,16 +66,6 @@ public final class WarfareCrew extends WarfareVehicles {
     @Override
     protected void forget(VehicleController pilot) {
         tactics.remove(pilot);
-    }
-
-    @Override
-    protected void routineStarted(Colony colony, ServerPlayer player, VehicleEntity vehicle, String routine) {
-        if (routine.equals("move_to")) {
-            var route = status(vehicle).route();
-            CrewSelection.trackVehicle(colony, player, vehicle,
-                new Vehicles.Order(Vehicles.Action.MOVE, route.points(), route.cycleStart(),
-                    Optional.empty(), Optional.empty()));
-        }
     }
 
     @Override

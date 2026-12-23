@@ -764,6 +764,12 @@ def step(state, readings, args):
 
 ### 移动设施
 
+按玩家要求为机械编写设施规程、手动触发器和 `ui.card.control`，只提供玩家需要的操作。方块、打字机连线和载具都不附带操作卡。
+自建飞艇先用 `controls(structure=...)` 检查实际部件。发现 `setpoint` 时阅读 `help("parts/setpoint")`，
+根据玩家指定的目标、速度和操作方式编写脚本。只有玩家希望右键直接执行时才设置 `default`。
+列车、马车和载具的 `facilities/<名称>` 提供零件清单。另建命名设施，复用 `extent`、`anchor`、`anchor_space`
+和所需的 `controls`，保留每个部件的 `entity` 和完整 `part`，以便随车移动。
+
 设施可以建在移动结构上。对结构使用 `controls(structure="<UUID>")`：坐标采用结构自己的空间，设施随结构移动。
 部件接受世界坐标的操作位（例如 `destination`）会把结构开到那里；规程 `folkways_core:move_to` 默认把规程的 `target`
 写入 `destination`，运行持续到结构抵达或失败为止。结构提供的驻停或制动部件用 `folkways_core:write_all` 写入。

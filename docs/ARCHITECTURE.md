@@ -81,6 +81,9 @@ affects other systems through contributions.
   declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or AI agent
   definitions (`DefinedFacilities`), blocks recognized as workstations (`Prefabs`) and entities or services such as
   minecarts, trains and build orders (`RuntimeFacilities`).
+- **Operation cards.** A facility definition binds controls to routines and chooses which routines its card offers.
+  Linking a station, labelling a block in a pattern or loading a vehicle does not generate an operation card.
+  The same train can supply a drive and cargo ports while a facility offers only the loading operation.
 - **Lanes and control writes.** Lanes come only from facilities, never from block layout, and control writes belong
   to routine runs. Each write needs a resident or a directly commanded animal. A resident riding a facility can
   operate controls from their current position. Other writes go to a resident at a covering post or to the colony
@@ -146,24 +149,19 @@ of each finished construction for its drawing's `on_built` script, whose changes
 
 ### Ship controls
 
-A colony works a ship once it has taken in any block aboard (`RuntimeFacilities.works`). The controls themselves come
-from the blocks and their links; nothing about the ship is recorded apart from them.
-
 - **Terminals and stations**. The player links redstone link receivers, which become terminals, and station blocks to
   an Anonymous Typewriter aboard (`BlockLinks`; scripts use the `links` state path of the block). The typewriter
   stores both sets of positions as relative offsets. `HubPosts` lets the seated resident operate linked stations
   while holding propulsion terminal leases. With no seated operator, `PostRuns` leaves station work to the
   colony planner, which sends a resident to the station.
-- **Facility controls**. A station linked aboard a ship, or a pattern label matching a signal adapter’s path (or
-  `facility`), gets a card through `RoutineCards.signals`. Pulses become buttons and three-axis vectors take ground picks.
-  Card presses and automatic triggers both require a resident to write the station signal.
-  `Reading.worldPoint` marks an XYZ reading in the overlay of a facility whose menu is open.
-- **Autopilot** publishes each typewriter with linked terminals aboard such a ship as a runtime facility in
-  **Control**. The hull is selectable
-  while the facility owns only the helm and seat. Orders use the existing typewriter duty post. The seated resident
-  holds the propulsion terminal leases until flight ends or the post is vacated. `HelmFlight` surveys linked burners
-  and propeller bearings. `AirshipPilot` computes discrete LQR corrections and `PriorityFit` allocates force and
-  torque across terminals. Flight sessions are transient.
+- **Flight control**. On a player-built airship the AI agent defines the facility's routines and card from the
+  player's instructions. The sortie example in `tests/promo/` supplies its own flight commands. A facility script
+  reads the ship's pose and sets a target position or velocity and heading through `HelmServo`'s `setpoint` signal.
+  The resident at the typewriter operates the linked drives. `HelmFlight` surveys burners and propeller bearings, `AirshipPilot`
+  computes discrete LQR corrections and `PriorityFit` allocates force and torque across terminals. Flight sessions
+  are transient.
+- **World points**. `Reading.worldPoint` marks an XYZ reading as a world position. Opening the facility menu
+  displays a marker there, for example at a pod's predicted landing point.
 
 ### Districts
 

@@ -8,8 +8,7 @@ import java.util.Set;
 public final class PodCreateMixinPlugin extends FolkwaysMixinPlugin {
     @Override
     protected boolean enabled(String mixin) {
-        return OptionalIntegrations.CREATE.enabled()
-            && (!mixin.endsWith("CbcLoaderMixin") || OptionalIntegrations.CBC.enabled());
+        return OptionalIntegrations.CREATE.enabled();
     }
 
     @Override

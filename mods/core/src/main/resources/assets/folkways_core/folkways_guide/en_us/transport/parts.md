@@ -28,7 +28,8 @@ Transfers items to or from a Create train carriage or an AstikorCarts cargo cart
 Item stack and positive integer count. The native container defines filters, slot limits and available counts.
 The suffix is a carriage entity or cart UUID. Park at the loading area, transfer exact stacks and verify the moved
 count before dispatch. Do not assume all cargo on a train is in a single carriage.
-For a card deposit, pick a dropped stack within three blocks of the cargo port. A resident carries it to the
+If the facility binds an item pick to `folkways_core:deposit`, pick a dropped stack within three blocks of the
+cargo port. A resident carries it to the
 vehicle unless a resident at a covering post loads it from there.
 
 - Create exposes the carriage's mounted item handler when there are accessible slots. Native mounted storage

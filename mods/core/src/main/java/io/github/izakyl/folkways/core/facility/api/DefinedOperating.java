@@ -91,12 +91,7 @@ record DefinedOperating(DefinedFacilities service, FacilityDefinition facility) 
 
     @Override
     public List<DefinedFacilities.Problem> run(ServerPlayer by, String routine, Map<String, Value> arguments) {
-        var problems = service.run(facility.name(), routine, arguments);
-        if (problems.isEmpty()) {
-            service.runtime(facility.id()).flatMap(RuntimeFacilities.RuntimeFacility::accepted)
-                .ifPresent(hook -> hook.run(by, routine));
-        }
-        return problems;
+        return service.run(facility.name(), routine, arguments);
     }
 
     @Override

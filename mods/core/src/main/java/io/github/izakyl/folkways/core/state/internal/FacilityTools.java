@@ -231,7 +231,13 @@ public final class FacilityTools {
             values.put(path + "/recent", JsonNull.INSTANCE);
             if (operating.facility() instanceof FacilityDefinition definition && service.isPresent()) {
                 var defined = service.get();
-                if (!defined.runtime(definition.name())) {
+                if (defined.runtime(definition.name())) {
+                    // The parts can be referenced in an independent facility, even after the vehicle moves.
+                    var data = definition.data();
+                    for (String key : List.of("extent", "anchor", "anchor_space", "controls")) {
+                        entry.add(key, JSON.toJsonTree(data.get(key)));
+                    }
+                } else {
                     values.put(path + "/definition", JSON.toJsonTree(definition.data()));
                 }
                 defined.activeRuns(definition.name()).forEach((id, routine) ->

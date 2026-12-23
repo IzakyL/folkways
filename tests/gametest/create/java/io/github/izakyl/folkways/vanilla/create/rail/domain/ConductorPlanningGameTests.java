@@ -5,6 +5,7 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
@@ -125,6 +126,14 @@ public final class ConductorPlanningGameTests {
                 "Create must recognize the resident already in the controls seat");
 
             var drive = new RailDrive(carriage, new Train(train, colony.id(), new TrackGraph(), List.of(), List.of(), false, 0));
+            var parts = drive.parts(List.of(carriage));
+            var trainBody = parts.facility();
+            helper.assertTrue(parts.visibility() == Visibility.HIDDEN && trainBody.card().elements().isEmpty()
+                && trainBody.routines().isEmpty() && trainBody.switches().isEmpty(),
+                "a loaded train supplies no operations until a facility defines them");
+            helper.assertTrue(trainBody.controls().get("destination").entity().filter(carriage.getUUID()::equals).isPresent()
+                && parts.seats().contains(new Stances.Seat(carriage.getUUID(), 0)),
+                "the carriage and its driver's seat remain available to a facility");
             helper.assertTrue(drive.cost() instanceof Control.Cost.Instant && !drive.direct()
                 && drive.stance(level).orElseThrow().equals(new Stances.Seat(carriage.getUUID(), 0)),
                 "the destination is a conductor's order from the cab");

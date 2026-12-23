@@ -591,27 +591,28 @@ public final class DropPodGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 150)
-    public static void ropePulleyLoadsARegularPod(GameTestHelper helper) {
+    public static void ropePulleyCannotLoadAPod(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 3, 4));
         var gate = tube(level, pos);
         level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
-        var pod = place(helper, pos.above(2));
+        place(helper, pos.above(2));
         BlockPos pulley = pos.above(4);
         level.setBlockAndUpdate(pulley, create("rope_pulley").setValue(BlockStateProperties.HORIZONTAL_AXIS, Direction.Axis.X));
         level.setBlockAndUpdate(pulley.west(), create("creative_motor").setValue(BlockStateProperties.FACING, Direction.EAST));
-        helper.succeedWhen(() -> {
-            helper.assertTrue(gate.loaded(), "pulley lowered pod into tube");
-            helper.assertTrue(gate.pod().orElse(null) == pod, "pulley retained pod seat");
+        helper.runAtTickTime(100, () -> {
+            helper.assertTrue(level.getBlockEntity(pos) == gate && gate.contained() == null,
+                "the pulley cannot insert a pod into the tube");
+            helper.succeed();
         });
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
-    public static void verticalGantryLoadsARegularPod(GameTestHelper helper) {
+    public static void verticalGantryCannotLoadAPod(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 3, 4));
         var gate = tube(level, pos);
-        var pod = place(helper, pos.above(2));
+        place(helper, pos.above(2));
         BlockPos top = pos.above(3).west(2);
         var start = com.simibubi.create.content.kinetics.gantry.GantryShaftBlock.Part.START;
         var middle = com.simibubi.create.content.kinetics.gantry.GantryShaftBlock.Part.MIDDLE;
@@ -631,9 +632,10 @@ public final class DropPodGameTests {
         level.addFreshEntity(glue);
         Cleanup.on(helper, glue::discard);
         level.setBlockAndUpdate(top.above(), create("creative_motor").setValue(BlockStateProperties.FACING, Direction.DOWN));
-        helper.succeedWhen(() -> {
-            helper.assertTrue(gate.loaded(), "gantry lowered pod");
-            helper.assertTrue(gate.pod().orElse(null) == pod, "gantry retained pod seat");
+        helper.runAtTickTime(100, () -> {
+            helper.assertTrue(level.getBlockEntity(pos) == gate && gate.contained() == null,
+                "the gantry cannot insert a pod into the tube");
+            helper.succeed();
         });
     }
 }

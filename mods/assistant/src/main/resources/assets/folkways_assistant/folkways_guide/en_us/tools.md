@@ -850,6 +850,14 @@ on the point. A point left out stands just above the middle of the facility's ex
 
 ### Moving facilities
 
+Define routines, manual triggers and `ui.card.control` for the operations the player requests.
+Blocks, typewriter links and vehicles supply no command cards. For a custom airship, inspect
+`controls(structure=...)` and read `help("parts/setpoint")` if that part exists. Script the requested targets,
+speeds and interactions. Set `default` only when the player wants a right-click shortcut.
+For trains, carts and vehicles, read the parts inventory at `facilities/<name>`. Create a separately named facility
+using its `extent`, `anchor`, `anchor_space` and the requested `controls`. Keep each binding's `entity` and full
+`part` so that it follows the vehicle.
+
 A facility can live on a moving structure. Use `controls(structure="<UUID>")` on it: coordinates are in the
 structure's own space, and the facility goes wherever the structure goes. A control whose part takes a world position,
 such as `destination`, drives the structure there; `folkways_core:move_to` writes the routine's `target` to

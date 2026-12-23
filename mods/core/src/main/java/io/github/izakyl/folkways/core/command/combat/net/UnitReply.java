@@ -125,7 +125,6 @@ public record UnitReply(long request, UUID colony, Vehicles.Result result, Optio
             b.writeBoolean(unit.facility().isPresent());
             unit.facility().ifPresent(facility -> facility(b, facility));
             b.writeBoolean(unit.passengers());
-            b.writeBoolean(unit.launchable());
         }
         b.writeVarInt(data.vehicleProfiles().size());
         data.vehicleProfiles().forEach(profile -> b.writeNbt(profile.save(b.registryAccess())));
@@ -244,7 +243,7 @@ public record UnitReply(long request, UUID colony, Vehicles.Result result, Optio
             Optional<UnitSnapshot.FacilityUnit> facility = b.readBoolean() ? Optional.of(facility(b)) : Optional.empty();
             boolean passengers = b.readBoolean();
             units.add(new UnitSnapshot.Unit(id, kind, name, position, owner, members,
-                seats, caps, status, weapons, rules, vehicle, releaseWhenIdle, altitude, facility, passengers, b.readBoolean()));
+                seats, caps, status, weapons, rules, vehicle, releaseWhenIdle, altitude, facility, passengers));
         }
         List<VehicleProfile> profiles = new ArrayList<>();
         for (int p = count(b, 256); p > 0; p--) {

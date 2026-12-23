@@ -1,8 +1,6 @@
 package io.github.izakyl.folkways.core.command.client;
 
 import io.github.izakyl.folkways.core.card.api.Card;
-import io.github.izakyl.folkways.core.card.client.CardView;
-import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -241,11 +239,11 @@ final class UnitWindow {
         // Only what the buttons say: health and energy live in the world, so a meter tick does not rebuild the card
         // (and close a picker opened from it).
         Object signature = List.of(selection, vehicles.stream().map(unit -> List.of(unit.id(), unit.name().getString(),
-                unit.capabilities(), unit.seats().stream().map(seat -> seat.occupant().map(Object::toString).orElse(""))
-                    .toList(), unit.releaseWhenIdle(), unit.passengers(), unit.altitude(),
+                unit.seats().stream().map(seat -> seat.occupant().map(Object::toString).orElse(""))
+                    .toList(), unit.releaseWhenIdle(), unit.passengers(),
                 ClientUnits.vehicleProfile(unit.id()).map(profile -> profile.id().toString()).orElse(""))).toList(),
             focus.map(UnitSnapshot.Unit::id).map(Object::toString).orElse(""),
-            focus.map(UnitSnapshot.Unit::launchable).orElse(false), host.armed(), host.attackMoveDefault(),
+            host.armed(), host.attackMoveDefault(),
             ClientUnits.vehicleProfiles(), detailsWanted, host.orders().getString());
         if (!Objects.equals(signature, drawn)) {
             drawn = signature;
@@ -253,12 +251,7 @@ final class UnitWindow {
             panel = commands;
             window.title(panel.title());
             window.body().clearAllChildren();
-            UIElement body = panel.commands();
-            if (!vehicles.isEmpty()) {
-                // A vehicle's orders stand where a facility's card does, and are found by the same name.
-                Tokens.name(body, CardView.ID + "body");
-            }
-            window.body().addChildren(body);
+            window.body().addChildren(panel.commands());
             if (!window.isOpen()) {
                 window.open();
             }

@@ -124,6 +124,10 @@ public final class Posts {
             .filter(post -> staffed(level, post)).findFirst();
     }
 
+    boolean requested(Post post) {
+        return requests.containsKey(post.key());
+    }
+
     /** The request remains active until its caller runs the returned release action. */
     public Runnable request(PostKey key) {
         requests.merge(key, 1, Integer::sum);

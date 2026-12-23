@@ -123,8 +123,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         MOVE,
         ATTACK,
         BOARD,
-        LOOT,
-        LOITER
+        LOOT
     }
 
     /** Input-only route context while a replacement is waiting for its authoritative reply. */
@@ -511,67 +510,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         // Seated residents leave the RTS roster as crew; follow them into the vehicle's window.
         replaceSelection(Set.of());
         selectVehicles(Set.of(vehicle), false);
-    }
-
-    private void commandVehicles(double x, double y, boolean targets) {
-        if (ClientUnits.snapshot().isEmpty()) {
-            fail("folkways.rts.syncing");
-            return;
-        }
-        if (targets && !Screen.hasControlDown()) {
-            Optional<Entity> target = target(x, y);
-            if (target.isPresent()) {
-                for (UUID vehicle : vehicles) {
-                    window.track(ClientUnits.order(vehicle, new Vehicles.Order(Vehicles.Action.ATTACK, List.of(), -1,
-                        Optional.of(target.get().getUUID()), Optional.empty())), vehicle);
-                }
-                return;
-            }
-        }
-        Optional<WorldPos> point = ground(x, y);
-        if (point.isEmpty()) {
-            fail("folkways.rts.ground_required");
-            return;
-        }
-        Vehicles.Action action = attackMoveMode ? Vehicles.Action.ATTACK_MOVE : Vehicles.Action.MOVE;
-        for (UUID vehicle : vehicles) {
-            if (Screen.hasControlDown()) {
-                var status = unit(vehicle).map(UnitSnapshot.Unit::status);
-                int closing = status.map(value -> nearWaypoint(x, y, value.route().points(),
-                    value.route().cycleStart() < 0)).orElse(-1);
-                if (closing >= 0 && status.orElseThrow().route().points().size() > closing + 1) {
-                    window.track(ClientUnits.cycle(vehicle, closing), vehicle);
-                } else {
-                    window.track(ClientUnits.appendPoint(vehicle, point.get(), attackMoveMode), vehicle);
-                }
-            } else {
-                // Fixed wing cannot stop over a point: sent there, it circles it.
-                boolean fixedWing = unit(vehicle).filter(found -> found.capabilities().airframe()
-                    == Vehicles.Airframe.FIXED_WING && found.capabilities().actions().contains(Vehicles.Action.LOITER))
-                    .isPresent();
-                if (action == Vehicles.Action.MOVE && point.get().realm() instanceof Realm.Dimension
-                        && moveFacility(vehicle, point.get())) {
-                    continue;
-                }
-                window.track(ClientUnits.order(vehicle, new Vehicles.Order(fixedWing ? Vehicles.Action.LOITER : action,
-                    List.of(point.get()), -1, Optional.empty(), Optional.empty())), vehicle);
-            }
-        }
-        moveMarker = point.get();
-        markerUntil = Util.getMillis() + 3000;
-    }
-
-    private boolean moveFacility(UUID vehicle, WorldPos point) {
-        var card = unit(vehicle).flatMap(UnitSnapshot.Unit::facility).map(facility -> facility.card().elements()).orElse(List.of());
-        for (int index = 0; index < card.size(); index++) {
-            if (card.get(index) instanceof Card.Element.Target target
-                    && target.defaultCommand() && target.pick() == Card.Pick.GROUND) {
-                window.track(ClientUnits.targetFacility(vehicle, index, target.routine(), Optional.empty(),
-                    Optional.of(point)), vehicle);
-                return true;
-            }
-        }
-        return false;
     }
 
     private void synchronizeControl() {
@@ -1004,27 +942,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 }
                 vehicleAt(x, y).ifPresentOrElse(this::board, () -> fail("folkways.rts.board_pick"));
             }
-            case LOITER -> loiter(x, y);
             case NONE -> {
             }
         }
-    }
-
-    private void loiter(double x, double y) {
-        Optional<WorldPos> point = ground(x, y);
-        if (point.isEmpty()) {
-            fail("folkways.rts.ground_required");
-            return;
-        }
-        for (UUID vehicle : vehicles) {
-            if (unit(vehicle).filter(found -> found.capabilities().actions().contains(Vehicles.Action.LOITER))
-                .isPresent()) {
-                window.track(ClientUnits.order(vehicle, new Vehicles.Order(Vehicles.Action.LOITER,
-                    List.of(point.get()), -1, Optional.empty(), Optional.empty())), vehicle);
-            }
-        }
-        moveMarker = point.get();
-        markerUntil = Util.getMillis() + 3000;
     }
 
     /**
@@ -1072,11 +992,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 return;
             }
         }
-        if (!vehicles.isEmpty()) {
-            commandVehicles(x, y, smart || attack);
-            if (selected.isEmpty()) {
-                return;
-            }
+        if (selected.isEmpty()) {
+            return;
         }
         PendingRoute pending = pendingReplacement;
         List<WorldPos> inputRoute = pending == null ? route : pending.points;
@@ -1359,7 +1276,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         if (mapping != CombatKeys.STOP && mapping != CombatKeys.RELEASE) {
             // A command-card key presses its button, so the key and the click do exactly the same thing; a key
-            // whose button the card does not show (a ground vehicle's Land) does nothing.
+            // whose button the card does not show does nothing.
             int slot = CombatKeys.facilitySlot(mapping);
             if (slot >= 0) {
                 window.press(CombatKeys.facility(slot));
@@ -1370,12 +1287,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             return;
         }
         if (mapping == CombatKeys.STOP) {
-            for (UUID vehicle : vehicles) {
-                if (ClientUnits.snapshot().isPresent()) {
-                    window.track(ClientUnits.order(vehicle, new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1,
-                        Optional.empty(), Optional.empty())), vehicle);
-                }
-            }
             if (!selected.isEmpty() && sendRouteRequest(() -> CombatPackets.stop(List.copyOf(selected))) >= 0) {
                 cancelPendingRoute();
             }

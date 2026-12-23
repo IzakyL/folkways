@@ -9,8 +9,6 @@ import com.simibubi.create.content.trains.schedule.destination.DestinationInstru
 import com.simibubi.create.content.trains.station.GlobalStation;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Controls;
-import io.github.izakyl.folkways.core.colony.api.Visibility;
-import io.github.izakyl.folkways.core.facility.api.RoutineCards;
 import io.github.izakyl.folkways.core.facility.api.RuntimeFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
@@ -77,15 +75,19 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
         if (loaded.isEmpty() || loaded.getFirst() != carriage) {
             return Optional.empty();
         }
+        return Optional.of(drive.parts(loaded));
+    }
+
+    /** The train exposes one drive and the ports and seats of each loaded carriage. */
+    public RuntimeFacilities.RuntimeFacility parts(List<CarriageContraptionEntity> loaded) {
         Map<String, Control> controls = new LinkedHashMap<>();
-        controls.put("destination", drive);
+        controls.put("destination", this);
         List<Stances.Seat> seats = new ArrayList<>();
-        List<String> cargoPorts = new ArrayList<>();
+        int cargoPorts = 0;
         for (var each : loaded) {
             if (RailCargo.hasStorage(each.getCarriage())) {
-                String port = "cargo_%08d".formatted(cargoPorts.size());
+                String port = "cargo_%08d".formatted(cargoPorts++);
                 controls.put(port, new RailCargo(each));
-                cargoPorts.add(port);
             }
             if (each.getContraption() instanceof CarriageContraption contraption) {
                 for (int index = 0; index < contraption.getSeats().size(); index++) {
@@ -93,10 +95,9 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
                 }
             }
         }
-        return Optional.of(new RuntimeFacilities.RuntimeFacility(
-            RoutineCards.destinationAndDeposit(drive.train.id, "train_" + drive.train.id, drive.anchor(), controls,
-                "destination", cargoPorts, loaded.stream().map(each -> each.getUUID()).toList()), Component.translatable("folkways.create.train.facility"), Visibility.SHOWN, seats,
-            Optional.empty()));
+        return RuntimeFacilities.vehicle(train.id, "train_" + train.id,
+            Component.translatable("folkways.create.train.facility"), anchor(), controls,
+            loaded.stream().map(Entity::getUUID).toList(), seats, Optional.empty());
     }
 
     @Override

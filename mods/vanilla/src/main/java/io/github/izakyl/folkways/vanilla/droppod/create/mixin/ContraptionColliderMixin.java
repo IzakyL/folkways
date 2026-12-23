@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.simibubi.create.content.contraptions.ContraptionCollider;
 import com.simibubi.create.content.contraptions.TranslatingContraption;
+import com.simibubi.create.content.contraptions.piston.PistonContraption;
 import io.github.izakyl.folkways.vanilla.droppod.LauncherBlockEntity;
 import io.github.izakyl.folkways.vanilla.droppod.PodBlock;
 import net.minecraft.core.BlockPos;
@@ -23,8 +24,9 @@ abstract class ContraptionColliderMixin {
             @Local(argsOnly = true) TranslatingContraption moving, @Local(argsOnly = true) Direction direction,
             @Local(ordinal = 1) BlockPos local) {
         BlockState state = original.call(level, pos);
+        if (!(moving instanceof PistonContraption) || direction.getAxis() != Direction.Axis.Y) return state;
         var info = moving.getBlocks().get(local);
-        if (direction.getAxis() == Direction.Axis.Y && level.getBlockEntity(pos) instanceof LauncherBlockEntity tube
+        if (level.getBlockEntity(pos) instanceof LauncherBlockEntity tube
             && info != null && info.state().getBlock() instanceof PodBlock && tube.contained() == null) {
             return Blocks.AIR.defaultBlockState();
         }

@@ -50,6 +50,7 @@ import io.github.izakyl.folkways.core.command.combat.net.UnitReply;
 import io.github.izakyl.folkways.core.command.combat.net.UnitRequest;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.runtime.VehicleFacilityFixture;
 import io.github.izakyl.folkways.core.shell.warfare.DirectVehicleMotion;
 import io.github.izakyl.folkways.core.shell.warfare.FrameCatapultMotion;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleBoarding;
@@ -723,12 +724,12 @@ public final class VehicleCommandGameTests {
         f.body.moveTo(f.start.add(-7, 0, 0));
         VehicleSeats.own(f.vehicle, f.colony.id());
         var facilities = DefinedFacilities.of(f.colony).orElseThrow();
-        String name = "warfare_" + f.vehicle.getUUID();
         var goal = BlockPos.containing(f.start.add(35, 0, 0));
         helper.startSequence()
             .thenIdle(5)
             .thenExecute(() -> {
-                var problems = facilities.run(name, "move_to", Map.of("target", Value.of(goal.getX(), goal.getY(), goal.getZ())));
+                VehicleFacilityFixture.driver(helper, facilities, f.vehicle.getUUID());
+                var problems = facilities.run("driver", "deliver", Map.of("target", Value.of(goal.getX(), goal.getY(), goal.getZ())));
                 helper.assertTrue(problems.isEmpty(), "the facility accepts the destination " + problems);
                 helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points().isEmpty(),
                     "the hull has no destination before boarding");
@@ -746,14 +747,14 @@ public final class VehicleCommandGameTests {
         VehicleSeats.own(f.vehicle, f.colony.id());
         f.bindDriver();
         var facilities = DefinedFacilities.of(f.colony).orElseThrow();
-        String name = "warfare_" + f.vehicle.getUUID();
         var goal = BlockPos.containing(f.start.add(35, 0, 0));
         helper.startSequence()
             .thenIdle(40)
             .thenExecute(() -> {
                 helper.assertTrue(f.vehicle.getNthEntity(0) == f.body && WarfareCrew.picks(f.body.getUUID(), f.vehicle, 0),
                     "the boarding order still holds the driver's seat");
-                var problems = facilities.run(name, "move_to", Map.of("target", Value.of(goal.getX(), goal.getY(), goal.getZ())));
+                VehicleFacilityFixture.driver(helper, facilities, f.vehicle.getUUID());
+                var problems = facilities.run("driver", "deliver", Map.of("target", Value.of(goal.getX(), goal.getY(), goal.getZ())));
                 helper.assertTrue(problems.isEmpty(), "the facility accepts the destination " + problems);
             })
             .thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()

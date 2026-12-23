@@ -5,7 +5,9 @@ import com.jusipat.astikorcartsredux.entity.PlowEntity;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
+import io.github.izakyl.folkways.core.facility.api.CardPlaces;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.facility.api.FacilityRefusal;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -13,8 +15,10 @@ import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.runtime.VehicleFacilityFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.List;
 import java.util.Map;
@@ -67,7 +71,6 @@ public final class CartFacilityGameTests {
         colony.entered(resident);
         WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
         var facilities = DefinedFacilities.of(colony).orElseThrow();
-        String name = "cart_" + cart.getUUID();
         var drop = at.west(2).getBottomCenter();
         var item = new ItemEntity(level, drop.x, drop.y, drop.z, new ItemStack(Items.IRON_INGOT, 3));
         item.setDeltaMovement(Vec3.ZERO);
@@ -81,17 +84,18 @@ public final class CartFacilityGameTests {
         });
         helper.onEachTick(labor::tick);
         helper.startSequence().thenIdle(5).thenExecute(() -> {
+            VehicleFacilityFixture.loader(helper, facilities, cart.getUUID());
             var missing = new Value.Text(java.util.UUID.randomUUID().toString());
-            helper.assertTrue(!facilities.run(name, "deposit", Map.of("target", missing)).isEmpty()
-                    && facilities.recent(name).flatMap(DefinedFacilities.Result::reason).isPresent(),
+            helper.assertTrue(!facilities.run("loader", "load", Map.of("target", missing)).isEmpty()
+                    && facilities.recent("loader").flatMap(DefinedFacilities.Result::reason).isPresent(),
                 "a missing drop is refused with a reason");
-            var result = facilities.run(name, "deposit", Map.of("target", new Value.Text(item.getUUID().toString())));
+            var result = facilities.run("loader", "load", Map.of("target", new Value.Text(item.getUUID().toString())));
             helper.assertTrue(result.isEmpty(), "the live drop can be ordered: " + result);
         }).thenWaitUntil(() -> helper.assertTrue(item.isRemoved() && cart.isEmpty(),
             "the resident picked up the stack")).thenExecute(() -> cart.moveTo(at.east(3).getBottomCenter()))
-            .thenWaitUntil(() -> helper.assertTrue(cart.isEmpty() && facilities.recent(name)
+            .thenWaitUntil(() -> helper.assertTrue(cart.isEmpty() && facilities.recent("loader")
                     .flatMap(DefinedFacilities.Result::reason).filter(FacilityRefusal.GONE.translationKey()::equals).isPresent(),
-                "the departed cart cannot be loaded: " + facilities.recent(name)))
+                "the departed cart cannot be loaded: " + facilities.recent("loader")))
             .thenSucceed();
     }
 
@@ -124,7 +128,8 @@ public final class CartFacilityGameTests {
         helper.onEachTick(labor::tick);
         helper.startSequence().thenIdle(5).thenExecute(() -> {
             var facilities = DefinedFacilities.of(colony).orElseThrow();
-            var result = facilities.run("cart_" + cart.getUUID(), "deposit",
+            VehicleFacilityFixture.loader(helper, facilities, cart.getUUID());
+            var result = facilities.run("loader", "load",
                 Map.of("target", new Value.Text(item.getUUID().toString())));
             helper.assertTrue(result.isEmpty(), "the deposit order was accepted: " + result);
         }).thenExecuteAfter(30, () -> {
@@ -168,16 +173,15 @@ public final class CartFacilityGameTests {
         cart.setPulling(horse);
 
         var facilities = DefinedFacilities.of(colony).orElseThrow();
-        String name = "cart_" + cart.getUUID();
         helper.startSequence()
             .thenIdle(5)
             .thenExecute(() -> {
-                helper.assertTrue(facilities.list().contains(name), "the claimed cart is listed");
+                VehicleFacilityFixture.driver(helper, facilities, cart.getUUID());
                 cart.setPulling(horse);
                 horse.setOnGround(true);
                 var drive = (Signal) facilities.facility(cart.getUUID()).orElseThrow().resolve(level).get("destination");
                 helper.assertTrue(drive.puller().orElseThrow() == horse, "the horse takes its own destination order");
-                var movement = facilities.run(name, "move_to", Map.of("target", target(goal)));
+                var movement = facilities.run("driver", "deliver", Map.of("target", target(goal)));
                 helper.assertTrue(movement.isEmpty(), "the destination is accepted: " + movement);
                 var path = horse.getNavigation().getPath();
                 helper.assertTrue(path != null && path.getTarget().equals(goal), "the native puller received the goal");
@@ -185,8 +189,14 @@ public final class CartFacilityGameTests {
             .thenWaitUntil(() -> helper.assertTrue(horse.distanceToSqr(goal.getBottomCenter()) < 2
                 && cart.getPulling() == horse && cart.getX() > start.getX(), "the horse pulls the cart to the goal"))
             .thenExecute(() -> {
+                var driver = facilities.facilities().stream().filter(facility -> facility.name().equals("driver"))
+                    .findFirst().orElseThrow();
+                helper.assertTrue(Facilities.ownerOf(level, cart.getUUID()).filter(driver::equals).isPresent(),
+                    "the authored facility owns the cart");
+                helper.assertTrue(CardPlaces.site(level, driver).equals(WorldSpaces.at(cart)),
+                    "the authored card follows the moving cart");
                 cart.setPulling(null);
-                helper.assertFalse(facilities.run(name, "move_to", Map.of("target", target(start))).isEmpty(),
+                helper.assertFalse(facilities.run("driver", "deliver", Map.of("target", target(start))).isEmpty(),
                     "the unhitched cart refuses a destination");
                 cart.discard();
                 horse.discard();
@@ -219,12 +229,12 @@ public final class CartFacilityGameTests {
         resident.joinColony(colony.id());
         level.addFreshEntity(resident);
         var facilities = DefinedFacilities.of(colony).orElseThrow();
-        String name = "cart_" + plow.getUUID();
 
         Vec3[] switchedOffAt = {Vec3.ZERO};
         helper.startSequence()
             .thenIdle(5)
             .thenExecute(() -> {
+                VehicleFacilityFixture.driver(helper, facilities, plow.getUUID());
                 var signal = (Signal) facilities.facility(plow.getUUID()).orElseThrow().resolve(level).get("plowing");
                 helper.assertTrue(signal.part().equals("plowing/" + plow.getUUID()), "the plowing part carries the UUID");
                 helper.assertTrue(signal.write(level, resident, new Value.Bool(true)) == Signal.Write.WRITTEN,
@@ -232,7 +242,7 @@ public final class CartFacilityGameTests {
                 helper.assertTrue(signal.feedback().orElseThrow().read(level).orElseThrow().equals(new Value.Bool(true)),
                     "feedback shows the native state is on");
                 horse.setOnGround(true);
-                helper.assertTrue(facilities.run(name, "move_to", Map.of("target", target(goal))).isEmpty(),
+                helper.assertTrue(facilities.run("driver", "deliver", Map.of("target", target(goal))).isEmpty(),
                     "the destination was accepted");
             })
             .thenWaitUntil(() -> helper.assertTrue(

@@ -102,7 +102,7 @@ final class FacilityCrews {
         @Override
         public boolean idle(ServerLevel level) {
             return entry.runs.isEmpty() && entry.scripts.isEmpty()
-                && !service.runtime(entry.facility.id()).map(RuntimeFacilities.RuntimeFacility::operating).orElse(false)
+                && posts.resolve(level, entry.facility).stream().noneMatch(posts::requested)
                 && entry.requests.values().stream().allMatch(request -> request.stalled != null);
         }
 

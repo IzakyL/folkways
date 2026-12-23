@@ -270,9 +270,15 @@ public final class DefinedFacilities {
     }
 
     static Stream<FacilityDefinition> forOwnership(ServerLevel level) {
-        return all(level.getServer()).flatMap(service ->
-            Stream.concat(service.facilities.values().stream(), service.runtimeEntries.values().stream()))
-            .map(entry -> entry.facility).filter(facility -> facility.site().in(level))
+        // An authored facility takes precedence over a loaded vehicle's inventory of parts.
+        var services = all(level.getServer()).toList();
+        return Stream.concat(
+            owners(level, services.stream().flatMap(service -> service.facilities.values().stream())),
+            owners(level, services.stream().flatMap(service -> service.runtimeEntries.values().stream())));
+    }
+
+    private static Stream<FacilityDefinition> owners(ServerLevel level, Stream<Entry> entries) {
+        return entries.map(entry -> entry.facility).filter(facility -> facility.site().in(level))
             .sorted(Comparator.comparing(FacilityDefinition::id));
     }
 
@@ -337,6 +343,18 @@ public final class DefinedFacilities {
             triggers.put(key, value.enabled() && (state == null || !state.paused));
         });
         return Map.copyOf(triggers);
+    }
+
+    /** Whether a player-defined facility still binds this control, including while its script is idle. */
+    public boolean binds(ControlRef ref) {
+        for (Entry entry : facilities.values()) {
+            var facility = entry.facility;
+            if (facility.anchor().sameRealm(ref.at()) && facility.controls().entrySet().stream()
+                    .anyMatch(part -> part.getValue().part().equals(ref.part()) && facility.ref(part.getKey()).equals(ref))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Every facility of the colony, by name. */
@@ -570,7 +588,9 @@ public final class DefinedFacilities {
     }
 
     private List<Overlap> overlaps(FacilityExtent extent, Entry except) {
-        return all(server).flatMap(service -> service.facilities.values().stream()
+        // A colony may bind its own loaded vehicles, but not another colony's.
+        return all(server).flatMap(service -> Stream.concat(service.facilities.values().stream(),
+                service == this ? Stream.empty() : service.runtimeEntries.values().stream())
             .filter(entry -> entry != except && extent.overlaps(entry.facility.extent()))
             .map(entry -> new Overlap(service.colony.id(), entry.facility.name(), entry.facility.extent())))
             .sorted(Comparator.comparing(Overlap::name).thenComparing(Overlap::colony)).toList();
