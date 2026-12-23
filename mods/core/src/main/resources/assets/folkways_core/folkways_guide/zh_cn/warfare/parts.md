@@ -32,3 +32,47 @@
 待反馈到位后存入。存入要求炮管为空且发射计时为零，并以装填者为发射者启动原生发射。计时从 25 刻开始，原生逻辑在剩余 5 刻时检查发射。
 没有独立扳机脉冲。下次存入前等待原生计时归零且炮管清空。只有计时已归零时才能取出匹配的炮弹。
 发现结果没有此部件的专用计时读数，应使用传输结果和原生状态。
+
+## `attack/<uuid>`
+<!-- guide:parts/attack/<uuid> requires=superbwarfare -->
+
+命令有乘员的 Superb Warfare 载具攻击。
+数据值为实体 UUID 文本，或方块坐标 `[x,y,z]`：驶向该处并攻击途中遇到的敌人。
+由分派到 0 号座位的驾驶员写入，乘员按载具配置的武器规则选择武器。
+
+## `stop/<uuid>`
+<!-- guide:parts/stop/<uuid> requires=superbwarfare -->
+
+取消 Superb Warfare 载具的路线和目标。脉冲，由驾驶员写入。
+
+## `loiter/<uuid>`
+<!-- guide:parts/loiter/<uuid> requires=superbwarfare -->
+
+让 Superb Warfare 飞机在方块坐标 `[x,y,z]` 上空盘旋。由驾驶员写入。
+
+## `land/<uuid>`
+<!-- guide:parts/land/<uuid> requires=superbwarfare -->
+
+命令 Superb Warfare 飞机降落。脉冲，由驾驶员写入。固定翼飞机需要聚落跑道。
+
+## `altitude/<uuid>`
+<!-- guide:parts/altitude/<uuid> requires=superbwarfare -->
+
+设置 Superb Warfare 飞机的飞行高度：0 贴地，1 巡航，2 高空。反馈读取当前档位。
+
+## `sprint/<uuid>`
+<!-- guide:parts/sprint/<uuid> requires=superbwarfare -->
+
+开启或关闭 Superb Warfare 载具的加速。布尔值，带反馈；只有能加速的载具才有此部件。
+
+## `decoy/<uuid>`
+<!-- guide:parts/decoy/<uuid> requires=superbwarfare -->
+
+释放 Superb Warfare 载具的诱饵弹。脉冲；只有携带诱饵弹的载具才有此部件。
+
+## `target/<uuid>`
+<!-- guide:parts/target/<uuid> requires=superbwarfare -->
+
+让 Superb Warfare 固定炮位对准目标。
+数据值为实体 UUID 文本，或方块坐标 `[x,y,z]`。角度按火炮弹道计算，打不到的目标会被拒绝。
+需要精确的偏航和俯仰时使用 `aim/<uuid>`。开火前等待瞄准到位。

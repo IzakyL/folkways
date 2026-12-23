@@ -394,7 +394,8 @@ The selection's command card sits at the bottom right. **Move** (M) and **Attack
 left-click ground to move, or a target to attack and ground to attack-move. Shift keeps the command armed for more
 clicks; right-click or Esc cancels it. Right-click the Move or Attack button to make it what a plain right-click on
 ground does; leaving RTS resets this to Move. **Stop** (H) stops and holds position. Select a vehicle to manage its crew and profile.
-The facility defines which operations are available, including any driving or loading commands.
+Superb Warfare vehicles also show their own commands there; with several selected, the ones they share. Trains, carts
+and other machines are operated through the facility that offers driving or loading commands.
 A facility card's buttons take R, T, Y, U, F and K in card order, or Q, W, E, R, A, S, D and F with the
 edge-scroll camera. J releases the selected residents, vehicles and facilities from RTS control. Rebind keys under
 **Controls → Folkways RTS**.

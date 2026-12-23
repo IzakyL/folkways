@@ -190,14 +190,13 @@ public final class VehicleController {
         return point;
     }
 
-    public void routePoint(int point) {
-        this.point = point;
-        save();
-    }
-
     public void decoy() {
         ordered();
         decoy = true;
+    }
+
+    public boolean sprinting() {
+        return sprint;
     }
 
     public void toggleSprint() {

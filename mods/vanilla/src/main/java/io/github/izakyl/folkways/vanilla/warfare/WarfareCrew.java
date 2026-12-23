@@ -206,18 +206,6 @@ public final class WarfareCrew extends WarfareVehicles {
         return order(vehicle, new Vehicles.Order(action, List.of(destination), -1, Optional.empty(), Optional.empty()));
     }
 
-    @Override
-    public Vehicles.Result appendPoint(Entity entity, WorldPos point, boolean attackMove) {
-        return locked(entity) ? Vehicles.Result.refused("unavailable")
-            : tactics((VehicleEntity) entity).append(point, attackMove);
-    }
-
-    @Override
-    public Vehicles.Result cycle(Entity entity, int start) {
-        return locked(entity) ? Vehicles.Result.refused("unavailable")
-            : tactics((VehicleEntity) entity).cycle(start);
-    }
-
     static void declare(Declaring event) {
         Posts.register(WarfareCrew::posts);
         event.vocation(new VocationSpec(CREW, List.of()).ordered(711));

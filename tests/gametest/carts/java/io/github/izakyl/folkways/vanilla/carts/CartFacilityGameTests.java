@@ -84,6 +84,9 @@ public final class CartFacilityGameTests {
         });
         helper.onEachTick(labor::tick);
         helper.startSequence().thenIdle(5).thenExecute(() -> {
+            var parts = facilities.facility(cart.getUUID()).orElseThrow();
+            helper.assertTrue(parts.card().elements().isEmpty() && parts.routines().isEmpty()
+                && parts.switches().isEmpty(), "a loaded cart only supplies parts");
             VehicleFacilityFixture.loader(helper, facilities, cart.getUUID());
             var missing = new Value.Text(java.util.UUID.randomUUID().toString());
             helper.assertTrue(!facilities.run("loader", "load", Map.of("target", missing)).isEmpty()

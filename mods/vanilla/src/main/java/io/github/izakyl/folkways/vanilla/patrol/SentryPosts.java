@@ -303,6 +303,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
         }
         var place = new Post(new PostKey(ID, assigned, name), new WorkSite.AtBlock(at), standing,
             ref -> stations(level, zone).stream().anyMatch(station -> station.ref().equals(ref)
+                || station.controls(level).stream().anyMatch(control -> control.ref().equals(ref))
                 || station.trigger(level).filter(control -> control.ref().equals(ref)).isPresent()
                 || station.magazine(level).filter(control -> control.ref().equals(ref)).isPresent()
                 || station.breech(level).filter(control -> control.ref().equals(ref)).isPresent()),

@@ -41,3 +41,47 @@ the native launch check occurs at 5 ticks remaining. There is no separate
 trigger pulse. Wait for the native timer to return to zero and the tube to clear before another deposit.
 A draw can only recover a matching shell if the timer is already zero. This part does not have a dedicated timer
 reading in discovery. Use the transfer result and native state.
+
+## `attack/<uuid>`
+<!-- guide:parts/attack/<uuid> requires=superbwarfare -->
+
+Orders a crewed Superb Warfare vehicle to attack.
+Data: an entity UUID as text, or a block position `[x,y,z]` to advance there and engage what the crew meets.
+A driver assigned to seat 0 writes it. The crew picks weapons under the vehicle profile's rules.
+
+## `stop/<uuid>`
+<!-- guide:parts/stop/<uuid> requires=superbwarfare -->
+
+Drops a Superb Warfare vehicle's route and target. Pulse, written by its driver.
+
+## `loiter/<uuid>`
+<!-- guide:parts/loiter/<uuid> requires=superbwarfare -->
+
+Sends a Superb Warfare aircraft to circle a block position `[x,y,z]`. Written by its driver.
+
+## `land/<uuid>`
+<!-- guide:parts/land/<uuid> requires=superbwarfare -->
+
+Orders a Superb Warfare aircraft to land. Pulse, written by its driver. Fixed-wing aircraft need a colony runway.
+
+## `altitude/<uuid>`
+<!-- guide:parts/altitude/<uuid> requires=superbwarfare -->
+
+Sets a Superb Warfare aircraft's flying height: 0 low, 1 cruise, 2 high. Feedback reads the current band.
+
+## `sprint/<uuid>`
+<!-- guide:parts/sprint/<uuid> requires=superbwarfare -->
+
+Turns a Superb Warfare vehicle's boost on or off. Boolean with feedback; only vehicles that can boost have it.
+
+## `decoy/<uuid>`
+<!-- guide:parts/decoy/<uuid> requires=superbwarfare -->
+
+Releases a Superb Warfare vehicle's decoys. Pulse; only vehicles that carry decoys have it.
+
+## `target/<uuid>`
+<!-- guide:parts/target/<uuid> requires=superbwarfare -->
+
+Lays a Superb Warfare fixed emplacement on a target.
+Data: an entity UUID as text, or a block position `[x,y,z]`. The gun's ballistics give the angle, and a target it cannot
+reach is refused. Use `aim/<uuid>` for an exact yaw and pitch. Wait for the aim to settle before firing.

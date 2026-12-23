@@ -81,11 +81,6 @@ final class LauncherVehicles implements Vehicles.Provider {
     }
 
     @Override
-    public Vehicles.Result selectWeapon(Entity entity, int seat, int index) {
-        return Vehicles.Result.refused("unsupported");
-    }
-
-    @Override
     public Vehicles.Status status(Entity entity) {
         return new Vehicles.Status(1, 1, 0, 0, Map.of("drop_pod",
             entity.getFirstPassenger() != null ? 1 : 0),

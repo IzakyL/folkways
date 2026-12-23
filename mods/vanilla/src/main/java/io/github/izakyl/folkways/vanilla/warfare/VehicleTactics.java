@@ -67,37 +67,6 @@ final class VehicleTactics {
                 new Vehicles.Firing(seat.index(), Optional.empty(), false))).toList();
     }
 
-    Vehicles.Result append(WorldPos next, boolean attackMove) {
-        Vehicles.Order order = pilot.currentOrder();
-        Vehicles.Action mode = attackMove ? Vehicles.Action.ATTACK_MOVE : Vehicles.Action.MOVE;
-        boolean extending = order.action() == mode && order.cycleStart() < 0;
-        var route = new ArrayList<>(extending ? order.points() : List.of());
-        if (route.size() >= Vehicles.MAX_POINTS) {
-            return Vehicles.Result.refused("destination");
-        }
-        int current = extending ? pilot.routeFinished() ? route.size() : pilot.routePoint() : 0;
-        route.add(next);
-        var result = order(new Vehicles.Order(mode, route, -1, Optional.empty(), Optional.empty()));
-        if (result.accepted()) {
-            pilot.routePoint(current);
-        }
-        return result;
-    }
-
-    Vehicles.Result cycle(int start) {
-        Vehicles.Order order = pilot.currentOrder();
-        if (start < 0 || start >= order.points().size() - 1 || order.cycleStart() >= 0) {
-            return Vehicles.Result.refused("destination");
-        }
-        int current = pilot.routeFinished() ? start : pilot.routePoint();
-        var result = order(new Vehicles.Order(order.action(), order.points(), start,
-            order.target(), order.airport()));
-        if (result.accepted()) {
-            pilot.routePoint(current);
-        }
-        return result;
-    }
-
     Vehicles.Result order(Vehicles.Order next) {
         boolean crew = vehicle.getPassengers().stream().filter(LivingEntity.class::isInstance)
             .map(LivingEntity.class::cast).anyMatch(body -> VehicleSeats.holds(vehicle, body));

@@ -34,9 +34,25 @@ public final class RuntimeFacilities {
             facility = facility.withVisibility(visibility);
             seats = List.copyOf(seats);
         }
+
+        /**
+         * The same parts as a prefab facility: operated by these routines, each started by hand, from this card. A
+         * hidden one has no mark of its own, for a body that is already a unit of the command view.
+         */
+        public RuntimeFacility operated(Map<String, Routine.Use> routines, Card card, Visibility visibility) {
+            Map<String, FacilityDefinition.Switch> switches = new LinkedHashMap<>();
+            routines.keySet().forEach(name ->
+                switches.put(name, new FacilityDefinition.Switch(new Trigger.Manual(name), true)));
+            return new RuntimeFacility(new FacilityDefinition(facility.id(), facility.anchor(), facility.controls(),
+                routines, Map.of(), Map.of(), facility.name(), facility.extent(), card, List.of(), switches,
+                Optional.empty(), List.of()), title, visibility, seats, crew);
+        }
     }
 
-    /** The loaded vehicle supplies a parts list. A separate, authored facility can bind those entities to a card. */
+    /**
+     * The loaded vehicle supplies a parts list. An authored facility can bind those entities to a card, or the
+     * integration can {@linkplain RuntimeFacility#operated operate} them as a prefab.
+     */
     public static RuntimeFacility vehicle(UUID id, String name, Component title, WorldPos anchor,
             Map<String, Control> controls, Collection<UUID> bodies, List<Stances.Seat> seats, Optional<Crew> crew) {
         Map<String, FacilityDefinition.Placed> parts = new LinkedHashMap<>();

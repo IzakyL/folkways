@@ -473,25 +473,6 @@ public final class CombatSelectionOwnership {
             && vehicle(player, entity.getUUID()).filter(found -> found == entity).isPresent();
     }
 
-    public void trackVehicle(ServerPlayer player, Entity entity, Vehicles.Order order) {
-        if (!selectedVehicle(player, entity)) {
-            return;
-        }
-        contexts.get(player.getUUID()).controls.put(entity.getUUID(), new TrackedControl() {
-            public boolean current(UUID id) {
-                return vehicle(player, id).filter(found -> found == entity).isPresent()
-                    && Vehicles.of(entity).orElseThrow().status(entity).route().points().equals(order.points());
-            }
-
-            public void release(UUID id) {
-                if (current(id)) {
-                    Vehicles.of(entity).orElseThrow().order(entity, new Vehicles.Order(Vehicles.Action.STOP,
-                        List.of(), -1, Optional.empty(), Optional.empty()));
-                }
-            }
-        });
-    }
-
     private void renew(Context context) {
         context.until = now() + LEASE_TICKS;
     }

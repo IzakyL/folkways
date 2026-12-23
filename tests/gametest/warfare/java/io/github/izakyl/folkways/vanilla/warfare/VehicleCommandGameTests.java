@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.warfare;
 
+import io.github.izakyl.folkways.core.card.api.Card;
 import com.atsuishio.superbwarfare.api.event.ShootEvent;
 import com.atsuishio.superbwarfare.block.AircraftCatapultBlock;
 import com.atsuishio.superbwarfare.block.CatapultControllerBlock;
@@ -93,7 +94,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -1194,22 +1194,19 @@ public final class VehicleCommandGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands")
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 400)
     public static void aircraftAltitudePersists(GameTestHelper helper) {
         Scene f = new Scene(helper, "ah_6", 96, 64);
-        Scene ground = new Scene(helper, "lav_150", 96, 64);
         f.bindDriver();
-        ground.bindDriver();
-        helper.runAfterDelay(2, () -> {
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("altitude_high"),
+            "waiting for the helicopter's card: " + card(f))).thenExecute(() -> {
             helper.assertValueEqual(Vehicles.altitude(f.vehicle), Vehicles.Altitude.CRUISE, "new aircraft cruise");
-            var player = commander(f);
-            var reply = UnitOrders.handle(player, new UnitRequest(1, f.colony.id(), f.vehicle.getUUID(),
-                UnitRequest.Operation.ALTITUDE, List.of(), -1, Vehicles.Altitude.HIGH.ordinal(),
-                new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1, Optional.empty(), Optional.empty()), "",
-                WeaponRules.DEFAULT, Optional.empty()));
-            helper.assertTrue(reply.result().accepted(), "altitude request accepted");
-            helper.assertValueEqual(Vehicles.altitude(f.vehicle), Vehicles.Altitude.HIGH, "server stores the band");
-            var decoded = roundTrip(f, reply.snapshot().orElseThrow()).units().stream()
+            var reply = press(f, "altitude_high");
+            helper.assertTrue(reply.accepted(), "altitude button accepted: " + reply);
+        }).thenWaitUntil(() -> helper.assertValueEqual(Vehicles.altitude(f.vehicle), Vehicles.Altitude.HIGH,
+            "the driver sets the band")).thenExecute(() -> {
+            var decoded = roundTrip(f, UnitOrders.snapshot(commander(f), f.colony)).units().stream()
                 .filter(unit -> unit.id().equals(f.vehicle.getUUID())).findFirst().orElseThrow();
             helper.assertValueEqual(decoded.altitude(), Vehicles.Altitude.HIGH, "snapshot carries the band");
             helper.assertValueEqual(decoded.capabilities().airframe(), Vehicles.Airframe.HELICOPTER,
@@ -1219,13 +1216,70 @@ public final class VehicleCommandGameTests {
             var restored = (VehicleEntity) f.vehicle.getType().create(f.level);
             restored.load(saved);
             helper.assertValueEqual(Vehicles.altitude(restored), Vehicles.Altitude.HIGH, "band survives a reload");
-            helper.assertFalse(UnitOrders.handle(commander(ground), new UnitRequest(2, ground.colony.id(),
-                ground.vehicle.getUUID(),
-                UnitRequest.Operation.ALTITUDE, List.of(), -1, Vehicles.Altitude.LOW.ordinal(),
-                new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1, Optional.empty(), Optional.empty()), "",
-                WeaponRules.DEFAULT, Optional.empty())).result().accepted(), "ground vehicles have no altitude");
-            helper.succeed();
-        });
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 200)
+    public static void hullCardsFollowTheAirframe(GameTestHelper helper) {
+        Scene ground = new Scene(helper, "lav_150", 96, 64);
+        Scene heli = new Scene(helper, "ah_6", 96, 64);
+        Scene jet = new Scene(helper, "a_10a", 96, 64);
+        for (Scene f : List.of(ground, heli, jet)) {
+            f.bindDriver();
+        }
+        helper.startSequence().thenWaitUntil(() -> {
+            for (Scene f : List.of(ground, heli, jet)) {
+                helper.assertFalse(card(f).isEmpty(), "waiting for the card of " + f.vehicle.getType());
+            }
+        }).thenExecute(() -> {
+            var altitudes = List.of("altitude_low", "altitude_cruise", "altitude_high");
+            helper.assertTrue(card(ground).containsAll(List.of("move", "attack", "stop")), "ground: " + card(ground));
+            helper.assertTrue(card(ground).stream().noneMatch(name -> name.equals("land") || name.equals("loiter")
+                || altitudes.contains(name)), "ground vehicles do not fly: " + card(ground));
+            helper.assertTrue(card(heli).containsAll(List.of("move", "attack", "stop", "land"))
+                && card(heli).containsAll(altitudes) && !card(heli).contains("loiter"), "helicopter: " + card(heli));
+            helper.assertTrue(card(jet).containsAll(List.of("loiter", "land")) && card(jet).containsAll(altitudes),
+                "fixed wing: " + card(jet));
+            helper.assertTrue(card(jet).stream().noneMatch(List.of("move", "attack", "stop")::contains),
+                "fixed wing circles instead of stopping over a point: " + card(jet));
+            var units = UnitOrders.snapshot(commander(ground), ground.colony).units().stream()
+                .filter(unit -> unit.id().equals(ground.vehicle.getUUID())).toList();
+            helper.assertTrue(units.size() == 1 && units.getFirst().kind() == UnitSnapshot.Kind.VEHICLE,
+                "the hull is one unit with its facility's card: " + units);
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 600)
+    public static void hullCardMovesStopsAndAttacks(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        f.ammo();
+        WorldPos goal = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(30, 0, 0)));
+        Zombie[] enemy = new Zombie[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("move"), "waiting for the card"))
+            .thenExecute(() -> {
+                var result = pick(f, "move", Optional.empty(), List.of(goal));
+                helper.assertTrue(result.accepted(), "the move is accepted: " + result);
+            }).thenWaitUntil(() -> helper.assertTrue(f.vehicle.position().x > f.start.x + 2,
+                "the hull drives toward the picked point"))
+            .thenExecute(() -> {
+                var result = press(f, "stop");
+                helper.assertTrue(result.accepted(), "the stop is accepted: " + result);
+            }).thenWaitUntil(() -> helper.assertTrue(
+                WarfareVehicles.provider().status(f.vehicle).route().points().isEmpty(), "the route is dropped"))
+            .thenExecute(() -> {
+                var friend = f.person(f.start.add(0, 0, 8));
+                helper.assertFalse(pick(f, "attack", Optional.of(friend.getUUID()), List.of()).accepted(),
+                    "a resident of the colony is no target");
+                enemy[0] = f.target();
+                var result = pick(f, "attack", Optional.of(enemy[0].getUUID()), List.of());
+                helper.assertTrue(result.accepted(), "the attack is accepted: " + result);
+            }).thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).target()
+                .toString().contains(enemy[0].getUUID().toString()), "the crew engages the picked target: "
+                    + WarfareVehicles.provider().status(f.vehicle)))
+            .thenSucceed();
     }
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
@@ -2587,7 +2641,7 @@ public final class VehicleCommandGameTests {
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
         timeoutTicks = 900)
-    public static void vehicleServerGroupsAppendAndPatrol(GameTestHelper helper) {
+    public static void vehicleServerGroupsAndPatrol(GameTestHelper helper) {
         Scene f = new Scene(helper, "lav_150", 96, 64);
         f.bindDriver();
         var player = commander(f);
@@ -2601,19 +2655,8 @@ public final class VehicleCommandGameTests {
             "authoritative shortcut restores vehicle");
         WorldPos first = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(18, 0, 0)));
         WorldPos second = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(36, 0, 0)));
-        var stop = new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1, Optional.empty(), Optional.empty());
-        BiFunction<UnitRequest.Operation,
-            List<WorldPos>, UnitReply> send = (operation, points) ->
-                UnitOrders.handle(player,
-                    new UnitRequest(1, f.colony.id(), f.vehicle.getUUID(),
-                        operation, List.of(), -1, 0, points.isEmpty() ? stop : new Vehicles.Order(Vehicles.Action.MOVE,
-                            points, -1, Optional.empty(), Optional.empty()), "", WeaponRules.DEFAULT, Optional.empty()));
-        helper.assertTrue(send.apply(UnitRequest.Operation.APPEND,
-            List.of(first)).result().accepted(), "first waypoint receipt accepted");
-        helper.assertTrue(send.apply(UnitRequest.Operation.APPEND,
-            List.of(second)).result().accepted(), "append receipt accepted");
-        helper.assertTrue(send.apply(UnitRequest.Operation.CYCLE,
-            List.of()).result().accepted(), "close patrol receipt accepted");
+        helper.assertTrue(WarfareVehicles.provider().order(f.vehicle, new Vehicles.Order(Vehicles.Action.PATROL,
+            List.of(first, second), 0, Optional.empty(), Optional.empty())).accepted(), "patrol accepted");
         helper.onEachTick(() -> ownership.heartbeat(player));
         AtomicBoolean reachedSecond = new AtomicBoolean();
         helper.succeedWhen(() -> {
@@ -2885,6 +2928,34 @@ public final class VehicleCommandGameTests {
             }
             helper.succeed();
         });
+    }
+
+    /** The routines on the card the hull shows in the command view. */
+    private static List<String> card(Scene f) {
+        return elements(f).stream().map(element -> element instanceof Card.Element.Target target ? target.routine()
+            : ((Card.Element.Button) element).routine()).toList();
+    }
+
+    private static List<Card.Element> elements(Scene f) {
+        return DefinedFacilities.of(f.colony).orElseThrow().facility(f.vehicle.getUUID())
+            .map(facility -> facility.card().elements()).orElse(List.of());
+    }
+
+    private static Vehicles.Result press(Scene f, String routine) {
+        return operate(f, UnitRequest.Operation.FACILITY_RUN, routine, Optional.empty(), List.of());
+    }
+
+    private static Vehicles.Result pick(Scene f, String routine, Optional<UUID> target, List<WorldPos> points) {
+        return operate(f, UnitRequest.Operation.FACILITY_TARGET, routine, target, points);
+    }
+
+    private static Vehicles.Result operate(Scene f, UnitRequest.Operation operation, String routine,
+            Optional<UUID> target, List<WorldPos> points) {
+        var player = commander(f);
+        CombatSelectionOwnership.of(f.colony).select(player, List.of(f.vehicle.getUUID()));
+        return UnitOrders.handle(player, new UnitRequest(1, f.colony.id(), f.vehicle.getUUID(), operation, List.of(),
+            -1, card(f).indexOf(routine), new Vehicles.Order(Vehicles.Action.STOP, points, -1, target,
+                Optional.empty()), routine, WeaponRules.DEFAULT, Optional.empty())).result();
     }
 
     private static ServerPlayer commander(Scene f) {

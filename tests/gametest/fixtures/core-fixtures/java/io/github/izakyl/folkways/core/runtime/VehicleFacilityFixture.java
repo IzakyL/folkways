@@ -26,8 +26,6 @@ public final class VehicleFacilityFixture {
     private static void define(GameTestHelper helper, DefinedFacilities facilities, UUID vehicle,
             String name, String command, String pick, Map<String, Object> routine) {
         var parts = facilities.facility(vehicle).orElseThrow();
-        helper.assertTrue(parts.card().elements().isEmpty() && parts.routines().isEmpty() && parts.switches().isEmpty(),
-            "a loaded vehicle only supplies parts");
         var data = new LinkedHashMap<>(parts.data());
         data.put("name", name);
         data.put("routines", Map.of(command, routine));

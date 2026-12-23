@@ -26,8 +26,9 @@ type Units = {
 };
 
 const UNIT = "folkways.rts.unit.";
+const OPERATION = `${UNIT}operation.`;
 
-test("RTS vehicle selection manages crews and profiles without built-in operations", async ({}, testInfo) => {
+test("RTS vehicle selection manages crews and profiles and runs the hull's default card", async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);
   let pair: E2EPair | undefined;
   const shots = testInfo.outputPath("shots");
@@ -81,7 +82,7 @@ test("RTS vehicle selection manages crews and profiles without built-in operatio
     await frames(client, 5);
     await shoot("02-squad-window");
 
-    // Clicking a vehicle in the world selects it alone and shows crew management.
+    // Clicking an unowned vehicle in the world selects it alone and shows crew management.
     await clickEntity(client, origin, lav);
     await waitUnits(client, server, "LAV focused", value => value.focus === lav && value.selected.length === 0);
     await waitForElement(client, { id: WINDOW });
@@ -101,7 +102,8 @@ test("RTS vehicle selection manages crews and profiles without built-in operatio
       (value.units.find(entry => entry.id === lav)?.aboard ?? 0) > 0, 1600);
     const crew = seated.units.find(unit => unit.id === lav)!;
     expect(crew.aboard).toBeGreaterThan(0);
-    expect(crew.facility).toBe(false);
+    await waitUnits(client, server, "the crewed hull is a facility", value =>
+      value.units.find(entry => entry.id === lav)?.facility === true);
     await waitForElement(client, { id: "folkways.rts.unit.release_idle" });
     await frames(client, 5);
     await shoot("05-command-card-seated");
@@ -117,11 +119,13 @@ test("RTS vehicle selection manages crews and profiles without built-in operatio
     await waitForElement(client, { id: "folkways.choice" }, { state: "absent" });
     await waitUnits(client, server, "LAV still focused after Esc", value => value.focus === lav);
     await waitForElement(client, { id: WINDOW });
-    // A right-click on the ground cannot bypass the absence of a facility command.
+    // A right-click on the ground runs the card's default command.
     await rightClickGround(client, { x: origin.x, y: origin.y, z: origin.z + 8 });
-    await tick.sprint(server, 20);
-    await frames(client, 5);
-    expect((await client.run(READ_UNITS)).units.find(unit => unit.id === lav)?.routePoints).toBe(0);
+    await waitUnits(client, server, "the LAV drives to the clicked ground", value =>
+      (value.units.find(unit => unit.id === lav)?.routePoints ?? 0) > 0);
+    await clickElement(client, { id: OPERATION + "stop" });
+    await waitUnits(client, server, "the LAV stops", value =>
+      value.units.find(unit => unit.id === lav)?.routePoints === 0);
 
     // A vehicle with residents is a mixed selection: the card stays with the shared commands, details close.
     await dragAround(client, origin, residents.slice(0, 2));
@@ -134,16 +138,23 @@ test("RTS vehicle selection manages crews and profiles without built-in operatio
     await frames(client, 5);
     await shoot("06-mixed-selection");
 
-    // A vehicle's type and crew never create operation buttons on their own.
-    for (const [ids, shot] of [
-      [[lav], "07-card-ground"],
-      [[heli], "08-card-helicopter"],
-      [[jet], "09-card-fixed-wing"],
-      [[lav, heli], "10-card-mixed-airframes"],
+    // The colony owns an aircraft once it is crewed; each airframe has its own card, several show what they share.
+    for (const aircraft of [heli, jet]) {
+      await selectVehicles(client, [aircraft]);
+      await clickElement(client, { id: UNIT + "board" });
+      await waitUnits(client, server, "the aircraft is a facility", value =>
+        value.units.find(unit => unit.id === aircraft)?.facility === true, 1600);
+    }
+    const altitudes = ["altitude_low", "altitude_cruise", "altitude_high"];
+    for (const [ids, shot, present, absent] of [
+      [[lav], "07-card-ground", ["move", "attack", "stop"], ["land", "loiter", ...altitudes]],
+      [[heli], "08-card-helicopter", ["move", "attack", "stop", "land", ...altitudes], ["loiter"]],
+      [[jet], "09-card-fixed-wing", ["loiter", "land", ...altitudes], ["move", "attack", "stop"]],
+      [[lav, heli], "10-card-mixed-airframes", ["move", "attack", "stop"], ["land", ...altitudes]],
     ] as const) {
       await selectVehicles(client, [...ids]);
-      await expectCard(client, ["crew", "board", "disembark", "release_idle"],
-        ["move", "attack", "stop", "op.land", "op.loiter", "op.take_off", "op.sprint", "op.decoy", "altitude"]);
+      await expectCard(client, ["crew", "board", "disembark", "release_idle",
+        ...present.map(name => `operation.${name}`)], absent.map(name => `operation.${name}`));
       await shoot(shot);
     }
     await waitForElement(client, { id: UNIT + "unload" }, { state: "absent" });

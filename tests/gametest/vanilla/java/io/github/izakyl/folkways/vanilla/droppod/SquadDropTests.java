@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.vanilla.droppod;
 
+import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import com.mojang.authlib.GameProfile;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
@@ -26,6 +28,7 @@ import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -160,6 +163,35 @@ public final class SquadDropTests {
             && groups.ofResident(second.id()).orElseThrow() == squad,
             "the rider in flight and the seated rider remain in the same squad");
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void aFacilityPostSeatsAResidentInACrewPod(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = colony(helper);
+        var rider = resident(helper, colony, 3);
+        rider.setNoAi(false);
+        var at = helper.absolutePos(new BlockPos(1, 2, 1));
+        var gate = DropPodContent.LAUNCHER.get().defaultBlockState();
+        level.setBlockAndUpdate(at, gate);
+        level.setBlockAndUpdate(at.above(), gate.setValue(DropPodLauncher.HALF, DoubleBlockHalf.UPPER));
+        var pod = DropPodEntity.createDocked(level, at, PodBlock.Kind.CREW, "");
+        Cleanup.on(helper, pod::discard);
+        var labor = new LaborFixture(colony, level);
+        Cleanup.on(helper, labor::close);
+        helper.onEachTick(labor::tick);
+        var services = DefinedFacilities.of(colony).orElseThrow();
+        var xyz = List.of(at.getX(), at.getY(), at.getZ());
+        var extent = Map.of("elements", List.of(Map.of("space", Map.of("dimension",
+            level.dimension().location().toString()), "min", xyz, "max", xyz),
+            Map.of("entity", pod.getUUID().toString())));
+        var preview = services.preview("Drop bay", Optional.of(Map.of("name", "Drop bay",
+            "extent", extent, "anchor", xyz,
+            "controls", Map.of("fire", Map.of("part", "fire", "offset", List.of(0, 0, 0))),
+            "posts", Map.of("trooper", Map.of("stance", Map.of("seat_entity", pod.getUUID().toString()))))));
+        helper.assertTrue(services.apply(preview).isEmpty(), "a crew pod is a seat: " + preview.problems());
+        helper.succeedWhen(() -> helper.assertTrue(rider.getVehicle() == pod,
+            "waiting for the resident to take the seat in the pod: " + rider.position()));
     }
 
     private static Colony colony(GameTestHelper helper) {

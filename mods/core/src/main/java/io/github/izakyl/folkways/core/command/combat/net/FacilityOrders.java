@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.net.CardOrders;
 import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.combat.api.Targets;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import io.github.izakyl.folkways.core.facility.api.CardPlaces;
@@ -33,6 +34,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 
 /**
@@ -59,6 +61,13 @@ public final class FacilityOrders {
         if (provider.isPresent() && (!UnitOrders.available(player, colony, hull)
                 || !ownership.selectedVehicle(player, hull))) {
             return Vehicles.Result.refused("unauthorized");
+        }
+        // A hull only attacks what the player may order an attack on; its crew's own colony and allies are not.
+        Optional<Entity> attacked = provider.isEmpty() || request.operation() != UnitRequest.Operation.FACILITY_TARGET
+            ? Optional.empty() : request.order().target().map(player.serverLevel()::getEntity);
+        LivingEntity observer = hull != null && hull.getFirstPassenger() instanceof LivingEntity rider ? rider : player;
+        if (attacked.filter(target -> !Targets.explicitlyAttackable(target, observer, player)).isPresent()) {
+            return Vehicles.Result.refused("target");
         }
         var card = operating.card().elements();
         if (request.operation() == UnitRequest.Operation.FACILITY_TARGET
@@ -90,6 +99,7 @@ public final class FacilityOrders {
         }
         Optional<Notice> refusal = CardOrders.apply(player, operating, press);
         if (refusal.isEmpty()) {
+            attacked.ifPresent(target -> FocusMark.attack(player, colony, target, observer));
             return Vehicles.Result.success();
         }
         Notice notice = refusal.get();
@@ -190,6 +200,10 @@ public final class FacilityOrders {
                             .ifPresent(value -> parameters.put(parameter.param(), value));
                     }
                 }
+                // A hull is one unit, which carries its facility's card itself.
+                if (Optional.ofNullable(level.getEntity(facility.id())).flatMap(Vehicles::of).isPresent()) {
+                    continue;
+                }
                 units.add(new UnitSnapshot.Unit(facility.id(), UnitSnapshot.Kind.FACILITY,
                     runtime.map(definition -> definition.title()).orElseGet(() -> Component.literal(facility.name())),
                     CardPlaces.site(level, facility), Optional.of(colony.id()), List.of(), List.of(),
@@ -202,6 +216,14 @@ public final class FacilityOrders {
             }
         });
         return units;
+    }
+
+    /** The card of the facility a hull comes with; empty for one that only supplies parts. */
+    static Optional<UnitSnapshot.FacilityUnit> hull(Colony colony, UUID vehicle) {
+        return DefinedFacilities.of(colony).flatMap(service -> service.facility(vehicle)
+            .filter(facility -> !facility.card().elements().isEmpty())
+            .map(facility -> new UnitSnapshot.FacilityUnit(facility.extent(), facility.card(),
+                service.triggerStates(facility.name()), Map.of(), 0, 0)));
     }
 
     /** Whether a selected id names one of the colony's facilities in the player's level. */

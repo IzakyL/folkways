@@ -324,17 +324,6 @@ public class WarfareVehicles implements Vehicles.Provider {
     }
 
     @Override
-    public Vehicles.Result selectWeapon(Entity entity, int seat, int index) {
-        VehicleEntity vehicle = (VehicleEntity) entity;
-        if (vehicle.getLocked() || seat < 0 || seat >= vehicle.getMaxPassengers() || index < 0
-            || index >= vehicle.getSeat(seat).weapons().size()) {
-            return Vehicles.Result.refused("unavailable");
-        }
-        vehicle.changeWeapon(seat, index, false);
-        return Vehicles.Result.success();
-    }
-
-    @Override
     public Map<String, Component> weapons(Entity entity) {
         VehicleEntity vehicle = (VehicleEntity) entity;
         var names = new LinkedHashMap<String, Component>();

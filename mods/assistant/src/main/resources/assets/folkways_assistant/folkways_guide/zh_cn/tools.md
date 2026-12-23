@@ -764,7 +764,8 @@ def step(state, readings, args):
 
 ### 移动设施
 
-按玩家要求为机械编写设施规程、手动触发器和 `ui.card.control`，只提供玩家需要的操作。方块、打字机连线和载具都不附带操作卡。
+按玩家要求为机械编写设施规程、手动触发器和 `ui.card.control`，只提供玩家需要的操作。方块、打字机连线、列车和马车都不附带操作卡。
+卓越前线的载具和武器站自带操作卡，只有缺少所需操作时才另建设施。
 自建飞艇先用 `controls(structure=...)` 检查实际部件。发现 `setpoint` 时阅读 `help("parts/setpoint")`，
 根据玩家指定的目标、速度和操作方式编写脚本。只有玩家希望右键直接执行时才设置 `default`。
 列车、马车和载具的 `facilities/<名称>` 提供零件清单。另建命名设施，复用 `extent`、`anchor`、`anchor_space`

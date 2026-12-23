@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.command.client;
 
+import io.github.izakyl.folkways.core.card.client.ClientCards;
 import io.github.izakyl.folkways.core.card.api.Card;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
@@ -82,6 +83,9 @@ final class UnitWindow {
 
         void pickFacilityTarget(UUID facility, int index, Card.Element.Target target);
 
+        /** Whether this command of a facility's card waits for its target to be picked in the world. */
+        boolean picking(Card.Element element);
+
         void stop();
 
         /** Whether a plain right-click on the ground attack-moves rather than moves. */
@@ -107,6 +111,7 @@ final class UnitWindow {
     private boolean detailsWanted;
     private final Set<Integer> captured = new HashSet<>();
     private final Map<Long, UUID> pending = new LinkedHashMap<>();
+    private final Map<UUID, UUID> watched = new LinkedHashMap<>();
     private int laidWidth = -1, laidHeight = -1, laidDetails = -1;
     private UIElement desk;
     private com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog popup;
@@ -184,6 +189,11 @@ final class UnitWindow {
         if (ui != null) {
             ui.onRemoved();
         }
+        if (Minecraft.getInstance().getConnection() == null) {
+            watched.clear();
+        } else {
+            watch(Set.of());
+        }
         ui = null;
         screen = null;
         window = null;
@@ -223,6 +233,7 @@ final class UnitWindow {
             return;
         }
         ui.tick();
+        watch(host.selectedVehicles());
         Set<UUID> selection = selection();
         if (selection.isEmpty() || selection.equals(dismissed)) {
             if (selection.isEmpty()) {
@@ -241,7 +252,11 @@ final class UnitWindow {
         Object signature = List.of(selection, vehicles.stream().map(unit -> List.of(unit.id(), unit.name().getString(),
                 unit.seats().stream().map(seat -> seat.occupant().map(Object::toString).orElse(""))
                     .toList(), unit.releaseWhenIdle(), unit.passengers(),
-                ClientUnits.vehicleProfile(unit.id()).map(profile -> profile.id().toString()).orElse(""))).toList(),
+                ClientUnits.vehicleProfile(unit.id()).map(profile -> profile.id().toString()).orElse(""),
+                UnitPanel.card(unit), unit.altitude(), ClientUnits.facilityStatus(unit.id()).map(status ->
+                    status.disabled()).orElse(Map.of()), UnitPanel.card(unit).stream().filter(host::picking).toList()))
+                .toList(),
+            Overhead.edgeScroll(),
             focus.map(UnitSnapshot.Unit::id).map(Object::toString).orElse(""),
             host.armed(), host.attackMoveDefault(),
             ClientUnits.vehicleProfiles(), detailsWanted, host.orders().getString());
@@ -276,6 +291,27 @@ final class UnitWindow {
             closeDetails();
         }
         place();
+    }
+
+    /** While hulls are selected the server tells this client their cards' live status, as it does an open menu's. */
+    private void watch(Set<UUID> vehicles) {
+        Map<UUID, UUID> wanted = new LinkedHashMap<>();
+        for (UUID id : vehicles) {
+            ClientUnits.unit(id).filter(unit -> unit.facility().isPresent()).flatMap(UnitSnapshot.Unit::owner)
+                .ifPresent(colony -> wanted.put(id, colony));
+        }
+        watched.entrySet().removeIf(entry -> {
+            boolean over = !entry.getValue().equals(wanted.get(entry.getKey()));
+            if (over) {
+                ClientCards.watch(entry.getValue(), entry.getKey(), false);
+            }
+            return over;
+        });
+        wanted.forEach((id, colony) -> {
+            if (watched.putIfAbsent(id, colony) == null) {
+                ClientCards.watch(colony, id, true);
+            }
+        });
     }
 
     private Object detailSignature(UnitSnapshot.Unit unit) {
@@ -385,7 +421,8 @@ final class UnitWindow {
 
     /** Presses the command card's button with this token, as a hotkey does; false when the card has none. */
     boolean press(String token) {
-        if (token.startsWith("facility.")) {
+        // Selected hulls answer the slot keys before a facility menu left open beside them.
+        if (token.startsWith("facility.") && host.selectedVehicles().isEmpty()) {
             return ControlMenus.press(token);
         }
         return panel != null && window != null && window.isOpen() && panel.press(token);

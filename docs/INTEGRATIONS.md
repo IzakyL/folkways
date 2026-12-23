@@ -298,16 +298,18 @@ avoids colony entities and blocks.
   range in `folkways_core-tacz-server.toml`.
 - **Superb Warfare** (only the verified 0.8.9.2 line): Glock 17, MP5, AK-47, M4, M870 and SVD, plus the MK-42, BL-132,
   MLE-1934, FH-77BW, mortar and HPJ-11 emplacements. Point at an emplacement and choose **Independent weapon
-  station**, or place it inside a sentry post; the operator keeps it supplied with carried shells.
+  station**, or place it inside a sentry post; the operator keeps it supplied with carried shells. An independent
+  weapon station has its own card with **Aim** and **Fire**.
 
 Enable **Vehicle crew** for residents who may crew a Superb Warfare vehicle. The **Vehicle profile** page sets
 each vehicle type's required seats, crew equipment and supplies. Driver and armed seats are crew posts by default.
 Other seats take passengers who need no trade. **Board** fills empty crew posts and **Release ownership** gives
 up the vehicle.
 
-Ask the AI agent to define the operations you want for a vehicle. For example, a facility can send a destination
-to the driver and call a crew member to the driver's seat if it is empty. Aircraft use colony airports for
-takeoff and landing.
+A crewed vehicle comes with a card. Ground vehicles and helicopters offer **Move**, **Attack** and **Stop**, fixed-wing
+aircraft **Loiter**; aircraft also land and change altitude, and vehicles that have them offer boost and decoys.
+Right-click runs the default command. Several selected vehicles show the commands they share. Aircraft use colony
+airports for takeoff and landing. Ask the AI agent for a facility of your own when you want other operations.
 
 ### Epic Fight
 

@@ -271,16 +271,6 @@ public final class Vehicles {
 
         Result order(Entity entity, Order order);
 
-        default Result appendPoint(Entity entity, WorldPos point, boolean attackMove) {
-            return Result.refused("unsupported");
-        }
-
-        default Result cycle(Entity entity, int start) {
-            return Result.refused("unsupported");
-        }
-
-        Result selectWeapon(Entity entity, int seat, int index);
-
         Status status(Entity entity);
 
         default Map<String, Component> weapons(Entity entity) {

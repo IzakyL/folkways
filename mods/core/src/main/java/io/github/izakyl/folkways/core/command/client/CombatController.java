@@ -728,12 +728,17 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         boxCorner = null;
     }
 
+    @Override
+    public boolean picking(Card.Element element) {
+        return facilityPick != null && facilityPick.target().equals(element) && vehicles.contains(facilityPick.facility());
+    }
+
     private boolean pickingFacilityTarget() {
         if (facilityPick != null) {
             FacilityPick pick = facilityPick;
             var card = unit(pick.facility()).flatMap(UnitSnapshot.Unit::facility)
                 .map(facility -> facility.card().elements()).orElse(List.of());
-            if (!facilities().contains(pick.facility()) || pick.index() >= card.size()
+            if (!facilities().contains(pick.facility()) && !vehicles.contains(pick.facility()) || pick.index() >= card.size()
                 || !pick.target().equals(card.get(pick.index()))) {
                 facilityPick = null;
             }
@@ -747,7 +752,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         Optional<UUID> entity = aimedEntity(x, y, candidate -> candidate != minecraft.player
             && kind.acceptsEntity(candidate instanceof ItemEntity), true, liquids(pick.target())).map(Entity::getUUID);
         Optional<WorldPos> position = !kind.acceptsPosition() || entity.isPresent() ? Optional.empty()
-            : kind == Card.Pick.GROUND ? facilityGround(x, y, pick.target())
+            : kind == Card.Pick.GROUND || vehicles.contains(pick.facility()) ? facilityGround(x, y, pick.target())
                 : blockHit(x, y, liquids(pick.target())).map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
         if (entity.isEmpty() && position.isEmpty()) {
             fail("folkways.rts.facility.error.pick");
@@ -826,8 +831,49 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     private void sendFacilityTarget(FacilityPick pick, Optional<UUID> entity, Optional<WorldPos> position) {
+        if (vehicles.contains(pick.facility())) {
+            // One pick orders every selected hull whose card has the same command.
+            for (UUID vehicle : vehicles) {
+                int index = unit(vehicle).map(UnitPanel::card).orElse(List.of()).indexOf(pick.target());
+                if (index >= 0) {
+                    window.track(ClientUnits.targetFacility(vehicle, index, pick.target().routine(), entity, position),
+                        vehicle);
+                }
+            }
+            mark(position);
+            return;
+        }
         window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(), entity, position),
             pick.facility());
+    }
+
+    private void mark(Optional<WorldPos> position) {
+        position.ifPresent(point -> {
+            moveMarker = point;
+            markerUntil = Util.getMillis() + 3000;
+        });
+    }
+
+    /** A plain right-click runs each selected hull's own default command: on a hostile, or on the ground. */
+    private void defaultVehicleTargets(double x, double y) {
+        Optional<UUID> hostile = target(x, y).map(Entity::getUUID);
+        for (UUID vehicle : vehicles) {
+            var card = unit(vehicle).map(UnitPanel::card).orElse(List.of());
+            for (int index = 0; index < card.size(); index++) {
+                if (!(card.get(index) instanceof Card.Element.Target target) || !target.defaultCommand()
+                        || !(hostile.isPresent() ? target.pick().acceptsEntity(false) : target.pick().acceptsPosition())) {
+                    continue;
+                }
+                Optional<WorldPos> point = hostile.isPresent() ? Optional.empty() : facilityGround(x, y, target);
+                if (hostile.isEmpty() && point.isEmpty()) {
+                    fail("folkways.rts.ground_required");
+                    return;
+                }
+                window.track(ClientUnits.targetFacility(vehicle, index, target.routine(), hostile, point), vehicle);
+                mark(point);
+                break;
+            }
+        }
     }
 
     private void defaultFacilityTarget(double x, double y) {
@@ -991,6 +1037,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 board(ride.get());
                 return;
             }
+        }
+        if (smart && !vehicles.isEmpty()) {
+            defaultVehicleTargets(x, y);
         }
         if (selected.isEmpty()) {
             return;
@@ -1205,9 +1254,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER)) == 0) {
             for (KeyMapping mapping : CombatKeys.ALL) {
                 if (mapping.matches(keyCode, scanCode) && mapping.isConflictContextAndModifierActive()) {
-                    // A facility slot is only a key while a facility's menu is open: otherwise, in edge-scroll mode, W
+                    // A facility slot is only a key while a facility's menu or a hull's card is open: otherwise, in edge-scroll mode, W
                     // and the rest stay plain keys.
-                    if (CombatKeys.facilitySlot(mapping) >= 0 && facilities().isEmpty()) {
+                    if (CombatKeys.facilitySlot(mapping) >= 0 && facilities().isEmpty() && vehicles.isEmpty()) {
                         continue;
                     }
                     command(mapping);
@@ -1289,6 +1338,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         if (mapping == CombatKeys.STOP) {
             if (!selected.isEmpty() && sendRouteRequest(() -> CombatPackets.stop(List.copyOf(selected))) >= 0) {
                 cancelPendingRoute();
+            }
+            if (!vehicles.isEmpty()) {
+                window.press("stop");
             }
         } else {
             Set<UUID> all = new LinkedHashSet<>(selected);

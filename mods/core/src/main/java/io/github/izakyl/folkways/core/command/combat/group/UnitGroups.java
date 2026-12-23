@@ -102,26 +102,6 @@ public final class UnitGroups {
         return Optional.ofNullable(membership.get(resident));
     }
 
-    /** Vehicle routes share the selected-unit ownership and shortcut lifetime. */
-    public Vehicles.Result commandVehicle(ServerPlayer player, Entity vehicle, Vehicles.Order order,
-                                          boolean append, int cycle) {
-        requireServerThread();
-        var ownership = CombatSelectionOwnership.of(colony);
-        if (!ownership.selectedVehicle(player, vehicle)) {
-            return Vehicles.Result.refused("unauthorized");
-        }
-        var provider = Vehicles.of(vehicle).orElseThrow();
-        Vehicles.Result result = append
-            ? provider.appendPoint(vehicle, order.points().getFirst(), order.action() == Vehicles.Action.ATTACK_MOVE)
-            : cycle >= 0 ? provider.cycle(vehicle, cycle) : provider.order(vehicle, order);
-        if (result.accepted()) {
-            var route = provider.status(vehicle).route();
-            ownership.trackVehicle(player, vehicle, new Vehicles.Order(order.action(), route.points(),
-                route.cycleStart(), order.target(), order.airport()));
-        }
-        return result;
-    }
-
     /** A client selection becomes actual membership only after its complete command is accepted. */
     public UnitGroup commandSelection(Collection<? extends Body> residents, List<Deployment> route, boolean patrol) {
         requireServerThread();

@@ -4,7 +4,6 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Combatant;
 import io.github.izakyl.folkways.core.combat.api.Commands;
 import io.github.izakyl.folkways.core.combat.api.LandingSites;
-import io.github.izakyl.folkways.core.combat.api.Targets;
 import io.github.izakyl.folkways.core.combat.api.VehicleProfiles;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
@@ -21,11 +20,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 
 /** Authentication and all-or-reject validation precede integration mutations. */
 public final class UnitOrders {
@@ -141,45 +138,6 @@ public final class UnitOrders {
                 }
                 yield Vehicles.Result.success();
             }
-            case ALTITUDE -> {
-                if (!provider.capabilities(unit).flying() || request.index() < 0
-                    || request.index() >= Vehicles.Altitude.values().length) {
-                    yield Vehicles.Result.refused("unsupported");
-                }
-                Vehicles.altitude(unit, Vehicles.Altitude.values()[request.index()]);
-                yield Vehicles.Result.success();
-            }
-            case ORDER, APPEND, CYCLE -> {
-                if (request.operation() == UnitRequest.Operation.APPEND && request.order().points().size() != 1) {
-                    yield Vehicles.Result.refused("destination");
-                }
-                if (request.operation() == UnitRequest.Operation.CYCLE && request.index() < 0) {
-                    yield Vehicles.Result.refused("destination");
-                }
-                // Commands reach anywhere the unit and its destination are loaded, however far from the player.
-                if (request.order().points().stream().anyMatch(point -> !point.sameRealm(WorldSpaces.at(unit))
-                    || WorldSpaces.world(player.level(), point)
-                        .filter(pos -> player.level().hasChunkAt(BlockPos.containing(pos))).isEmpty())) {
-                    yield Vehicles.Result.refused("destination");
-                }
-                Entity target = request.order().target().map(player.serverLevel()::getEntity).orElse(null);
-                LivingEntity operator = unit.getPassengers().stream().filter(LivingEntity.class::isInstance)
-                    .map(LivingEntity.class::cast).findFirst().orElse(null);
-                if (request.order().target().isPresent()) {
-                    if (target == null || operator == null
-                        || !Targets.explicitlyAttackable(target, operator, player)) {
-                        yield Vehicles.Result.refused("target");
-                    }
-                }
-                var result = UnitGroups.of(colony).commandVehicle(player, unit, request.order(),
-                    request.operation() == UnitRequest.Operation.APPEND,
-                    request.operation() == UnitRequest.Operation.CYCLE ? request.index() : -1);
-                if (result.accepted() && target != null && request.order().action() == Vehicles.Action.ATTACK) {
-                    FocusMark.attack(player, colony, target, operator);
-                }
-                yield result;
-            }
-            case WEAPON -> provider.selectWeapon(unit, request.seat(), request.index());
             case RULE -> {
                 if (provider.seats(unit).stream().noneMatch(seat -> seat.weapons().stream()
                     .anyMatch(weapon -> request.weapon().equals(seat.index() + "/" + weapon)))) {
@@ -273,7 +231,7 @@ public final class UnitOrders {
                 provider.capabilities(entity), provider.status(entity), provider.weapons(entity),
                 vehicleRules(provider, entity), provider.readiness(entity, colony),
                 entity.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE), Vehicles.altitude(entity),
-                Optional.empty(), !CrewSelection.aboard(colony, entity.getUUID()).isEmpty()));
+                FacilityOrders.hull(colony, entity.getUUID()), !CrewSelection.aboard(colony, entity.getUUID()).isEmpty()));
         }
         units.addAll(FacilityOrders.units(player, colony));
         return new UnitSnapshot(colony.id(), units.stream().limit(512).toList(),

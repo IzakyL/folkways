@@ -1,5 +1,9 @@
 package io.github.izakyl.folkways.core.command.client;
 
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.client.KeyMapping;
+import io.github.izakyl.folkways.core.card.api.Card;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import io.github.izakyl.folkways.core.card.client.CommandButton;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -35,8 +39,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * The selection manages residents, squad orders and vehicle crews. A vehicle's machinery is operated through
- * the card of the facility that declares it.
+ * The selection manages residents, squad orders and vehicle crews. A hull that comes with a facility shows that
+ * facility's card above its crew; several hulls show the commands their cards share.
  */
 final class UnitPanel implements UnitWindow.Panel {
     static final String KEY = "folkways.rts.unit.";
@@ -136,6 +140,7 @@ final class UnitPanel implements UnitWindow.Panel {
             act(more, "details", owner::toggleDetails);
             movement.addChildren(more);
         }
+        operations(movement);
         if (!movement.getChildren().isEmpty()) {
             page.addChildren(movement);
             grow(groupHeight(movement));
@@ -202,6 +207,84 @@ final class UnitPanel implements UnitWindow.Panel {
         scroller.addScrollViewChild(page);
         Tokens.name(scroller, KEY + "body");
         return scroller;
+    }
+
+    /** The commands every selected hull's facility card has, each sent to all of them. */
+    private void operations(UIElement table) {
+        if (vehicles.isEmpty()) {
+            return;
+        }
+        List<Card.Element> shared = new ArrayList<>(card(vehicles.getFirst()));
+        vehicles.stream().skip(1).forEach(vehicle -> shared.retainAll(card(vehicle)));
+        int slot = 0;
+        for (Card.Element element : shared) {
+            String routine;
+            Optional<Card.Label> label;
+            Optional<ResourceLocation> icon;
+            Component tip;
+            switch (element) {
+                case Card.Element.Button button -> {
+                    routine = button.routine();
+                    label = button.label();
+                    icon = button.icon();
+                    tip = Component.translatable("folkways.rts.facility.button.tip");
+                }
+                case Card.Element.Target target -> {
+                    routine = target.routine();
+                    label = target.label();
+                    icon = target.icon();
+                    tip = Component.translatable("folkways.rts.facility."
+                        + (target.defaultCommand() ? "target.default" : "target.tip"));
+                }
+                default -> {
+                    continue;
+                }
+            }
+            // Move, attack and stop keep the keys residents answer to; the rest take the card's slots in order.
+            KeyMapping key = CombatKeys.CARD.get(routine);
+            String token = key != null ? routine : CombatKeys.facility(slot);
+            if (key == null) {
+                key = CombatKeys.facilityKey(slot++);
+            }
+            Component title = label.map(Card.Label::component).orElse(Component.literal(routine));
+            CommandButton press = new CommandButton(new ItemStack(icon.flatMap(BuiltInRegistries.ITEM::getOptional)
+                .orElse(Items.LEVER))).key(key).press().menuRow(title);
+            widest = Math.max(widest, press.width());
+            Tokens.name(press, KEY + "operation." + routine);
+            press.byDefault(element instanceof Card.Element.Target target && target.defaultCommand());
+            if (owner.host().picking(element) || vehicles.stream().allMatch(vehicle ->
+                    routine.equals("altitude_" + lower(vehicle.altitude())))) {
+                press.addClass("folkways_chosen");
+            }
+            List<UnitSnapshot.Unit> ready = vehicles.stream().filter(vehicle -> refusal(vehicle, element).isEmpty())
+                .toList();
+            press.setActive(!ready.isEmpty());
+            Component name = key == null ? title : title.copy().append(Component.literal(" [")
+                .append(key.getTranslatedKeyMessage()).append("]").withStyle(ChatFormatting.GRAY));
+            press.style(style -> style.tooltips(name, ready.isEmpty() ? Component.translatable(
+                "folkways.rts.facility.disabled." + refusal(vehicles.getFirst(), element).orElseThrow())
+                .withStyle(ChatFormatting.RED) : tip));
+            act(press, token, () -> {
+                if (element instanceof Card.Element.Target target) {
+                    UnitSnapshot.Unit first = ready.getFirst();
+                    owner.pickFacilityTarget(first.id(), card(first).indexOf(target), target);
+                } else {
+                    ready.forEach(vehicle -> owner.track(ClientUnits.runFacility(vehicle.id(), routine), vehicle.id()));
+                }
+            });
+            table.addChildren(press);
+        }
+    }
+
+    static List<Card.Element> card(UnitSnapshot.Unit vehicle) {
+        return vehicle.facility().map(facility -> facility.card().elements()).orElse(List.of());
+    }
+
+    /** Why the hull's card cannot take this command now, once the server has said. */
+    private static Optional<String> refusal(UnitSnapshot.Unit vehicle, Card.Element element) {
+        return ClientUnits.facilityStatus(vehicle.id()).map(status -> status.disabled().get(
+            element instanceof Card.Element.Button button ? button.routine()
+                : Card.Element.Target.statusKey(card(vehicle).indexOf(element))));
     }
 
     // Rows.table spaces rows one pixel apart. The page leaves five between groups.

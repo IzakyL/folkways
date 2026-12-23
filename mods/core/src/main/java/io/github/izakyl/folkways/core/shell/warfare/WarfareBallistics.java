@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.TowEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModItems;
+import com.atsuishio.superbwarfare.tools.TrajectoryCalculator;
 import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -71,7 +72,27 @@ public final class WarfareBallistics {
         return Optional.of(DefinitionCodec.object(found));
     }
 
-    private static Vec3 muzzle(VehicleEntity vehicle, String weapon) {
+    /** The launch direction that reaches a point within the gun's pitch, preferring the flatter arc. */
+    public static Optional<Vec3> solve(VehicleEntity vehicle, Vec3 at) {
+        String weapon = WarfareMount.weapon(vehicle);
+        Vec3 from = muzzle(vehicle, weapon);
+        double gravity = vehicle.getProjectileGravity(weapon);
+        double velocity = vehicle.getProjectileVelocity(weapon);
+        for (boolean depressed : new boolean[] {true, false}) {
+            Vec3 candidate = gravity <= .00001 ? at.subtract(from).normalize()
+                : TrajectoryCalculator.calculateLaunchVector(from, at, velocity, gravity, depressed);
+            if (candidate == null) {
+                continue;
+            }
+            double pitch = Math.toDegrees(Math.asin(candidate.y));
+            if (pitch >= vehicle.getTurretMinPitch() && pitch <= vehicle.getTurretMaxPitch()) {
+                return Optional.of(candidate);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public static Vec3 muzzle(VehicleEntity vehicle, String weapon) {
         return vehicle instanceof MortarEntity ? vehicle.getEyePosition() : vehicle.getShootPos(weapon, 1);
     }
 

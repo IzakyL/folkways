@@ -78,26 +78,6 @@ public final class ClientUnits {
         return send(unit, UnitRequest.Operation.LEAVE, List.of(), seat, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
-    public static long order(UUID unit, Vehicles.Order order) {
-        return send(unit, UnitRequest.Operation.ORDER, List.of(), -1, -1, order, "", WeaponRules.DEFAULT);
-    }
-
-    /** Commits one waypoint against the current server queue without replaying completed legs. */
-    public static long appendPoint(UUID unit, WorldPos point,
-                                   boolean attackMove) {
-        return send(unit, UnitRequest.Operation.APPEND, List.of(), -1, -1,
-            new Vehicles.Order(attackMove ? Vehicles.Action.ATTACK_MOVE : Vehicles.Action.MOVE,
-                List.of(point), -1, Optional.empty(), Optional.empty()), "", WeaponRules.DEFAULT);
-    }
-
-    public static long cycle(UUID unit, int start) {
-        return send(unit, UnitRequest.Operation.CYCLE, List.of(), -1, start, STOP, "", WeaponRules.DEFAULT);
-    }
-
-    public static long selectWeapon(UUID unit, int seat, int index) {
-        return send(unit, UnitRequest.Operation.WEAPON, List.of(), seat, index, STOP, "", WeaponRules.DEFAULT);
-    }
-
     /** Vehicle key: seatIndex/weaponName. Squad key: Loadouts provider id, or minecraft:melee. */
     public static long weaponRule(UUID unit, String weapon, WeaponRules.Rule rule) {
         return send(unit, UnitRequest.Operation.RULE, List.of(), -1, -1, STOP, weapon, rule);
@@ -156,11 +136,6 @@ public final class ClientUnits {
         return send(unit, UnitRequest.Operation.RELEASE_OWNERSHIP, List.of(), -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
-    public static long altitude(UUID unit, Vehicles.Altitude band) {
-        return send(unit, UnitRequest.Operation.ALTITUDE, List.of(), -1, band.ordinal(), STOP, "",
-            WeaponRules.DEFAULT);
-    }
-
     public static long targetFacility(UUID facility, int index, String routine, Optional<UUID> entity,
                                     Optional<WorldPos> position) {
         return targetFacility(facility, index, routine, entity, position.stream().toList());
@@ -172,6 +147,11 @@ public final class ClientUnits {
         var order = new Vehicles.Order(Vehicles.Action.STOP, List.copyOf(positions), -1, entity, Optional.empty());
         return send(facility, UnitRequest.Operation.FACILITY_TARGET, List.of(), -1, index, order, routine,
             WeaponRules.DEFAULT);
+    }
+
+    /** Presses a button on a facility's card. */
+    public static long runFacility(UUID facility, String routine) {
+        return send(facility, UnitRequest.Operation.FACILITY_RUN, List.of(), -1, -1, STOP, routine, WeaponRules.DEFAULT);
     }
 
     /** The last live status the server sent for a selected facility. */

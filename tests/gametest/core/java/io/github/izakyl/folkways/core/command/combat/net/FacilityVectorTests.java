@@ -1,10 +1,10 @@
 package io.github.izakyl.folkways.core.command.combat.net;
 
+import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
+import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
+import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import com.mojang.authlib.GameProfile;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.build.Building;
-import io.github.izakyl.folkways.core.build.Buildings;
-import io.github.izakyl.folkways.core.build.Marks;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
@@ -27,10 +27,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
@@ -81,18 +79,25 @@ public final class FacilityVectorTests {
             TARGETS.remove(anchor);
             colony.raze();
         });
-        Buildings.completed(colony, new Building(UUID.randomUUID(), "test", new CompoundTag(), "Test vector", anchor,
-            Direction.NORTH, List.of(cell), new Marks(Map.of("label:test_vector", List.of(cell))), level.getGameTime()));
+        var services = DefinedFacilities.of(colony).orElseThrow();
+        var xyz = List.of(cell.getX(), cell.getY(), cell.getZ());
+        var preview = services.preview("Test vector", Optional.of(Map.of("name", "Test vector",
+            "extent", DefinitionCodec.extent(FacilityExtent.blocks(List.of(anchor))), "anchor", xyz,
+            "controls", Map.of("aim", Map.of("part", "aim", "offset", List.of(0, 0, 0))),
+            "routines", Map.of("aim", Map.of("use", "folkways_core:move_to", "with", Map.of("drive", "aim"))),
+            "triggers", Map.of("aim", Map.of("kind", "manual", "routine", "aim")),
+            "ui", Map.of("card", Map.of("control", List.of(Map.of("target", "aim", "pick", "ground")))))));
+        helper.assertTrue(services.apply(preview).isEmpty(), "the facility is defined: " + preview.problems());
 
         BlockPos point = helper.absolutePos(new BlockPos(4, 1, 3));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(!FacilityOrders.units(player, colony).isEmpty(),
-            "waiting for the labelled block to appear in Control")).thenExecute(() -> {
+            "waiting for the facility to appear in Control")).thenExecute(() -> {
             helper.assertTrue(Facilities.colonyAt(level, anchor).filter(colony.id()::equals).isPresent(),
-                "the runtime facility belongs to the building's colony");
+                "the facility belongs to the colony that defined it");
             var unit = FacilityOrders.units(player, colony).getFirst();
             var element = unit.facility().orElseThrow().card().elements().getFirst();
             helper.assertTrue(element instanceof Card.Element.Target target && target.pick() == Card.Pick.GROUND,
-                "the vector signal offers a ground pick");
+                "the card offers a ground pick");
             var order = new Vehicles.Order(Vehicles.Action.STOP, List.of(WorldPos.of(level, point)), -1,
                 Optional.empty(), Optional.empty());
             var request = new UnitRequest(0, colony.id(), unit.id(), UnitRequest.Operation.FACILITY_TARGET,

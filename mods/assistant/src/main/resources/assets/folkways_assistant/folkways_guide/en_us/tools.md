@@ -851,7 +851,8 @@ on the point. A point left out stands just above the middle of the facility's ex
 ### Moving facilities
 
 Define routines, manual triggers and `ui.card.control` for the operations the player requests.
-Blocks, typewriter links and vehicles supply no command cards. For a custom airship, inspect
+Blocks, typewriter links, trains and carts supply no command cards. Superb Warfare vehicles and weapon stations come
+with one; define another facility only for operations it lacks. For a custom airship, inspect
 `controls(structure=...)` and read `help("parts/setpoint")` if that part exists. Script the requested targets,
 speeds and interactions. Set `default` only when the player wants a right-click shortcut.
 For trains, carts and vehicles, read the parts inventory at `facilities/<name>`. Create a separately named facility

@@ -79,11 +79,14 @@ affects other systems through contributions.
   facility-to-resident and resident-to-facility; an empty list is unrestricted.
 - **Shapes and sources.** Players draw facilities as a block, point, route or area (`Claimed`); a `Delegation`
   declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or AI agent
-  definitions (`DefinedFacilities`), blocks recognized as workstations (`Prefabs`) and entities or services such as
-  minecarts, trains and build orders (`RuntimeFacilities`).
+  definitions (`DefinedFacilities`), including those a blueprint adds in `on_built`, from blocks recognized as
+  workstations (`Prefabs`) and from entities or services such as minecarts, trains and build orders
+  (`RuntimeFacilities`).
 - **Operation cards.** A facility definition binds controls to routines and chooses which routines its card offers.
-  Linking a station, labelling a block in a pattern or loading a vehicle does not generate an operation card.
-  The same train can supply a drive and cargo ports while a facility offers only the loading operation.
+  Linking a station or labelling a block in a pattern does not generate an operation card. Loaded trains and carts
+  only supply parts: the same train can supply a drive and cargo ports while a facility offers only the loading
+  operation. Superb Warfare vehicles and weapon stations are prefabs with a default card, whose buttons run plain
+  routines over the vehicle's controls; an authored facility can bind the same controls.
 - **Lanes and control writes.** Lanes come only from facilities, never from block layout, and control writes belong
   to routine runs. Each write needs a resident or a directly commanded animal. A resident riding a facility can
   operate controls from their current position. Other writes go to a resident at a covering post or to the colony
