@@ -100,14 +100,16 @@ public final class LivingInlay implements Inlay {
                 Rows.value(Component.literal(Long.toString(Math.round(mood)))),
                 Rows.value(Component.translatable("folkways.mood.work_speed", String.format(Locale.ROOT, "%.2f", read.getDouble("speed"))))));
         int fatigue = read.getInt("fatigue");
+        int fatigueMax = read.contains("fatigue_max") ? read.getInt("fatigue_max") : ScheduleClock.MAX_SLEEP_SLOTS;
         int sleepSlots = read.contains("sleep_slots") ? read.getInt("sleep_slots") : ScheduleClock.MAX_SLEEP_SLOTS;
         UIElement tired = Rows.meter();
-        Rows.meterFill(tired, 100f * fatigue / ScheduleClock.MAX_SLEEP_SLOTS, fatigue > 0 ? BAD : NEUTRAL);
+        Rows.meterFill(tired, 100f * fatigue / Math.max(1, fatigueMax), fatigue > 0 ? BAD : NEUTRAL);
         Tokens.name(tired, "folkways.resident.fatigue");
         tired.layout(layout -> layout.width(METER_WIDTH).flexGrow(0).flexShrink(0));
-        tired.style(style -> style.tooltips(Component.translatable("folkways.mood.fatigue.tip", sleepSlots)));
+        tired.style(style -> style.tooltips(Component.translatable("folkways.mood.fatigue.tip",
+            Math.min(sleepSlots, fatigueMax), fatigueMax)));
         page.addChildren(Rows.strip().addChildren(caption("folkways.mood.fatigue"), tired,
-            Rows.value(Component.literal(fatigue + "/" + ScheduleClock.MAX_SLEEP_SLOTS))));
+            Rows.value(Component.literal(fatigue + "/" + fatigueMax))));
 
         UIElement reasons = Rows.strip();
         reasons.layout(layout -> layout.flexWrap(FlexWrap.WRAP));

@@ -115,6 +115,10 @@ final class Mood {
             .findFirst().orElse(-DAY);
     }
 
+    boolean has(Kind kind) {
+        return memories.stream().anyMatch(memory -> memory.kind == kind);
+    }
+
     long sinceId(String id) {
         return memories.stream().filter(memory -> memory.kind.id.equals(id)).mapToLong(Memory::start)
             .max().orElse(-DAY);

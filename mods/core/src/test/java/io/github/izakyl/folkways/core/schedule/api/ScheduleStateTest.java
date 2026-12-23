@@ -160,8 +160,9 @@ public final class ScheduleStateTest {
             state.setSlot(SchedulePlan.STANDARD_ID, 0, ScheduleKind.SLEEP).refusal());
         assertEquals(ScheduleState.REFUSED_SLEEP_CONTIGUOUS,
             state.override(FIRST, 8, ScheduleKind.WORK).refusal());
-        assertEquals(ScheduleState.REFUSED_SLEEP_CONTIGUOUS,
-            shortened.state().setSlot(SchedulePlan.STANDARD_ID, 0, ScheduleKind.SLEEP).refusal());
+        ScheduleState.Edit wrapped = shortened.state().setSlot(SchedulePlan.STANDARD_ID, 0, ScheduleKind.SLEEP);
+        assertTrue(wrapped.applied());
+        assertEquals("SWWWWWLLSS", wrapped.state().slotsOf(FIRST));
         assertEquals(ScheduleState.REFUSED_SLEEP_LIMIT,
             state.setSlot(SchedulePlan.STANDARD_ID, 6, ScheduleKind.SLEEP).refusal());
         assertEquals(ScheduleState.REFUSED_SLOT,
@@ -200,6 +201,34 @@ public final class ScheduleStateTest {
         state = state.setSlot(SchedulePlan.STANDARD_ID, 7, ScheduleKind.WORK).state();
         assertEquals(0, state.sleepSlots(FIRST));
         assertEquals(3, state.sleepDeficit(FIRST));
+    }
+
+    @Test
+    public void sleepMayWrapAcrossTheDayBoundary() {
+        ScheduleState state = ScheduleState.fresh();
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 7, ScheduleKind.WORK).state();
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 8, ScheduleKind.WORK).state();
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 0, ScheduleKind.SLEEP).state();
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 1, ScheduleKind.SLEEP).state();
+        assertEquals("SSWWWWLWWS", state.slotsOf(FIRST));
+        assertEquals(3, state.sleepSlots(FIRST));
+        assertEquals(0, state.sleepDeficit(FIRST));
+        assertEquals(7200, state.sleepRunTicks(FIRST));
+        assertEquals(4800, state.sleepTicksLeft(FIRST, 0L));
+        assertEquals(2390, state.sleepTicksLeft(FIRST, 2400L + 10));
+        assertEquals(7200, state.sleepTicksLeft(FIRST, 9 * 2400L));
+        assertEquals(4800, state.sleepTicksLeft(FIRST, 10 * 2400L));
+        assertEquals(2390, state.sleepTicksLeft(FIRST, 10 * 2400L + 2400L + 10));
+        assertEquals(0, state.sleepTicksLeft(FIRST, 2 * 2400L));
+        assertEquals(4800L, state.lastSleepEnd(FIRST, 24000L).orElseThrow());
+        assertEquals(4800L, state.lastSleepEnd(FIRST, 28799L).orElseThrow());
+        assertEquals(28800L, state.lastSleepEnd(FIRST, 28800L).orElseThrow());
+        assertEquals(28800L, state.lastSleepEnd(FIRST, 30000L).orElseThrow());
+        ScheduleState empty = ScheduleState.fresh()
+            .setSlot(SchedulePlan.STANDARD_ID, 9, ScheduleKind.WORK).state()
+            .setSlot(SchedulePlan.STANDARD_ID, 8, ScheduleKind.WORK).state()
+            .setSlot(SchedulePlan.STANDARD_ID, 7, ScheduleKind.WORK).state();
+        assertTrue(empty.lastSleepEnd(FIRST, 1000L).isEmpty());
     }
 
     @Test
@@ -305,11 +334,15 @@ public final class ScheduleStateTest {
         CompoundTag saved = new CompoundTag();
         saved.put("overrides", new CompoundTag());
         saved.getCompound("overrides").putString(FIRST.toString(), "SSSWWLLWWW");
-        saved.getCompound("overrides").putString(SECOND.toString(), "SWWWWWWWWS");
+        saved.getCompound("overrides").putString(SECOND.toString(), "SWWWWWSSWW");
         ScheduleState read = ScheduleState.parse(saved);
         assertTrue(read.overridden(FIRST));
         assertEquals("SSSWWLLWWW", read.slotsOf(FIRST));
         assertFalse(read.overridden(SECOND));
+        saved.getCompound("overrides").putString(SECOND.toString(), "SSWWWWWWWS");
+        ScheduleState wrapped = ScheduleState.parse(saved);
+        assertTrue(wrapped.overridden(SECOND));
+        assertEquals("SSWWWWWWWS", wrapped.slotsOf(SECOND));
     }
 
     @Test

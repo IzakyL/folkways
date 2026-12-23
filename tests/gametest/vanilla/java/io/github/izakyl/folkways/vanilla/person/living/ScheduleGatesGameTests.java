@@ -9,8 +9,10 @@ import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.inventory.internal.InventoryObservations;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.ColonyLabor;
+import io.github.izakyl.folkways.core.schedule.api.ResidentSchedules;
 import io.github.izakyl.folkways.core.schedule.api.ScheduleGate;
 import io.github.izakyl.folkways.core.schedule.api.ScheduleKind;
+import io.github.izakyl.folkways.core.schedule.api.SchedulePlan;
 import io.github.izakyl.folkways.core.testing.DayClock;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Node;
@@ -273,6 +275,49 @@ public final class ScheduleGatesGameTests {
                 helper.assertFalse(sleeper.body.mob().isSleeping(), "the jumped clock does not leave a sleeper");
                 helper.assertTrue(sleeper.sleep(sleeper.settled(6000)).isEmpty(),
                     "no sleep node survives the jump");
+            }
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void aWrappedSleepRunContinuesAcrossNeighbouringSlotsAndTheDayBoundary(GameTestHelper helper) {
+        atHour(helper, () -> {
+            try (Sleeper sleeper = new Sleeper(helper)) {
+                long setup = 2 * 2400L;
+                sleeper.level.setDayTime(setup);
+                for (int slot : List.of(7, 8)) {
+                    helper.assertTrue(ResidentSchedules.setSlot(sleeper.colony, setup,
+                        SchedulePlan.STANDARD_ID, slot, ScheduleKind.WORK).isEmpty(),
+                        "the old sleep slots may become work");
+                }
+                for (int slot : List.of(0, 1)) {
+                    helper.assertTrue(ResidentSchedules.setSlot(sleeper.colony, setup,
+                        SchedulePlan.STANDARD_ID, slot, ScheduleKind.SLEEP).isEmpty(),
+                        "sleep may wrap into the next day's first slots");
+                }
+                Urge sleep = sleeper.sleep(sleeper.settled(9 * 2400L)).orElseThrow();
+                helper.assertValueEqual(ticks(sleep), 7200, "the wrapped run lasts through slots 9, 0 and 1");
+                Node night = sleep.take().get();
+                helper.assertTrue(sleeper.labor.execution().personal().ready(night, sleeper.level),
+                    "the wrapped sleep is ready");
+                sleeper.runner.offer(sleeper.level, sleeper.body, sleep, night);
+                for (int tick = 0; tick < 40; tick++) {
+                    sleeper.labor.tick(sleeper.runner, sleeper.level, sleeper.body);
+                }
+                helper.assertTrue(sleeper.body.mob().isSleeping(), "the resident lies down in slot 9");
+
+                sleeper.level.setDayTime(24000L);
+                List<Urge> afterBoundary = sleeper.offers();
+                Urge still = sleeper.sleep(afterBoundary).orElseThrow();
+                helper.assertValueEqual(ticks(still), 4800, "the remaining sleep runs to slot 2");
+                for (int tick = 0; tick < 20; tick++) {
+                    sleeper.labor.tick(sleeper.runner, sleeper.level, sleeper.body);
+                }
+                helper.assertTrue(sleeper.body.mob().isSleeping(),
+                    "the sleeper is not cut at the neighbouring slot or the day boundary");
+                helper.assertFalse(sleeper.living.mood(sleeper.body.id()).has(Mood.Kind.RESTED),
+                    "no rested mood is granted before the night completes");
             }
         });
         helper.succeed();

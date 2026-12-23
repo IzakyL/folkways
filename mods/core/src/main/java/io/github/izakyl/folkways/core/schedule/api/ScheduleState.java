@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -132,6 +133,11 @@ public final class ScheduleState {
         return Math.max(0, ScheduleClock.MAX_SLEEP_SLOTS - sleepSlots(resident));
     }
 
+    /** The ticks a full night of this resident's sleep run holds. */
+    public int sleepRunTicks(UUID resident) {
+        return sleepSlots(resident) * ScheduleClock.SLOT_TICKS;
+    }
+
     /** The ticks left in the sleep run the day time falls in; zero when it falls outside sleep. */
     public int sleepTicksLeft(UUID resident, long dayTime) {
         String slots = slotsOf(resident);
@@ -139,12 +145,41 @@ public final class ScheduleState {
         if (slots.charAt(slot) != ScheduleKind.SLEEP.letter()) {
             return 0;
         }
-        int end = slot + 1;
-        while (end < ScheduleClock.SLOTS && slots.charAt(end) == ScheduleKind.SLEEP.letter()) {
-            end++;
+        int endSlot = ScheduleClock.next(slot);
+        while (slots.charAt(endSlot) == ScheduleKind.SLEEP.letter()) {
+            endSlot = ScheduleClock.next(endSlot);
         }
-        long intoDay = Math.floorMod(dayTime, (long) ScheduleClock.DAY_TICKS);
-        return (int) Math.max(1L, ScheduleClock.tickOf(end) - intoDay);
+        long dayStart = Math.floorDiv(dayTime, (long) ScheduleClock.DAY_TICKS) * ScheduleClock.DAY_TICKS;
+        long end = dayStart + ScheduleClock.tickOf(endSlot);
+        if (end <= dayTime) {
+            end += ScheduleClock.DAY_TICKS;
+        }
+        return (int) Math.max(1L, end - dayTime);
+    }
+
+    /**
+     * The latest end of this resident's sleep run at or before the day time; empty when the schedule has no sleep.
+     * A run that crosses the day boundary ends after midnight, and its end is read on the day it falls in.
+     */
+    public OptionalLong lastSleepEnd(UUID resident, long dayTime) {
+        String slots = slotsOf(resident);
+        int endSlot = -1;
+        for (int slot = 0; slot < ScheduleClock.SLOTS; slot++) {
+            if (slots.charAt(slot) == ScheduleKind.SLEEP.letter()
+                    && slots.charAt(ScheduleClock.next(slot)) != ScheduleKind.SLEEP.letter()) {
+                endSlot = ScheduleClock.next(slot);
+                break;
+            }
+        }
+        if (endSlot < 0) {
+            return OptionalLong.empty();
+        }
+        long dayStart = Math.floorDiv(dayTime, (long) ScheduleClock.DAY_TICKS) * ScheduleClock.DAY_TICKS;
+        long end = dayStart + ScheduleClock.tickOf(endSlot);
+        if (end > dayTime) {
+            end -= ScheduleClock.DAY_TICKS;
+        }
+        return OptionalLong.of(end);
     }
 
     /**

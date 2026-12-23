@@ -28,6 +28,11 @@ public final class Stats {
     // Times the mood penalty a short night of sleep slots costs.
     public static final Stat FATIGUE = new Stat(id("fatigue"), 1.0, 0.1, 10.0);
 
+    // The perk library's habits: awake and quick in the night, or in the day, and a shorter night's need.
+    public static final Flag NIGHT_OWL = new Flag(id("night_owl"));
+    public static final Flag EARLY_BIRD = new Flag(id("early_bird"));
+    public static final Flag VIGOROUS = new Flag(id("vigorous"));
+
     // Share of negative food, housing and weather memories retained.
     public static final Stat DISCOMFORT = new Stat(id("discomfort"), 1.0, 0.0, 3.0);
 

@@ -96,12 +96,13 @@ resident actually moves. A trade has ten levels, reached at 3, 8, 15, 25, 40, 55
 75, 100, 130 and 160 minutes of cumulative effective work. The resident's detail
 window shows their trades, levels and perks.
 
-In the seven trades below, every level draws a rank from that trade's five independent specialities, each
-with three ranks. By level five a resident has discovered at least three
-different specialities. Levels 3, 6 and 10 also draw from the shared perk pool;
-shared ranks carry between trades. Fully ranked perks leave their pool, and once
-every shared rank is held, further shared milestones grant nothing. With fifteen
-occupational ranks but only ten draws, residents develop different combinations.
+In the seven trades below, every level draws a rank from that trade's independent specialities, each with
+three ranks; hauling has four specialities and the other trades five. By level five
+a resident has discovered at least three different specialities. Levels 3, 6 and 10
+also draw once from the shared perk pool and once from the independent perk library;
+shared ranks carry between trades. Fully ranked perks leave their pool, and once a
+pool is full, further matching milestones grant nothing. Every trade has ten draws,
+so residents develop different combinations.
 
 | Trade                   | Specialities (rank I / II / III defaults)                                                                                                                                                                                                                                                                       |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -109,14 +110,23 @@ occupational ranks but only ten draws, residents develop different combinations.
 | Farming                 | Skilled Farmer: speed +10% / 20% / 35%; Chain Harvest: 1 / 2 / 4 additional adjacent mature crops; Bountiful: +10% / 20% / 35% food yield; Replant: automatic replanting with 0% / 15% / 30% seed saving; Crop Care: +10% / 20% / 35% growth for tended age-bearing crops                                            |
 | Husbandry               | Skilled Herder: speed +10% / 20% / 35%; Resourceful Butcher: +15% / 30% / 50% ordinary carcass yield; Rich Fleece: +0.5 / 1 / 1.5 wool on average; Expert Breeder: 5% / 10% / 20% twin births within the pasture target; Nurturing: once per baby, feeding also shortens remaining growth by 10% / 20% / 30%                              |
 | Fishing                 | Skilled Angler: 10% / 20% / 30% shorter waits; Fish Schools: 15% / 25% / 40% chance of 1 / 1 / 2 extra fish; Treasure Hunter: 2% / 4% / 6% extra discoveries; Water Sense: increasingly favors less common local fish; Rod Care: 15% / 30% / 45% less wear                                                                   |
-| Hauling                 | Heavy Hauler: capacity +25% / 50% / 100%; Fleet Courier: hauling movement +8% / 16% / 25%; Quick Exchange: 15% / 28% / 40% shorter transfer actions; Along the Way: gather 2 / 3 / 4 compatible loads sharing a source or destination; Long Haul: 15% / 30% / 45% less walking fatigue                          |
+| Hauling                 | Heavy Hauler: capacity +25% / 50% / 100%; Fleet Courier: hauling movement +8% / 16% / 25%; Quick Exchange: 15% / 28% / 40% shorter transfer actions; Along the Way: gather 2 / 3 / 4 compatible loads sharing a source or destination |
 | Crafting                | Nimble Hands: manual speed +15% / 30% / 50%; Batch Crafting: 2 / 3 / 4 crafts per operation; Economical: 5% / 10% / 15% ingredient refunds on eligible recipes; Useful Offcuts: 10% / 20% / 30% chance of the configured byproduct; Furnace Expertise: +10% / 20% / 30% cooking speed for the batch loaded by that resident             |
 | Patrol                  | Deterrence: ward radius +2 / 4 / 6 blocks and duration +15% / 30% / 50%; Martial Skill: +10% / 20% / 35% damage against hostiles; Stalwart: 5% / 10% / 20% less damage from hostiles; Vigilance: detection +2 / 4 / 6 blocks and shared threats; Reassurance: +2 / 4 / 6 ward safety mood and faster recovery from attacks |
 
 Shared perks grant reach +0.5 / 1 / 1.5 blocks, movement +5% / 10% / 15%, hunger
-and fatigue consumption reduced by 10% / 20% / 30%, food, housing and weather
+consumption reduced by 10% / 20% / 30%, food, housing and weather
 penalties reduced by 15% / 30% / 45%, and chatting recovery increased by
 15% / 30% / 50% for both partners. Focused is a single-rank patience perk.
+
+The independent perk library is separate from trade specialities. Residents draw
+from it at levels 3, 6 and 10 with equal odds; its four perks hold six ranks in
+total: Tireless (three ranks, rested mood bonus after a full night +25% / +50% /
++100%), Night Owl (work speed +20% at night, 18:00-06:00), Early Bird (work speed
++20% by day, 06:00-18:00) and Vigorous (a full night needs two sleep slots and the
+fatigue cap is two levels; extra sleep slots are allowed without further benefit).
+Fully ranked library entries leave its candidates. Long Haul was removed; saves
+that already held it simply lose its effect.
 
 Some specialities have finer rules:
 
@@ -192,15 +202,18 @@ below one working day. A day's ration is measured in nutrition rather than item
 count, so different foods need different amounts.
 
 Set **Default working hours** under **Settings** → **Industries** → **Food and daily needs**.
-The colony starts on **Flexible**, so residents rest according to fatigue. Under **Working hours**, choose
+The colony starts on **Flexible**, so residents follow the colony schedule. Under **Working hours**, choose
 **Follow** in an equipment profile to use the colony default, or in a resident’s details to use the profile’s
 hours. Individual settings take priority over the profile, which takes priority over the colony.
 
+Residents keep to the colony schedule: ten slots of work, leisure and sleep, with sleep placed anywhere as one wrapped run of at most three slots.
+With a bed and the latest night slept, fatigue is the cap (normally three, or two for Vigorous) minus sleep slots; no bed or an unslept latest night leaves at least one, never above the cap. Each fatigue level lowers mood.
+
 Choose **Fixed** to start with 05:30–18:30. Drag either end on the 24-hour timeline to change it, or drag
 the whole span to move it. Hours can cross midnight and change in half-hour steps. Leave at least one hour
-each for work and rest. Off duty, residents leave work and sleep if tired and housed. Assign residents with
+each for work and rest. Off duty, residents leave work and sleep when a sleep slot opens and they have a bed. Assign residents with
 complementary hours to the same patrol route so they can take turns. When the daylight cycle stops,
-everyone can work and rest according to fatigue.
+everyone can work and keep the unscheduled rest rhythm.
 
 The **Food and daily needs** card under **Settings** → **Industries** has a **Food list mode** switch between whitelist and blacklist. **Pocket rations** opens the item picker, with item, tag and query rules. Switching modes keeps the same rules: a whitelist allows only matching food, and a blacklist refuses matching food. An empty whitelist allows nothing; an empty blacklist allows all safe, nourishing food. These rules govern eating from packs, ration deliveries, pack reserves and new settlers' food requirements. Dining-area meals use the area's own **Table food** selection instead. Having no usable food does not waive the food requirement.
 
@@ -272,8 +285,7 @@ Human residents have a mood from 0 to 100. Food, housing, rest, recreation,
 company, safety and surroundings set its target, and mood moves gradually toward
 it. Work speed ranges from 75% at mood 0, through 100% at 60, to 115% at 100. The
 resident's detail window lists every contribution; the overhead card keeps the
-summary beside fullness and fatigue. The moon fills as fatigue rises. Negative
-fatigue means the resident can stay awake longer before needing sleep.
+summary beside fullness and fatigue. The moon fills as fatigue rises, full at the holder's cap; fatigue follows the schedule and sleep rules and is never negative.
 
 ## Recreation and visiting animals
 

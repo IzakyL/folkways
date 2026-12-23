@@ -103,6 +103,14 @@ public final class ResidentScheduleGameTests {
             ScheduleKind.LEISURE).isEmpty(), "the first sleep slot may become leisure, leaving two");
         helper.assertValueEqual(ResidentSchedules.read(colony, SLOT_FOUR).plan(SchedulePlan.STANDARD_ID)
             .orElseThrow().slots(), "WWWWWWLLSS", "the shortened night is kept");
+        helper.assertTrue(ResidentSchedules.setSlot(colony, IN_SLOT_THREE, SchedulePlan.STANDARD_ID, 0,
+            ScheduleKind.SLEEP).isEmpty(), "sleep may join the run across the day boundary");
+        helper.assertValueEqual(ResidentSchedules.read(colony, SLOT_FOUR).plan(SchedulePlan.STANDARD_ID)
+            .orElseThrow().slots(), "SWWWWWLLSS", "the wrapped night is kept");
+        helper.assertTrue(ResidentSchedules.setSlot(colony, IN_SLOT_THREE, SchedulePlan.STANDARD_ID, 0,
+            ScheduleKind.WORK).isEmpty(), "the wrapped sleep slot may be taken away again");
+        helper.assertValueEqual(ResidentSchedules.read(colony, SLOT_FOUR).plan(SchedulePlan.STANDARD_ID)
+            .orElseThrow().slots(), "WWWWWWLLSS", "the shortened night is back");
         helper.assertTrue(ResidentSchedules.setSlot(colony, IN_SLOT_THREE, SchedulePlan.STANDARD_ID, 9,
             ScheduleKind.WORK).isEmpty(), "the last sleep slot may become work too");
         helper.assertValueEqual(ResidentSchedules.read(colony, SLOT_FOUR).plan(SchedulePlan.STANDARD_ID)

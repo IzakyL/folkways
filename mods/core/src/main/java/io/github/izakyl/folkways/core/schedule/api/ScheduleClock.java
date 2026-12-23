@@ -5,7 +5,7 @@ import java.util.Locale;
 /**
  * A day cut into ten equal slots. Day tick 0 is six in the morning, so slot 0 opens at 06:00 and slot 9 closes on
  * the 06:00 day boundary. Nothing here keeps a calendar: a schedule is one day, repeated every day. Sleep may sit
- * in any slot, so long as it is one unbroken run of at most three slots.
+ * in any slot, so long as it is one unbroken run around the day of at most three slots.
  */
 public final class ScheduleClock {
 

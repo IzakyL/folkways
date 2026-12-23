@@ -92,6 +92,17 @@ public final class SchedulePlanTest {
     }
 
     @Test
+    public void sleepMayWrapFromTheLastSlotToTheFirst() {
+        assertEquals("", SchedulePlan.sleepRefusal("SWWWWWWWWS"));
+        assertEquals("", SchedulePlan.sleepRefusal("SSWWWWWWWS"));
+        assertEquals("SSWWWWWWWS", SchedulePlan.of("wrap", "", "Wrap", "SSWWWWWWWS").slots());
+        assertEquals("SWWWWWWWWS", SchedulePlan.of("wrap", "", "Wrap", "SSWWWWWWWS").withSlot(1, ScheduleKind.WORK).slots());
+        assertEquals("SSWWWWWWWS", SchedulePlan.repaired("x", "", "", "SSWWWWWWWS").slots());
+        assertEquals(ScheduleState.REFUSED_SLEEP_LIMIT, SchedulePlan.sleepRefusal("SSSWWWWWWS"));
+        assertEquals(ScheduleState.REFUSED_SLEEP_CONTIGUOUS, SchedulePlan.sleepRefusal("SWSWWWWWWS"));
+    }
+
+    @Test
     public void aSavedPlanIsPutBackIntoShapeRatherThanTrusted() {
         assertEquals("WWWWWWLSSS", SchedulePlan.repaired("x", "", "", "WWWWWWLSSS").slots());
         assertEquals("LLLLLLLSSS", SchedulePlan.repaired("x", "", "", "LLLLLLLSSS").slots());

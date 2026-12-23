@@ -5,8 +5,8 @@ import net.minecraft.network.chat.Component;
 
 /**
  * One shared schedule: ten slots, each work, leisure or sleep. Sleep may be placed anywhere, so long as it forms a
- * single unbroken run, without wrapping past the last slot, of at most three slots; a plan of no work at all is as
- * valid as any other.
+ * single unbroken run around the day, of at most three slots; the last slot and the first slot count as neighbours,
+ * so a night may cross the day boundary. A plan of no work at all is as valid as any other.
  */
 public final class SchedulePlan {
 
@@ -126,26 +126,23 @@ public final class SchedulePlan {
     }
 
     /**
-     * Why a row of ten cannot hold the sleep it names: empty when its sleep is one unbroken run of at most three
-     * slots, otherwise the refusal key a player reads.
+     * Why a row of ten cannot hold the sleep it names: empty when its sleep is one unbroken run around the day of
+     * at most three slots, otherwise the refusal key a player reads. The last slot is followed by the first, so a
+     * night that crosses the day boundary is still one run.
      */
     public static String sleepRefusal(String slots) {
         if (sleepCount(slots) > ScheduleClock.MAX_SLEEP_SLOTS) {
             return ScheduleState.REFUSED_SLEEP_LIMIT;
         }
-        boolean ended = false;
-        boolean sleeping = false;
+        int runs = 0;
         for (int slot = 0; slot < slots.length(); slot++) {
-            if (slots.charAt(slot) == ScheduleKind.SLEEP.letter()) {
-                if (ended) {
-                    return ScheduleState.REFUSED_SLEEP_CONTIGUOUS;
-                }
-                sleeping = true;
-            } else if (sleeping) {
-                ended = true;
+            char here = slots.charAt(slot);
+            char before = slots.charAt(Math.floorMod(slot - 1, slots.length()));
+            if (here == ScheduleKind.SLEEP.letter() && before != ScheduleKind.SLEEP.letter()) {
+                runs++;
             }
         }
-        return "";
+        return runs > 1 ? ScheduleState.REFUSED_SLEEP_CONTIGUOUS : "";
     }
 
     /** The plan's name as a player reads it. */

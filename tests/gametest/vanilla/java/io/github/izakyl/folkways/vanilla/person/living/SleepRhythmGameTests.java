@@ -2,10 +2,12 @@ package io.github.izakyl.folkways.vanilla.person.living;
 
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.effect.Stats;
+import io.github.izakyl.folkways.core.effect.perk.PerkLibrary;
 import io.github.izakyl.folkways.core.front.api.Fronts;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
@@ -13,8 +15,11 @@ import io.github.izakyl.folkways.core.inventory.internal.InventoryObservations;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.runtime.ColonyLabor;
+import io.github.izakyl.folkways.core.schedule.api.ResidentSchedules;
 import io.github.izakyl.folkways.core.schedule.api.ScheduleClock;
 import io.github.izakyl.folkways.core.schedule.api.ScheduleGate;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleKind;
+import io.github.izakyl.folkways.core.schedule.api.SchedulePlan;
 import io.github.izakyl.folkways.core.testing.DayClock;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Node;
@@ -24,6 +29,7 @@ import io.github.izakyl.folkways.core.work.internal.BodyRunner;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -442,6 +448,171 @@ public final class SleepRhythmGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void schemeBNoBedAndUnsleptNightsCarryAtLeastOneGrade(GameTestHelper helper) {
+        atHour(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            level.setDayTime(16800);
+            Fixture noBed = new Fixture(helper, true, 0, false);
+            noBed.hold();
+            try {
+                UUID id = noBed.body.id();
+                var view = noBed.colony.view(level);
+                CompoundTag detail = noBed.living.reading(id, view);
+                helper.assertValueEqual(detail.getInt("fatigue"), 1,
+                    "without a bed a full schedule still leaves at least one grade");
+                helper.assertValueEqual(detail.getInt("fatigue_max"), 3, "the usual cap is three");
+                var gauge = (Line.Gauge) noBed.living.lookLines(id, view).get(1);
+                helper.assertValueEqual(gauge.value(), 1, "the moon shows one grade");
+                helper.assertValueEqual(gauge.max(), 3, "the moon is scaled to the cap");
+            } finally {
+                noBed.close();
+            }
+            level.setDayTime(16800);
+            Fixture withBed = new Fixture(helper, true, 0);
+            withBed.hold();
+            try {
+                UUID id = withBed.body.id();
+                var view = withBed.colony.view(level);
+                helper.assertValueEqual(withBed.living.reading(id, view).getInt("fatigue"), 0,
+                    "a new resident has not yet missed a night");
+                level.setDayTime(24000);
+                CompoundTag detail = withBed.living.reading(id, view);
+                helper.assertValueEqual(detail.getInt("fatigue"), 1,
+                    "a night that passed without sleeping leaves one grade");
+                helper.assertValueEqual(detail.getInt("fatigue_max"), 3, "the cap stays three");
+                var gauge = (Line.Gauge) withBed.living.lookLines(id, view).get(1);
+                helper.assertValueEqual(gauge.value(), 1, "the moon shows the missed night");
+                helper.assertValueEqual(gauge.max(), 3, "the moon keeps the usual cap");
+                helper.assertTrue(withBed.living.slept(id, level, true), "the night can be completed");
+                helper.assertValueEqual(withBed.living.reading(id, view).getInt("fatigue"), 0,
+                    "a slept night clears the missed-night grade");
+            } finally {
+                withBed.close();
+            }
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void vigorousCapsFatigueAtTwoWithSchemeB(GameTestHelper helper) {
+        atHour(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            level.setDayTime(16800);
+            Fixture fixture = new Fixture(helper, true, 0);
+            fixture.hold();
+            grantPerk(fixture.body, PerkLibrary.VIGOROUS, 1);
+            try {
+                UUID id = fixture.body.id();
+                var view = fixture.colony.view(level);
+                CompoundTag detail = fixture.living.reading(id, view);
+                helper.assertValueEqual(detail.getInt("fatigue_max"), 2, "vigorous caps fatigue at two");
+                helper.assertValueEqual(detail.getInt("fatigue"), 0, "a full schedule of three sleeps is enough");
+                var gauge = (Line.Gauge) fixture.living.lookLines(id, view).get(1);
+                helper.assertValueEqual(gauge.value(), 0, "the moon starts empty");
+                helper.assertValueEqual(gauge.max(), 2, "the moon is full at two for a vigorous resident");
+                level.setDayTime(24000);
+                detail = fixture.living.reading(id, view);
+                helper.assertValueEqual(detail.getInt("fatigue"), 1, "a missed night leaves one grade, capped");
+                helper.assertValueEqual(detail.getInt("fatigue_max"), 2, "the cap remains two");
+
+                long setup = 2 * 2400L;
+                level.setDayTime(setup);
+                helper.assertTrue(ResidentSchedules.create(fixture.colony, setup, "Sleepless").isEmpty(),
+                    "a sleepless plan can be created");
+                String plan = ResidentSchedules.latest(fixture.colony).ids().stream()
+                    .filter(planId -> !planId.equals(SchedulePlan.STANDARD_ID)
+                        && !planId.equals(SchedulePlan.BALANCED_ID))
+                    .findFirst().orElseThrow();
+                for (int slot : List.of(9, 8, 7)) {
+                    helper.assertTrue(ResidentSchedules.setSlot(fixture.colony, setup, plan, slot,
+                        ScheduleKind.WORK).isEmpty(), "sleep may be removed from the new plan");
+                }
+                helper.assertTrue(ResidentSchedules.assign(fixture.colony, setup, id, plan).isEmpty(),
+                    "the plan can be assigned to the resident");
+                level.setDayTime(3 * 2400L);
+                detail = fixture.living.reading(id, view);
+                helper.assertValueEqual(detail.getInt("sleep_slots"), 0, "the sleepless plan is in force");
+                helper.assertValueEqual(detail.getInt("fatigue"), 2, "a missing full night reaches the cap of two");
+                helper.assertValueEqual(detail.getInt("fatigue_max"), 2, "the cap stays two");
+            } finally {
+                fixture.close();
+            }
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void nightOwlAndEarlyBirdFollowTheHourAndRefreshTheCache(GameTestHelper helper) {
+        atHour(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            level.setDayTime(18000);
+            Fixture owl = new Fixture(helper, true, 0);
+            owl.hold();
+            grantPerk(owl.body, PerkLibrary.NIGHT_OWL, 1);
+            try {
+                UUID id = owl.body.id();
+                double atNight = owl.living.effects(id, level, owl.bed).value(Stats.WORK_SPEED);
+                helper.assertTrue(Math.abs(atNight - 1.2) < 1e-9,
+                    "night owl works faster at night: " + atNight);
+                level.setDayTime(6000);
+                double atDay = owl.living.effects(id, level, owl.bed).value(Stats.WORK_SPEED);
+                helper.assertTrue(Math.abs(atDay - 1.0) < 1e-9,
+                    "night owl gains nothing by day: " + atDay);
+                level.setDayTime(18000);
+                double again = owl.living.effects(id, level, owl.bed).value(Stats.WORK_SPEED);
+                helper.assertTrue(Math.abs(again - 1.2) < 1e-9,
+                    "the same tick's cache follows the hour: " + again);
+            } finally {
+                owl.close();
+            }
+            level.setDayTime(18000);
+            Fixture bird = new Fixture(helper, true, 0);
+            bird.hold();
+            grantPerk(bird.body, PerkLibrary.EARLY_BIRD, 1);
+            try {
+                UUID id = bird.body.id();
+                double atNight = bird.living.effects(id, level, bird.bed).value(Stats.WORK_SPEED);
+                helper.assertTrue(Math.abs(atNight - 1.0) < 1e-9,
+                    "early bird gains nothing at night: " + atNight);
+                level.setDayTime(6000);
+                double atDay = bird.living.effects(id, level, bird.bed).value(Stats.WORK_SPEED);
+                helper.assertTrue(Math.abs(atDay - 1.2) < 1e-9,
+                    "early bird works faster by day: " + atDay);
+                level.setDayTime(18000);
+                double again = bird.living.effects(id, level, bird.bed).value(Stats.WORK_SPEED);
+                helper.assertTrue(Math.abs(again - 1.0) < 1e-9,
+                    "the same tick's cache follows the hour: " + again);
+            } finally {
+                bird.close();
+            }
+        });
+        helper.succeed();
+    }
+
+    private static void grantPerk(Body body, String id, int rank) {
+        body.pack();
+        CompoundTag saved = body.mob().saveWithoutId(new CompoundTag());
+        CompoundTag attachments = saved.getCompound("neoforge:attachments");
+        CompoundTag state = attachments.getCompound("folkways_core:body_state");
+        CompoundTag perks = state.getCompound("Perks");
+        CompoundTag library = new CompoundTag();
+        library.putInt("xp", 0);
+        library.putInt("labor_remainder", 0);
+        library.putInt("level", rank);
+        ListTag owned = new ListTag();
+        CompoundTag entry = new CompoundTag();
+        entry.putString("id", id);
+        entry.putInt("rank", rank);
+        owned.add(entry);
+        library.put("owned", owned);
+        perks.put("library", library);
+        state.put("Perks", perks);
+        attachments.put("folkways_core:body_state", state);
+        saved.put("neoforge:attachments", attachments);
+        body.mob().load(saved);
+    }
+
     private static final class SleepRun implements AutoCloseable {
         private final Fixture fixture;
         private final ServerLevel level;
@@ -461,6 +632,7 @@ public final class SleepRhythmGameTests {
             level.setBlockAndUpdate(bed.south(), Blocks.RED_BED.defaultBlockState()
                 .setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.HEAD));
             fixture.body.mob().moveTo(Vec3.atBottomCenterOf(walking ? bed.east(8) : stand));
+            fixture.hold();
             ColonyData data = ColonyData.find(level.getServer(), fixture.colony.id()).orElseThrow();
             labor = new ColonyLabor(data, level.dimension());
             runner = new BodyRunner(fixture.body.id(), labor.execution());
@@ -571,10 +743,18 @@ public final class SleepRhythmGameTests {
         private final BlockPos bed;
 
         Fixture(GameTestHelper helper, boolean cycles, int apart) {
-            this(helper, cycles, apart, 20, 5);
+            this(helper, cycles, apart, 20, 5, true);
         }
 
         Fixture(GameTestHelper helper, boolean cycles, int apart, int food, int saturation) {
+            this(helper, cycles, apart, food, saturation, true);
+        }
+
+        Fixture(GameTestHelper helper, boolean cycles, int apart, boolean hasBed) {
+            this(helper, cycles, apart, 20, 5, hasBed);
+        }
+
+        Fixture(GameTestHelper helper, boolean cycles, int apart, int food, int saturation, boolean hasBed) {
             this.helper = helper;
             colony = Colonies.mint(helper.getLevel().getServer());
             clock = DayClock.of(colony, cycles);
@@ -582,13 +762,25 @@ public final class SleepRhythmGameTests {
             bed = helper.absolutePos(new BlockPos(1, 2, 1));
             body.mob().moveTo(bed.east(apart).getCenter());
             UUID resident = body.resident().id();
-            colony.keep(LivingContent.ID, Writer.of(new LivingPresence(colony).save()).blob("pets",
+            Writer bag = Writer.of(new LivingPresence(colony).save()).blob("pets",
                 Writer.of().longValue("next_attempt", -1L).uuids("pets", List.of()).tag())
                 .children("hunger", List.of(resident), id -> Writer.of().uuid("resident", id)
-                    .integer("FoodLevel", food).decimal("Saturation", saturation).decimal("Exhaustion", 0).tag())
-                .children("claims", List.of(resident), id -> Writer.of().uuid("resident", id)
-                    .blob("bed", WorldPos.of(helper.getLevel(), bed).save()).tag()).tag());
+                    .integer("FoodLevel", food).decimal("Saturation", saturation).decimal("Exhaustion", 0).tag());
+            if (hasBed) {
+                bag.children("claims", List.of(resident), id -> Writer.of().uuid("resident", id)
+                    .blob("bed", WorldPos.of(helper.getLevel(), bed).save()).tag());
+            }
+            colony.keep(LivingContent.ID, bag.tag());
             living = new LivingPresence(colony);
+        }
+
+        void hold() {
+            ServerLevel level = helper.getLevel();
+            level.addFreshEntity(body.mob());
+            colony.hold(PersonContent.ID, Claimed.Entity.of(body.mob()))
+                .orElseThrow(() -> new IllegalStateException("could not enrol the test resident"));
+            body.joinColony(colony.id());
+            InventoryObservations.publish(colony, level, Map.of(body.id(), body));
         }
 
         Optional<Urge> sleep() {

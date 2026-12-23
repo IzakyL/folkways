@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.resident.api.ResidentKind;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.effect.Stats;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
+import io.github.izakyl.folkways.core.effect.perk.PerkLibrary;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.effect.perk.Perks;
 import io.github.izakyl.folkways.core.build.BuildContent;
@@ -171,15 +172,18 @@ public final class PerkGrowthGameTests {
         helper.assertValueEqual(perks.maxLevel(FarmingContent.VOCATION), 10, "level cap is independent of pool depth");
         helper.assertValueEqual(perks.ranks(FarmingContent.VOCATION).values().stream().mapToInt(Integer::intValue).sum(), 3, "farm draws only");
         helper.assertValueEqual(perks.ranks(BuildContent.VOCATION).values().stream().mapToInt(Integer::intValue).sum(), 1, "building draws only");
-        helper.assertValueEqual(perks.globalRanks().values().stream().mapToInt(Integer::intValue).sum(), 1, "shared milestone");
+        helper.assertValueEqual(perks.globalRanks().values().stream().mapToInt(Integer::intValue).sum(), 2,
+            "global and library shared milestones");
         helper.assertFalse(perks.ranks(FarmingContent.VOCATION).keySet().stream().anyMatch(PerkPool::global), "no shared ranks in trade");
         Map<String, Integer> snapshot = perks.ranks(FarmingContent.VOCATION);
         restored.addXp(FarmingContent.VOCATION, BodyPerks.xpForLevel(10), random);
         helper.assertValueEqual(snapshot.values().stream().mapToInt(Integer::intValue).sum(), 3, "exposure is a snapshot");
         helper.assertValueEqual(perks.nextLevelXp(FarmingContent.VOCATION), 0, "capped trade has no next level");
-        Perks fixed = Perks.fixed(Map.of(FarmingContent.QUICK_HANDS, 2, BuildContent.QUICK_HANDS, 1, GlobalPerks.BRISK, 3));
+        Perks fixed = Perks.fixed(Map.of(FarmingContent.QUICK_HANDS, 2, BuildContent.QUICK_HANDS, 1,
+            GlobalPerks.BRISK, 3, PerkLibrary.NIGHT_OWL, 1));
         helper.assertValueEqual(fixed.ranks(FarmingContent.VOCATION), Map.of(FarmingContent.QUICK_HANDS, 2), "fixed farm ranks follow their pool");
-        helper.assertValueEqual(fixed.globalRanks(), Map.of(GlobalPerks.BRISK, 3), "fixed shared ranks");
+        helper.assertValueEqual(fixed.globalRanks(), Map.of(GlobalPerks.BRISK, 3, PerkLibrary.NIGHT_OWL, 1),
+            "fixed shared ranks include the library");
         helper.assertTrue(fixed.xp(FarmingContent.VOCATION) == 0 && fixed.nextLevelXp(FarmingContent.VOCATION) == 0
             && fixed.maxLevel(FarmingContent.VOCATION) == 0, "fixed ranks do not grow");
         helper.succeed();
@@ -193,7 +197,7 @@ public final class PerkGrowthGameTests {
         helper.assertValueEqual(perks.ranks().entrySet().stream().filter(entry -> !PerkPool.global(entry.getKey()))
             .mapToInt(Map.Entry::getValue).sum(), 10, "ten occupational ranks");
         helper.assertValueEqual(perks.ranks().entrySet().stream().filter(entry -> PerkPool.global(entry.getKey()))
-            .mapToInt(Map.Entry::getValue).sum(), 3, "shared draws at three, six and ten");
+            .mapToInt(Map.Entry::getValue).sum(), 6, "three shared and three library draws at three, six and ten");
         helper.assertValueEqual(perks.rank(BuildContent.QUICK_HANDS), 0, "another occupation never appears");
         perks.ranks().forEach((id, rank) -> helper.assertTrue(rank >= 1 && rank <= PerkPool.maxRank(id), "bounded rank " + id));
         helper.assertFalse(PerkPool.vocationCandidates(FarmingContent.VOCATION, Map.of(FarmingContent.QUICK_HANDS, 3))
@@ -234,9 +238,11 @@ public final class PerkGrowthGameTests {
         perks.addXp(FarmingContent.VOCATION, BodyPerks.xpForLevel(3), random);
         BodyPerks restored = new BodyPerks(); restored.load(perks.save());
         restored.addXp(FarmingContent.VOCATION, 1, random);
-        helper.assertValueEqual(restored.ranks().values().stream().mapToInt(Integer::intValue).sum(), 4, "reload does not repeat milestone");
+        helper.assertValueEqual(restored.ranks().values().stream().mapToInt(Integer::intValue).sum(), 5,
+            "reload does not repeat milestone");
         restored.addXp(BuildContent.VOCATION, BodyPerks.xpForLevel(3), random);
-        helper.assertValueEqual(restored.ranks().values().stream().mapToInt(Integer::intValue).sum(), 8, "each trade earns its own shared milestone");
+        helper.assertValueEqual(restored.ranks().values().stream().mapToInt(Integer::intValue).sum(), 10,
+            "each trade earns its own shared milestone");
         helper.succeed();
     }
 
@@ -255,7 +261,91 @@ public final class PerkGrowthGameTests {
             "vocation XP and ranks survive reload");
         helper.assertValueEqual(loaded.getCompound("global"), saved.getCompound("global"),
             "global track survives reload");
+        helper.assertValueEqual(loaded.getCompound("library"), saved.getCompound("library"),
+            "library track survives reload");
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void perkLibraryIsDrawnApartAndGrantsItsFourHabits(GameTestHelper helper) {
+        helper.assertTrue(PerkPool.library(PerkLibrary.TIRELESS) && PerkPool.library(PerkLibrary.NIGHT_OWL)
+            && PerkPool.library(PerkLibrary.EARLY_BIRD) && PerkPool.library(PerkLibrary.VIGOROUS),
+            "the four words belong to the library");
+        List<String> words = PerkPool.libraryCandidates(Map.of());
+        helper.assertTrue(words.containsAll(List.of(PerkLibrary.TIRELESS, PerkLibrary.NIGHT_OWL,
+            PerkLibrary.EARLY_BIRD, PerkLibrary.VIGOROUS)), "library candidates come from the library");
+        helper.assertFalse(PerkPool.globalCandidates(Map.of()).stream().anyMatch(PerkPool::library),
+            "the global pool does not draw library words");
+        List<String> hauling = PerkPool.vocationCandidates(Vocations.HAULING, Map.of());
+        helper.assertFalse(hauling.contains(PerkLibrary.NIGHT_OWL) || hauling.contains("hauling_endurance"),
+            "library words and the removed hauling perk never appear in a trade pool");
+        for (int rank = 1; rank <= 3; rank++) {
+            var effects = PerkPool.effects(Map.of(PerkLibrary.TIRELESS, rank));
+            double expected = rank == 1 ? 1.25 : rank == 2 ? 1.50 : 2.00;
+            helper.assertTrue(Math.abs(effects.value(Stats.REST_RATE) - expected) < 1e-9,
+                "rested recovery rank " + rank);
+            helper.assertTrue(effects.value(Stats.FATIGUE) == 1.0, "tireless no longer lightens fatigue");
+        }
+        helper.assertTrue(PerkPool.effects(Map.of(PerkLibrary.NIGHT_OWL, 1)).has(Stats.NIGHT_OWL), "night owl flag");
+        helper.assertTrue(PerkPool.effects(Map.of(PerkLibrary.EARLY_BIRD, 1)).has(Stats.EARLY_BIRD), "early bird flag");
+        helper.assertTrue(PerkPool.effects(Map.of(PerkLibrary.VIGOROUS, 1)).has(Stats.VIGOROUS), "vigorous flag");
+        helper.assertFalse(PerkPool.effects(Map.of(PerkLibrary.NIGHT_OWL, 1)).has(Stats.EARLY_BIRD),
+            "day and night habits stay separate");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void libraryDrawsFollowMilestonesAndStopAtSix(GameTestHelper helper) {
+        BodyPerks perks = new BodyPerks();
+        RandomSource random = RandomSource.create(41);
+        perks.addXp(FarmingContent.VOCATION, BodyPerks.xpForLevel(10), random);
+        helper.assertValueEqual(libraryRanks(perks), 3, "three milestones draw three library ranks");
+        perks.addXp(BuildContent.VOCATION, BodyPerks.xpForLevel(10), random);
+        helper.assertValueEqual(libraryRanks(perks), 6, "two trades fill the six-rank library");
+        helper.assertTrue(PerkPool.libraryCandidates(perks.globalRanks()).isEmpty(),
+            "a full library leaves no candidates");
+        var third = Vocations.ids().stream()
+            .filter(id -> !id.equals(FarmingContent.VOCATION) && !id.equals(BuildContent.VOCATION))
+            .findFirst().orElseThrow();
+        perks.addXp(third, BodyPerks.xpForLevel(10), random);
+        helper.assertValueEqual(libraryRanks(perks), 6, "a full library draws no more");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void oldLibraryWordsAndRemovedHaulingWordLoadWithoutBreakingSaves(GameTestHelper helper) {
+        BodyPerks grown = new BodyPerks();
+        grown.addXp(FarmingContent.VOCATION, BodyPerks.xpForLevel(3), RandomSource.create(13));
+        CompoundTag saved = grown.save();
+        saved.remove("library");
+        CompoundTag global = saved.getCompound("global");
+        var owned = global.getList("owned", Tag.TAG_COMPOUND);
+        owned.clear();
+        var tireless = new CompoundTag();
+        tireless.putString("id", PerkLibrary.TIRELESS);
+        tireless.putInt("rank", 2);
+        owned.add(tireless);
+        var endurance = new CompoundTag();
+        endurance.putString("id", "hauling_endurance");
+        endurance.putInt("rank", 3);
+        owned.add(endurance);
+        BodyPerks restored = new BodyPerks();
+        restored.load(saved);
+        helper.assertValueEqual(restored.rank(PerkLibrary.TIRELESS), 2, "an old global library word keeps its rank");
+        helper.assertValueEqual(restored.rank("hauling_endurance"), 0, "a removed hauling word is skipped");
+        CompoundTag resaved = restored.save();
+        helper.assertTrue(resaved.getCompound("library").getList("owned", Tag.TAG_COMPOUND).size() == 1,
+            "the library word moves into the library track");
+        helper.assertFalse(resaved.getCompound("global").getList("owned", Tag.TAG_COMPOUND).toString()
+            .contains(PerkLibrary.TIRELESS), "the global track no longer keeps it");
+        helper.assertTrue(Math.abs(restored.effects().value(Stats.REST_RATE) - 1.50) < 1e-9,
+            "the migrated word still grants its effect");
+        helper.succeed();
+    }
+
+    private static int libraryRanks(BodyPerks perks) {
+        return perks.globalRanks().entrySet().stream().filter(entry -> PerkPool.library(entry.getKey()))
+            .mapToInt(Map.Entry::getValue).sum();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

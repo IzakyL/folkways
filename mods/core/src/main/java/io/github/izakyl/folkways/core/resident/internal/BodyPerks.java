@@ -24,6 +24,7 @@ final class BodyPerks implements Perks {
 
     private static final String TAG_VOCATIONS = "vocations";
     private static final String TAG_GLOBAL = "global";
+    private static final String TAG_LIBRARY = "library";
     private static final String TAG_XP = "xp";
     private static final String TAG_LEVEL = "level";
     private static final String TAG_OWNED = "owned";
@@ -39,6 +40,7 @@ final class BodyPerks implements Perks {
 
     private final Map<ResourceLocation, Track> byVocation = new LinkedHashMap<>();
     private final Track global = new Track();
+    private final Track library = new Track();
     private Effects effects;
     private int effectsGranted;
 
@@ -52,6 +54,10 @@ final class BodyPerks implements Perks {
 
     public static int maxGlobalLevel() {
         return PerkPool.globalDepth();
+    }
+
+    public static int maxLibraryLevel() {
+        return PerkPool.libraryDepth();
     }
 
     public void worked(ResourceLocation vocation, int ticks, RandomSource random) {
@@ -93,6 +99,12 @@ final class BodyPerks implements Perks {
                     global.ranks.merge(id, 1, Integer::sum);
                     global.level++;
                 }
+                List<String> words = PerkPool.libraryCandidates(library.ranks);
+                if (!words.isEmpty()) {
+                    String id = words.get(random.nextInt(words.size()));
+                    library.ranks.merge(id, 1, Integer::sum);
+                    library.level++;
+                }
             }
         }
         effects = null;
@@ -123,13 +135,19 @@ final class BodyPerks implements Perks {
     }
 
     public Map<String, Integer> globalRanks() {
-        return Map.copyOf(global.ranks);
+        Map<String, Integer> ranks = new LinkedHashMap<>(global.ranks);
+        ranks.putAll(library.ranks);
+        return Map.copyOf(ranks);
     }
 
     public int rank(String perkId) {
         Integer owned = global.ranks.get(perkId);
         if (owned != null) {
             return owned;
+        }
+        Integer word = library.ranks.get(perkId);
+        if (word != null) {
+            return word;
         }
         for (Track track : byVocation.values()) {
             Integer drawn = track.ranks.get(perkId);
@@ -142,6 +160,7 @@ final class BodyPerks implements Perks {
 
     public Map<String, Integer> ranks() {
         Map<String, Integer> ranks = new LinkedHashMap<>(global.ranks);
+        ranks.putAll(library.ranks);
         for (Track track : byVocation.values()) {
             ranks.putAll(track.ranks);
         }
@@ -171,6 +190,7 @@ final class BodyPerks implements Perks {
         byVocation.forEach((vocation, track) -> vocations.put(vocation.toString(), saveTrack(track)));
         tag.put(TAG_VOCATIONS, vocations);
         tag.put(TAG_GLOBAL, saveTrack(global));
+        tag.put(TAG_LIBRARY, saveTrack(library));
         return tag;
     }
 
@@ -186,6 +206,21 @@ final class BodyPerks implements Perks {
         }
         Required.compound(tag, TAG_GLOBAL);
         loadTrack(global, tag, TAG_GLOBAL, maxGlobalLevel(), PerkPool::global);
+        loadTrack(library, tag, TAG_LIBRARY, maxLibraryLevel(), PerkPool::library);
+        migrateLibrary();
+    }
+
+    // Old saves kept the library words in the global track; move them into their own track, keeping their ranks.
+    private void migrateLibrary() {
+        for (String id : List.copyOf(global.ranks.keySet())) {
+            if (!PerkPool.library(id)) {
+                continue;
+            }
+            int rank = global.ranks.remove(id);
+            library.ranks.merge(id, rank, Math::max);
+        }
+        int drawn = library.ranks.values().stream().mapToInt(Integer::intValue).sum();
+        library.level = Math.min(maxLibraryLevel(), Math.max(library.level, drawn));
     }
 
     private static CompoundTag saveTrack(Track track) {
