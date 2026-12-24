@@ -41,8 +41,12 @@ final class Rest {
         tired = Math.min(SPENT, tired + blocks * PER_BLOCK_WALKED);
     }
 
-    void sleep(double ticks) {
-        tired = Math.max(FLOOR, tired - ticks * PER_TICK_ASLEEP);
+    void sleep(double ticks, double skippedTicks) {
+        // Ordinary sleep cannot erase surplus rest banked by a time skip.
+        if (tired > FLOOR) {
+            tired = Math.max(FLOOR, tired - ticks * PER_TICK_ASLEEP);
+        }
+        tired -= skippedTicks * PER_TICK_ASLEEP;
     }
 
     int tiredness() {
@@ -58,6 +62,6 @@ final class Rest {
     }
 
     void load(Reader reader) {
-        tired = net.minecraft.util.Mth.clamp(reader.decimal(TAG_TIRED).orElseThrow(), FLOOR, SPENT);
+        tired = Math.min(reader.decimal(TAG_TIRED).orElseThrow(), SPENT);
     }
 }

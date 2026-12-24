@@ -207,6 +207,13 @@ public final class LivingContent {
             .filter(found -> ColonyPets.belongsTo(entity, found)).isPresent();
     }
 
+    /** The night was skipped by players sleeping. */
+    public static void sleepFinished(ServerLevel level, long skipped) {
+        if (skipped > 0) {
+            SleepAction.skip(level, skipped);
+        }
+    }
+
     static void petRemoved(ServerLevel level, Entity entity) {
         var reason = entity.getRemovalReason();
         if (reason == null || !reason.shouldDestroy()) { return; }

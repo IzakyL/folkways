@@ -35,6 +35,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -161,12 +162,46 @@ public final class SleepRhythmGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void loadedTirednessClampsToTheBankAndExhaustion(GameTestHelper helper) {
+    public static void loadedTirednessClampsOnlyAtExhaustion(GameTestHelper helper) {
         Rest rest = new Rest();
-        rest.load(Reader.of(Writer.of().decimal("Tired", Rest.FLOOR - 1).tag()));
-        helper.assertValueEqual(rest.tiredness(), Rest.FLOOR, "the load clamp respects the bank floor");
         rest.load(Reader.of(Writer.of().decimal("Tired", Rest.SPENT + 1).tag()));
         helper.assertValueEqual(rest.tiredness(), Rest.SPENT, "the load clamp respects exhaustion");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void skippingTheNightCreditsTheWholeJumpAndWakesTheSleeper(GameTestHelper helper) {
+        try (SleepRun run = new SleepRun(helper, 10500, false)) {
+            run.tick(100);
+            run.skipNight(10900);
+            run.tick(1);
+            helper.assertValueEqual(run.runner.lastDone(), run.sleep, "the skipped night completes sleep");
+            helper.assertFalse(run.fixture.body.mob().isSleeping(), "the resident gets up in the morning");
+            // 100 ticks in bed plus all 10900 skipped ticks, even the 500 past the planned dawn.
+            int expected = Rest.SLEEPY - 1760;
+            helper.assertValueEqual(run.tiredness(), (float) expected, "outdoor recovery exceeds the normal bank");
+            Rest loaded = new Rest();
+            loaded.load(Reader.of(run.fixture.living.save().getList("rest", 10).getCompound(0)));
+            helper.assertValueEqual(loaded.tiredness(), expected, "the full bank survives loading");
+            loaded.sleep(20, 0);
+            helper.assertValueEqual(loaded.tiredness(), expected, "ordinary sleep preserves surplus rest");
+            loaded.awake(30);
+            helper.assertValueEqual(loaded.tiredness(), expected + 1, "awake time spends the surplus normally");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void aShortSkipLeavesTheRemainingSleepToFinish(GameTestHelper helper) {
+        try (SleepRun run = new SleepRun(helper, 50, false)) {
+            run.tick(10);
+            run.skipNight(30);
+            run.tick(10);
+            helper.assertTrue(run.fixture.body.mob().isSleeping(), "the last ten ticks still need to be slept");
+            run.tick(1);
+            helper.assertValueEqual(run.runner.lastDone(), run.sleep, "the skip advances sleep exactly once");
+            helper.assertValueEqual(run.tiredness(), Rest.SLEEPY - 8.0F, "all fifty ticks count once");
+        }
         helper.succeed();
     }
 
@@ -212,6 +247,7 @@ public final class SleepRhythmGameTests {
         try (SleepRun run = new SleepRun(helper, 40, false)) {
             run.tick(10);
             Urge eat = run.eat();
+            run.skipNight(9000);
             run.runner.cancelMissingUrges(run.level, run.fixture.body, List.of(eat));
             helper.assertValueEqual(run.tiredness(), Rest.SLEEPY - 1.6F, "revocation credits the suspended outdoor sleep");
             helper.assertValueEqual(run.fixture.living.mood(run.fixture.body.id()).since(Mood.Kind.RESTED),
@@ -226,6 +262,7 @@ public final class SleepRhythmGameTests {
             helper.assertTrue(run.runner.approaching(run.sleep.id()), "the resident is approaching the bed");
             run.tick(3);
             helper.assertFalse(run.fixture.body.mob().isSleeping(), "the resident has yet to lie down");
+            run.skipNight(9000);
             run.runner.letGo(run.level, run.fixture.body);
             helper.assertValueEqual(run.tiredness(), (float) Rest.SLEEPY, "approaching earns no sleep credit");
         }
@@ -265,6 +302,14 @@ public final class SleepRhythmGameTests {
             for (int tick = 0; tick < ticks; tick++) {
                 labor.tick(runner, level, fixture.body);
             }
+        }
+
+        void skipNight(int ticks) {
+            clocked(fixture.helper, true, () -> {
+                long morning = 2L * SleepRhythm.DAY;
+                level.setDayTime(morning - ticks);
+                level.setDayTime(EventHooks.onSleepFinished(level, morning, level.getDayTime()));
+            });
         }
 
         Urge eat() {

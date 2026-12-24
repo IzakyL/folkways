@@ -922,10 +922,10 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     }
 
     boolean slept(UUID resident, int ticks, ServerLevel level) {
-        return slept(resident, ticks, level, true);
+        return slept(resident, ticks, 0, level, true);
     }
 
-    boolean slept(UUID resident, int ticks, ServerLevel level, boolean restorative) {
+    boolean slept(UUID resident, int ticks, long skippedTicks, ServerLevel level, boolean restorative) {
         Rest tired = wear.get(resident);
         if (tired == null) {
             return false;
@@ -933,7 +933,8 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         Effects effects = Optional.ofNullable(level.getEntity(resident)).flatMap(Bodies::of)
             .map(Body::effects).orElseGet(() -> effects(resident, level,
                 bedFor(resident).filter(at -> at.in(level)).map(at -> at.block(level)).orElse(BlockPos.ZERO)));
-        tired.sleep(ticks * effects.value(Stats.REST_RATE));
+        double rate = effects.value(Stats.REST_RATE);
+        tired.sleep(ticks * rate, skippedTicks * rate);
         if (restorative) {
             String grade = bedroom(level, resident).map(room -> room.grade().name().toLowerCase(java.util.Locale.ROOT))
                 .orElse("");
