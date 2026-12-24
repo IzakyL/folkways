@@ -2,8 +2,8 @@ package io.github.izakyl.folkways.assistant.tool.internal;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import io.github.izakyl.folkways.core.guide.api.GuideChapter;
-import io.github.izakyl.folkways.core.guide.api.Guides;
+import io.github.izakyl.folkways.assistant.guide.GuideChapter;
+import io.github.izakyl.folkways.assistant.guide.Guides;
 import java.util.List;
 import java.util.stream.Stream;
 

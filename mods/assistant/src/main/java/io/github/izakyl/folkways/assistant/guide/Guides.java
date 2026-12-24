@@ -1,9 +1,8 @@
-package io.github.izakyl.folkways.core.guide.api;
+package io.github.izakyl.folkways.assistant.guide;
 
-import io.github.izakyl.folkways.core.guide.GuideAvailability;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -12,18 +11,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
-import net.neoforged.fml.ModList;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-/** Packaged guidance contributed by loaded mods, available on either game side. */
+/** The guidance packaged for the assistant: help topics, notes on facility parts and additions to the prompt. */
 public final class Guides {
 
     public enum Kind {
         TOPIC, PART, PROMPT
     }
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(Guides.class);
+    private static final List<String> TOPICS = List.of("gameplay", "tools");
+    private static final List<String> PARTS = List.of("parts/core", "parts/create", "parts/cbc", "parts/letitwalk",
+        "parts/transport", "parts/warfare", "parts/storage", "parts/cookery");
+    private static final List<String> PROMPTS = List.of("prompt");
 
     private Guides() {
     }
@@ -131,47 +130,31 @@ public final class Guides {
     }
 
     private static Map<Kind, List<GuideChapter>> load(String language) {
-        Map<Kind, Map<String, GuideChapter>> chapters = new LinkedHashMap<>();
-        for (Kind kind : Kind.values()) {
-            chapters.put(kind, new LinkedHashMap<>());
-        }
-        for (var mod : ModList.get().getMods()) {
-            String modId = mod.getModId();
-            var root = mod.getOwningFile().getFile().findResource("assets", modId, "folkways_guide", language);
-            if (!Files.isDirectory(root)) {
-                continue;
-            }
-            try (var paths = Files.walk(root)) {
-                for (Path path : paths.filter(Files::isRegularFile)
-                    .filter(file -> file.getFileName().toString().endsWith(".md")).sorted().toList()) {
-                    String filename = path.getFileName().toString();
-                    Kind kind = switch (filename) {
-                        case "parts.md" -> Kind.PART;
-                        case "prompt.md" -> Kind.PROMPT;
-                        default -> Kind.TOPIC;
-                    };
-                    String document = root.relativize(path).toString().replace('\\', '/');
-                    document = document.substring(0, document.length() - 3);
-                    for (GuideChapter chapter : split(document, Files.readString(path), GuideAvailability::enabled)) {
-                        if (kind != Kind.TOPIC && chapter.body().isBlank()) {
-                            continue;
-                        }
-                        if (kind == Kind.PART && !chapter.slug().startsWith("parts/")) {
-                            chapter = new GuideChapter("parts/" + chapter.slug(), chapter.title(), chapter.body(),
-                                chapter.requires());
-                        }
-                        if (chapters.get(kind).putIfAbsent(chapter.slug(), chapter) != null) {
-                            LOGGER.error("Duplicate guide chapter {} ({}, {}) from {} in {}; keeping first",
-                                chapter.slug(), kind, language, modId, document);
-                        }
-                    }
+        return Map.of(Kind.TOPIC, load(language, TOPICS), Kind.PART, load(language, PARTS),
+            Kind.PROMPT, load(language, PROMPTS));
+    }
+
+    private static List<GuideChapter> load(String language, List<String> documents) {
+        Map<String, GuideChapter> chapters = new LinkedHashMap<>();
+        for (String document : documents) {
+            for (GuideChapter chapter : split(document, resource(language, document), OptionalIntegrations::modEnabled)) {
+                if (chapters.putIfAbsent(chapter.slug(), chapter) != null) {
+                    throw new IllegalStateException("Duplicate guide chapter: " + language + "/" + chapter.slug());
                 }
-            } catch (IOException failure) {
-                throw new IllegalStateException("Cannot read packaged guide from " + modId + "/" + language, failure);
             }
         }
-        Map<Kind, List<GuideChapter>> result = new LinkedHashMap<>();
-        chapters.forEach((kind, entries) -> result.put(kind, List.copyOf(entries.values())));
-        return Map.copyOf(result);
+        return List.copyOf(chapters.values());
+    }
+
+    private static String resource(String language, String document) {
+        String path = "/assets/folkways_assistant/guide/" + language + "/" + document + ".md";
+        try (var stream = Guides.class.getResourceAsStream(path)) {
+            if (stream == null) {
+                throw new IllegalStateException("Missing packaged guide " + path);
+            }
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException failure) {
+            throw new IllegalStateException("Cannot read packaged guide " + path, failure);
+        }
     }
 }

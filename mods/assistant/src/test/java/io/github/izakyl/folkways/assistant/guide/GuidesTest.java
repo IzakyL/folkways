@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.guide.api;
+package io.github.izakyl.folkways.assistant.guide;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
