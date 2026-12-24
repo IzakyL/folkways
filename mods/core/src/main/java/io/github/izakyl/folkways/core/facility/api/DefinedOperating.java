@@ -168,7 +168,7 @@ record DefinedOperating(DefinedFacilities service, FacilityDefinition facility) 
                 }
             }
         }
-        List<BlockPos> route = service.route(facility.id());
+        List<BlockPos> route = service.route(facility.id()).ahead();
         if (!route.isEmpty()) {
             List<Vec3> points = new ArrayList<>();
             WorldSpaces.world(level, facility.anchor()).ifPresent(points::add);

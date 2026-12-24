@@ -792,11 +792,38 @@ public final class DefinedFacilities {
         return entry != null && FacilityRoutes.open(entry, routine, queued);
     }
 
-    /** The places the facility is on its way to, in order, in its level's storage coordinates. */
-    public List<BlockPos> route(UUID facility) {
+    /**
+     * The places a facility was sent to, in order, in its level's storage coordinates: which one it is on its way to,
+     * and which one it returns to after the last, or -1 when it ends there.
+     */
+    public record Route(List<BlockPos> points, int current, int cycleStart) {
+        public static final Route EMPTY = new Route(List.of(), -1, -1);
+
+        public Route {
+            points = List.copyOf(points);
+        }
+
+        /** The places still to come, in the order they are visited; a loop comes back round to the current one. */
+        public List<BlockPos> ahead() {
+            if (points.isEmpty()) {
+                return List.of();
+            }
+            List<BlockPos> ahead = new ArrayList<>(points.subList(current, points.size()));
+            if (cycleStart >= 0) {
+                if (cycleStart <= current) {
+                    ahead.addAll(points.subList(cycleStart, current + 1));
+                } else {
+                    ahead.add(points.get(cycleStart));
+                }
+            }
+            return ahead;
+        }
+    }
+
+    public Route route(UUID facility) {
         return Stream.concat(facilities.values().stream(), runtimeEntries.values().stream())
             .filter(entry -> entry.facility.id().equals(facility)).findFirst().map(FacilityRoutes::points)
-            .orElse(List.of());
+            .orElse(Route.EMPTY);
     }
 
     private List<Problem> run(String name, String routine, Map<String, Value> arguments, boolean queued) {

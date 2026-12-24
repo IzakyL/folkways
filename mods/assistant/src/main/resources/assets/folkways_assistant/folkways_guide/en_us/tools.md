@@ -863,7 +863,8 @@ A facility can live on a moving structure. Use `controls(structure="<UUID>")` on
 structure's own space, and the facility goes wherever the structure goes. A control whose part takes a world position,
 such as `destination`, drives the structure there; `folkways_core:move_to` writes the routine's `target` to
 `destination` by default, and the run lasts until the structure arrives or fails. Players can Shift-click
-several places on a `target` that picks a position; the facility visits them in order. Write any parking or brake part the
+several places on a `target` that picks a position; the facility visits them in order, and patrols the loop when an earlier
+place is picked again. Write any parking or brake part the
 structure exposes with `folkways_core:write_all`. Probe the controls to learn what each one moves before relying on
 it.
 

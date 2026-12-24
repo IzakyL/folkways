@@ -759,7 +759,10 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             fail("folkways.rts.facility.error.pick");
             return false;
         }
-        sendFacilityTarget(pick, entity, position);
+        // The marker under the pointer, rather than the ground seen through it.
+        sendFacilityTarget(pick, entity, Screen.hasShiftDown() && vehicles.contains(pick.facility())
+            ? vehicles.stream().flatMap(vehicle -> closing(vehicle, x, y).stream()).findFirst().or(() -> position)
+            : position);
         return true;
     }
 
@@ -870,7 +873,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                     fail("folkways.rts.ground_required");
                     return;
                 }
-                window.track(ClientUnits.targetFacility(vehicle, index, target.routine(), hostile, point,
+                window.track(ClientUnits.targetFacility(vehicle, index, target.routine(), hostile,
+                    hostile.isEmpty() && Screen.hasShiftDown() ? closing(vehicle, x, y).or(() -> point) : point,
                     Screen.hasShiftDown()), vehicle);
                 mark(point);
                 break;
@@ -1595,8 +1599,12 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             if (picking || armed == Command.LOOT) {
                 List<Cue> keys = new ArrayList<>();
                 if (picking && ClientUnits.facilityStatus(facilityPick.facility()).filter(status -> status.queues()
-                        .contains(Card.Element.Target.statusKey(facilityPick.index()))).isPresent()) {
-                    keys.add(Cue.of("folkways.rts.facility.target.queue", Cue.Key.SHIFT));
+                        .contains(Card.Element.Target.statusKey(facilityPick.index()))).isPresent()
+                        && unit(facilityPick.facility()).filter(unit -> unit.status().route().cycleStart() >= 0).isEmpty()) {
+                    boolean loop = vehicles.contains(facilityPick.facility())
+                        && closing(facilityPick.facility(), mouseX, mouseY).isPresent();
+                    keys.add(Cue.of(loop ? "folkways.rts.facility.target.loop" : "folkways.rts.facility.target.queue",
+                        Cue.Key.SHIFT));
                 }
                 keys.add(Cue.of("folkways.rts.armed.cancel", Cue.Key.ESCAPE));
                 KeyHints.beside(graphics, label, 0xFFFFE29A, keys, mouseX, mouseY);
@@ -1777,14 +1785,22 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 continue;
             }
             var route = unit.get().status().route();
-            boolean reviewing = active() && Screen.hasControlDown();
+            // Shift queues places, and closes a loop at one already on the route, visited or not.
+            boolean reviewing = active() && (Screen.hasControlDown() || Screen.hasShiftDown());
             if (route.current() < 0 && !reviewing) {
                 continue;
             }
-            CombatProjection.Pixel previous = WorldSpaces.world(minecraft.level, unit.get().position())
+            CombatProjection.Pixel hull = WorldSpaces.world(minecraft.level, unit.get().position())
                 .flatMap(projection::point).orElse(null);
+            CombatProjection.Pixel previous = null;
+            int first = Math.max(0, route.current());
+            if (reviewing) {
+                first = 0;
+            } else if (route.cycleStart() >= 0) {
+                first = Math.min(first, route.cycleStart());
+            }
             int closing = reviewing ? nearWaypoint(mouseX, mouseY, route.points(), route.cycleStart() < 0) : -1;
-            for (int index = reviewing ? 0 : Math.max(0, route.current()); index < route.points().size(); index++) {
+            for (int index = first; index < route.points().size(); index++) {
                 var pixel = WorldSpaces.world(minecraft.level, route.points().get(index))
                     .flatMap(at -> projection.point(at.add(0, .12, 0)));
                 if (pixel.isEmpty()) {
@@ -1795,6 +1811,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 if (previous != null) {
                     segment(graphics, previous.x(), previous.y(), at.x(), at.y(), SELECTED, budget);
                 }
+                if (hull != null && index == route.current()) {
+                    segment(graphics, hull.x(), hull.y(), at.x(), at.y(), SELECTED, budget);
+                }
                 outline(graphics, new CombatProjection.Rect(at.x() - 6, at.y() - 6, at.x() + 6, at.y() + 6),
                     closing == index ? DRAFT : SELECTED);
                 graphics.drawString(minecraft.font, Integer.toString(index + 1), (int) at.x() + 6,
@@ -1802,13 +1821,22 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 previous = at;
             }
             if (previous != null && route.cycleStart() >= 0) {
-                var first = WorldSpaces.world(minecraft.level, route.points().get(route.cycleStart()))
-                    .flatMap(projection::point);
-                if (first.isPresent()) {
-                    segment(graphics, previous.x(), previous.y(), first.get().x(), first.get().y(), SELECTED, budget);
+                var start = WorldSpaces.world(minecraft.level, route.points().get(route.cycleStart()))
+                    .flatMap(at -> projection.point(at.add(0, .12, 0)));
+                if (start.isPresent()) {
+                    segment(graphics, previous.x(), previous.y(), start.get().x(), start.get().y(), SELECTED, budget);
                 }
             }
         }
+    }
+
+    /** The earlier place on a hull's route under the pointer, where queueing closes the loop. */
+    private Optional<WorldPos> closing(UUID vehicle, double x, double y) {
+        return unit(vehicle).map(unit -> unit.status().route()).flatMap(route -> {
+            int index = nearWaypoint(x, y, route.points(), route.cycleStart() < 0);
+            return index >= 0 && index < route.points().size() - 1 ? Optional.of(route.points().get(index))
+                : Optional.empty();
+        });
     }
 
     private void drawRoute(

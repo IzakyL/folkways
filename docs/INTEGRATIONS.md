@@ -308,7 +308,8 @@ up the vehicle.
 
 A crewed vehicle comes with a card. Ground vehicles and helicopters offer **Move**, **Attack** and **Stop**, fixed-wing
 aircraft **Loiter**; aircraft also land and change altitude, and vehicles that have them offer boost and decoys.
-Right-click runs the default command; hold Shift to queue places. **Land** lets you pick an airport when there are
+Right-click runs the default command; hold Shift to queue places, and pick an
+earlier one again to patrol the loop. **Land** lets you pick an airport when there are
 several. Several selected vehicles show the commands they share. Aircraft use colony
 airports for takeoff and landing. Ask the AI agent for a facility of your own when you want other operations.
 

@@ -1277,6 +1277,37 @@ public final class VehicleCommandGameTests {
     }
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 2400)
+    public static void queueingAnEarlierPlacePatrolsTheLoop(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        WorldPos first = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(14, 0, 0)));
+        WorldPos second = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(32, 0, 0)));
+        List<WorldPos> visited = new ArrayList<>();
+        helper.onEachTick(() -> WarfareVehicles.provider().status(f.vehicle).route().points().stream().findFirst()
+            .filter(point -> visited.isEmpty() || !visited.getLast().equals(point)).ifPresent(visited::add));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("move"), "waiting for the card"))
+            .thenExecute(() -> {
+                helper.assertTrue(queue(f, "move", first).accepted(), "the first place");
+                helper.assertFalse(queue(f, "move", first).accepted(), "one place is no loop");
+                helper.assertTrue(queue(f, "move", second).accepted(), "the second place");
+            }).thenWaitUntil(() -> helper.assertTrue(visited.equals(List.of(first, second)), "past the first place"))
+            .thenExecute(() -> {
+                var result = queue(f, "move", first);
+                helper.assertTrue(result.accepted(), "a visited place closes the loop: " + result);
+                helper.assertValueEqual(DefinedFacilities.of(f.colony).orElseThrow().route(f.vehicle.getUUID())
+                    .cycleStart(), 0, "where the loop closes");
+                helper.assertFalse(queue(f, "move", second).accepted(), "a closed loop takes no more places");
+            }).thenWaitUntil(() -> helper.assertTrue(visited.equals(List.of(first, second, first, second)),
+                "the hull goes round again: " + visited))
+            .thenExecute(() -> helper.assertTrue(press(f, "stop").accepted(), "the stop is accepted"))
+            .thenWaitUntil(() -> helper.assertTrue(route(f).isEmpty(), "the stop ends the patrol"))
+            .thenIdle(40)
+            .thenExecute(() -> helper.assertValueEqual(visited.size(), 4, "places after the stop"))
+            .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
         timeoutTicks = 600)
     public static void anOrderOnTheHullDropsQueuedPlaces(GameTestHelper helper) {
         Scene f = new Scene(helper, "lav_150", 96, 64);
@@ -3075,7 +3106,7 @@ public final class VehicleCommandGameTests {
     }
 
     private static List<BlockPos> route(Scene f) {
-        return DefinedFacilities.of(f.colony).orElseThrow().route(f.vehicle.getUUID());
+        return DefinedFacilities.of(f.colony).orElseThrow().route(f.vehicle.getUUID()).points();
     }
 
     private static Vehicles.Result operate(Scene f, UnitRequest.Operation operation, String routine,

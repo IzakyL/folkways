@@ -2,9 +2,7 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,12 +13,17 @@ import net.minecraft.server.level.ServerLevel;
 /**
  * Places a facility is sent to one after another. Any manual routine that takes a picked position can be queued: the
  * next leg starts once the run of the last one is over and, for a drive that travels on after taking its order, once
- * the drive has {@linkplain Signal#travel arrived}. A leg that fails, or whose order something else replaced, ends the
- * route. Routes live only in memory.
+ * the drive has {@linkplain Signal#travel arrived}. Queueing a place already on the route closes it there, and the
+ * facility then patrols the loop until it gets another order. A leg that fails, or whose order something else replaced,
+ * ends the route. Routes live only in memory.
  */
 final class FacilityRoutes {
-    /** The most places waiting behind the one it is on its way to. */
-    static final int MAX_WAITING = 15;
+    /** The most places on one route; those already visited make room for new ones. */
+    static final int MAX_LEGS = 16;
+    /** How near an earlier place, in blocks across the ground, a queued one closes the loop there. */
+    private static final double CLOSES = 1.5;
+    /** A loop whose legs end at once starts no more than one in this many ticks. */
+    private static final int LOOP_PERIOD = 20;
 
     private final DefinedFacilities service;
 
@@ -35,13 +38,74 @@ final class FacilityRoutes {
     }
 
     static final class Route {
-        private Leg current;
+        // Visited places stay, so that a loop can be closed at one of them.
+        private final List<Leg> legs = new ArrayList<>();
+        private int current;
+        private int cycleStart = -1;
         // Its run is over; the drive may still be on its way.
         private boolean sent;
-        private final Deque<Leg> waiting = new ArrayDeque<>();
+        private long startedAt;
 
         private Route(Leg first) {
-            current = first;
+            legs.add(first);
+        }
+
+        private Leg leg() {
+            return legs.get(current);
+        }
+
+        private int next() {
+            return current + 1 < legs.size() ? current + 1 : cycleStart;
+        }
+
+        /** Leaves only the leg under way, followed by this one. */
+        private void replace(Leg next) {
+            Leg now = leg();
+            legs.clear();
+            legs.add(now);
+            legs.add(next);
+            current = 0;
+            cycleStart = -1;
+        }
+
+        /** Adds a place or closes the loop; the reason when it can do neither. */
+        private Optional<String> add(Leg leg) {
+            if (cycleStart >= 0) {
+                return Optional.of("route_closed");
+            }
+            if (legs.getLast().cell().equals(leg.cell())) {
+                return Optional.of("cycle_too_short");
+            }
+            int closing = closing(leg.cell());
+            if (closing >= 0) {
+                cycleStart = closing;
+                return Optional.empty();
+            }
+            if (legs.size() >= MAX_LEGS) {
+                if (current == 0) {
+                    return Optional.of("queue_full");
+                }
+                legs.removeFirst();
+                current--;
+            }
+            legs.add(leg);
+            return Optional.empty();
+        }
+
+        private int closing(BlockPos cell) {
+            int nearest = -1;
+            double least = CLOSES * CLOSES;
+            for (int index = 0; index < legs.size() - 1; index++) {
+                BlockPos at = legs.get(index).cell();
+                double x = at.getX() - cell.getX();
+                double z = at.getZ() - cell.getZ();
+                double distance = x * x + z * z;
+                if (Math.abs(at.getY() - cell.getY()) <= 1 && distance <= least) {
+                    nearest = index;
+                    least = distance;
+                }
+            }
+            return nearest;
         }
     }
 
@@ -58,7 +122,7 @@ final class FacilityRoutes {
 
     /** Whether a position picked for this routine now joins or replaces what waits, instead of waiting for its turn. */
     static boolean open(DefinedFacilities.Entry entry, String routine, boolean queued) {
-        return entry.route != null && travels(entry.facility, routine) && (queued || !entry.route.waiting.isEmpty());
+        return entry.route != null && travels(entry.facility, routine) && (queued || entry.route.next() >= 0);
     }
 
     /**
@@ -76,17 +140,16 @@ final class FacilityRoutes {
         Leg leg = new Leg(trigger, routine, arguments);
         if (open(entry, routine, queued)
                 && (queued || DefinedFacilities.busy(entry, routine, arguments, null))) {
-            if (queued && previous.waiting.size() >= MAX_WAITING) {
-                return List.of(new DefinedFacilities.Problem("routine", "queue_full", routine));
-            }
             var problems = service.previewRun(entry.facility, routine, arguments);
-            if (problems.isEmpty()) {
-                if (!queued) {
-                    previous.waiting.clear();
-                }
-                previous.waiting.add(leg);
+            if (!problems.isEmpty()) {
+                return problems;
             }
-            return problems;
+            if (!queued) {
+                previous.replace(leg);
+                return List.of();
+            }
+            return previous.add(leg).map(reason -> List.of(new DefinedFacilities.Problem("routine", reason, routine)))
+                .orElse(List.of());
         }
         // A drive with its own puller finishes its run before begin returns.
         entry.route = new Route(leg);
@@ -99,7 +162,7 @@ final class FacilityRoutes {
 
     static void finished(DefinedFacilities.Entry entry, String trigger, boolean done) {
         Route route = entry.route;
-        if (route != null && !route.sent && route.current.trigger().equals(trigger)) {
+        if (route != null && !route.sent && route.leg().trigger().equals(trigger)) {
             route.sent = true;
             if (!done) {
                 entry.route = null;
@@ -112,29 +175,35 @@ final class FacilityRoutes {
         if (route == null) {
             return;
         }
-        if (!entry.facility.switches().containsKey(route.current.trigger())
-                || !route.sent && !entry.requests.containsKey(route.current.trigger())) {
+        if (!entry.facility.switches().containsKey(route.leg().trigger())
+                || !route.sent && !entry.requests.containsKey(route.leg().trigger())) {
             entry.route = null;
             return;
         }
         if (!route.sent) {
             return;
         }
-        switch (travel(entry.facility, level, route.current)) {
+        switch (travel(entry.facility, level, route.leg())) {
             case UNDERWAY -> {
             }
             case DROPPED -> entry.route = null;
             case ARRIVED -> {
-                Leg next = route.waiting.peek();
-                if (next == null || !entry.facility.switches().containsKey(next.trigger())) {
+                int next = route.next();
+                if (next < 0 || !entry.facility.switches().containsKey(route.legs.get(next).trigger())) {
                     entry.route = null;
-                } else if (!DefinedFacilities.busy(entry, next.routine(), next.arguments(), null)) {
-                    route.waiting.remove();
-                    route.current = next;
-                    route.sent = false;
-                    if (!service.begin(entry, next.trigger(), next.arguments()).isEmpty()) {
-                        entry.route = null;
-                    }
+                    return;
+                }
+                Leg leg = route.legs.get(next);
+                long now = level.getGameTime();
+                if (route.cycleStart >= 0 && now >= route.startedAt && now - route.startedAt < LOOP_PERIOD
+                        || DefinedFacilities.busy(entry, leg.routine(), leg.arguments(), null)) {
+                    return;
+                }
+                route.current = next;
+                route.sent = false;
+                route.startedAt = now;
+                if (!service.begin(entry, leg.trigger(), leg.arguments()).isEmpty()) {
+                    entry.route = null;
                 }
             }
         }
@@ -149,16 +218,13 @@ final class FacilityRoutes {
             use.resolve(facility.parameters()).arguments(leg.arguments()))).orElse(Signal.Travel.DROPPED);
     }
 
-    /** Where it is going and where it goes after that; a script that is not queued behind draws its own path. */
-    static List<BlockPos> points(DefinedFacilities.Entry entry) {
+    /** The route as drawn; a lone script run draws its own path. */
+    static DefinedFacilities.Route points(DefinedFacilities.Entry entry) {
         Route route = entry.route;
-        if (route == null || route.waiting.isEmpty()
-                && !entry.facility.routines().get(route.current.routine()).routine().equals(Routines.MOVE_TO)) {
-            return List.of();
+        if (route == null || route.legs.size() == 1
+                && !entry.facility.routines().get(route.leg().routine()).routine().equals(Routines.MOVE_TO)) {
+            return DefinedFacilities.Route.EMPTY;
         }
-        List<BlockPos> points = new ArrayList<>();
-        points.add(route.current.cell());
-        route.waiting.forEach(leg -> points.add(leg.cell()));
-        return points;
+        return new DefinedFacilities.Route(route.legs.stream().map(Leg::cell).toList(), route.current, route.cycleStart);
     }
 }

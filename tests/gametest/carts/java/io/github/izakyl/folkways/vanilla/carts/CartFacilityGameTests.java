@@ -192,19 +192,19 @@ public final class CartFacilityGameTests {
             })
             .thenWaitUntil(() -> helper.assertTrue(horse.distanceToSqr(goal.getBottomCenter()) < 2
                 && cart.getPulling() == horse && cart.getX() > start.getX(), "the horse pulls the cart to the goal"))
-            .thenWaitUntil(() -> helper.assertTrue(facilities.route(driverId(facilities)).isEmpty(),
+            .thenWaitUntil(() -> helper.assertTrue(facilities.route(driverId(facilities)).points().isEmpty(),
                 "the horse is done with the first place"))
             .thenExecute(() -> {
                 for (BlockPos stop : List.of(start.east(2), start)) {
                     var queued = facilities.queue("driver", "deliver", Map.of("target", target(stop)));
                     helper.assertTrue(queued.isEmpty(), "the way back is queued: " + queued);
                 }
-                helper.assertValueEqual(facilities.route(driverId(facilities)).size(), 2, "places on the route");
+                helper.assertValueEqual(facilities.route(driverId(facilities)).points().size(), 2, "places on the route");
             })
             .thenWaitUntil(() -> helper.assertTrue(horse.getNavigation().getTargetPos() != null
                 && horse.getNavigation().getTargetPos().equals(start), "the horse goes on to the last place"))
             .thenWaitUntil(() -> helper.assertTrue(horse.distanceToSqr(start.getBottomCenter()) < 9
-                && facilities.route(driverId(facilities)).isEmpty(), "the horse ends its route at the last place"))
+                && facilities.route(driverId(facilities)).points().isEmpty(), "the horse ends its route at the last place"))
             .thenExecute(() -> {
                 var driver = facilities.facilities().stream().filter(facility -> facility.name().equals("driver"))
                     .findFirst().orElseThrow();

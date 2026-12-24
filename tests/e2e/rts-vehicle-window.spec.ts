@@ -21,7 +21,7 @@ const SECOND_HULL = process.env.FOLKWAYS_SECOND_HULL ?? "superbwarfare:bmp_2";
 
 type Units = {
   units: { id: string; kind: string; members: number; seats: number; reserved: number; aboard: number;
-    facility: boolean; routePoints: number; passengers: boolean }[];
+    facility: boolean; routePoints: number; cycleStart: number; passengers: boolean }[];
   focus: string; selected: string[]; vehicles: string[]; controlPending: boolean;
 };
 
@@ -141,7 +141,15 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
       await waitUnits(client, server, `${index + 1} places on the route`, value =>
         value.units.find(unit => unit.id === lav)?.routePoints === index + 1);
     }
-    await media.screenshot(client, { path: path.join(shots, "05d-queued-route.png") });
+    // Picking the first place again closes a patrol loop.
+    const loop = await client.run(PROJECT, { x: origin.x - 2, y: origin.y, z: origin.z + 8, entity: "" });
+    await input.move(client, { x: loop.x, y: loop.y });
+    await frames(client, 3);
+    await media.screenshot(client, { path: path.join(shots, "05d-loop-hint.png") });
+    await input.click(client, { x: loop.x, y: loop.y }, { button: "left", modifiers: ["shift"] });
+    await waitUnits(client, server, "the patrol loop is closed", value =>
+      value.units.find(unit => unit.id === lav)?.cycleStart === 0);
+    await media.screenshot(client, { path: path.join(shots, "05e-patrol-loop.png") });
     await input.key(client, { keyCode: 256 });
     await clickElement(client, { id: OPERATION + "stop" });
     await waitUnits(client, server, "the stop drops the queue", value =>
@@ -268,7 +276,7 @@ for(var unit:ClientUnits.units()){
   units.add(Map.of("id",unit.id().toString(),"kind",unit.kind().name(),"members",unit.members().size(),
     "seats",unit.seats().size(),"reserved",reserved,"aboard",aboard,
     "passengers",unit.passengers(),
-    "routePoints",unit.status().route().points().size(),"facility",unit.facility().isPresent()));
+    "routePoints",unit.status().route().points().size(),"cycleStart",unit.status().route().cycleStart(),"facility",unit.facility().isPresent()));
 }
 var handler=OverheadTools.selectedHandler().orElse(null);
 String focus="";List<String> selected=List.of();List<String> vehicles=List.of();

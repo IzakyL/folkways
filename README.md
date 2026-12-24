@@ -116,7 +116,7 @@ Core.
    closes automatically. Click the marker again to close a menu, or press Esc to close the most recent one.
    Edge markers point to off-screen facilities with warnings or open menus. Opening a menu also shows the
    facility's position markers. When a control asks for a position, pick it directly in the world;
-   hold Shift to queue several, and the facility visits them in order.
+   hold Shift to queue several, and the facility visits them in order. Pick an earlier one again to patrol the loop.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
 

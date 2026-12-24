@@ -170,7 +170,7 @@ public final class FacilityOrders {
     private static Vehicles.Result refused(String reason) {
         return new Vehicles.Result(false, ERROR + switch (reason) {
             case "missing", "hidden", "manual", "unloaded", "refused", "background", "changed", "pick", "parameter",
-                "queue_full" -> reason;
+                "queue_full", "route_closed", "cycle_too_short" -> reason;
             default -> "invalid";
         });
     }
@@ -223,18 +223,17 @@ public final class FacilityOrders {
                 service.triggerStates(facility.name()), Map.of(), 0, 0)));
     }
 
-    /** A hull's native route, followed by the places its facility sends it to afterwards. */
+    /** A hull's status with the route its facility keeps, which the hull itself only knows one leg of. */
     static Vehicles.Status routed(Colony colony, Entity hull, Vehicles.Status status) {
-        var route = DefinedFacilities.of(colony).map(service -> service.route(hull.getUUID())).orElse(List.of());
-        if (route.size() < 2 || status.route().points().isEmpty()) {
+        var route = DefinedFacilities.of(colony).map(service -> service.route(hull.getUUID()))
+            .orElse(DefinedFacilities.Route.EMPTY);
+        if (route.points().isEmpty()) {
             return status;
         }
-        var points = new ArrayList<>(status.route().points());
-        route.stream().skip(1).limit(Math.max(0, Vehicles.MAX_POINTS - points.size()))
-            .forEach(cell -> points.add(WorldPos.of(hull.level(), cell)));
+        var points = route.points().stream().map(cell -> WorldPos.of(hull.level(), cell)).toList();
         return new Vehicles.Status(status.health(), status.maxHealth(), status.energy(), status.maxEnergy(),
-            status.ammunition(), status.action(), new Vehicles.Route(points, status.route().current(),
-                status.route().cycleStart()), status.target(), status.firing(), status.runway());
+            status.ammunition(), status.action(), new Vehicles.Route(points, route.current(),
+                route.cycleStart()), status.target(), status.firing(), status.runway());
     }
 
     /** Whether a selected id names one of the colony's facilities in the player's level. */
