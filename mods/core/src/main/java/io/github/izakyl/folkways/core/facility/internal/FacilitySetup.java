@@ -11,7 +11,12 @@ import io.github.izakyl.folkways.core.facility.api.Routines;
 import io.github.izakyl.folkways.core.facility.api.WriteSequence;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.shell.neoforge.VanillaControls;
+import io.github.izakyl.folkways.core.shell.neoforge.VanillaLinkages;
 import io.github.izakyl.folkways.core.shell.neoforge.VanillaMechanisms;
+import io.github.izakyl.folkways.core.work.api.Placement;
+import io.github.izakyl.folkways.core.work.internal.Hands;
+import io.github.izakyl.folkways.core.work.internal.PickUp;
+import java.util.List;
 import net.neoforged.bus.api.IEventBus;
 
 /** Core's facilities: vanilla signals, capability ports, leases, the routine library and its refinement. */
@@ -25,6 +30,7 @@ public final class FacilitySetup {
         Facilities.install();
         FacilityDefinition.installGateProjection(FacilityGates::project);
         VanillaControls.install();
+        VanillaLinkages.install();
         WorldProbes.install();
         VanillaMechanisms.install();
         CapabilityPorts.install();
@@ -32,10 +38,10 @@ public final class FacilitySetup {
         Routines.register(new WriteStages());
         Routines.register(new WriteSequence());
         Routines.register(new MoveTo());
-        Routines.register(new Deposit());
+        Routines.register(new Deposit(PickUp::new));
         modBus.addListener(Declaring.class, event -> {
             event.passage(new GatePassage());
-            event.passage(new FacilityRidePassage());
+            event.passage(new FacilityRidePassage(body -> new Hands(body, Placement.NOWHERE, ignored -> { }, List::of)));
             event.colony(DefinedFacilities.ID, DefinedFacilities::install);
             event.refinement(new RoutineRefinement());
         });

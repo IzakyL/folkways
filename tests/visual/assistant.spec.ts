@@ -36,7 +36,7 @@ for (const locale of ["en_us", "zh_cn"]) {
       script = undefined;
       const delta = source ? { tool_calls: [{ index: 0, id: `run-${newRunId()}`, type: "function",
         function: { name: "run", arguments: JSON.stringify({ script: source }) } }] }
-        : { content: locale === "zh_cn" ? "我已检查殖民地。" : "I inspected the colony." };
+        : { content: locale === "zh_cn" ? "我已检查聚落。" : "I inspected the colony." };
       response.writeHead(200, { "Content-Type": "text/event-stream" });
       response.end(`data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`
         + `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: source ? "tool_calls" : "stop" }] })}\n\n`
@@ -116,7 +116,7 @@ for (const locale of ["en_us", "zh_cn"]) {
       await shot("settings-auto-approve", "Assistant auto-approve settings");
       await clickElement(client, close("preferences"));
 
-      await send(locale === "zh_cn" ? "查看殖民地。" : "Inspect the colony.", 'print(get("colony"))');
+      await send(locale === "zh_cn" ? "查看聚落。" : "Inspect the colony.", 'print(get("colony"))');
       await wait("show_script");
       await ready();
       await click("show_script");

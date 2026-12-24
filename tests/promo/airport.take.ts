@@ -887,7 +887,7 @@ async function orderMove(client: MinecraftClient, point: Vec) {
 
 /** The card's altitude band for every selected aircraft: low, cruise or high. */
 async function setAltitude(client: MinecraftClient, band: "low" | "cruise" | "high") {
-  const id = `folkways.rts.unit.altitude.${band}`;
+  const id = `folkways.rts.unit.operation.altitude_${band}`;
   await waitForElement(client, { id });
   await clickElement(client, { id });
 }

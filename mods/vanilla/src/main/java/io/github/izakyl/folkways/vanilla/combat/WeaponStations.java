@@ -102,6 +102,11 @@ public final class WeaponStations {
             return Laying.LAID;
         }
 
+        /** What else the gun position is worked by from the same place, beside its aim, trigger and supply. */
+        default List<Signal> controls(ServerLevel level) {
+            return List.of();
+        }
+
         /** The trigger the station is fired with, when firing is a press. */
         default Optional<Signal> trigger(ServerLevel level) {
             return Optional.empty();

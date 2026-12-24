@@ -358,3 +358,11 @@ reason = "The view from above fades into Diorama's map when zooming beyond the r
 versionRange = "[0.13.0,0.14)"
 ordering = "AFTER"
 side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "lootr"
+type = "optional"
+reason = "Loot area opens personal containers for the player who issued the order."
+versionRange = "[1.21.1-1.11.38.127,)"
+ordering = "AFTER"
+side = "BOTH"

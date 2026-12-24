@@ -76,8 +76,10 @@ public final class OverviewInfoGameTests {
                 "folkways.card.info.readout", Component.literal("Lever"), off.copy().withStyle(ChatFormatting.GRAY))))),
                 "control info is title and labelled light readout");
             helper.assertTrue(!note.warns(), "a valid facility does not warn");
-            helper.assertTrue(overview.notes().stream().noneMatch(each -> each.id().equals(emptyId)),
-                "a facility with controls but no info has no note");
+            var mark = overview.notes().stream().filter(each -> each.id().equals(emptyId)).findFirst().orElseThrow();
+            helper.assertTrue(mark.build().isEmpty(), "settings alone add no build info");
+            helper.assertTrue(mark.control().equals(List.of(Line.text(Component.literal("No info")))),
+                "a facility with controls but no readings shows only its name on the control mark");
         } finally {
             colony.raze();
         }

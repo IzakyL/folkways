@@ -136,10 +136,11 @@ public final class ReleasedSaveGameTests {
             var crew = named(hull.getPassengers(), "Crew");
             var assignment = hull.getPersistentData().getCompound("folkways_core:vehicle_crew");
             helper.assertValueEqual(assignment.getUUID("owner"), colony.id(), "the hull retains its crew's colony");
-            helper.assertValueEqual(assignment.getUUID("seat0"), crew.getUUID(), "hull seat assignment");
-            var seat = crew.getPersistentData().getCompound("folkways_core:vehicle_seat");
-            helper.assertValueEqual(seat.getUUID("vehicle"), hull.getUUID(), "crew seat links back to hull");
-            helper.assertValueEqual(seat.getInt("seat"), 0, "crew seat index");
+            // Crews are no longer pinned to seats: the native seat keeps the crew aboard, the assignment goes.
+            helper.assertFalse(assignment.contains("seat0"), "hull seat assignment is dropped");
+            helper.assertFalse(crew.getPersistentData().contains("folkways_core:vehicle_seat"),
+                "crew seat loan is dropped");
+            helper.assertTrue(crew.getVehicle() == hull, "crew still rides the hull");
 
             var mortar = named(roots, "Station");
             var sentry = named(roots, "Sentry");

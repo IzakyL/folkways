@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.combat.api.Commands;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.core.combat.api.Supplies;
 import io.github.izakyl.folkways.core.combat.api.Targets;
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.command.combat.net.SelectionOrders;
@@ -118,6 +119,17 @@ public final class ResidentCommands {
 
         public boolean guarding() {
             return mode == Mode.GUARD;
+        }
+
+        @Override
+        public boolean squadOrder() {
+            return !guarding() || deliberateGuard;
+        }
+
+        @Override
+        public boolean mayResupply() {
+            return (mode == Mode.HOLD || guarding()) && !engaged() && !yieldingToDanger()
+                && !Combatant.get().engaged(body) && !Combatant.get().fleeing(body);
         }
 
         UUID step() {
@@ -382,10 +394,10 @@ public final class ResidentCommands {
 
     List<Urge> urges(Worker who) {
         Order order = active.get(who.resident().id());
-        if (order == null || !active(order)) {
+        if (order == null || Vehicles.carried(order.body) || !active(order)) {
             return List.of();
         }
-        // The planner lends this same runner to the guard's supply route, then the order takes it back.
+        // The planner borrows an ordinary guard's runner for its supply route.
         if (order.guarding() && Supplies.of(colony).underway(order.resident())) {
             return List.of();
         }
@@ -531,6 +543,11 @@ public final class ResidentCommands {
 
     void tick(MinecraftServer ignored) {
         for (Order order : List.copyOf(active.values())) {
+            if (Vehicles.carried(order.body) && valid(order.body)) {
+                // Flight and time waiting for launch do not count against a ground order.
+                order.movingSince++;
+                continue;
+            }
             if (!valid(order.body) || order.mode == Mode.ATTACK && attackTarget(order).isEmpty()) {
                 release(order);
             } else if (order.mode == Mode.ATTACK) {

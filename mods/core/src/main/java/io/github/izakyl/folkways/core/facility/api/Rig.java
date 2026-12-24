@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.facility.api;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
+import io.github.izakyl.folkways.core.facility.api.control.Fitting;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
@@ -123,7 +124,7 @@ public record Rig(Map<String, Part> parts, Map<String, FacilityDefinition.Carrie
     }
 
     /** Takes the rig of these controls now. Controls that are gone or unusable are left out. */
-    public static Rig of(ServerLevel level, Map<String, Control> controls) {
+    public static Rig of(ServerLevel level, Map<String, ? extends Fitting> controls) {
         Map<String, Part> parts = new LinkedHashMap<>();
         controls.forEach((name, control) -> {
             if (control.valid(level)) {
@@ -133,17 +134,21 @@ public record Rig(Map<String, Part> parts, Map<String, FacilityDefinition.Carrie
         return new Rig(parts);
     }
 
-    private static Optional<Part> part(ServerLevel level, String name, Control control) {
+    private static Optional<Part> part(ServerLevel level, String name, Fitting fitting) {
+        if (fitting instanceof Motion motion) {
+            // A sensor is read from anywhere and never written.
+            return Optional.of(new Part(name, motion.ref(), new WorkSite.AtBlock(motion.anchor()), Stances.WHEREVER,
+                Control.Cost.INSTANT, new Sensed(motion.maximum()), Optional.of(Value.of(motion.position()))));
+        }
+        Control control = (Control) fitting;
         Kind kind = switch (control) {
             case Signal signal -> new Signalled(signal.type());
             case Port<?> port -> new Ported(port.resource());
-            case Motion motion -> new Sensed(motion.maximum());
         };
         Optional<Value> feedback = control instanceof Signal signal
-            ? signal.commandFeedback().flatMap(reading -> reading.read(level))
-            : control instanceof Motion motion ? Optional.of(Value.of(motion.position())) : Optional.empty();
-        Optional<Stances> stance = control instanceof Motion ? Optional.of(Stances.WHEREVER) : control.stance(level);
-        if (control.cost() instanceof Control.Cost.Remote && stance.isEmpty()) {
+            ? signal.commandFeedback().flatMap(reading -> reading.read(level)) : Optional.empty();
+        Optional<Stances> stance = control.stance(level);
+        if (!control.direct() && stance.isEmpty()) {
             stance = Optional.of(Stances.WHEREVER);
         }
         return stance.map(stances -> new Part(name, control.ref(),

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.Window;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -228,6 +229,7 @@ public final class Overhead {
     static void forget() {
         OverheadTools.leave();
         CardDock.DOCK.reset();
+        ControlMenus.reset();
         eye = null;
         focus = null;
         subject = null;
@@ -609,7 +611,13 @@ public final class Overhead {
             ClipContext.Block.COLLIDER,
             ClipContext.Fluid.NONE,
             minecraft.player));
-        return hit.getType() == HitResult.Type.BLOCK ? Optional.of(hit.getLocation()) : Optional.empty();
+        if (hit.getType() != HitResult.Type.BLOCK) {
+            return Optional.empty();
+        }
+        // A ship hit is in storage coordinates. Orbit and zoom both pivot in the visible world.
+        return Optional.of(WorldSpaces.containing(minecraft.level, hit.getBlockPos())
+            .map(frame -> frame.toWorld(hit.getLocation().subtract(Vec3.atLowerCornerOf(frame.storageOrigin()))))
+            .orElse(hit.getLocation()));
     }
 
     static void pan(Minecraft minecraft, double dragX, double dragY) {

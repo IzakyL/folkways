@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 import io.github.izakyl.folkways.core.card.client.CardWindow;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
+import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Signs;
 import io.github.izakyl.folkways.core.front.client.ColonyLookCard.Row;
 import io.github.izakyl.folkways.core.front.ui.screen.Desk;
@@ -17,6 +18,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -49,10 +51,16 @@ final class WorldCards {
      * facility wears, which reads the same in every mode, each mode wearing its own side.
      */
     record Look(String name, float backgroundOpacity, int bodyColor) {
-        static final Look PLATE = new Look("plate", 0.4F, ColonyLookCard.TEXT_COLOR);
-        static final Look BUBBLE = new Look("bubble", 0.4F, ColonyLookCard.TEXT_COLOR);
-        static final Look PLACARD = new Look("placard", 0.62F, 0xFFDDDDDD);
-        static final Look INFO = new Look("info", 0.62F, 0xFFDDDDDD);
+        static final Look PLATE = new Look("plate", Plates.FAINT, ColonyLookCard.TEXT_COLOR);
+        static final Look BUBBLE = new Look("bubble", Plates.FAINT, ColonyLookCard.TEXT_COLOR);
+        // A facility's card and a placard stand on the plate its menu and its window stand on.
+        static final Look PLACARD = new Look("placard", Plates.OPACITY, ColonyLookCard.TEXT_COLOR);
+        static final Look INFO = new Look("info", Plates.OPACITY, ColonyLookCard.TEXT_COLOR);
+
+        /** How much of the world its plate hides, after the player's text background setting. */
+        float opacity(Minecraft minecraft) {
+            return fixed() ? Plates.opacity() : minecraft.options.getBackgroundOpacity(backgroundOpacity);
+        }
 
         boolean tail() {
             return this == BUBBLE;
@@ -64,8 +72,8 @@ final class WorldCards {
         }
     }
 
-    private static final float PAD_X = 3.0F;
-    private static final float PAD_Y = 2.0F;
+    private static final float PAD_X = Plates.PAD_X;
+    private static final float PAD_Y = Plates.PAD_Y;
     private static final float TAIL_HEIGHT = 5.0F;
     private static final float TAIL_HALF_WIDTH = 4.0F;
     private static final float ITEM_DEPTH = 1.0F;
@@ -78,11 +86,12 @@ final class WorldCards {
     private static final float LEAST_FIT = 0.45F;
     // How far a card keeps in from the screen's edges, as a share of the screen's height.
     private static final float TOP_MARGIN = 0.02F;
+    // How far in front of a card blocks are looked for that hide it.
+    private static final double SIGHT = 256.0D;
     // Share of the way a card's ink moves toward its backdrop's each frame, so a passing cloud fades rather than flickers.
-    private static final float INK_EASE = 0.15F;
+    static final float INK_EASE = 0.15F;
 
     private static final List<Queued> QUEUE = new ArrayList<>();
-
     private static final Map<String, CardBackdrop.Ink> INKS = new HashMap<>();
 
     private WorldCards() {
@@ -90,7 +99,13 @@ final class WorldCards {
 
     /** Holds a card for this frame's {@link #flush}, which decides whether it is drawn at all. */
     static void queue(Vec3 anchor, List<Row> rows, float scale, Look look, Vec3 camera) {
-        QUEUE.add(new Queued(anchor, rows, scale, look, anchor.distanceToSqr(camera)));
+        queue(anchor, rows, scale, look, camera, Optional.empty());
+    }
+
+    /** Queues a card of the view from above in control mode, which {@link ControlMarks} marks rather than draws. */
+    static void queue(Vec3 anchor, List<Row> rows, float scale, Look look, Vec3 camera,
+            Optional<ControlMarks.Tag> reading) {
+        QUEUE.add(new Queued(anchor, rows, scale, look, anchor.distanceToSqr(camera), reading));
     }
 
     /**
@@ -99,12 +114,14 @@ final class WorldCards {
      * part is dropped, so a card is either whole on screen or not there. A card standing in the view from above
      * ({@link CardDock#standing}) or a facility's card open over the game ({@link CardWindow#covering}) is drawn over
      * them all, so every card it covers in part is dropped too, as is every card under a message along the action bar
-     * ({@link ActionBarRoom}). Each card is flushed on its own.
+     * ({@link ActionBarRoom}). The cards of control mode are not drawn: {@link ControlMarks} sets a mark
+     * for each instead. Each card is flushed on its own.
      */
     static void flush(Minecraft minecraft, PoseStack poseStack, Vec3 camera) {
         if (QUEUE.isEmpty()) {
             // Nothing on screen this frame: no card's ink is carried over to ease from when one comes back.
             INKS.clear();
+            ControlMarks.none();
             return;
         }
         List<Queued> queued = new ArrayList<>(QUEUE);
@@ -116,20 +133,23 @@ final class WorldCards {
 
         Camera view = minecraft.gameRenderer.getMainCamera();
         Quaternionf toView = new Quaternionf(view.rotation()).conjugate();
+        // The flattened view from above is seen from farther back than its camera stands.
+        Vec3 eye = Overhead.virtualPosition(minecraft, view);
         Map<String, CardBackdrop.Ink> inks = new HashMap<>();
-        List<float[]> shown = new ArrayList<>();
-        CardDock.DOCK.standing().ifPresent(standing -> shown.add(viewPlane(minecraft, standing)));
+        List<ScreenRectangle> taken = new ArrayList<>();
+        CardDock.DOCK.standing().ifPresent(taken::add);
+        taken.addAll(ControlMenus.covered());
         // World labels must not read through a translucent desk or its pickers.
         if (minecraft.screen != null) {
             for (Desk.Box box : Desk.occupied(ModularUI.of(minecraft.screen))) {
-                shown.add(viewPlane(minecraft, new ScreenRectangle(box.x(), box.y(), box.width(), box.height())));
+                taken.add(new ScreenRectangle(box.x(), box.y(), box.width(), box.height()));
             }
         }
         // A facility's card open over the game keeps the cards it would be drawn over away, as a standing card does.
-        CardWindow.covering().ifPresent(window -> shown.add(viewPlane(minecraft, window)));
+        CardWindow.covering().ifPresent(taken::add);
         // From above, a message along the action bar keeps the cards it would be drawn over away while it shows.
         if (Overhead.on()) {
-            ActionBarRoom.taken(minecraft).ifPresent(taken -> shown.add(viewPlane(minecraft, taken)));
+            ActionBarRoom.taken(minecraft).ifPresent(taken::add);
         }
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         buffers.endBatch();
@@ -137,15 +157,24 @@ final class WorldCards {
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         float[] screen = viewPlane(minecraft, new ScreenRectangle(0, 0, minecraft.getWindow().getGuiScaledWidth(),
             minecraft.getWindow().getGuiScaledHeight()));
+        List<Queued> readings = queued.stream().filter(card -> card.reading().isPresent()).toList();
+        ControlMarks.flush(minecraft, eye, screen, readings.stream().map(card -> new ControlMarks.Queued(
+            card.anchor(), card.rows(), card.reading().orElseThrow())).toList());
+        List<float[]> shown = new ArrayList<>();
+        taken.forEach(rect -> shown.add(viewPlane(minecraft, rect)));
         for (Queued queuedCard : queued) {
+            if (queuedCard.reading().isPresent()) {
+                continue;
+            }
             LookCardLayout.Laid laid = LookCardLayout.of(minecraft.font, queuedCard.rows());
-            Queued card = fitted(queuedCard, laid, view, camera, toView, screen);
+            Queued card = fitted(sized(queuedCard, eye, toView, screen,
+                minecraft.getWindow().getGuiScaledHeight()), laid, view, eye, toView, screen);
             Vec3[] spots = spots(view, card, laid);
-            int hidden = hidden(minecraft.level, view.getPosition(), spots);
+            int hidden = hidden(minecraft.level, eye, spots);
             if (hidden == spots.length) {
                 continue;
             }
-            float[] rect = screenRect(card, laid, camera, toView);
+            float[] rect = screenRect(card, laid, eye, toView);
             if (rect != null && shown.stream().anyMatch(other -> overlaps(rect, other))) {
                 continue;
             }
@@ -158,7 +187,7 @@ final class WorldCards {
             inks.put(key, ink);
             if (hidden == 0) {
                 draw(minecraft, poseStack, layer(buffers, card),
-                    card.anchor(), laid, card.scale(), card.look(), ink);
+                    card.anchor(), laid, card.scale(), card.look(), ink, 1.0F);
                 buffers.endBatch();
             } else {
                 drawInFront(minecraft, poseStack, buffers, card, laid, ink);
@@ -185,10 +214,16 @@ final class WorldCards {
             bottom.subtract(side)};
     }
 
+    /** Where a look from {@code eye} at a spot starts: no farther off than anything in the world could stand between. */
+    static Vec3 sightFrom(Vec3 eye, Vec3 spot) {
+        double distance = eye.distanceTo(spot);
+        return distance <= SIGHT ? eye : spot.lerp(eye, SIGHT / distance);
+    }
+
     private static int hidden(ClientLevel level, Vec3 camera, Vec3[] spots) {
         int hidden = 0;
         for (Vec3 spot : spots) {
-            BlockHitResult hit = level.clip(new ClipContext(camera, spot, ClipContext.Block.VISUAL,
+            BlockHitResult hit = level.clip(new ClipContext(sightFrom(camera, spot), spot, ClipContext.Block.VISUAL,
                 ClipContext.Fluid.NONE, CollisionContext.empty()));
             if (hit.getType() == HitResult.Type.BLOCK
                     && camera.distanceToSqr(hit.getLocation()) < camera.distanceToSqr(spot)) {
@@ -202,7 +237,7 @@ final class WorldCards {
     private static CardBackdrop.Ink ink(Minecraft minecraft, Camera view, Queued card, Vec3[] spots,
             CardBackdrop.Ink was) {
         double backdrop = CardBackdrop.luminance(minecraft, view.getPosition(), spots);
-        float opacity = minecraft.options.getBackgroundOpacity(card.look().backgroundOpacity());
+        float opacity = card.look().opacity(minecraft);
         CardBackdrop.Ink wanted = CardBackdrop.ink(backdrop, opacity, card.look().bodyColor());
         if (was == null) {
             return wanted;
@@ -248,7 +283,7 @@ final class WorldCards {
      * A rectangle of the screen, in GUI pixels, on the view plane {@link #screenRect} measures in: undoes the
      * projection's scale and offset, the depth having already been divided through.
      */
-    private static float[] viewPlane(Minecraft minecraft, ScreenRectangle rect) {
+    static float[] viewPlane(Minecraft minecraft, ScreenRectangle rect) {
         Matrix4f projection = RenderSystem.getProjectionMatrix();
         float width = minecraft.getWindow().getGuiScaledWidth();
         float height = minecraft.getWindow().getGuiScaledHeight();
@@ -291,25 +326,46 @@ final class WorldCards {
             .subtract(new Vec3(view.getLeftVector()).scale(right * depth)));
     }
 
+    /**
+     * From above, a facility's card is set in the interface's own pixels wherever it stands, so its words are as tall
+     * as those of its menu and its window beside it, at every interface scale.
+     */
+    private static Queued sized(Queued card, Vec3 camera, Quaternionf toView, float[] screen, int guiHeight) {
+        if (!Overhead.on() || !card.look().fixed() || guiHeight <= 0) {
+            return card;
+        }
+        float depth = -toView.transform(card.anchor().subtract(camera).toVector3f()).z();
+        return depth <= 0.0F ? card : card.withScale(depth * (screen[3] - screen[1]) / guiHeight);
+    }
+
     private static boolean overlaps(float[] a, float[] b) {
         return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     }
 
-    private record Queued(Vec3 anchor, List<Row> rows, float scale, Look look, double distanceSqr) {
+    private record Queued(Vec3 anchor, List<Row> rows, float scale, Look look, double distanceSqr,
+            Optional<ControlMarks.Tag> reading) {
         Queued withScale(float scale) {
-            return new Queued(anchor, rows, scale, look, distanceSqr);
+            return new Queued(anchor, rows, scale, look, distanceSqr, reading);
         }
 
         Queued withAnchor(Vec3 anchor) {
-            return new Queued(anchor, rows, scale, look, distanceSqr);
+            return new Queued(anchor, rows, scale, look, distanceSqr, reading);
         }
     }
 
     private static void drawInFront(Minecraft minecraft, PoseStack poseStack, MultiBufferSource.BufferSource buffers,
             Queued card, LookCardLayout.Laid laid, CardBackdrop.Ink ink) {
+        drawInFront(minecraft, poseStack, layer(buffers, card), buffers, card.anchor(), laid, card.scale(),
+            card.look(), ink, 1.0F);
+    }
+
+    /** Draws a card over the world, whatever stands between it and the camera; {@code fade} dims all of it. */
+    static void drawInFront(Minecraft minecraft, PoseStack poseStack, MultiBufferSource layer,
+            MultiBufferSource.BufferSource buffers, Vec3 anchor, LookCardLayout.Laid laid, float scale, Look look,
+            CardBackdrop.Ink ink, float fade) {
         Matrix4f projection = new Matrix4f(RenderSystem.getProjectionMatrix());
         VertexSorting sorting = RenderSystem.getVertexSorting();
-        Vector3f centre = poseStack.last().pose().transformPosition(card.anchor().toVector3f());
+        Vector3f centre = poseStack.last().pose().transformPosition(anchor.toVector3f());
         RenderSystem.getModelViewMatrix().transformPosition(centre);
         float depth = -centre.z();
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -323,8 +379,7 @@ final class WorldCards {
                     // Only clip-space z changes; screen positions, sizes and perspective stay the same.
                     RenderSystem.setProjectionMatrix(new Matrix4f(projection).m22(-1.0F).m32(-depth), sorting);
                 }
-                draw(minecraft, poseStack, layer(buffers, card),
-                    card.anchor(), laid, card.scale(), card.look(), ink);
+                draw(minecraft, poseStack, layer, anchor, laid, scale, look, ink, fade);
                 buffers.endBatch();
             } finally {
                 RenderSystem.setProjectionMatrix(projection, sorting);
@@ -333,9 +388,12 @@ final class WorldCards {
         }
     }
 
-    /** Draws the card facing the camera, with its bottom edge or tail tip centred on the anchor. */
+    /**
+     * Draws the card facing the camera, with its bottom edge or tail tip centred on the anchor; {@code fade} below 1
+     * dims its plate and ink, as the readings beside a selected facility are.
+     */
     private static void draw(Minecraft minecraft, PoseStack poseStack, MultiBufferSource buffers,
-            Vec3 anchor, LookCardLayout.Laid laid, float scale, Look look, CardBackdrop.Ink ink) {
+            Vec3 anchor, LookCardLayout.Laid laid, float scale, Look look, CardBackdrop.Ink ink, float fade) {
         Font font = minecraft.font;
 
         poseStack.pushPose();
@@ -348,7 +406,7 @@ final class WorldCards {
         poseStack.translate(-laid.width() / 2.0F, -laid.height(), 0.0F);
         Matrix4f matrix = poseStack.last().pose();
 
-        int backgroundColor = Math.round(ink.backgroundOpacity() * 255.0F) << 24;
+        int backgroundColor = Plates.color(ink.backgroundOpacity() * fade);
         VertexConsumer background = buffers.getBuffer(RenderType.textBackground());
         quad(background, matrix, -PAD_X, -PAD_Y, laid.width() + PAD_X,
             laid.height() + PAD_Y, backgroundColor);
@@ -369,14 +427,15 @@ final class WorldCards {
             switch (piece) {
                 case LookCardLayout.Piece.Fill fill ->
                     sprite(minecraft, buffers, matrix, GaugeIcons.FILL, fill.x0(), fill.y0(), fill.x1(), fill.y1(),
-                        fill.color());
+                        faded(fill.color(), fade));
                 case LookCardLayout.Piece.Icon icon ->
                     sprite(minecraft, buffers, matrix, icon.sprite(), icon.x(), icon.y(), icon.x() + icon.width(),
-                        icon.y() + icon.height(), -1);
+                        icon.y() + icon.height(), faded(-1, fade));
                 case LookCardLayout.Piece.Item item -> drawItem(minecraft, poseStack, buffers, item);
                 case LookCardLayout.Piece.Text text ->
                     font.drawInBatch(text.text(), text.x(), text.y(),
-                        text.color() == ColonyLookCard.TEXT_COLOR ? ink.bodyColor() : text.color(), false, matrix,
+                        faded(text.color() == ColonyLookCard.TEXT_COLOR ? ink.bodyColor() : text.color(), fade), false,
+                        matrix,
                         buffers, Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
                 case LookCardLayout.Piece.Count count -> {
                     // Small in the item's corner and in front of it, as a slot draws its count over the stack.
@@ -392,6 +451,15 @@ final class WorldCards {
             }
         }
         poseStack.popPose();
+    }
+
+    // The colour with its alpha scaled; never so faint that the font takes it for opaque.
+    private static int faded(int color, float fade) {
+        if (fade >= 1.0F) {
+            return color;
+        }
+        int alpha = Math.max(0x10, Math.round((color >>> 24) * fade));
+        return alpha << 24 | color & 0xFFFFFF;
     }
 
     private static void drawItem(Minecraft minecraft, PoseStack poseStack, MultiBufferSource buffers,

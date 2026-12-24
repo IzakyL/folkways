@@ -18,15 +18,20 @@ public non-sealed interface Signal extends Control {
         return type().check(value);
     }
 
+    /** The animal or resident that takes a destination order directly, when the drive has its own puller. */
+    default Optional<Mob> puller() {
+        return Optional.empty();
+    }
+
     /** The fixed wind-up for one write, in ticks. */
     default int writeTicks() {
         return cost() instanceof Cost.Ticks(int ticks) ? ticks : 0;
     }
 
     /**
-     * Sets the signal, on the server thread, with the writer at its stance and holding its lease. The value has passed
-     * {@link #check}. A remote write may have a null writer. Anything but {@link Write#WRITTEN} leaves the signal
-     * as it was.
+     * Sets the signal on the server thread. The writer holds the lease at its stance or takes a destination order
+     * directly as the {@link #puller}. The value has passed {@link #check}. Anything but {@link Write#WRITTEN}
+     * leaves the signal as it was.
      */
     Write write(ServerLevel level, Mob writer, Value value);
 
@@ -43,14 +48,29 @@ public non-sealed interface Signal extends Control {
         return feedback();
     }
 
+    /** The reachable command value used for agreement, when a signal rounds an accepted write. */
+    default Value commandTarget(ServerLevel level, Value requested) {
+        return requested;
+    }
+
     /** The world position driven by this destination signal, when it supports automatic repositioning. */
     default Optional<Vec3> travelPosition(ServerLevel level) {
         return Optional.empty();
     }
 
-    /** The native post a facility must staff to write this signal, when the signal has one. */
-    default Optional<PostKey> requiredPost(ServerLevel level) {
-        return Optional.empty();
+    /**
+     * How the last destination written is coming along, asked once its write is over. A drive that takes its order at
+     * once and travels on by itself answers for it; for any other the end of the write is the arrival.
+     */
+    default Travel travel(ServerLevel level, Value destination) {
+        return Travel.ARRIVED;
+    }
+
+    enum Travel {
+        UNDERWAY,
+        ARRIVED,
+        // Given up, or replaced by another order.
+        DROPPED
     }
 
     /** Starts native preparation for a scheduled pulse without firing it. */
@@ -66,11 +86,27 @@ public non-sealed interface Signal extends Control {
         return result;
     }
 
+    /** A station order may carry a target and keep its operator until the native action finishes. */
+    default Write press(ServerLevel level, Mob writer, Value target, Consumer<Write> settled) {
+        if (target instanceof Value.Pulse) {
+            return press(level, writer, settled);
+        }
+        Write result = write(level, writer, target);
+        if (result == Write.WRITTEN) {
+            settled.accept(result);
+        }
+        return result;
+    }
+
+    default int pressTimeout() {
+        return 200;
+    }
+
     enum Write {
         WRITTEN,
         // Not now: the control is in use or still moving, and may take the value later.
         BUSY,
-        // Not this value, or not by a resident.
+        // Not this value, or not by this writer.
         REFUSED
     }
 }

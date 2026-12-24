@@ -183,6 +183,29 @@ public final class NamespaceUpgradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void v5FootingPostsAreDropped(GameTestHelper helper) throws Exception {
+        CompoundTag raw = TagParser.parseTag("""
+            {colonies:[{keeps:{"folkways_core:defined_facilities":{
+              mill:{data:{name:"mill",posts:{
+                watch:{stance:{footing:[{value:1},{value:0},{value:0}]},controls:[{value:"lever"}],staffing:"standing"},
+                desk:{stance:{seat_block:[{value:0},{value:0},{value:1}]},controls:[],staffing:"on_demand"}}}},
+              gate:{data:{name:"gate",posts:{only:{stance:{footing:[{value:0},{value:0},{value:0}]}}}}},
+              yard:{data:{name:"yard"}}}}}]}
+            """);
+        Upgrades.upgrade(Surface.COLONY_REGISTRY, raw, 5);
+        var facilities = raw.getList("colonies", 10).getCompound(0).getCompound("keeps")
+            .getCompound("folkways_core:defined_facilities");
+        var mill = facilities.getCompound("mill").getCompound("data");
+        helper.assertValueEqual(mill.getCompound("posts").getAllKeys(), java.util.Set.of("desk"),
+            "a footing post is dropped and a seat post kept");
+        helper.assertTrue(!facilities.getCompound("gate").getCompound("data").contains("posts"),
+            "a facility left without posts has no posts entry");
+        helper.assertValueEqual(facilities.getCompound("yard").getCompound("data").getString("name"), "yard",
+            "a facility without posts is untouched");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void colonySettingsQueriesNormalizeAcrossModuleTables(GameTestHelper helper) throws Exception {
         CompoundTag raw = TagParser.parseTag("""
             {colonies:[{keeps:{"folkways:front":{drawn:{holding:{food:{items:[

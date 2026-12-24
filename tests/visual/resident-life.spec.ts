@@ -15,7 +15,7 @@ import { clickTab, openResidentDetail } from "../shared/ui/colony-pages";
 
 type Life = { residents: string[]; facilities: Record<string, string>; names: string[] };
 
-// Fixed lives for three residents, so the detail and the world card never depend on the dice: innate traits set by
+// Fixed lives for three residents, so the detail and the world card never depend on the dice: traits set by
 // hand, and the first resident's memories of the other two (warm talks and help with the second, a slight and an
 // argument with the third), plus a fine meal and a good rest. The second and third remember nobody. All three stand
 // still. Three stations join the colony for the operator lists.
@@ -171,9 +171,10 @@ test("resident life: traits, relationships, effects and memories; operators from
     for (const station of stations) {
       await world.command(server, `setblock ${station.at.x} ${station.at.y} ${station.at.z} ${station.block}`);
     }
-    // The three stand in a row in front of the stations, facing the player's spot to the south.
+    // Keep the second resident out of chatting range so the empty relationship list stays empty.
     for (const [index, uuid] of residents.entries()) {
-      await world.command(server, `tp ${uuid} ${origin.x + index * 2 + 0.5} ${origin.y} ${origin.z + 6.5} 0 0`);
+      const offset = index === 1 ? 24 : index * 2;
+      await world.command(server, `tp ${uuid} ${origin.x + offset + 0.5} ${origin.y} ${origin.z + 6.5} 0 0`);
     }
     await tick.sprint(server, 3);
     const life = await server.run(LIFE, { colony, residents, stations: stations.map(station => [station.at.x, station.at.y, station.at.z]) });
@@ -224,8 +225,8 @@ test("resident life: traits, relationships, effects and memories; operators from
     await frames(client, 10);
     const detail = textUnder(await panelElements(client), "folkways.resident.living");
     run.note("detail-first", detail);
-    for (const word of ["Innate traits", "Diligent", "Cheerful", "Chatty", "Relationships", "Friend", "Slighted",
-      "100% is normal", "Work speed ", "Diligent +5.0%", "Social recovery 120%", "ticks remaining)"]) {
+    for (const word of ["Traits", "Diligent", "Cheerful", "Chatty", "Relationships", "Friend", "Mocked",
+      "100% is the normal rate", "Work speed ", "Diligent +5.0%", "Social recovery speed 120%", "ticks remaining)"]) {
       expect(detail, `the first resident's detail shows ${word}`).toContain(word);
     }
     expect(detail).not.toContain("No relationships yet");
@@ -233,7 +234,7 @@ test("resident life: traits, relationships, effects and memories; operators from
     await input.move(client, { x: 0, y: 0 });
     await frames(client, 5);
     await run.shot(client, "02-detail-traits-mood", {
-      subject: "Resident detail: mood and fatigue, then innate traits on one wrapping line, colored reasons",
+      subject: "Resident detail: mood and fatigue, then traits on one wrapping line, colored reasons",
       worldState: { resident: first }, hard: true,
     });
     const traitLabel = (await panelElements(client)).find(element => element.text === "Diligent");
@@ -259,13 +260,13 @@ test("resident life: traits, relationships, effects and memories; operators from
     await scrollElementIntoView(client, { id: toggle(furnace) });
     await frames(client, 5);
     const before = textUnder(await panelElements(client), "folkways.window.resident");
-    expect(before).toContain("Allowed facilities (none selected: any facility)");
+    expect(before).toContain("Allowed facilities (leave blank to allow all)");
     // Each station by its block, not three rows that all read Station.
     for (const name of ["· Furnace", "· Smoker", "· Blast Furnace"]) {
       expect(before, `the facility list names ${name}`).toContain(name);
     }
     await run.shot(client, "05-detail-facilities-unrestricted", {
-      subject: "Resident detail, Facilities: none selected, so any facility; every row offers Include",
+      subject: "Resident detail, Facilities: none selected, so any facility; every row offers Select",
       worldState: { resident: first }, hard: true,
     });
     await clickElement(client, { id: toggle(smoker) }, { scrollIntoView: true });

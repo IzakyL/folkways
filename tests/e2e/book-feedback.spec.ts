@@ -106,8 +106,8 @@ for (const stage of twins()) test(stage.title("book feedback: bounded stock sear
     await expect.poll(async () => (await client.run(READ_TRANSLATION, undefined))["item.minecraft.diamond"], { timeout: 30_000 }).toBe("钻石");
     const words = await client.run(READ_TRANSLATION, undefined); evidence.translations = words;
     expect(words["block.kaleidoscope_cookery.tea_tree"]).toBe("茶树");
-    expect(words["folkways.doing.folkways_vanilla.taking_supplies.about"]).toBe("正在领取补给中的钻石");
-    expect(words["folkways.doing.folkways_vanilla.leaving_millstone"]).toBe("正在离开石磨");
+    expect(words["folkways.doing.folkways_vanilla.taking_supplies.about"]).toBe("领取补给：钻石");
+    expect(words["folkways.doing.folkways_vanilla.leaving_millstone"]).toBe("离开石磨");
     await openColonyPanelViaBook(server, client, name, founded.standBlock, stage);
     await clickElement(client, { id: "folkways.tab.metrics" });
     await search(client, "钻石");

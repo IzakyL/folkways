@@ -11,16 +11,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 
 /** The compact information a facility wears in the colony overview. */
 public final class CardInfo {
+    private static final String READOUT = "folkways.card.info.readout";
     private static final String KEY = "folkways.rts.facility.value.";
 
     private CardInfo() {
@@ -87,7 +90,23 @@ public final class CardInfo {
     }
 
     private static Line words(Component label, Component value) {
-        return Line.text(Component.translatable("folkways.card.info.readout", label, value));
+        return Line.text(Component.translatable(READOUT, label, value));
+    }
+
+    /** Recognise a switch reading by its translation keys, independent of the client's language. */
+    public static Optional<Boolean> switchValue(Line line) {
+        if (line instanceof Line.Text text && text.after().isEmpty()
+            && text.component().getContents() instanceof TranslatableContents reading
+            && reading.getKey().equals(READOUT) && reading.getArgs().length == 2
+            && reading.getArgs()[1] instanceof Component value
+            && value.getContents() instanceof TranslatableContents state) {
+            return switch (state.getKey()) {
+                case KEY + "on" -> Optional.of(true);
+                case KEY + "off" -> Optional.of(false);
+                default -> Optional.empty();
+            };
+        }
+        return Optional.empty();
     }
 
     private static boolean lit(Value value) {

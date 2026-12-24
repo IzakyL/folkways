@@ -22,7 +22,7 @@ public final class HousingScene {
     private HousingScene() { }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("housing", "Housing: a room worth coming home to");
+        scene.title("housing", "Housing and mood");
         PonderScenery.openWorld(scene, util, 8);
         PonderScenery.ground(scene, util, 8, Blocks.OAK_PLANKS);
         for (int y = 1; y <= 3; y++) {
@@ -45,7 +45,7 @@ public final class HousingScene {
         scene.world().showSection(util.select().fromTo(0, 0, 0, 7, 4, 7), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(125)
-            .text("Put beds in an enclosed room with a roof and a door residents can walk through. Every floor block needs light level 8. Otherwise, or with under 4 floor blocks per bed, it is a Basic bed.")
+            .text("Rooms need walls, a roof, an accessible doorway and floor-wide light level 8+.")
             .pointAt(util.vector().centerOf(door)).placeNearTarget().attachKeyFrame();
         scene.idle(135);
         // Open a cutaway after showing the enclosure.
@@ -57,20 +57,20 @@ public final class HousingScene {
         scene.world().setBlock(util.grid().at(2, 1, 2), Blocks.CHEST.defaultBlockState(), false);
         scene.world().setBlock(util.grid().at(4, 1, 3), Blocks.RED_CARPET.defaultBlockState(), false);
         scene.overlay().showText(115)
-            .text("A Suitable dormitory has 4 floor blocks per bed. Comfortable housing needs 6 per bed, at most 4 beds and 2 kinds of furnishing.")
+            .text("Completeness, spaciousness and comfort determine room grades: Modest, Decent, Fine, Splendid.")
             .pointAt(util.vector().topOf(3, 0, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(125);
         scene.world().setBlocks(util.select().fromTo(3, 1, 4, 3, 1, 5), Blocks.AIR.defaultBlockState(), false);
         scene.world().setBlock(util.grid().at(5, 1, 2), Blocks.BOOKSHELF.defaultBlockState(), false);
         scene.overlay().showOutline(PonderPalette.GREEN, "room", util.select().fromTo(2, 0, 2, 5, 0, 5), 140);
         scene.overlay().showText(140)
-            .text("An Excellent bedroom needs 9 per bed, at most 2 beds and 3 kinds of furnishing, one of them decoration. The kinds are storage, carpets, decoration, tables and lighting; copies of one kind count once.")
+            .text("Add furniture, make more floor space or decorate the room. The lowest score limits the grade.")
             .pointAt(util.vector().topOf(3, 0, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(150);
         scene.world().setBlock(util.grid().at(5, 1, 3), Blocks.FURNACE.defaultBlockState(), false);
         scene.overlay().showOutline(PonderPalette.RED, "furnace", util.select().position(5, 1, 3), 110);
         scene.overlay().showText(110)
-            .text("Keep work blocks such as crafting tables and furnaces out of an Excellent bedroom. Hold the book to read each bed's grade and advice.")
+            .text("Keep unrelated work blocks out of bedrooms; hold the book for bed grades, scores and tips.")
             .pointAt(util.vector().topOf(5, 1, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.world().setBlock(util.grid().at(5, 1, 3), Blocks.AIR.defaultBlockState(), false);
@@ -78,14 +78,14 @@ public final class HousingScene {
         scene.effects().emitParticles(resident.at().add(0, 2.1, 0),
             scene.effects().simpleParticleEmitter(ParticleTypes.HAPPY_VILLAGER, Vec3.ZERO), 0.3F, 10);
         scene.overlay().showText(125)
-            .text("The icon after a resident's name shows mood: sad below 40, neutral from 40, happy from 70. With the book held, sparks show when something raises or lowers it.")
+            .text("Mood icon: sad below 40, neutral from 40, happy from 70. Hold the book for change particles.")
             .pointAt(resident.at().add(0, 1.5, 0)).placeNearTarget().attachKeyFrame();
         scene.idle(45);
         scene.effects().emitParticles(resident.at().add(0, 2.1, 0),
             scene.effects().simpleParticleEmitter(ParticleTypes.ANGRY_VILLAGER, Vec3.ZERO), 0.2F, 10);
         scene.idle(90);
         scene.overlay().showText(110)
-            .text("Mood sets work speed: ×0.75 at 0, normal at 60, ×1.15 at 100. Food, rest, housing, company and recreation all help.")
+            .text("Mood sets work speed: 0 = ×0.75, 60 = normal, 100 = ×1.15. Food, rest, housing, company and recreation help.")
             .pointAt(resident.at().add(0, 1.5, 0)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
     }

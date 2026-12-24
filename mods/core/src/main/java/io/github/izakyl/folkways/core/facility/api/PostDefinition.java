@@ -14,23 +14,31 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 
-/** A named footing, native seat entity or native seat block in a facility definition. */
+/**
+ * A named seat in a facility definition: a seat entity or seat block, recognised by the {@link #SEAT_ENTITIES} and
+ * {@link #SEAT_BLOCKS} tags. How a body sits stays with the {@code Seating} and {@code BlockSeats} adapters.
+ */
 public record PostDefinition(Place stance, Set<String> controls, Post.Staffing staffing) {
+
+    public static final TagKey<Block> SEAT_BLOCKS =
+        BlockTags.create(ResourceLocation.fromNamespaceAndPath("folkways_core", "seats"));
+    public static final TagKey<EntityType<?>> SEAT_ENTITIES =
+        TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("folkways_core", "seats"));
 
     public PostDefinition {
         controls = Set.copyOf(controls);
     }
 
-    public sealed interface Place {
-    }
-
-    public record Footing(BlockPos offset) implements Place {
-        public Footing {
-            offset = offset.immutable();
-        }
+    public sealed interface Place permits SeatEntity, SeatBlock {
     }
 
     public record SeatEntity(UUID entity, int seat) implements Place {
@@ -53,17 +61,26 @@ public record PostDefinition(Place stance, Set<String> controls, Post.Staffing s
             return Optional.of(new Post(key, new WorkSite.AtSeat(seat.entity(), seat.seat(), WorldSpaces.at(entity)),
                 new Stances.Seat(seat.entity(), seat.seat()), refs::contains, demand));
         }
-        BlockPos offset = stance instanceof Footing footing ? footing.offset() : ((SeatBlock) stance).offset();
-        var at = facility.anchor().at(facility.anchor().cell().offset(offset));
+        var at = facility.anchor().at(facility.anchor().cell().offset(((SeatBlock) stance).offset()));
         if (!at.in(level) || !level.isLoaded(at.block(level))) {
             return Optional.empty();
         }
-        var site = new WorkSite.AtBlock(at);
-        if (stance instanceof PostDefinition.Footing) {
-            return io.github.izakyl.folkways.core.world.api.Footing.withFeetAt(level, at.block(level))
-                ? Optional.of(new Post(key, site, Stances.at(at), refs::contains, demand)) : Optional.empty();
-        }
         return atSeatBlock(level, at, key, refs::contains, demand);
+    }
+
+    /** Whether the stance names a block or entity tagged as a seat; unloaded places are not judged here. */
+    boolean tagged(ServerLevel level, FacilityDefinition facility) {
+        return switch (stance) {
+            case SeatEntity seat -> {
+                var entity = level.getEntity(seat.entity());
+                yield entity == null || entity.getType().is(SEAT_ENTITIES);
+            }
+            case SeatBlock seat -> {
+                var at = facility.anchor().at(facility.anchor().cell().offset(seat.offset()));
+                yield !at.in(level) || !level.isLoaded(at.block(level))
+                    || level.getBlockState(at.block(level)).is(SEAT_BLOCKS);
+            }
+        };
     }
 
     public static Optional<Post> atSeatBlock(ServerLevel level, WorldPos at, PostKey key,

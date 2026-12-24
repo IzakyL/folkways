@@ -7,7 +7,7 @@ import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
 import { mustCommand } from "../shared/ui/world-ui";
 
-import { SETUP, READ, RENDER, STOP_AUTONOMY, CLEANUP, GUI_SCALE, INPUT_STATE, CONTROL_STATE, RELEASE_BINDING,
+import { SETUP, READ, RENDER, WITHDRAW_PATROL, STOP_AUTONOMY, CLEANUP, GUI_SCALE, INPUT_STATE, CONTROL_STATE, RELEASE_BINDING,
   type Scene, type Reading, type Render, type Evidence, type Pixel, type InputState } from "../shared/combat/epicfight-native";
 import { PROJECT } from "../shared/combat/rts-fixtures";
 
@@ -42,22 +42,29 @@ test("Epic Fight with Vanilla RTS renders real resident skins and lands native s
         sawNativeAttack ||= row.attackType.endsWith(".EpicFightWeaponAttack") && row.attackAnimation && row.nativeTarget;
         return sawNativeAttack && row.attacker && row.targetHealth < initial.targetHealth && row.weaponDamage > 9;
       }, 450);
-      expect(hit.residentHealth).toBe(20); expect(hit.staffed, "a real production patrol assignment owns this autonomous engagement").toBe(true);
+      expect(hit.residentHealth).toBe(20); expect(hit.staffed, "the resident is staffed on the patrol at the first hit").toBe(true);
       const rendered = await render(pair, active, evidence);
       expect(rendered.rts, "Vanilla includes RTS on the actual client").toBe(true);
       expect(rendered.texture).toBe("minecraft:textures/entity/player/wide/steve.png");
       expect(rendered.sourceRenderer).toBe("io.github.izakyl.folkways.vanilla.person.ResidentSkinRenderer");
       expect(rendered.mesh, "Steve's wide skin uses EF's real native biped mesh").toBe("epicfight:entity/biped");
       await capture(pair.client, info, `${weapon.replace(":", "-")}-native-hit-rendered.png`);
-      // Withdraw the actual patrol staffing and relocate its threat; the ordinary runner closes its hand loan.
+      // An unstaffed resident with an engaging profile still defends against nearby threats.
+      await pair.server.run(WITHDRAW_PATROL, active);
+      const independent = await observe(pair, active, evidence, `${weapon} defends away from patrol`, row =>
+        !row.staffed && row.attacker && row.targetHealth < hit.targetHealth && row.weaponDamage > hit.weaponDamage, 200);
+      expect(independent.order).toBe("NONE");
+
+      // Disable engagement while the same hostile is still in reach.
       await pair.server.run(STOP_AUTONOMY, active);
-      const released = await observe(pair, active, evidence, `${weapon} release native hand`, row => !row.controller && !row.authorized && row.weaponPlace.startsWith("pack:"), 160);
+      const released = await observe(pair, active, evidence, `${weapon} release native hand`, row =>
+        !row.controller && !row.authorized && !row.drawn && row.weaponPlace.startsWith("pack:"), 160);
       for (let elapsed = 0; elapsed < 80; elapsed += 2) {
         await tick.sprint(pair.server, 2);
         const row = await pair.server.run(READ, active);
         evidence.push({ step: `${weapon} after cancellation ${elapsed + 2}`, value: row });
         physical(row);
-        expect(row.targetHealth, "no delayed native collision remains after the command was replaced").toBe(released.targetHealth);
+        expect(row.targetHealth, "no delayed native collision remains after disabling engagement").toBe(released.targetHealth);
         expect(row.weaponDamage).toBe(released.weaponDamage);
         expect(row.controller).toBe(false);
         expect(row.authorized).toBe(false);
@@ -157,20 +164,20 @@ test("Epic Fight V command pointer MOVE cancels a real pending native attack and
       expect(row.targetHealth).toBe(pending.targetHealth); expect(row.weaponDamage).toBe(9);
       expect(row.controller || row.authorized || row.using).toBe(false);
     }
-    // Upstream deliberately has no command buttons in CombatCards. RELEASE is the bound
-    // RTS keyboard command (J by default), shown by the active tool's hint panel.
+    // RELEASE (J by default) gives up selection ownership while the squad holds its position.
     const release = await pair.client.run(RELEASE_BINDING);
     evidence.push({ step: "actual upstream RELEASE keyboard binding and active tool hints", value: release });
     expect(release.active).toBe(true); expect(release.type).toBe("KEYSYM");
     expect(release.code).toBeGreaterThan(0); expect(release.hints).toContain(release.name);
     // The dock shows bound groups only, and with a selection the cell that binds it to a free group.
-    expect((await pair.client.run(INPUT_STATE)).buttons.every(button => button.slot >= 1 && button.slot <= 9)).toBe(true);
+    expect((await pair.client.run(INPUT_STATE)).buttons.every(button => button.slot >= 0 && button.slot <= 9)).toBe(true);
+    const holding = await pair.server.run(READ, scene);
     await input.key(pair.client, { keyCode: release.code });
     await waitInput(pair, scene, evidence, "real keyboard RELEASE clears server selection and control ownership", value =>
       value.selected.length === 0 && value.selection.length === 0 && !value.owned && !value.reserved);
     const released = await pair.server.run(READ, scene); physical(released);
-    expect(released.weaponPlace).toMatch(/^pack:/);
-    expect(released.order).toBe("NONE"); expect(released.controller || released.using || released.sprinting).toBe(false);
+    expect(released.weaponPlace).toBe(holding.weaponPlace);
+    expect(released.order).toBe("HOLD"); expect(released.controller || released.using || released.sprinting).toBe(false);
     evidence.push({ step: "final unique physical weapon after real RELEASE", value: released });
     // No synthetic STEP is invoked: the saved client render/animation/motion readings show what actually ran.
     await capture(pair.client, info, "epicfight-native-released-no-control-leak.png");

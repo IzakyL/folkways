@@ -55,7 +55,7 @@ for (const stage of twins()) test(stage.title("residents use idle activities and
     await tick.sprint(server, 800);
     const life = await details(server, residents.entities[0].uuid);
     expect(life.join("\n")).toContain("Fine Bedroom · Completeness 4 · Spaciousness 3 · Comfort 4");
-    expect(life.join("\n")).toContain("Suggestion: add 4 floor cells");
+    expect(life.join("\n")).toContain("Add 4 floor blocks");
     expect(life.join("\n")).toContain("Mood");
     expect(life.join("\n")).toContain("Recreation");
     expect(life.join("\n")).not.toContain("folkways.");

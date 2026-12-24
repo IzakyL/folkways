@@ -55,11 +55,6 @@ public record CartCargo(AbstractCargoCart cart) implements Port<ItemStack> {
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
-    }
-
-    @Override
     public ItemStack deposit(ServerLevel level, Mob writer, ItemStack offered, boolean simulate) {
         if (!valid(level)) {
             return ItemStack.EMPTY;

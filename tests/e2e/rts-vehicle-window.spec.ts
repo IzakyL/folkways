@@ -1,14 +1,14 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
-import { clickElement, waitForElement } from "../ldlib2";
+import { clickElement, panelElements, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { frames } from "../shared/harness/bw-helpers";
 import { BUDGET } from "../shared/harness/budgets";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
 import { mustCommand } from "../shared/ui/world-ui";
-import { PREPARE_RESIDENTS, PROJECT, type Vec } from "../shared/combat/rts-fixtures";
+import { PREPARE_RESIDENTS, PROJECT, READ_CLIENT, type Vec } from "../shared/combat/rts-fixtures";
 import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
 import { SPAWN, SELECT_VEHICLES } from "../shared/combat/rts-vehicle";
 
@@ -16,19 +16,19 @@ import { SPAWN, SELECT_VEHICLES } from "../shared/combat/rts-vehicle";
 // feature validation intact even with the early window disabled.
 const CONFIG = process.env.FOLKWAYS_WARFARE_RTS_CONFIG ?? "blockwright.toml#warfare-rts";
 const WINDOW = "folkways.window.folkways_rts_unit";
-const FACILITY_CARD = "folkways.card.body";
 const DETAILS = "folkways.window.folkways_rts_unit_details";
 const SECOND_HULL = process.env.FOLKWAYS_SECOND_HULL ?? "superbwarfare:bmp_2";
 
 type Units = {
   units: { id: string; kind: string; members: number; seats: number; reserved: number; aboard: number;
-    altitude: string; facilityMove: boolean; routePoints: number }[];
-  focus: string; selected: string[]; vehicles: string[];
+    facility: boolean; routePoints: number; cycleStart: number; passengers: boolean }[];
+  focus: string; selected: string[]; vehicles: string[]; controlPending: boolean;
 };
 
 const UNIT = "folkways.rts.unit.";
+const OPERATION = `${UNIT}operation.`;
 
-test("RTS command card: select a vehicle, board it, pick its profile; squads, airframes and mixed selections", async ({}, testInfo) => {
+test("RTS vehicle selection manages crews and profiles and runs the hull's default card", async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);
   let pair: E2EPair | undefined;
   const shots = testInfo.outputPath("shots");
@@ -62,7 +62,7 @@ test("RTS command card: select a vehicle, board it, pick its profile; squads, ai
     const lav = await server.run(SPAWN, { type: "superbwarfare:lav_150", x: origin.x - 7, y: origin.y, z: origin.z + 15 });
     // BMP-2 exercises the weapon-name fallback for its unnamed MG seats as well as mixed selection.
     const bmp = await server.run(SPAWN, { type: SECOND_HULL, x: origin.x + 8, y: origin.y, z: origin.z + 15 });
-    // One of each airframe: the card offers each its own movement orders.
+    // Check each airframe, including aircraft with native flight capabilities.
     const heli = await server.run(SPAWN, { type: "superbwarfare:ah_6", x: origin.x + 17, y: origin.y, z: origin.z + 2 });
     const jet = await server.run(SPAWN, { type: "superbwarfare:a_10a", x: origin.x - 14, y: origin.y, z: origin.z - 9 });
     await mustCommand(server, `tp ${player.name} ${origin.x + 0.5} ${origin.y} ${origin.z + 2.5} 0 0`);
@@ -82,11 +82,11 @@ test("RTS command card: select a vehicle, board it, pick its profile; squads, ai
     await frames(client, 5);
     await shoot("02-squad-window");
 
-    // Clicking a vehicle in the world selects it alone and shows its command card.
+    // Clicking an unowned vehicle in the world selects it alone and shows crew management.
     await clickEntity(client, origin, lav);
     await waitUnits(client, server, "LAV focused", value => value.focus === lav && value.selected.length === 0);
     await waitForElement(client, { id: WINDOW });
-    await waitForElement(client, { id: FACILITY_CARD });
+    await waitForElement(client, { id: "folkways.card.body" }, { state: "absent" });
     await waitForElement(client, { id: "folkways.rts.unit.board" });
     await frames(client, 5);
     await shoot("03-vehicle-window-empty");
@@ -102,8 +102,8 @@ test("RTS command card: select a vehicle, board it, pick its profile; squads, ai
       (value.units.find(entry => entry.id === lav)?.aboard ?? 0) > 0, 1600);
     const crew = seated.units.find(unit => unit.id === lav)!;
     expect(crew.aboard).toBeGreaterThan(0);
-    await waitUnits(client, server, "crewed LAV exposes the facility move routine",
-      value => value.units.some(unit => unit.id === lav && unit.facilityMove));
+    await waitUnits(client, server, "the crewed hull is a facility", value =>
+      value.units.find(entry => entry.id === lav)?.facility === true);
     await waitForElement(client, { id: "folkways.rts.unit.release_idle" });
     await frames(client, 5);
     await shoot("05-command-card-seated");
@@ -119,14 +119,41 @@ test("RTS command card: select a vehicle, board it, pick its profile; squads, ai
     await waitForElement(client, { id: "folkways.choice" }, { state: "absent" });
     await waitUnits(client, server, "LAV still focused after Esc", value => value.focus === lav);
     await waitForElement(client, { id: WINDOW });
-    // Move arms a one-shot command: the card marks it until a world click completes it.
-    await clickElement(client, { id: "folkways.rts.unit.move" });
+    // A right-click on the ground runs the card's default command.
+    await rightClickGround(client, { x: origin.x, y: origin.y, z: origin.z + 8 });
+    await waitUnits(client, server, "the LAV drives to the clicked ground", value =>
+      (value.units.find(unit => unit.id === lav)?.routePoints ?? 0) > 0);
+    await clickElement(client, { id: OPERATION + "stop" });
+    await waitUnits(client, server, "the LAV stops", value =>
+      value.units.find(unit => unit.id === lav)?.routePoints === 0);
+
+    // Holding Shift queues places: the pick stays armed until Esc, and the hull's route shows them all.
+    await clickElement(client, { id: OPERATION + "move" });
+    for (const [index, point] of [{ x: origin.x - 2, y: origin.y, z: origin.z + 8 },
+      { x: origin.x + 2, y: origin.y, z: origin.z + 11 }].entries()) {
+      const at = await client.run(PROJECT, { ...point, entity: "" });
+      await input.move(client, { x: at.x, y: at.y });
+      await frames(client, 3);
+      if (index === 0) {
+        await media.screenshot(client, { path: path.join(shots, "05c-move-hint.png") });
+      }
+      await input.click(client, { x: at.x, y: at.y }, { button: "left", modifiers: ["shift"] });
+      await waitUnits(client, server, `${index + 1} places on the route`, value =>
+        value.units.find(unit => unit.id === lav)?.routePoints === index + 1);
+    }
+    // Picking the first place again closes a patrol loop.
+    const loop = await client.run(PROJECT, { x: origin.x - 2, y: origin.y, z: origin.z + 8, entity: "" });
+    await input.move(client, { x: loop.x, y: loop.y });
     await frames(client, 3);
-    await shoot("05d-move-armed");
-    const ground = await client.run(PROJECT, { x: origin.x, y: origin.y, z: origin.z + 8, entity: "" });
-    await input.click(client, { x: ground.x, y: ground.y }, { button: "left" });
-    await waitUnits(client, server, "facility move reached the native controller",
-      value => value.units.some(unit => unit.id === lav && unit.routePoints > 0));
+    await media.screenshot(client, { path: path.join(shots, "05d-loop-hint.png") });
+    await input.click(client, { x: loop.x, y: loop.y }, { button: "left", modifiers: ["shift"] });
+    await waitUnits(client, server, "the patrol loop is closed", value =>
+      value.units.find(unit => unit.id === lav)?.cycleStart === 0);
+    await media.screenshot(client, { path: path.join(shots, "05e-patrol-loop.png") });
+    await input.key(client, { keyCode: 256 });
+    await clickElement(client, { id: OPERATION + "stop" });
+    await waitUnits(client, server, "the stop drops the queue", value =>
+      value.units.find(unit => unit.id === lav)?.routePoints === 0);
 
     // A vehicle with residents is a mixed selection: the card stays with the shared commands, details close.
     await dragAround(client, origin, residents.slice(0, 2));
@@ -139,34 +166,51 @@ test("RTS command card: select a vehicle, board it, pick its profile; squads, ai
     await frames(client, 5);
     await shoot("06-mixed-selection");
 
-    // Ground: drive orders, no flight controls; crew in a framed group of its own.
+    // The colony owns an aircraft once it is crewed; each airframe has its own card, several show what they share.
+    for (const aircraft of [heli, jet]) {
+      await selectVehicles(client, [aircraft]);
+      await clickElement(client, { id: UNIT + "board" });
+      await waitUnits(client, server, "the aircraft is a facility", value =>
+        value.units.find(unit => unit.id === aircraft)?.facility === true, 1600);
+    }
+    const altitudes = ["altitude_low", "altitude_cruise", "altitude_high"];
+    for (const [ids, shot, present, absent] of [
+      [[lav], "07-card-ground", ["move", "attack", "stop"], ["land", "loiter", ...altitudes]],
+      [[heli], "08-card-helicopter", ["move", "attack", "stop", "land", ...altitudes], ["loiter"]],
+      [[jet], "09-card-fixed-wing", ["loiter", "land", ...altitudes], ["move", "attack", "stop"]],
+      [[lav, heli], "10-card-mixed-airframes", ["move", "attack", "stop"], ["land", ...altitudes]],
+    ] as const) {
+      await selectVehicles(client, [...ids]);
+      await expectCard(client, ["crew", "board", "disembark", "release_idle",
+        ...present.map(name => `operation.${name}`)], absent.map(name => `operation.${name}`));
+      await shoot(shot);
+    }
+    await waitForElement(client, { id: UNIT + "unload" }, { state: "absent" });
+
+    // A selected squad embarks into the LAV's berths; its card offers Unload squads only while a squad is aboard.
+    // The crews were taken from whoever stood nearest, so ask who is still on foot, and bring them into view.
+    const walkers = await server.run(ON_FOOT, { residents });
+    expect(walkers.length).toBeGreaterThan(0);
+    for (const [index, resident] of walkers.entries()) {
+      await mustCommand(server, `tp ${resident} ${origin.x + index * 2}.5 ${origin.y} ${origin.z + 12}.5`);
+    }
+    await tick.sprint(server, 2);
+    await frames(client, 5);
+    await dragAround(client, origin, walkers);
+    await waitUnits(client, server, "passengers selected", value =>
+      value.selected.length > 0 && value.vehicles.length === 0 && !value.controlPending);
+    await clickElement(client, { id: UNIT + "board" });
+    expect((await client.run(READ_CLIENT)).armed).toBe("BOARD");
+    await clickEntity(client, origin, lav);
+    await waitUnits(client, server, "squad aboard the LAV", value =>
+      value.units.some(unit => unit.id === lav && unit.passengers), 400);
     await selectVehicles(client, [lav]);
-    await expectCard(client, ["move", "attack", "stop", "crew", "board", "disembark", "release_idle"],
-      ["op.land", "op.loiter", "op.take_off", "altitude"]);
-    await shoot("07-card-ground");
-
-    // Helicopter: Stop hovers, Land returns to a pad, and there is no Take off: a Move departs on its own.
-    await selectVehicles(client, [heli]);
-    await expectCard(client, ["move", "attack", "stop", "op.land", "altitude", "altitude.cruise", "crew", "board"],
-      ["op.loiter", "op.take_off"]);
-    await shoot("08-card-helicopter");
-    // The altitude band is kept per vehicle on the server and comes back in the roster.
-    expect((await client.run(READ_UNITS)).units.find(unit => unit.id === heli)?.altitude).toBe("CRUISE");
-    await clickElement(client, { id: UNIT + "altitude.high" });
-    await waitUnits(client, server, "helicopter flies high", value =>
-      value.units.find(unit => unit.id === heli)?.altitude === "HIGH");
-
-    // Fixed wing: it cannot stop over a point, so it loiters there; Land as well.
-    await selectVehicles(client, [jet]);
-    await expectCard(client, ["op.loiter", "op.land", "altitude", "crew", "board"],
-      ["move", "attack", "stop", "op.take_off"]);
-    await shoot("09-card-fixed-wing");
-
-    // A tank with a helicopter keeps only what both can do: no Land, no altitude.
-    await selectVehicles(client, [lav, heli]);
-    await expectCard(client, ["move", "attack", "stop", "crew", "board", "disembark"],
-      ["op.land", "op.loiter", "altitude"]);
-    await shoot("10-card-mixed-airframes");
+    await expectCard(client, ["crew", "board", "disembark", "unload", "release_idle"], []);
+    await shoot("11-card-squad-aboard");
+    await clickElement(client, { id: UNIT + "unload" });
+    await waitUnits(client, server, "squad unloaded", value =>
+      value.units.some(unit => unit.id === lav && !unit.passengers));
+    await waitForElement(client, { id: UNIT + "unload" }, { state: "absent" });
   } catch (error) {
     pair?.failing(error);
     throw error;
@@ -182,11 +226,13 @@ async function selectVehicles(client: MinecraftClient, ids: string[]) {
 }
 
 async function expectCard(client: MinecraftClient, present: string[], absent: string[]) {
+  // A crew control can be visible but disabled, for example Disembark on an empty aircraft.
+  const elements = await panelElements(client);
   for (const name of present) {
-    await waitForElement(client, { id: UNIT + name });
+    expect(elements.some(element => element.id === UNIT + name && element.displayed && element.visible), name).toBe(true);
   }
   for (const name of absent) {
-    await waitForElement(client, { id: UNIT + name }, { state: "absent" });
+    expect(elements.some(element => element.id === UNIT + name), name).toBe(false);
   }
 }
 
@@ -221,6 +267,22 @@ async function dragAround(client: MinecraftClient, origin: Vec, entities: string
   await input.drag(client, { from, to, steps: 8, button: "left" });
 }
 
+const ON_FOOT = defineTask<{ residents: string[] }, string[]>({
+  name: "folkways.rts-vehicle-window.on-foot", side: "server",
+  source: javaTask({
+    imports: ["java.util.ArrayList", "java.util.UUID", "net.minecraft.server.MinecraftServer"],
+    body: `
+var out=new ArrayList<String>();
+for(var level:((MinecraftServer)ctx.server()).getAllLevels()){
+  for(var id:Args.of(ctx).strings("residents")){
+    var entity=level.getEntity(UUID.fromString(id));
+    if(entity!=null&&!entity.isPassenger())out.add(id);
+  }
+}
+return out;`,
+  }),
+});
+
 const READ_UNITS = defineTask<void, Units>({
   name: "folkways.rts-vehicle-window.read-units", side: "client",
   source: javaTask({
@@ -236,12 +298,9 @@ for(var unit:ClientUnits.units()){
     for(var e:mc.level.entitiesForRendering()){if(e.getUUID().equals(id))return e.getVehicle()!=null&&e.getVehicle().getUUID().equals(unit.id());}
     return false;}).orElse(false)).count();
   units.add(Map.of("id",unit.id().toString(),"kind",unit.kind().name(),"members",unit.members().size(),
-    "seats",unit.seats().size(),"reserved",reserved,"aboard",aboard,"altitude",unit.altitude().name(),
-    "routePoints",unit.status().route().points().size(),"facilityMove",unit.facility().stream()
-      .flatMap(facility->facility.card().elements().stream())
-      .anyMatch(element->element instanceof io.github.izakyl.folkways.core.card.api.Card.Element.Target target
-        && target.defaultCommand()
-        && target.pick()==io.github.izakyl.folkways.core.card.api.Card.Pick.GROUND)));
+    "seats",unit.seats().size(),"reserved",reserved,"aboard",aboard,
+    "passengers",unit.passengers(),
+    "routePoints",unit.status().route().points().size(),"cycleStart",unit.status().route().cycleStart(),"facility",unit.facility().isPresent()));
 }
 var handler=OverheadTools.selectedHandler().orElse(null);
 String focus="";List<String> selected=List.of();List<String> vehicles=List.of();
@@ -252,6 +311,7 @@ if(handler!=null&&handler.getClass().getName().endsWith(".CombatController")){
   var s=type.getDeclaredField("selected");s.setAccessible(true);selected=((Set<?>)s.get(handler)).stream().map(Object::toString).toList();
   var v=type.getDeclaredField("vehicles");v.setAccessible(true);vehicles=((Set<?>)v.get(handler)).stream().map(Object::toString).toList();
 }
-return Map.of("units",units,"focus",focus,"selected",selected,"vehicles",vehicles);`,
+return Map.of("units",units,"focus",focus,"selected",selected,"vehicles",vehicles,
+    "controlPending",io.github.izakyl.folkways.core.command.combat.net.CombatPackets.controlPending());`,
   }),
 });

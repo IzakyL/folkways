@@ -23,10 +23,10 @@ public record CommandDefenseControl(Colony colony) implements DefenseControl {
         return CombatSelectionOwnership.of(colony).reserved(resident);
     }
 
-    public boolean failedWaiting(UUID resident) {
+    public boolean squadStandby(UUID resident) {
         return UnitGroups.of(colony)
             .ofResident(resident)
-            .filter(group -> group.phase() == UnitGroup.Phase.FAILED_WAITING)
+            .filter(group -> group.phase() == UnitGroup.Phase.IDLE)
             .isPresent();
     }
 }

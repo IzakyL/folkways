@@ -113,6 +113,18 @@ public final class KeyHints {
         CueLines.draw(graphics, font, cues, MARGIN, top);
     }
 
+    /** A pick under way, beside the pointer: what to click, then its keys, one to a line; kept on the screen. */
+    public static void beside(GuiGraphics graphics, Component heading, int color, List<Cue> cues, int mouseX, int mouseY) {
+        Font font = Minecraft.getInstance().font;
+        int width = Math.max(font.width(heading), CueLines.width(font, cues));
+        int height = CueLines.LINE + cues.size() * CueLines.LINE - (CueLines.LINE - KeyGlyph.HEIGHT);
+        int x = Math.max(PADDING, Math.min(mouseX + 12, graphics.guiWidth() - width - PADDING));
+        int y = Math.max(PADDING, Math.min(mouseY + 10, graphics.guiHeight() - height - PADDING));
+        graphics.fill(x - PADDING, y - PADDING, x + width + PADDING, y + height + PADDING, BED);
+        graphics.drawString(font, heading, x, y + 1, color, false);
+        CueLines.draw(graphics, font, cues, x, y + CueLines.LINE);
+    }
+
     /** Each line no wider than the room: what it does cut short with an ellipsis, or left off if not even that fits. */
     private static List<Cue> fitted(Font font, List<Cue> cues, int room) {
         List<Cue> fitted = new ArrayList<>();

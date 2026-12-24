@@ -32,7 +32,7 @@ final class KeeperPosts {
 
     static Post post(PostKey key, WorldPos seat, Stances approach, PackageNetwork network, Runnable changed) {
         return new Post(key, new WorkSite.AtBlock(seat), approach, ref -> false,
-            new Post.Demand(Post.Staffing.STANDING), new Desk(seat, network, changed));
+            new Post.Demand(Post.Staffing.STANDING), DispatchContent.trade(), new Desk(seat, network, changed));
     }
 
     static List<BlockPos> seatsBeside(PackageNetwork network, ServerLevel level, BlockPos desk) {
@@ -48,7 +48,7 @@ final class KeeperPosts {
         @Override
         public void describe(NodeSpec.Builder spec) {
             spec.effort(new WorkEffort.PerTick(1.0D / 20.0D))
-                .vocation(DispatchContent.trade()).gesture(WorkGesture.SIT)
+                .gesture(WorkGesture.SIT)
                 .doing(DispatchContent.KEEPING_POST).focus(seat.cell());
         }
 

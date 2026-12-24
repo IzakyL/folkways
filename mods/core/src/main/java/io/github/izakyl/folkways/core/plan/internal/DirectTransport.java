@@ -27,6 +27,20 @@ public final class DirectTransport implements TransportMode {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "direct");
     private static final ResourceLocation ITEMS = ResourceLocation.fromNamespaceAndPath("folkways_core", "items");
 
+    private final Islands islands;
+
+    public DirectTransport() {
+        this(null);
+    }
+
+    DirectTransport(Islands islands) {
+        this.islands = islands;
+    }
+
+    boolean connected(TransportEndpoint from, TransportEndpoint to) {
+        return islands == null || islands.connected(from.stands(), from.at(), to.stands(), to.at());
+    }
+
     // Called while capturing an already eligible carrier, outside quoting and estimating.
     public static TransportSnapshot.Carrier carrier(Resident who, WorldPos at, ItemSpec goods, long perTrip,
                                                      long reachTicks) {
@@ -45,7 +59,7 @@ public final class DirectTransport implements TransportMode {
     public List<TransportLink> links(TransportQuery query, TransportSnapshot snapshot) {
         List<TransportLink> links = new ArrayList<>();
         for (TransportEndpoint to : query.hubs()) {
-            if (!query.from().equals(to)) {
+            if (!query.from().equals(to) && connected(query.from(), to)) {
                 links.add(new TransportLink(ID, snapshot.version(), query.from(), to, List.of(query.batch().goods()),
                     new TransportLink.Capacity(ITEMS, Long.MAX_VALUE, Long.MAX_VALUE, 1, false),
                     new TransportLink.Service(ID, snapshot.version(), Long.MIN_VALUE, Long.MAX_VALUE),
@@ -71,9 +85,15 @@ public final class DirectTransport implements TransportMode {
             }
             long trips = (batch.count() - 1) / room + 1;
             for (var loading : link.from().stands()) {
+                if (islands != null && !islands.local(carrier.at(), loading.cell())) {
+                    continue;
+                }
                 var approach = snapshot.travel().estimate(carrier.who().routeKind(), carrier.at(), loading.cell(),
                     batch.readyAt());
                 for (var unloading : link.to().stands()) {
+                    if (islands != null && !islands.local(carrier.at(), unloading.cell())) {
+                        continue;
+                    }
                     var loaded = legs.computeIfAbsent(
                         new Route(carrier.who().routeKind(), loading.cell(), unloading.cell()),
                         route -> snapshot.travel().estimate(route.kind(), route.from(), route.to(), batch.readyAt()));

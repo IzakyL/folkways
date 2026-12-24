@@ -13,10 +13,8 @@ import io.github.izakyl.folkways.core.shell.warfare.VehicleGuns;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleSeats;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareAirfields;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareVehicles;
-import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -36,7 +34,6 @@ final class VehicleTactics {
     private final VehicleController pilot;
     private final Map<Integer, Vehicles.Firing> firing = new HashMap<>();
     private Vehicles.Order firingOrder;
-    private int idleTicks;
 
     VehicleTactics(VehicleEntity vehicle, VehicleController pilot) {
         this.vehicle = vehicle;
@@ -45,7 +42,6 @@ final class VehicleTactics {
 
     void tick() {
         fire();
-        releaseIdleCrew();
     }
 
     static int nextPoint(Vehicles.Order order, int point, int size) {
@@ -69,37 +65,6 @@ final class VehicleTactics {
                 new Vehicles.Firing(seat.index(), Optional.empty(), false))).toList();
     }
 
-    Vehicles.Result append(WorldPos next, boolean attackMove) {
-        Vehicles.Order order = pilot.currentOrder();
-        Vehicles.Action mode = attackMove ? Vehicles.Action.ATTACK_MOVE : Vehicles.Action.MOVE;
-        boolean extending = order.action() == mode && order.cycleStart() < 0;
-        var route = new ArrayList<>(extending ? order.points() : List.of());
-        if (route.size() >= Vehicles.MAX_POINTS) {
-            return Vehicles.Result.refused("destination");
-        }
-        int current = extending ? pilot.routeFinished() ? route.size() : pilot.routePoint() : 0;
-        route.add(next);
-        var result = order(new Vehicles.Order(mode, route, -1, Optional.empty(), Optional.empty()));
-        if (result.accepted()) {
-            pilot.routePoint(current);
-        }
-        return result;
-    }
-
-    Vehicles.Result cycle(int start) {
-        Vehicles.Order order = pilot.currentOrder();
-        if (start < 0 || start >= order.points().size() - 1 || order.cycleStart() >= 0) {
-            return Vehicles.Result.refused("destination");
-        }
-        int current = pilot.routeFinished() ? start : pilot.routePoint();
-        var result = order(new Vehicles.Order(order.action(), order.points(), start,
-            order.target(), order.airport()));
-        if (result.accepted()) {
-            pilot.routePoint(current);
-        }
-        return result;
-    }
-
     Vehicles.Result order(Vehicles.Order next) {
         boolean crew = vehicle.getPassengers().stream().filter(LivingEntity.class::isInstance)
             .map(LivingEntity.class::cast).anyMatch(body -> VehicleSeats.holds(vehicle, body));
@@ -118,12 +83,10 @@ final class VehicleTactics {
             return Vehicles.Result.refused("unsupported");
         }
         if (next.action() == Vehicles.Action.DECOY) {
-            idleTicks = 0;
             pilot.decoy();
             return Vehicles.Result.success();
         }
         if (next.action() == Vehicles.Action.SPRINT) {
-            idleTicks = 0;
             pilot.toggleSprint();
             return Vehicles.Result.success();
         }
@@ -164,25 +127,10 @@ final class VehicleTactics {
         }
         pilot.command(next, route, next.action() == Vehicles.Action.LAND ? assigned : null,
             departs ? assigned : null);
-        idleTicks = 0;
         if (moving && next.cycleStart() < 0 && !(vehicle.getEngineInfo() instanceof EngineInfo.Aircraft)) {
             pilot.reserve(route.getLast());
         }
         return Vehicles.Result.success();
-    }
-
-    private void releaseIdleCrew() {
-        boolean idle = pilot.currentOrder().action() == Vehicles.Action.STOP
-            || pilot.routeFinished() && pilot.holding() && pilot.target().isEmpty();
-        if (!vehicle.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE) || !idle || !VehicleController.atRest(vehicle)
-            || pilot.inFlightManeuver()) {
-            idleTicks = 0;
-            return;
-        }
-        if (++idleTicks >= 200) {
-            WarfareVehicles.provider().leave(vehicle, -1);
-            idleTicks = 0;
-        }
     }
 
     private void fire() {

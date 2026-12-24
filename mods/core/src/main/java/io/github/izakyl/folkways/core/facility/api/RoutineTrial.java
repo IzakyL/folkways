@@ -249,7 +249,7 @@ public final class RoutineTrial implements AutoCloseable {
                 var feedback = signal.commandFeedback();
                 if ((written || continuous || confirm) && !(value instanceof Value.Pulse)
                         && feedback.flatMap(reading -> reading.read(level))
-                            .filter(read -> signal.type().agrees(value, read)).isPresent()) {
+                            .filter(read -> signal.type().agrees(signal.commandTarget(level, value), read)).isPresent()) {
                     return true;
                 }
                 if (!written || continuous) {

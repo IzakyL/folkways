@@ -12,7 +12,7 @@ import { newRunId } from "../shared/harness/run-id";
 import { mustCommand } from "../shared/ui/world-ui";
 import { panelElements } from "../ldlib2";
 
-// Arrange a persistent server failure for rendering review, without depending on pathfinding timing.
+// Arrange a persistent command end reason for rendering review, without depending on pathfinding timing.
 const FAIL_ROUTE = defineTask<{ colony: string; resident: string }, boolean>({
   name: "folkways.visual.combat-cards.failed-route", side: "server",
   source: javaTask({
@@ -22,7 +22,7 @@ const FAIL_ROUTE = defineTask<{ colony: string; resident: string }, boolean>({
 var a = Args.of(ctx);
 var colony = Colonies.of((MinecraftServer) ctx.server(), UUID.fromString(a.string("colony"))).orElseThrow();
 var group = UnitGroups.of(colony).ofResident(UUID.fromString(a.string("resident"))).orElseThrow();
-var fail = UnitGroup.class.getDeclaredMethod("failedWaiting", UnitGroup.EndReason.class);
+var fail = UnitGroup.class.getDeclaredMethod("endCommand", UnitGroup.EndReason.class);
 fail.setAccessible(true);
 fail.invoke(group, UnitGroup.EndReason.ROUTE_NO_PATH);
 return true;`,
@@ -160,7 +160,7 @@ test("combat cards: status, failures, group slots and hover help at both window 
         await frames(client, 3);
         return (await client.run(READ_CLIENT)).failure;
       }, { timeout: 6_000 }).toBe("");
-      expect((await client.run(READ_CLIENT)).state.phase).toBe("failed_waiting");
+      expect((await client.run(READ_CLIENT)).state.phase).toBe("idle");
       await input.move(client, { x: 0, y: 0 });
       await shot("09-route-failure", "Persistent route_no_path failure: red status after all temporary failure text has expired");
       run.expectTaken(expected);

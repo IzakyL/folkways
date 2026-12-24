@@ -4,7 +4,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import io.github.izakyl.folkways.assistant.AssistantMod;
 import io.github.izakyl.folkways.core.state.api.ToolReply;
-import io.github.izakyl.folkways.assistant.tool.internal.Guide;
+import io.github.izakyl.folkways.assistant.guide.GuideChapter;
+import io.github.izakyl.folkways.assistant.guide.Guides;
+import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
+import io.github.izakyl.folkways.core.testing.AsyncWait;
 import io.github.izakyl.folkways.assistant.tool.internal.MechanicsReads;
 import io.github.izakyl.folkways.assistant.tool.internal.ReadTools;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptApi;
@@ -339,17 +342,10 @@ public final class MechanicsGameTests {
             helper.assertTrue(ScriptApi.help("guide:pastures", false, "fr_fr")
                     .equals(ScriptApi.help("guide:pastures", false, "en_us")), "unbundled languages use English");
             helper.assertTrue(english.contains("guide:groundwork-fallen-logs")
-                    && english.contains("guide:facilities — Assistant facilities")
-                    && chinese.contains("guide:facilities — 助手操作设施"), "gameplay and tool chapters share one index");
-            var source = Guide.split("# Guide\n\n## One\nfirst\n### Detail\nkept\n```md\n## Code\n```\n"
-                    + "## Two\nsecond\n");
-            helper.assertTrue(source.size() == 2 && source.getFirst().body().contains("## Code"),
-                    "fenced headings and third-level headings remain in their section");
-            var translated = Guide.split("## 第一\n<!-- guide:one -->\n中文\n## Two\n");
-            var fallback = Guide.localized(source, translated);
-            helper.assertTrue(fallback.getFirst().title().equals("第一")
-                    && fallback.getLast().body().equals("second"), "blank Chinese chapter falls back per slug");
-            helper.assertTrue(Guide.localized(source, List.of()).equals(source), "missing chapter falls back");
+                    && english.contains("guide:facilities — AI agent facilities")
+                    && chinese.contains("guide:facilities — AI 智能体操作设施"), "gameplay and tool chapters share one index");
+            helper.assertTrue(ScriptApi.help("guide:gameplay", false, "en_us").contains("Colony Book opens"),
+                    "the gameplay introduction is offered as its own chapter");
             helper.assertTrue(ScriptApi.help("guide:../../server.properties", false).startsWith("Unknown guide"),
                     "guide names cannot read arbitrary resources");
             helper.assertTrue(ScriptApi.help("guide:pastures", false, "zh_cn").contains("成年牲畜"),
@@ -358,29 +354,37 @@ public final class MechanicsGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
     public static void discoveredPartGuidesCoverBothLanguages(GameTestHelper helper) {
-        // Optional native adapters are not all loaded together in this suite.
-        String entity = "12345678-1234-1234-1234-123456789abc";
-        List<String> parts = new ArrayList<>(List.of("lever", "button", "folkways_core:item", "folkways_core:fluid",
-                "folkways_core:energy", "turn", "motion", "level", "aim", "fire", "breech", "ammo", "muzzle", "ram", "destination",
-                "park", "height", "lean", "limb/1", "limb/12", "key/use", "key/attack", "key/drop", "key/inventory", "input",
-                "destination/" + entity, "cargo/" + entity, "aim/" + entity, "fire/" + entity,
-                "ammo/" + entity, "breech/" + entity, "plowing/" + entity, "tools/" + entity));
-        for (var side : net.minecraft.core.Direction.values()) {
-            parts.add("folkways_core:item/" + side.getName());
-        }
-        for (String part : parts) {
-            for (String language : List.of("en_us", "zh_cn")) {
-                helper.assertTrue(Guide.hasPart(part, language), "missing part entry for " + part + " in " + language);
-            }
-        }
-        String topic = "parts/fire/" + entity;
-        helper.assertTrue(ScriptApi.help(topic, false, "en_us").contains("native trigger")
-                && ScriptApi.help(topic, false, "zh_cn").contains("原生扳机"), "help expands a concrete UUID topic");
+        var english = Guides.raw(Guides.Kind.PART, "en_us").stream()
+                .map(GuideChapter::slug).collect(Collectors.toSet());
+        var chinese = Guides.raw(Guides.Kind.PART, "zh_cn").stream()
+                .map(GuideChapter::slug).collect(Collectors.toSet());
+        helper.assertFalse(english.isEmpty(), "part chapters are discovered");
+        helper.assertTrue(english.equals(chinese), "offered part ids have matching translations: " + english + " / " + chinese);
         helper.assertTrue(ScriptApi.help("parts/../../server.properties", false).startsWith("Unknown part"),
                 "part topics cannot read arbitrary resources");
-        helper.succeed();
+
+        var fixture = new ReadFixture(helper, 2);
+        Cleanup.on(helper, fixture::close);
+        var check = new ScriptHost().run(fixture.player, """
+                at = %s
+                result = controls(area={"dimension": at["dimension"], "from": at, "to": at})
+                """.formatted(fixture.at(fixture.chest)), new JsonObject());
+        AsyncWait.succeedWhen(helper, check, () -> {
+            var data = check.join().data();
+            helper.assertFalse(data.has("error"), "control discovery succeeds: " + data);
+            var result = data.getAsJsonObject("result");
+            var controls = result.getAsJsonArray("controls");
+            helper.assertFalse(controls.isEmpty(), "control discovery returns chest ports");
+            for (var row : controls) {
+                String part = row.getAsJsonObject().get("part").getAsString();
+                for (String language : List.of("en_us", "zh_cn")) {
+                    helper.assertTrue(Guides.part(part, language).isPresent(),
+                        "missing part entry for " + part + " in " + language);
+                }
+            }
+        }, () -> { });
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

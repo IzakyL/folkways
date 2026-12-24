@@ -43,7 +43,7 @@ public final class GolemScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("golems", "Golems: put your Modular Golems to work");
+        scene.title("golems", "Golem residents");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -63,21 +63,21 @@ public final class GolemScene {
         scene.overlay().showControls(head, Pointing.DOWN, 40).leftClick().withItem(book);
         scene.idle(10);
         scene.overlay().showText(90)
-            .text("With Take in picked, left-click a Modular Golem you own. It joins as a resident; click again to let it go.")
+            .text("Take in your own Modular Golem as a resident; click again to remove it.")
             .pointAt(head)
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(70)
-            .text("Only the golem's owner can hand it over. A golem already in another colony stays there.")
+            .text("Only owners can enlist golems; they can't transfer directly between colonies.")
             .pointAt(head)
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(80);
 
         scene.overlay().showText(90)
-            .text("In the colony it drops its own goals, starts no fights and ignores golem command items. It returns to normal when it leaves.")
+            .text("Enlisted golems drop their own goals, never start fights and ignore command items until released.")
             .pointAt(head)
             .placeNearTarget()
             .attachKeyFrame();
@@ -91,7 +91,7 @@ public final class GolemScene {
         scene.idle(10);
         scene.overlay().showOutline(PonderPalette.GREEN, "storage", util.select().position(chest), 90);
         scene.overlay().showText(100)
-            .text("Golems can haul. Which other trades they take depends on their body.")
+            .text("All golems can haul; other trades depend on their body.")
             .pointAt(util.vector().topOf(chest))
             .placeNearTarget()
             .attachKeyFrame();
@@ -99,7 +99,7 @@ public final class GolemScene {
         golem.ifPresent(body -> body.hold(scene, ItemStack.EMPTY));
 
         scene.overlay().showText(80)
-            .text("It never eats or sleeps, and does not improve with practice.")
+            .text("Golems neither eat nor sleep, and gain no skill from work.")
             .pointAt(util.vector().topOf(2, 2, 5))
             .placeNearTarget()
             .attachKeyFrame();
@@ -107,7 +107,7 @@ public final class GolemScene {
 
         golem.ifPresent(body -> body.hold(scene, new ItemStack(Items.IRON_INGOT)));
         scene.overlay().showText(90)
-            .text("Below 60% health, it uses one repair item it carries, such as an iron ingot, to mend itself.")
+            .text("Below 60% health, golems consume one carried repair item, such as an iron ingot.")
             .pointAt(util.vector().topOf(2, 2, 5))
             .placeNearTarget()
             .attachKeyFrame();

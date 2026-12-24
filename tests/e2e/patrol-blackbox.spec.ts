@@ -139,7 +139,7 @@ async function drawPatrolRoute(
     evidence.mode = await chooseBookTool(server, client, PATROL_KIND);
     await drainActionBar(client);
     for (const [index, point] of route.entries()) {
-      evidence.points.push(await markCorner(server, client, point, new RegExp(`^Point ${index + 1} set down`),
+      evidence.points.push(await markCorner(server, client, point, new RegExp(`^Point ${index + 1} placed`),
         () => aimAndWorldLeftClick(server, client, playerName, point, stage)));
     }
     // The point set down last is the one held: the wheel with both keys lifts it a block, and lowers it again.

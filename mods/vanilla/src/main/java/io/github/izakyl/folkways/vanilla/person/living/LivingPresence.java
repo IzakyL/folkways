@@ -726,7 +726,9 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         SleepRhythm rhythm = rhythm(colony.level(), who.resident().id());
         sleeping(who, colony, rhythm).ifPresent(felt::add);
         if (felt.isEmpty() && this.colony.residents().contains(who.resident())) {
-            dining.drinking(who, colony).ifPresent(felt::add);
+            if (!directed(who.resident().id())) {
+                dining.drinking(who, colony).ifPresent(felt::add);
+            }
             if (felt.isEmpty()) { leisure.urge(who, colony).ifPresent(felt::add); }
         }
         // A passive reservation stops colony labour without blocking meals, commands or flight.
@@ -751,13 +753,21 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                 || doing.toward().filter(LivingContent.SETTING_TABLE::equals).isPresent()).isPresent();
         boolean preempts = !settingTable && (urgent || !who.effects().has(Stats.PATIENT));
         double weight = urgent ? Urge.NOW : Urge.SPARE;
-        Optional<Urge> meal = dining.urge(who, colony, weight, preempts);
-        if (meal.isPresent()) { return meal; }
+        // A squad eats from its own pack. Its ration request already sends it to an island-local store.
+        var control = DefenseControl.of(this.colony);
+        var order = control.current(who.resident().id());
+        if (order.isEmpty() && !control.reserved(who.resident().id())) {
+            Optional<Urge> meal = dining.urge(who, colony, weight, preempts);
+            if (meal.isPresent()) { return meal; }
+        }
         if (!carriesAMeal(who)) { return Optional.empty(); }
         var observed = this.colony.inventory().snapshot().residents().get(who.resident().id());
         if (observed == null || observed.state() != InventorySnapshot.State.OBSERVED) { return Optional.empty(); }
-        return Optional.of(new Urge(EAT, weight, preempts,
-            () -> new EatAction(where, this, who.resident().id(), at, observed.version())));
+        boolean holding = order.filter(DefenseControl.Order::mayResupply).isPresent();
+        Urge eat = new Urge(EAT, holding ? Urge.DIRE + 2 : weight, holding || preempts,
+            () -> new EatAction(where, this, who.resident().id(), at, observed.version()),
+            holding ? Urge.Priority.CONTROL : Urge.Priority.ORDINARY);
+        return Optional.of(holding ? eat.withPreemption(Disposition.END) : eat);
     }
 
     private Optional<Urge> sleeping(Worker who, ColonyView colony, SleepRhythm rhythm) {

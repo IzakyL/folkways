@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
+import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Signs;
 import io.github.izakyl.folkways.core.front.client.ColonyLookCard.Row;
 import java.util.ArrayList;
@@ -15,7 +17,7 @@ import net.minecraft.world.item.ItemStack;
  * vitals stacked small on the right, the shorter column centred against the taller.
  */
 final class LookCardLayout {
-    private static final int LINE_HEIGHT = 10;
+    private static final int LINE_HEIGHT = Plates.LINE;
     /** How wide a line of words runs before it is parted, in the font's pixels. */
     static final int LINE_WIDTH = 150;
     /** What parts a long line, as a facility's description strings its figures together. */
@@ -31,8 +33,9 @@ final class LookCardLayout {
     private static final int GOODS_GAP = 5;
     private static final int GOODS_ROW = ITEM_SIZE + 2;
     static final int GRID_COLUMNS = 4;
-    static final int PROGRESS_TRACK = 0xFF3B3B3B;
-    static final int PROGRESS_FILL = 0xFFDDDDDD;
+    /** A meter's bed and fill, as a card's page draws them. */
+    static final int PROGRESS_TRACK = Inks.BED;
+    static final int PROGRESS_FILL = Inks.GOOD;
 
     private LookCardLayout() {
     }
@@ -252,6 +255,27 @@ final class LookCardLayout {
                 case Signs.Placed.Count count -> new Piece.Count(count.x(), y + count.y(), count.text(), count.color());
             });
         }
+    }
+
+    /**
+     * One line of signs no wider than {@code room}, an ellipsis for what is left off: as short as a line of words
+     * when it is only words, as tall as an item when it holds one.
+     */
+    static Laid line(Font font, List<Signs.Sign> signs, int room) {
+        Signs.Laid laid = Signs.lay(font, signs, room);
+        boolean words = laid.placed().stream().allMatch(Signs.Placed.Text.class::isInstance);
+        int lift = words ? (ITEM_SIZE - TEXT_INK) / 2 : 0;
+        List<Piece> pieces = new ArrayList<>();
+        for (Signs.Placed placed : laid.placed()) {
+            pieces.add(switch (placed) {
+                case Signs.Placed.Glyph glyph ->
+                    new Piece.Icon(glyph.x(), glyph.y(), glyph.width(), glyph.height(), Signs.onDark(glyph.sprite()));
+                case Signs.Placed.Item item -> new Piece.Item(item.x(), item.y(), ITEM_SIZE, item.stack());
+                case Signs.Placed.Text text -> new Piece.Text(text.x(), text.y() - lift, text.text(), text.color());
+                case Signs.Placed.Count count -> new Piece.Count(count.x(), count.y(), count.text(), count.color());
+            });
+        }
+        return new Laid(laid.width(), words ? TEXT_INK : ITEM_SIZE, List.copyOf(pieces));
     }
 
     /** The filled part and the track beside it, never overlapping, so neither depends on draw order. */

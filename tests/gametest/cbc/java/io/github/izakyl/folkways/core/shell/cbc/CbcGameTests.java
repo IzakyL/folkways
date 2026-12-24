@@ -106,6 +106,11 @@ public final class CbcGameTests {
         }
     }
 
+    @GameTest(template = "empty", templateNamespace = FolkwaysCoreMod.CORE_ID, timeoutTicks = 300)
+    public static void magazineFeedsReadyRack(GameTestHelper helper) {
+        MagazineHoist.deliverRound(helper);
+    }
+
     @GameTest(template = "empty_large", templateNamespace = FolkwaysCoreMod.CORE_ID)
     public static void mountAimLoadAndFire(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -412,6 +417,8 @@ public final class CbcGameTests {
         var pos = helper.absolutePos(new BlockPos(4, 1, 4));
         var footing = pos.south();
         level.setBlockAndUpdate(footing.below(), Blocks.OBSIDIAN.defaultBlockState());
+        level.setBlockAndUpdate(footing, net.minecraft.core.registries.BuiltInRegistries.BLOCK
+            .get(net.minecraft.resources.ResourceLocation.parse("create:white_seat")).defaultBlockState());
         var mount = mount(level, pos);
         var anchor = WorldSpaces.at(level, pos);
         var colony = Colonies.mint(level.getServer());
@@ -466,7 +473,7 @@ public final class CbcGameTests {
                 "anchor", List.of(pos.getX(), pos.getY(), pos.getZ()),
                 "controls", Map.of("fire", Map.of("part", "fire", "offset", List.of(0, 0, 0)),
                     "breech", Map.of("part", "breech", "offset", List.of(0, 0, 0))),
-                "posts", Map.of("loader", Map.of("stance", Map.of("footing", List.of(0, 0, 1)))),
+                "posts", Map.of("loader", Map.of("stance", Map.of("seat_block", List.of(0, 0, 1)))),
                 "routines", Map.of("shoot", Map.of("use", "folkways_core:write_sequence", "with",
                     Map.of("steps", List.of(
                         Map.of("into", "breech", "item", "createbigcannons:solid_shot", "count", 1, "atTick", 0),

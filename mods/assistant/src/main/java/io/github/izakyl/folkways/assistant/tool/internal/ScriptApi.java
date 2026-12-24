@@ -219,6 +219,7 @@ public final class ScriptApi {
                 load("@std//sweep", "sweep", "sweep_step"): only inside a facility routine's source, cover a picked box
                 with a calibrated tool; args target, fits, local, reach, offset, control, dwell, at_stop, skip
                 (see guide:facilities). Trial the routine with probe(routine=...).
+                @std//ballistics: standard ballistics module.
                 load("@std//tree", "find"): find(pattern, where=None, limit=100) returns {path, value} entries.
                 The optional where callable receives each value.
                 """;

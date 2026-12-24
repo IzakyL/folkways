@@ -518,12 +518,15 @@ public final class PlanGameTests {
         Object weaver = field.get(planner);
         var tasks = weaver.getClass().getDeclaredField("taskSummaries");
         tasks.setAccessible(true);
-        var costs = weaver.getClass().getDeclaredField("costs");
+        var costs = weaver.getClass().getDeclaredField("costsByIsland");
         costs.setAccessible(true);
-        Object choices = costs.get(weaver);
-        var processes = choices.getClass().getDeclaredField("processSummaries");
-        processes.setAccessible(true);
-        return List.of(tasks.getLong(weaver), processes.getLong(choices));
+        long processes = 0;
+        for (Object choices : ((Map<?, ?>) costs.get(weaver)).values()) {
+            var summaries = choices.getClass().getDeclaredField("processSummaries");
+            summaries.setAccessible(true);
+            processes += summaries.getLong(choices);
+        }
+        return List.of(tasks.getLong(weaver), processes);
     }
 
     private static Work work(PlanningFixture scene, boolean missing) {

@@ -15,6 +15,8 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 
 record CartDrive(AbstractDrawnEntity cart) implements Signal {
+    // The path ends a block short, measured from the middle of a wide animal.
+    private static final double ARRIVED = 3;
 
     @Override
     public Optional<UUID> entityId() {
@@ -62,8 +64,8 @@ record CartDrive(AbstractDrawnEntity cart) implements Signal {
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
+    public Optional<Mob> puller() {
+        return cart.getPulling() instanceof Mob puller ? Optional.of(puller) : Optional.empty();
     }
 
     @Override
@@ -72,13 +74,27 @@ record CartDrive(AbstractDrawnEntity cart) implements Signal {
     }
 
     @Override
+    public Travel travel(ServerLevel level, Value destination) {
+        var cell = Value.blockPosition(destination).orElse(null);
+        if (cell == null || !(cart.getPulling() instanceof Mob puller)) {
+            return Travel.DROPPED;
+        }
+        var navigation = puller.getNavigation();
+        if (navigation.isInProgress()) {
+            return cell.equals(navigation.getTargetPos()) ? Travel.UNDERWAY : Travel.DROPPED;
+        }
+        return puller.position().distanceToSqr(cell.getBottomCenter()) <= ARRIVED * ARRIVED ? Travel.ARRIVED
+            : Travel.DROPPED;
+    }
+
+    @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        if (writer != null && !enter(writer)) {
+        if (writer == null || !enter(writer)) {
             return Write.REFUSED;
         }
         var cell = Value.blockPosition(value).orElse(null);
         if (!valid(level) || cell == null || !level.isInWorldBounds(cell) || !level.hasChunkAt(cell)
-                || !(cart.getPulling() instanceof Mob puller)
+                || !(cart.getPulling() instanceof Mob puller) || !puller.isAlive()
                 || puller.getControllingPassenger() instanceof Player || cart.getControllingPassenger() instanceof Player) {
             return Write.REFUSED;
         }

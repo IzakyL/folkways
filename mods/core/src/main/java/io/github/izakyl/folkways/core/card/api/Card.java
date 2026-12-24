@@ -165,8 +165,10 @@ public record Card(List<Element> build, List<Element> control, List<Overlay> ove
             }
         }
 
+        /** With {@code throughLiquids} off, a pick stops at the surface of water or lava instead of what lies below. */
         record Target(String routine, Pick pick, Optional<ResourceLocation> icon, Optional<Label> label,
-                      boolean defaultCommand, Map<String, Value> enabledWhen, Map<String, Value> arguments)
+                      boolean defaultCommand, Map<String, Value> enabledWhen, Map<String, Value> arguments,
+                      boolean throughLiquids)
             implements Element {
             public Target {
                 Objects.requireNonNull(routine);
@@ -179,7 +181,7 @@ public record Card(List<Element> build, List<Element> control, List<Overlay> ove
 
             public Target(String routine, Pick pick, Optional<ResourceLocation> icon, Optional<Label> label,
                           boolean defaultCommand, Map<String, Value> enabledWhen) {
-                this(routine, pick, icon, label, defaultCommand, enabledWhen, Map.of());
+                this(routine, pick, icon, label, defaultCommand, enabledWhen, Map.of(), true);
             }
 
             public static String statusKey(int index) {

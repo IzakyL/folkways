@@ -75,13 +75,13 @@ test("view from above: the district tool paints, stops at or paints over other d
     await settle();
     // The tool's settings are buttons of the view under it: the kinds, the pen and how what is painted meets others.
     const labels = await buttonLabels(client);
-    for (const label of ["Residential", "Farm", "Forestry", "Road", "Paint", "Erase", "Auto damage control",
+    for (const label of ["Residential", "Farm", "Forestry", "Road", "Paint", "Erase", "Auto repair",
       OVERRIDE]) {
       expect(labels, `the tool offers ${label}`).toContain(label);
     }
     expect(labels, "finishing at once is for creative only").not.toContain(COMPLETE);
     await pressButton(client, "Residential");
-    await pressButton(client, "Auto damage control");
+    await pressButton(client, "Auto repair");
 
     // Ctrl and the wheel size the brush a cell each side a notch, from 3 to 15.
     const seen = await client.run(DISTRICT_PROJECT, { points: [centre.x + 0.5, centre.y, centre.z + 0.5] });

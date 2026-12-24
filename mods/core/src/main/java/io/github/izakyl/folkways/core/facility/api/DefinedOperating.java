@@ -9,12 +9,14 @@ import io.github.izakyl.folkways.core.facility.api.control.Readings;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -91,12 +93,27 @@ record DefinedOperating(DefinedFacilities service, FacilityDefinition facility) 
 
     @Override
     public List<DefinedFacilities.Problem> run(ServerPlayer by, String routine, Map<String, Value> arguments) {
-        var problems = service.run(facility.name(), routine, arguments);
-        if (problems.isEmpty()) {
-            service.runtime(facility.id()).flatMap(RuntimeFacilities.RuntimeFacility::accepted)
-                .ifPresent(hook -> hook.run(by, routine));
-        }
-        return problems;
+        return service.run(facility.name(), routine, arguments);
+    }
+
+    @Override
+    public List<DefinedFacilities.Problem> queue(ServerPlayer by, String routine, Map<String, Value> arguments) {
+        return service.queue(facility.name(), routine, arguments);
+    }
+
+    @Override
+    public boolean routed(String routine, boolean queued) {
+        return service.routed(facility.name(), routine, queued);
+    }
+
+    @Override
+    public boolean queues(String routine) {
+        return FacilityRoutes.travels(facility, routine);
+    }
+
+    @Override
+    public boolean keepsParameters() {
+        return service.runtime(facility.id()).isEmpty();
     }
 
     @Override
@@ -150,6 +167,13 @@ record DefinedOperating(DefinedFacilities service, FacilityDefinition facility) 
                     }
                 }
             }
+        }
+        List<BlockPos> route = service.route(facility.id()).ahead();
+        if (!route.isEmpty()) {
+            List<Vec3> points = new ArrayList<>();
+            WorldSpaces.world(level, facility.anchor()).ifPresent(points::add);
+            route.forEach(cell -> WorldSpaces.world(level, WorldPos.of(level, cell)).ifPresent(points::add));
+            overlays.add(new Overlay.Path(points, true));
         }
         return overlays;
     }

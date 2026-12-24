@@ -114,6 +114,7 @@ public final class FolkwaysClientGameEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         Overhead.tick(Minecraft.getInstance());
         CardDock.DOCK.tick();
+        ControlMenus.tick();
         Minecraft minecraft = Minecraft.getInstance();
         Optional<UUID> colony = minecraft.player == null ? Optional.empty()
             : HeldBook.bound(minecraft.player).map(HeldBook::colonyId);
@@ -282,6 +283,8 @@ public final class FolkwaysClientGameEvents {
                 event.getProjectionMatrix(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             WorldText.collect(event);
             WorldCards.flush(Minecraft.getInstance(), event.getPoseStack(), event.getCamera().getPosition());
+            // The menus follow the marks just placed.
+            ControlMenus.lay(Minecraft.getInstance());
         }
         ColonyLookState.renderField(event);
         ZoneSelection.render(event);

@@ -131,7 +131,7 @@ test("combat: on-camera TNT breach and physical-store baseline repair", async ({
       incident: "Native primed TNT, 60-tick fuse; no explosion drops or fire spread",
       materials: "Finite colony barrel; repairer starts with no building materials and has native hauling permission",
       terrain: "Open settlement workshop; shallow bedrock subfloor limits depth without replacing damaged cells",
-      baseline: "Real creative-player right click and native Reset baseline button, before detonation",
+      baseline: "Real creative-player right click and native Record baseline again button, before detonation",
       speed: "20 ticks/s throughout capture; no tick sprint or commands restore blocks",
     });
     await run.shot(scene.client, "layout", {

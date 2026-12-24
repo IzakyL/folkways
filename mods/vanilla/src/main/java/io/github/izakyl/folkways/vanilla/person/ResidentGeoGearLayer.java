@@ -114,7 +114,7 @@ final class ResidentGeoGearLayer extends GeoRenderLayer<ResidentGeoBackend.Crew>
     private void posture(ResidentEntity resident, float limbSwing, float limbAmount, float age, float headYaw,
             float headPitch) {
         standIn.young = resident.isBaby();
-        standIn.riding = resident.isPassenger();
+        standIn.riding = ResidentAnimation.seated(resident);
         standIn.crouching = false;
         standIn.attackTime = 0.0F;
         standIn.setupAnim(resident, limbSwing, limbAmount, age, headYaw, headPitch);

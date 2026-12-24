@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
-import io.github.izakyl.folkways.core.facility.api.control.Control;
+import io.github.izakyl.folkways.core.facility.api.control.Fitting;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.List;
@@ -17,7 +17,7 @@ public record MovingKeepout(List<String> parts, double margin, Optional<String> 
         }
     }
 
-    Optional<Contribution> project(ServerLevel level, FacilityDefinition facility, Map<String, Control> controls) {
+    Optional<Contribution> project(ServerLevel level, FacilityDefinition facility, Map<String, ? extends Fitting> controls) {
         var motion = parts.stream().map(controls::get).filter(Motion.class::isInstance)
             .map(Motion.class::cast).toList();
         if (motion.stream().noneMatch(Motion::moving)) {

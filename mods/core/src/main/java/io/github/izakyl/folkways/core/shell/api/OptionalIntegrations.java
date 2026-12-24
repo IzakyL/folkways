@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.LoadingModList;
 import org.apache.maven.artifact.versioning.ArtifactVersion;
@@ -17,6 +18,7 @@ import org.slf4j.LoggerFactory;
 public enum OptionalIntegrations {
     CREATE("create", "[6.0.7,7.0)"),
     CBC("createbigcannons", "[5.11.7]"),
+    CREATE_LIBERATE("createliberate", "[26.2.607-fix1]"),
     FIREFIGHTING("createfirefightingadd", "[0.2.3-beta,)"),
     // Create Simulated, standalone or bundled with Create Aeronautics.
     SIMULATED("simulated", "[1.3.2,)"),
@@ -27,6 +29,7 @@ public enum OptionalIntegrations {
     TAVERN("kaleidoscope_tavern", "[1.2.0-neoforge+mc1.21.1,)"),
     // Orchard 0.0.2 reports itself as 1.0.0, and loads only beside Cookery and Tavern.
     ORCHARD("kaleidoscope_orchard", "[1.0.0,)"),
+    LOOTR("lootr", "[1.21.1-1.11.38.127]"),
     CARTS("astikorcartsredux", "[1.2.2,)"),
     TACZ("tacz", "[1.1.8,)"),
     SUPERB_WARFARE("superbwarfare", "[0.8.9.2,0.8.9.3)"),
@@ -46,6 +49,16 @@ public enum OptionalIntegrations {
         } catch (InvalidVersionSpecificationException invalid) {
             throw new IllegalArgumentException(verified, invalid);
         }
+    }
+
+    public String modId() {
+        return modId;
+    }
+
+    /** Whether a required mod is loaded and, if Core integrates with it, that integration is enabled. */
+    public static boolean modEnabled(String modId) {
+        return ModList.get().isLoaded(modId) && Arrays.stream(values())
+            .filter(integration -> integration.modId().equals(modId)).allMatch(OptionalIntegrations::enabled);
     }
 
     public boolean enabled() {

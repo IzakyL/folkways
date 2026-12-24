@@ -64,6 +64,11 @@ final class DefinedFacilityStorage {
                         entry.conditions.computeIfAbsent(trigger, ignored -> new ConditionState()).paused = true;
                     }
                 }
+                entry.releaseIdle = tag.getBoolean("releaseIdle");
+                if (tag.contains("crew", Tag.TAG_STRING)) {
+                    entry.call = tag.getString("crew").equals("boarded") ? FacilityCrews.Call.BOARDED
+                        : tag.getString("crew").equals("left") ? FacilityCrews.Call.LEFT : FacilityCrews.Call.NONE;
+                }
                 entry.pausedSamples.addAll(tag.getCompound("pausedSamples").getAllKeys());
                 entry.pausedAdmissions.addAll(tag.getCompound("pausedAdmissions").getAllKeys());
                 facilities.put(facility.name(), entry);
@@ -108,6 +113,12 @@ final class DefinedFacilityStorage {
             });
             if (!paused.isEmpty()) {
                 tag.put("paused", paused);
+            }
+            if (entry.releaseIdle) {
+                tag.putBoolean("releaseIdle", true);
+            }
+            if (entry.call != FacilityCrews.Call.NONE) {
+                tag.putString("crew", entry.call == FacilityCrews.Call.BOARDED ? "boarded" : "left");
             }
             savePaused(tag, "pausedSamples", entry.pausedSamples);
             savePaused(tag, "pausedAdmissions", entry.pausedAdmissions);

@@ -354,7 +354,8 @@ public final class FolkwaysUiNetworkEvents {
         // A facility's card is anchored at its site, independent of the outline used for picking.
         for (var operating : Operations.shown(colony)) {
             var facility = operating.facility();
-            if (!facility.site().in(level) || !level.isLoaded(facility.site().block(level))) {
+            var site = CardPlaces.site(level, facility);
+            if (!site.in(level) || !level.isLoaded(site.block(level))) {
                 continue;
             }
             List<Line> build;
@@ -363,7 +364,7 @@ public final class FolkwaysUiNetworkEvents {
                     && (held.holding().what() instanceof Claimed.Area || held.holding().what() instanceof Claimed.Line)) {
                 build = held.lines(level, Map.of());
                 if (!build.isEmpty() || !control.isEmpty()) {
-                    notes.add(new Placards.Note(held.id(), facility.site().block(level),
+                    notes.add(new Placards.Note(held.id(), site.block(level),
                         CardPlaces.at(level, facility, Card.Side.BUILD, Card.Face.INFO),
                         CardPlaces.at(level, facility, Card.Side.CONTROL, Card.Face.INFO), build, control, false));
                 }
@@ -371,8 +372,12 @@ public final class FolkwaysUiNetworkEvents {
                 Optional<Component> reason = facility.invalidReason(level);
                 build = overviewLines(operating, CardInfo.lines(level, operating, Card.Side.BUILD), reason);
                 control = overviewLines(operating, control, Optional.empty());
+                // A facility worked from above is marked there even when its control side tells nothing: by its name.
+                if (control.isEmpty() && !operating.card().elements(Card.Side.CONTROL, Card.Face.CONTROL).isEmpty()) {
+                    control = List.of(Line.text(operating.title()));
+                }
                 if (!build.isEmpty() || !control.isEmpty()) {
-                    notes.add(new Placards.Note(operating.id(), facility.site().block(level),
+                    notes.add(new Placards.Note(operating.id(), site.block(level),
                         CardPlaces.at(level, facility, Card.Side.BUILD, Card.Face.INFO),
                         CardPlaces.at(level, facility, Card.Side.CONTROL, Card.Face.INFO), build, control,
                         reason.isPresent()));

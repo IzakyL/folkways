@@ -50,10 +50,6 @@ public final class CombatKeys {
     public static final KeyMapping STOP = mapping("stop", GLFW.GLFW_KEY_H);
     public static final KeyMapping BOARD = mapping("board", GLFW.GLFW_KEY_B);
     public static final KeyMapping DISEMBARK = mapping("disembark", GLFW.GLFW_KEY_N);
-    public static final KeyMapping LAND = mapping("land", GLFW.GLFW_KEY_L);
-    public static final KeyMapping LOITER = mapping("loiter", GLFW.GLFW_KEY_O);
-    public static final KeyMapping DECOY = mapping("decoy", GLFW.GLFW_KEY_C);
-    public static final KeyMapping BOOST = mapping("boost", GLFW.GLFW_KEY_X);
     public static final KeyMapping DETAILS = mapping("details", GLFW.GLFW_KEY_I);
     public static final KeyMapping RELEASE = mapping("release_control", GLFW.GLFW_KEY_J);
     /**
@@ -70,7 +66,7 @@ public final class CombatKeys {
     /** Each command-card button's key, by the button's token; a key presses its button when the card shows it. */
     public static final Map<String, KeyMapping> CARD = cards();
     public static final List<KeyMapping> ALL = java.util.stream.Stream.of(java.util.stream.Stream.of(ATTACK,
-        MOVE, STOP, BOARD, DISEMBARK, LAND, LOITER, DECOY, BOOST, DETAILS, RELEASE), FACILITY.stream(),
+        MOVE, STOP, BOARD, DISEMBARK, DETAILS, RELEASE), FACILITY.stream(),
         FACILITY_GRID.stream()).flatMap(each -> each).toList();
 
     private CombatKeys() {
@@ -83,10 +79,6 @@ public final class CombatKeys {
         keys.put("move", MOVE);
         keys.put("attack", ATTACK);
         keys.put("stop", STOP);
-        keys.put("op.land", LAND);
-        keys.put("op.loiter", LOITER);
-        keys.put("op.decoy", DECOY);
-        keys.put("op.sprint", BOOST);
         keys.put("details", DETAILS);
         return java.util.Collections.unmodifiableMap(keys);
     }

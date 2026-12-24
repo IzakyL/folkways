@@ -9,8 +9,6 @@ import com.simibubi.create.content.trains.schedule.destination.DestinationInstru
 import com.simibubi.create.content.trains.station.GlobalStation;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Controls;
-import io.github.izakyl.folkways.core.colony.api.Visibility;
-import io.github.izakyl.folkways.core.facility.api.RoutineCards;
 import io.github.izakyl.folkways.core.facility.api.RuntimeFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
@@ -77,15 +75,19 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
         if (loaded.isEmpty() || loaded.getFirst() != carriage) {
             return Optional.empty();
         }
+        return Optional.of(drive.parts(loaded));
+    }
+
+    /** The train exposes one drive and the ports and seats of each loaded carriage. */
+    public RuntimeFacilities.RuntimeFacility parts(List<CarriageContraptionEntity> loaded) {
         Map<String, Control> controls = new LinkedHashMap<>();
-        controls.put("destination", drive);
+        controls.put("destination", this);
         List<Stances.Seat> seats = new ArrayList<>();
-        List<String> cargoPorts = new ArrayList<>();
+        int cargoPorts = 0;
         for (var each : loaded) {
             if (RailCargo.hasStorage(each.getCarriage())) {
-                String port = "cargo_%08d".formatted(cargoPorts.size());
+                String port = "cargo_%08d".formatted(cargoPorts++);
                 controls.put(port, new RailCargo(each));
-                cargoPorts.add(port);
             }
             if (each.getContraption() instanceof CarriageContraption contraption) {
                 for (int index = 0; index < contraption.getSeats().size(); index++) {
@@ -93,10 +95,9 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
                 }
             }
         }
-        return Optional.of(new RuntimeFacilities.RuntimeFacility(
-            RoutineCards.destinationAndDeposit(drive.train.id, "train_" + drive.train.id, drive.anchor(), controls,
-                "destination", cargoPorts, loaded.stream().map(each -> each.getUUID()).toList()), Component.translatable("folkways.create.train.facility"), Visibility.SHOWN, seats,
-            Optional.empty()));
+        return RuntimeFacilities.vehicle(train.id, "train_" + train.id,
+            Component.translatable("folkways.create.train.facility"), anchor(), controls,
+            loaded.stream().map(Entity::getUUID).toList(), seats, Optional.empty());
     }
 
     @Override
@@ -145,8 +146,9 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
+    public boolean direct() {
+        // Wait for the train's conductor duty, which can be in a different carriage.
+        return false;
     }
 
     @Override
@@ -162,31 +164,52 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
     }
 
     @Override
+    public Travel travel(ServerLevel level, Value destination) {
+        if (!valid(level) || check(destination).isPresent()) {
+            return Travel.DROPPED;
+        }
+        GlobalStation station = station(level, destination);
+        if (station == null) {
+            return Travel.DROPPED;
+        }
+        if (station == train.getCurrentStation()) {
+            return Travel.ARRIVED;
+        }
+        // A schedule sets off on its own tick after it is sent to an entry.
+        boolean leaving = train.runtime.getSchedule() != null && !train.runtime.paused
+            && train.runtime.state == ScheduleRuntime.State.PRE_TRANSIT;
+        return leaving || train.navigation.isActive() && train.navigation.destination == station ? Travel.UNDERWAY
+            : Travel.DROPPED;
+    }
+
+    private GlobalStation station(ServerLevel level, Value target) {
+        var stations = train.graph.getPoints(EdgePointType.STATION).stream()
+            .filter(station -> level.dimension().equals(station.getBlockEntityDimension()));
+        if (target instanceof Value.Text text) {
+            return stations.filter(candidate -> candidate.name.equals(text.value()))
+                .min(Comparator.comparing(candidate -> candidate.id)).orElse(null);
+        }
+        Vec3 point = Vec3.atCenterOf(Value.blockPosition(target).orElseThrow());
+        return stations.min(Comparator.<GlobalStation>comparingDouble(candidate ->
+            Vec3.atCenterOf(candidate.getBlockEntityPos()).distanceToSqr(point))
+            .thenComparing(candidate -> candidate.id)).orElse(null);
+    }
+
+    @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        if (writer != null && (!(writer.getVehicle() instanceof CarriageContraptionEntity carriage)
+        if (writer == null || !(writer.getVehicle() instanceof CarriageContraptionEntity carriage)
                 || carriage.getCarriage() == null || carriage.getCarriage().train != train
                 || !(carriage.getContraption() instanceof CarriageContraption contraption)
                 || contraption.conductorSeats.keySet().stream().map(contraption.getSeats()::indexOf)
                     .noneMatch(index -> index >= 0 && ContraptionSeats.occupant(carriage, index)
-                        .filter(writer.getUUID()::equals).isPresent()))) {
+                        .filter(writer.getUUID()::equals).isPresent())) {
             return Write.REFUSED;
         }
         Value target = value;
         if (!valid(level) || check(target).isPresent() || train.navigation.isActive()) {
             return Write.REFUSED;
         }
-        var stations = train.graph.getPoints(EdgePointType.STATION).stream()
-            .filter(station -> level.dimension().equals(station.getBlockEntityDimension()));
-        GlobalStation station;
-        if (target instanceof Value.Text text) {
-            station = stations.filter(candidate -> candidate.name.equals(text.value()))
-                .min(Comparator.comparing(candidate -> candidate.id)).orElse(null);
-        } else {
-            Vec3 point = Vec3.atCenterOf(Value.blockPosition(target).orElseThrow());
-            station = stations.min(Comparator.<GlobalStation>comparingDouble(candidate ->
-                Vec3.atCenterOf(candidate.getBlockEntityPos()).distanceToSqr(point))
-                .thenComparing(candidate -> candidate.id)).orElse(null);
-        }
+        GlobalStation station = station(level, target);
         if (station == null) {
             return Write.REFUSED;
         }

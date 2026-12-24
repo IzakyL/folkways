@@ -234,7 +234,7 @@ final class PatrolTeams {
 
     private Optional<Team> team(UUID resident) {
         DefenseControl control = DefenseControl.of(colony);
-        if (control.current(resident).isPresent() || control.reserved(resident) || control.failedWaiting(resident)) {
+        if (control.current(resident).isPresent() || control.reserved(resident) || control.squadStandby(resident)) {
             return Optional.empty();
         }
         return PatrolStaffing.of(colony).targetOf(resident).map(teams::get);

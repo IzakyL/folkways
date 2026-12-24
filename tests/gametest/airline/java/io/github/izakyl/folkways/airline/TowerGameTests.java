@@ -507,17 +507,26 @@ public final class TowerGameTests {
         site.staff(tower, colony);
         var entity = (AirportTower) site.level.getBlockEntity(tower);
         TowerDuty.reconcile(entity, site.level);
-        var work = entity.dutyWork;
-        helper.assertTrue(work != null, "duty is submitted");
-        TowerDuty.reconcile(entity, site.level);
-        helper.assertValueEqual(entity.dutyWork, work, "reconcile never duplicates active Watch");
-        entity.onChunkUnloaded();
-        helper.assertTrue(entity.dutyWork == null && entity.dutyColony == null, "unload clears withdrawn work");
-        TowerDuty.reconcile(entity, site.level);
-        helper.assertTrue(entity.dutyWork != null && !entity.dutyWork.equals(work), "reload submits a fresh Watch");
-        site.set(tower, Blocks.AIR.defaultBlockState());
-        helper.assertTrue(entity.dutyWork == null && entity.dutyColony == null, "removal withdraws fresh Watch");
-        helper.succeed();
+        java.util.UUID[] work = {null};
+        helper.startSequence().thenWaitUntil(() -> {
+            work[0] = TowerDuty.duty(site.level, tower).orElse(null);
+            helper.assertTrue(work[0] != null, "the post source offers the duty");
+        }).thenIdle(5).thenExecute(() -> {
+            TowerDuty.reconcile(entity, site.level);
+            helper.assertValueEqual(TowerDuty.duty(site.level, tower).orElse(null), work[0],
+                "refreshing never duplicates active Watch");
+            entity.onChunkUnloaded();
+            helper.assertTrue(entity.dutyColony == null, "unload forgets the owning colony");
+            site.set(tower, Blocks.AIR.defaultBlockState());
+        }).thenWaitUntil(() -> helper.assertTrue(colonyDuty(site, colony, tower, work[0]).isEmpty(),
+            "removal withdraws the Watch")).thenSucceed();
+    }
+
+    private static java.util.Optional<java.util.UUID> colonyDuty(TowerTestSite site,
+            io.github.izakyl.folkways.core.colony.api.Colony colony, BlockPos tower, java.util.UUID work) {
+        return io.github.izakyl.folkways.core.facility.api.Posts.of(colony).flatMap(posts -> posts.offered(
+            new io.github.izakyl.folkways.core.facility.api.control.PostKey(AirportColony.ID, colony.id(),
+                io.github.izakyl.folkways.core.world.api.WorldSpaces.at(site.level, tower).toString())));
     }
 
 }

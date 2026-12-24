@@ -21,7 +21,7 @@ public final class EquipmentScene {
     private EquipmentScene() { }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("cookery_equipment", "Farm clothing and shared sickles");
+        scene.title("cookery_equipment", "Farm clothing and sickles");
         PonderScenery.openWorld(scene, util, 9);
         PonderScenery.grassGround(scene, util, 9);
         scene.world().setBlocks(util.select().fromTo(2, 0, 3, 5, 0, 3), Blocks.FARMLAND.defaultBlockState(), false);
@@ -31,31 +31,31 @@ public final class EquipmentScene {
         scene.world().showSection(util.select().fromTo(0, 0, 0, 8, 3, 8), Direction.DOWN);
         var farmer = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(3, 0, 5), 180);
         farmer.hold(scene, new ItemStack(ModItems.STRAW_HAT.get()));
-        scene.overlay().showText(90).text("A straw hat is part of the farmer outfit for water tasks. Ordinary farm and kitchen work do not borrow clothing.")
+        scene.overlay().showText(90).text("The straw hat is part of the farmer outfit for flooded fields. Residents borrow no clothing for ordinary farm or kitchen work.")
             .pointAt(util.vector().topOf(3, 2, 5)).placeNearTarget().attachKeyFrame();
         scene.idle(40);
         farmer.hold(scene, ItemStack.EMPTY);
         scene.idle(60);
 
-        scene.overlay().showText(90).text("Farming clothes have their own allowed list. Water-farming tasks may borrow a full set and return it after. Clothes a resident already wears are never swapped.")
+        scene.overlay().showText(90).text("You can choose which farm clothes residents may borrow. They keep any clothes they already wear.")
             .pointAt(util.vector().topOf(3, 2, 5)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
 
         var plot = util.select().fromTo(2, 0, 3, 5, 1, 3);
         scene.overlay().showOutline(PonderPalette.GREEN, plot, plot, 100);
-        scene.overlay().showText(100).text("Farms pick by hand by default: tea regrows from age 3, tomato and chili from age 5. Set the farm's Harvest method to Sickle to cut whole plants.")
+        scene.overlay().showText(100).text("Hand-picked tea regrows at age 3, tomatoes and chilies at 5. Harvest method: Sickle cuts whole plants.")
             .pointAt(util.vector().topOf(3, 1, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         farmer.walkTo(scene, util.vector().topOf(3, 0, 4));
         farmer.hold(scene, new ItemStack(ModItems.SICKLE.get()));
         scene.world().setBlock(util.grid().at(3, 1, 3), Blocks.WHEAT.defaultBlockState(), false);
-        scene.overlay().showText(100).text("The sickle is borrowed for the task and cuts only the claimed crop, never a neighbor's field.")
+        scene.overlay().showText(100).text("Borrowed sickles cut only the assigned crop.")
             .pointAt(util.vector().topOf(3, 1, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
 
         farmer.walkTo(scene, util.vector().topOf(2, 0, 1));
         farmer.lookAt(scene, util.vector().centerOf(1, 2, 1));
-        scene.overlay().showText(100).text("Knives, kitchen shovels and sickles are shared colony tools. If there is none, one is made; if it is in use, other work waits. Afterwards it goes back to a rack or storage.")
+        scene.overlay().showText(100).text("Shared knives, kitchen shovels and sickles are made if missing, waited for if busy, then returned to racks or storage.")
             .pointAt(util.vector().topOf(1, 2, 1)).placeNearTarget().attachKeyFrame();
         scene.idle(50);
         farmer.hold(scene, ItemStack.EMPTY);
@@ -69,7 +69,7 @@ public final class EquipmentScene {
             resident.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ModItems.FARMER_LEGGINGS.get()));
             resident.setItemSlot(EquipmentSlot.FEET, new ItemStack(ModItems.FARMER_BOOTS.get()));
         });
-        scene.overlay().showText(100).text("Cookery's water movement bonus needs all four farmer pieces worn. Water tasks borrow the whole set; a hat alone does not grant the water movement bonus.")
+        scene.overlay().showText(100).text("Residents borrow all four pieces for flooded fields. Cookery's water movement bonus requires the full outfit. The hat alone won't do.")
             .pointAt(util.vector().topOf(6, 1, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
     }

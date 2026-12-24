@@ -10,9 +10,24 @@ apply from: rootProject.file("gradle/mod.gradle")
 
 neoForge { addModdingDependenciesTo sourceSets.test }
 
+// The integration classes live in nested jars, not in the bundled distribution's root.
+def bundledIntegrations = tasks.register("extractAircraftIntegrations", Sync) {
+    from({ lib("create-aeronautics").files.collect { zipTree(it) } })
+    include "META-INF/jarjar/*aeronautics*.jar"
+    eachFile { path = name }
+    includeEmptyDirs = false
+    into layout.buildDirectory.dir("aircraftIntegrations")
+}
+
+tasks.withType(JavaCompile).configureEach {
+    dependsOn bundledIntegrations
+}
+
 dependencies {
+    compileOnly files(bundledIntegrations).asFileTree.matching { include "*.jar" }
     compileOnly lib("curios"), lib("accessories")
     compileOnly lib("emi")
+    compileOnly lib("lootr")
     compileOnly lib("jei")
     compileOnly lib("jecharacters")
     // JEC supplies this at runtime; only its configuration ticket is used, and nothing is bundled here.

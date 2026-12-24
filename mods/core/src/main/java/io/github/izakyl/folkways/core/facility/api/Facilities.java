@@ -169,7 +169,8 @@ public final class Facilities {
 
     public static Optional<UUID> colonyAt(ServerLevel level, WorldPos pos) {
         return ownerOf(level, pos).flatMap(facility -> LOADED.keySet().stream()
-            .filter(key -> key.level() == level && key.facility().equals(facility.id())).map(Key::colony).findFirst());
+            .filter(key -> key.level() == level && key.facility().equals(facility.id())).map(Key::colony).findFirst()
+            .or(() -> DefinedFacilities.runtimeOwner(level, facility)));
     }
 
     public static Optional<Facility> ownerOf(ServerLevel level, WorldPos pos) {

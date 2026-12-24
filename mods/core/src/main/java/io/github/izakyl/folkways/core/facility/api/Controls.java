@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.facility.api;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
+import io.github.izakyl.folkways.core.facility.api.control.Fitting;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -42,6 +43,7 @@ public final class Controls {
         List<Signal> at(ServerLevel level, WorldPos pos);
     }
 
+    /** Finds the {@link Motion} sensor of a native actuator at a block; motion is read, never operated. */
     @FunctionalInterface
     public interface MotionAdapter {
         Optional<Motion> at(ServerLevel level, WorldPos pos);
@@ -86,6 +88,15 @@ public final class Controls {
         return pos.in(level) && level.isLoaded(pos.block(level));
     }
 
+    /** Only the signals supplied by the named adapter, before parts compete by priority. */
+    public static List<Signal> signals(ServerLevel level, WorldPos pos, ResourceLocation owner) {
+        if (!loaded(level, pos)) return List.of();
+        for (Entry entry : adapters) {
+            if (entry.owner().equals(owner)) return List.copyOf(entry.adapter().at(level, pos));
+        }
+        return List.of();
+    }
+
     public static List<Signal> signals(ServerLevel level, WorldPos pos) {
         if (!loaded(level, pos)) {
             return List.of();
@@ -118,6 +129,12 @@ public final class Controls {
     public static List<Control> at(ServerLevel level, WorldPos pos) {
         List<Control> found = new ArrayList<>(signals(level, pos));
         found.addAll(Ports.all(level, pos));
+        return found;
+    }
+
+    /** Everything a facility can name at the block: its controls, then its motion sensors. */
+    public static List<Fitting> fittings(ServerLevel level, WorldPos pos) {
+        List<Fitting> found = new ArrayList<>(at(level, pos));
         found.addAll(motion(level, pos));
         return found;
     }
@@ -135,8 +152,12 @@ public final class Controls {
         if (signal.isPresent()) {
             return signal.map(Control.class::cast);
         }
-        return Ports.part(level, pos, ref.part()).map(Control.class::cast).or(() ->
-            motion(level, pos).stream().filter(sensor -> sensor.part().equals(ref.part())).map(Control.class::cast)
-                .findFirst());
+        return Ports.part(level, pos, ref.part()).map(Control.class::cast);
+    }
+
+    /** The control of this part at the block, else the motion sensor of this part. */
+    public static Optional<Fitting> fitting(ServerLevel level, ControlRef ref) {
+        return resolve(level, ref).<Fitting>map(Fitting.class::cast).or(() -> motion(level, ref.at()).stream()
+            .filter(sensor -> sensor.part().equals(ref.part())).<Fitting>map(Fitting.class::cast).findFirst());
     }
 }

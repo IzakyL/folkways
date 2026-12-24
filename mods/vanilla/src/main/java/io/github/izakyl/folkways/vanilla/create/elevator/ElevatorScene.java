@@ -27,7 +27,7 @@ public final class ElevatorScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("elevator", "Elevators: walk in, ride and walk out");
+        scene.title("elevator", "Elevators");
         PonderScenery.openWorld(scene, util, 9);
         PonderScenery.grassGround(scene, util, 9);
         BlockPos pulley = util.grid().at(3, 7, 3);
@@ -54,13 +54,13 @@ public final class ElevatorScene {
         var cabin = scene.world().showIndependentSection(util.select().fromTo(2, 1, 2, 4, 3, 4), Direction.DOWN);
         scene.idle(20);
         scene.overlay().showText(130)
-            .text("Build and power a Create elevator: a glued cabin under an elevator pulley, a redstone contact on the cabin and elevator contacts at each floor. Leave walkable landings beside the shaft.")
+            .text("Build and power a Create elevator with glued cabin, redstone contact and elevator contacts at each floor. Keep landings walkable.")
             .pointAt(util.vector().topOf(4, 1, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(140);
         scene.overlay().showControls(util.vector().centerOf(pulley), Pointing.DOWN, 60)
             .leftClick().withItem(PonderScenery.book(Shape.Gesture.POINT));
         scene.overlay().showText(110)
-            .text("With Take in picked, left-click the elevator pulley. Residents can then travel between its floors, wherever the cabin is.")
+            .text("Take in the elevator pulley; residents can travel regardless of cabin position.")
             .pointAt(util.vector().topOf(5, 1, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         var rider = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(7, 1, 3), 90);
@@ -68,7 +68,7 @@ public final class ElevatorScene {
         rider.walkTo(scene, util.vector().topOf(3, 1, 3));
         scene.overlay().showOutline(PonderPalette.GREEN, "standing", util.select().position(3, 1, 3), 130);
         scene.overlay().showText(135)
-            .text("A resident waits on the landing and steps into a free spot when the cabin arrives. Capacity depends on clear floor space; seats add none.")
+            .text("Capacity depends on free floor space, not seats.")
             .pointAt(rider.at().add(0, 1.5, 0)).placeNearTarget().attachKeyFrame();
         scene.idle(145);
         scene.world().moveSection(cabin, util.vector().of(0, 3, 0), 60);
@@ -78,7 +78,7 @@ public final class ElevatorScene {
         }
         rider.walkTo(scene, util.vector().topOf(6, 4, 3));
         scene.overlay().showText(110)
-            .text("The cabin carries them to their floor, where they walk out and carry on. Keep the entrances clear.")
+            .text("Keep all entrances clear so residents can exit.")
             .pointAt(rider.at().add(0, 1, 0)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.world().moveSection(cabin, util.vector().of(0, -3, 0), 60);
@@ -86,7 +86,7 @@ public final class ElevatorScene {
         waiting.walkTo(scene, util.vector().topOf(5, 1, 4));
         waiting.walkTo(scene, util.vector().topOf(3, 1, 3));
         scene.overlay().showText(110)
-            .text("A full cabin leaves the next resident for a later trip. A stopped or overstressed drive carries no one.")
+            .text("Full cabins leave riders waiting. Stopped or overstressed drives cannot carry anyone.")
             .pointAt(waiting.at().add(0, 1.5, 0)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
     }

@@ -38,7 +38,7 @@ public final class Task {
             colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
             body.joinColony(colony.id());
             out.put("vehicle", vehicle.getUUID().toString());
-            out.put("board", Vehicles.of(vehicle).orElseThrow().board(vehicle, io.github.izakyl.folkways.core.resident.api.Bodies.of(body).orElseThrow(), 0).toString());
+            out.put("board", io.github.izakyl.folkways.core.shell.warfare.WarfareVehicles.provider().board(vehicle, io.github.izakyl.folkways.core.resident.api.Bodies.of(body).orElseThrow(), 0).toString());
             return out;
         }
         var vehicle = (VehicleEntity) level.getEntity(UUID.fromString(a.string("vehicle")));

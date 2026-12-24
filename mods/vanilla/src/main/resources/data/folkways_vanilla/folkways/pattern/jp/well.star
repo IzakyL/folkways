@@ -13,9 +13,9 @@ lang = {
         "error.size": "Mark a zone at least 7 by 7 blocks", "error.material": "Choose stone"},
     "zh_cn": {"title": "日式石灯笼手水钵", "stone": "石材",
         "error.size": "请标记至少 7 × 7 格的区域", "error.material": "请选择石材"},
-    "zh_hk": {"title": "日式石燈籠手水鉢", "stone": "石材",
+    "zh_hk": {"title": "日式石燈籠手水缽", "stone": "石材",
         "error.size": "請標記至少 7 × 7 格的區域", "error.material": "請選擇石材"},
-    "zh_tw": {"title": "日式石燈籠手水鉢", "stone": "石材",
+    "zh_tw": {"title": "日式石燈籠手水缽", "stone": "石材",
         "error.size": "請標記至少 7 × 7 格的區域", "error.material": "請選擇石材"},
 }
 

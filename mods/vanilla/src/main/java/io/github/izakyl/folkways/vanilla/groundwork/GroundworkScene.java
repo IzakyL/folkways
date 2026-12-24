@@ -33,7 +33,7 @@ public final class GroundworkScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("groundwork", "Groundwork: clear, fill and tidy an area");
+        scene.title("groundwork", "Clearing and groundwork");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
         Selection boulder = util.select().fromTo(1, 1, 1, 2, 2, 2);
@@ -48,7 +48,7 @@ public final class GroundworkScene {
         scene.idle(15);
 
         scene.overlay().showText(90)
-            .text("With Clear or Fill ticked, the area becomes one build order and then disappears. Other ticked jobs are ignored.")
+            .text("Clear or Fill replaces the area with one build order, overriding all other jobs.")
             .pointAt(util.vector().topOf(4, 0, 4))
             .placeNearTarget()
             .attachKeyFrame();
@@ -56,7 +56,7 @@ public final class GroundworkScene {
 
         scene.overlay().showOutline(PonderPalette.RED, "clear", boulder, 30);
         scene.overlay().showText(90)
-            .text("Clear alone empties every block in the area. Builders dig it out like any building site.")
+            .text("Clear alone has builders remove every block in the area.")
             .colored(PonderPalette.RED)
             .pointAt(util.vector().topOf(2, 0, 2))
             .placeNearTarget()
@@ -71,7 +71,7 @@ public final class GroundworkScene {
 
         scene.overlay().showOutline(PonderPalette.GREEN, "fill", pit, 30);
         scene.overlay().showText(90)
-            .text("Fill replaces every block in the area with the block you chose. Builders bring it from storage.")
+            .text("Fill replaces every block with the chosen block, using colony stock.")
             .colored(PonderPalette.GREEN)
             .pointAt(util.vector().topOf(2, 0, 6))
             .placeNearTarget()
@@ -84,7 +84,7 @@ public final class GroundworkScene {
 
         scene.overlay().showOutline(PonderPalette.GREEN, "weed", weeds, 80);
         scene.overlay().showText(80)
-            .text("With Clear and Fill off, Weed has farmers pull grass and ferns. Flowers go only if Pull flowers is ticked.")
+            .text("With Clear and Fill off, Weed removes grass and ferns; Pull flowers removes flowers.")
             .pointAt(util.vector().topOf(6, 0, 1))
             .placeNearTarget()
             .attachKeyFrame();
@@ -95,7 +95,7 @@ public final class GroundworkScene {
         Selection tree = util.select().fromTo(4, 1, 4, 8, 6, 8);
         scene.overlay().showOutline(PonderPalette.OUTPUT, "fell", util.select().fromTo(5, 1, 5, 7, 1, 7), 90);
         scene.overlay().showText(90)
-            .text("Fell trees cuts down trees whose trunks stand inside, leaves and all, plus fallen logs on the ground. Colony buildings are left alone.")
+            .text("Fell trees removes trees rooted inside, including leaves and fallen logs, but spares colony buildings.")
             .colored(PonderPalette.OUTPUT)
             .pointAt(util.vector().topOf(trunk.below()))
             .placeNearTarget()
@@ -109,7 +109,7 @@ public final class GroundworkScene {
         scene.world().createItemEntity(util.vector().topOf(5, 0, 5), Vec3.ZERO, new ItemStack(Items.OAK_LOG, 4));
         scene.world().createItemEntity(util.vector().topOf(7, 0, 6), Vec3.ZERO, new ItemStack(Items.APPLE));
         scene.overlay().showText(90)
-            .text("Haul has haulers pick up loose items in the area and take them to storage.")
+            .text("Haul sends haulers to collect loose items for storage.")
             .colored(PonderPalette.BLUE)
             .pointAt(util.vector().topOf(6, 0, 6))
             .placeNearTarget()
@@ -120,7 +120,7 @@ public final class GroundworkScene {
         scene.world().setBlock(berries, Blocks.SWEET_BERRY_BUSH.defaultBlockState()
             .setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 3), false);
         scene.overlay().showText(100)
-            .text("Forage has farmers harvest food plants and keep every drop. Young berry bushes and cave vines are cleared too and do not regrow. If Clear is also ticked, Clear wins.")
+            .text("Forage keeps all drops; young berry bushes and cave vines are removed without regrowth. Clear overrides Forage.")
             .colored(PonderPalette.GREEN)
             .pointAt(util.vector().centerOf(berries))
             .placeNearTarget()

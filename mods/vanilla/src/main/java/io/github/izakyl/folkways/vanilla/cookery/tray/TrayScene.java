@@ -22,7 +22,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 public final class TrayScene {
     private TrayScene() { }
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("cookery_tray", "The bamboo tray: weather and timing");
+        scene.title("cookery_tray", "Using the bamboo tray");
         PonderScenery.openWorld(scene, util, 7); PonderScenery.grassGround(scene, util, 7);
         BlockPos dry = util.grid().at(2, 1, 3); BlockPos wet = util.grid().at(4, 1, 3);
         scene.world().setBlock(dry, ModBlocks.BAMBOO_TRAY.get().defaultBlockState(), false);
@@ -31,7 +31,7 @@ public final class TrayScene {
         ItemStack book = PonderScenery.book(Shape.Gesture.POINT);
         scene.overlay().showControls(util.vector().topOf(dry), Pointing.DOWN, 60).leftClick().withItem(book);
         scene.overlay().showOutline(PonderPalette.GREEN, dry, util.select().position(dry), 80);
-        scene.overlay().showText(95).text("Take in a bamboo tray and order something to dry or wet. A task uses one empty slot; your items in other slots stay put.")
+        scene.overlay().showText(95).text("Take in the tray and order drying or wetting. Tasks use only one empty slot.")
             .pointAt(util.vector().topOf(dry)).placeNearTarget().attachKeyFrame(); scene.idle(105);
         var resident = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(2, 0, 5), 90);
         resident.lookAt(scene, util.vector().centerOf(dry));
@@ -40,24 +40,24 @@ public final class TrayScene {
             tray -> tray.setItem(0, new ItemStack(ModItems.FRESH_TEA_LEAVES.get(), 8))); resident.hold(scene, ItemStack.EMPTY);
         scene.world().setBlock(dry.above(2), Blocks.STONE.defaultBlockState(), false);
         scene.world().showSection(util.select().position(dry.above(2)), Direction.DOWN);
-        scene.overlay().showText(95).text("Drying needs open sky and dry weather. A solid roof pauses it; open air or clear glass lets it go on.")
+        scene.overlay().showText(95).text("Drying needs dry weather and open sky or clear glass overhead.")
             .pointAt(util.vector().centerOf(dry.above(2))).placeNearTarget().attachKeyFrame(); scene.idle(105);
         scene.world().setBlock(dry.above(2), Blocks.GLASS.defaultBlockState(), false);
         scene.world().showSection(util.select().position(dry.above(2)), Direction.DOWN);
-        scene.overlay().showText(90).text("The tray runs on its own timer, and residents wait for it to finish.")
+        scene.overlay().showText(90).text("Residents wait for the tray's own timer.")
             .pointAt(util.vector().topOf(dry)).placeNearTarget().attachKeyFrame(); scene.idle(100);
         scene.world().setBlock(wet.above(3), Blocks.DRIPSTONE_BLOCK.defaultBlockState(), false);
         scene.world().setBlock(wet.above(4), Blocks.WATER.defaultBlockState(), false);
         scene.world().setBlock(wet.above(2), Blocks.POINTED_DRIPSTONE.defaultBlockState()
             .setValue(PointedDripstoneBlock.TIP_DIRECTION, Direction.DOWN).setValue(PointedDripstoneBlock.THICKNESS, DripstoneThickness.TIP), false);
         scene.world().showSection(util.select().fromTo(wet.above(2), wet.above(4)), Direction.DOWN);
-        scene.overlay().showText(100).text("Wetting needs rain or water dripping from a dripstone. Many changes reverse in other weather, so finished items are collected promptly.")
+        scene.overlay().showText(100).text("Wetting needs rain or dripping dripstone. Weather can reverse changes; finished items are collected promptly.")
             .pointAt(util.vector().centerOf(wet.above(2))).placeNearTarget().attachKeyFrame(); scene.idle(110);
         scene.world().modifyBlockEntity(dry, com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.BambooTrayBlockEntity.class,
             tray -> tray.setItem(0, new ItemStack(ModItems.DRIED_TEA_LEAVES.get(), 8)));
         resident.hold(scene, new ItemStack(ModItems.DRIED_TEA_LEAVES.get(), 8));
         scene.world().modifyBlockEntity(dry, com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.BambooTrayBlockEntity.class, tray -> tray.removeItemNoUpdate(0));
-        scene.overlay().showText(100).text("Only the task's own result is taken; changed contents are refused. Dried leaves can then go into tea bags and brewing.")
+        scene.overlay().showText(100).text("Only unchanged task results are collected. Dried leaves go into tea bags and brewing.")
             .pointAt(util.vector().topOf(dry)).placeNearTarget().attachKeyFrame(); scene.idle(110); scene.markAsFinished();
     }
 }

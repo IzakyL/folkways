@@ -68,7 +68,7 @@ final class Name extends UIElement {
     }
 
     // The name cut to the room it has, an ellipsis where it was cut.
-    private FormattedCharSequence fitted(Font font, int room) {
+    static FormattedCharSequence fitted(Font font, Component text, int room) {
         if (font.width(text) <= room) {
             return text.getVisualOrderText();
         }
@@ -91,7 +91,7 @@ final class Name extends UIElement {
             x += 14;
         }
         int textWidth = 0;
-        List<FormattedCharSequence> shown = oneLine ? List.of(fitted(font, Math.round(getSizeWidth()) - (x
+        List<FormattedCharSequence> shown = oneLine ? List.of(fitted(font, text, Math.round(getSizeWidth()) - (x
             - Math.round(getPositionX())) - keyRoom(font))) : lines;
         for (int line = 0; line < shown.size(); line++) {
             FormattedCharSequence words = shown.get(line);

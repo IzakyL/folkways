@@ -29,7 +29,7 @@ lang = {
         "fill": "Fill",
         "lights": "Lights",
         "spacing": "Light spacing",
-        "kerb_lights": "Lights on the kerb",
+        "kerb_lights": "Lights on the curb",
         "post": "Posts",
         "lamp": "Lamps",
         "error.material": "Choose material for %s",

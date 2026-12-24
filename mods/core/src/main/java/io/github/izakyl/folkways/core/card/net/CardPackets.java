@@ -39,6 +39,8 @@ public final class CardPackets {
             }))
             .playToClient(CardStatus.TYPE, CardStatus.STREAM_CODEC,
                 (packet, context) -> context.enqueueWork(() -> ClientCards.accept(packet)))
+            .playToClient(CardPoints.TYPE, CardPoints.STREAM_CODEC,
+                (packet, context) -> context.enqueueWork(() -> ClientCards.accept(packet)))
             .playToClient(CardReply.TYPE, CardReply.STREAM_CODEC,
                 (packet, context) -> context.enqueueWork(() -> ClientCards.accept(packet)))
             .playToClient(CardOpen.TYPE, CardOpen.STREAM_CODEC,

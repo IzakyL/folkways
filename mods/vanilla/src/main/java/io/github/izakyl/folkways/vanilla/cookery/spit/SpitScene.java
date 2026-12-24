@@ -24,7 +24,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 public final class SpitScene {
     private SpitScene() { }
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("cookery_spit", "The shawarma spit: power, two halves, safe hands");
+        scene.title("cookery_spit", "Using the shawarma spit");
         PonderScenery.openWorld(scene, util, 7);
         PonderScenery.grassGround(scene, util, 7);
         BlockPos base = util.grid().at(3, 1, 3);
@@ -41,7 +41,7 @@ public final class SpitScene {
         ItemStack book = PonderScenery.book(Shape.Gesture.POINT);
         scene.overlay().showControls(util.vector().topOf(base), Pointing.DOWN, 60).leftClick().withItem(book);
         scene.overlay().showOutline(PonderPalette.GREEN, base, util.select().fromTo(base, upper), 80);
-        scene.overlay().showText(90).text("Take in either half to add the whole spit as one kitchen station. Each half holds up to eight of the same ingredient.")
+        scene.overlay().showText(90).text("Take in either half for the entire station. Each half holds eight matching ingredients.")
             .pointAt(util.vector().topOf(upper)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.world().modifyBlockEntity(base, ShawarmaSpitBlockEntity.class, spit -> {
@@ -62,7 +62,7 @@ public final class SpitScene {
         scene.world().setBlock(power, Blocks.AIR.defaultBlockState(), false);
         scene.world().modifyBlock(base, state -> state.setValue(ShawarmaSpitBlock.POWERED, false), false);
         scene.world().modifyBlock(upper, state -> state.setValue(ShawarmaSpitBlock.POWERED, false), false);
-        scene.overlay().showText(90).text("A redstone signal turns the spit. Without power, cooking pauses.")
+        scene.overlay().showText(90).text("Cooking pauses without a redstone signal.")
             .pointAt(util.vector().centerOf(power)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.world().setBlock(power, Blocks.REDSTONE_BLOCK.defaultBlockState(), false);
@@ -74,13 +74,13 @@ public final class SpitScene {
         });
         resident.hold(scene, new ItemStack(ModItems.IRON_KITCHEN_KNIFE.get()));
         scene.overlay().showControls(util.vector().centerOf(upper), Pointing.RIGHT, 70).withItem(new ItemStack(ModItems.IRON_KITCHEN_KNIFE.get()));
-        scene.overlay().showText(100).text("When it is done, the booked resident takes the food safely with a kitchen knife. It does not make them fireproof or cut the power.")
+        scene.overlay().showText(100).text("The assigned resident collects safely with a kitchen knife, without fire immunity or cutting power.")
             .pointAt(util.vector().centerOf(upper)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.world().modifyBlockEntity(upper, ShawarmaSpitBlockEntity.class, spit -> spit.cookedItem = ItemStack.EMPTY);
         resident.hold(scene, new ItemStack(Items.COOKED_BEEF, 3));
         resident.walkTo(scene, util.vector().topOf(1, 0, 2));
-        scene.overlay().showText(95).text("The cooked food goes to storage once. Cancelling or reloading recovers it without spending ingredients again.")
+        scene.overlay().showText(95).text("Food is stored once; canceling or reloading recovers it without extra ingredients.")
             .pointAt(util.vector().topOf(store)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         scene.markAsFinished();

@@ -168,7 +168,7 @@ test("the single-item picker selects the concrete item from a dropped stack", as
       await frames(client, 2);
       return (await panelElements(client)).find(element => element.id === "folkways.card.refusal"
         && element.displayed !== false)?.text ?? "";
-    }).toContain("Choose an item for the order first");
+    }).toContain("Choose an item to order");
     await clickElement(client, { id: ORDER_ITEM });
     await waitForElement(client, { id: "folkways.selector.close" });
     const before = await server.run(ORDER_SELECTION, chest);

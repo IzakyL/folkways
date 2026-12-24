@@ -29,6 +29,7 @@ import io.github.izakyl.folkways.core.front.api.ui.WorkingHoursEditor;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Slot;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.front.client.ControlMenus;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -152,8 +153,8 @@ public final class CardView {
         }
 
         /**
-         * Whether the card is drawn small, as it stands in the world beside what it works: commands as icons with
-         * their names in their tooltips, settings on tight lines, no wider than 160 pixels and a frame.
+         * Whether the card is drawn small, as it stands in the world beside what it works: one command per
+         * line, with choices in side menus and settings on tight lines.
          */
         default boolean compact() {
             return false;
@@ -188,6 +189,7 @@ public final class CardView {
     private UIElement frame = Rows.fills(Rows.page().addChildren(body, footer));
     private float nameWidth;
     private final boolean compact;
+    private final boolean menu;
     private final float maxRow;
     private final int figure;
     private float widest;
@@ -209,6 +211,7 @@ public final class CardView {
         this.host = host;
         this.values = status.card().withFallbacks(status.parameters());
         this.compact = host.compact();
+        this.menu = compact && host.quadrant().filter(q -> q.side() == Card.Side.CONTROL).isPresent();
         this.maxRow = compact ? COMPACT_MAX_ROW : MAX_ROW;
         this.figure = compact ? COMPACT_FIGURE : FIGURE;
         this.widest = compact ? COMPACT_MIN_WIDTH : MIN_WIDTH;
@@ -353,7 +356,12 @@ public final class CardView {
     private void build() {
         Tokens.name(body, ID + "body");
         Tokens.name(page, ID + "card");
-        if (host.states()) {
+        if (menu) {
+            page.layout(layout -> layout.gapAll(1));
+            frame.layout(layout -> layout.gapAll(1));
+            footer.layout(layout -> layout.flexDirection(FlexDirection.COLUMN).gapAll(1));
+        }
+        if (host.states() && !menu) {
             page.addChildren(state());
         }
         page.addChildren(refusal());
@@ -364,7 +372,7 @@ public final class CardView {
         for (Card.IndexedElement each : elements) {
             Card.Element element = each.element();
             if (element instanceof Card.Element.Heading heading) {
-                sideBySide = heading.layout() == Card.Layout.ROW;
+                sideBySide = !menu && heading.layout() == Card.Layout.ROW;
             } else if (!sideBySide && (element instanceof Card.Element.Choice || element instanceof Card.Element.Number
                 || element instanceof Card.Element.Flag || element instanceof Card.Element.Items)) {
                 nameWidth = Math.max(nameWidth, Name.width(icon(((Card.Element.Parameter) element).icon(), ItemStack.EMPTY),
@@ -441,6 +449,12 @@ public final class CardView {
      * section laid side by side it takes its place among the settings.
      */
     private void command(CommandButton press) {
+        if (menu) {
+            add(press);
+            widest = Math.max(widest, press.width() + FRAME);
+            grow(CommandButton.ROW_HEIGHT + 1);
+            return;
+        }
         if (side) {
             flow(press, press.width());
             return;
@@ -474,7 +488,7 @@ public final class CardView {
      */
     private void section(Card.Element.Heading heading, int index) {
         close();
-        side = heading.layout() == Card.Layout.ROW;
+        side = !menu && heading.layout() == Card.Layout.ROW;
         if (!side) {
             // A section of lines spans the page on its own: in a wrapping shelf its width would be indefinite and
             // its lines would collapse.
@@ -563,29 +577,51 @@ public final class CardView {
 
     // ---------------------------------------------------------------- state
 
-    /** What the facility is doing: the routine it is running, or how its last run ended. */
-    private UIElement state() {
-        UIElement line = Rows.strip();
-        line.layout(layout -> layout.gapAll(4).height(12).flexShrink(0));
-        Tokens.name(line, ID + "state");
+    public record Activity(int color, Component text) {
+    }
+
+    /** The menu puts this in its title. Other cards give it a line of its own. */
+    public Activity activity() {
         int color;
         Component text;
         Optional<Operating.Recent> recent = status.recent();
         if (!status.running().isEmpty()) {
             color = BUSY;
-            text = Component.translatable(KEY + "running", Component.literal(String.join(", ", status.running())));
+            List<Component> names = status.running().stream().map(this::routineName).toList();
+            text = Component.translatable(KEY + "running", net.minecraft.network.chat.ComponentUtils.formatList(names, Component.literal(", ")));
         } else if (recent.isPresent()) {
             color = recent.get().ending().equals("done") ? GOOD : BAD;
-            text = Component.translatable(KEY + "last", Component.literal(recent.get().routine()), ending(recent.get()));
+            text = Component.translatable(KEY + "last", routineName(recent.get().routine()), ending(recent.get()));
         } else {
             color = Rows.QUIET;
             text = Component.translatable(KEY + "idle");
         }
-        Label label = Rows.value(text);
-        label.textStyle(style -> style.textColor(color));
-        line.addChildren(new Lamp(color), label);
+        return new Activity(color, text);
+    }
+
+    private UIElement state() {
+        Activity state = activity();
+        UIElement line = Rows.strip();
+        line.layout(layout -> layout.gapAll(4).height(12).flexShrink(0));
+        Tokens.name(line, ID + "state");
+        Label label = Rows.value(state.text());
+        label.textStyle(style -> style.textColor(state.color()));
+        line.addChildren(new Lamp(state.color()), label);
         grow(12 + 5);
         return line;
+    }
+
+    /** A routine as its button or target is labelled, rather than by its id. */
+    private Component routineName(String routine) {
+        for (Card.Element element : status.card().elements()) {
+            if (element instanceof Card.Element.Button button && button.routine().equals(routine)) {
+                return label(button.label(), routine);
+            }
+            if (element instanceof Card.Element.Target target && target.routine().equals(routine)) {
+                return label(target.label(), routine);
+            }
+        }
+        return Component.literal(routine);
     }
 
     /** Why the last press on this card was refused, for a few seconds after. */
@@ -688,7 +724,9 @@ public final class CardView {
         if (button.removes()) {
             press.sprite(REMOVES).tint(BAD);
         }
-        if (!compact || button.removes()) {
+        if (menu) {
+            press.menuRow(label);
+        } else if (!compact || button.removes()) {
             press.label(label);
         }
         Tokens.name(press, ID + "button." + routine);
@@ -705,7 +743,9 @@ public final class CardView {
         Component label = label(target.label(), target.routine());
         CommandButton press = new CommandButton(icon(target.icon(), BUTTON)).key(key)
             .byDefault(target.defaultCommand() && host.picks()).press();
-        if (!compact) {
+        if (menu) {
+            press.menuRow(label);
+        } else if (!compact) {
             press.label(label);
         }
         Tokens.name(press, ID + "target." + target.routine());
@@ -724,7 +764,9 @@ public final class CardView {
         KeyMapping key = host.key(slot);
         boolean on = status.triggers().getOrDefault(trigger, false);
         CommandButton press = new CommandButton(icon(toggle.icon(), TOGGLE)).key(key).lamp(on).press();
-        if (!compact) {
+        if (menu) {
+            press.menuRow(Component.literal(trigger));
+        } else if (!compact) {
             press.label(Component.literal(trigger));
         }
         Tokens.name(press, ID + "toggle." + trigger);
@@ -765,6 +807,14 @@ public final class CardView {
         int chosen = value instanceof Value.Text text ? choice.options().indexOf(text.value()) : -1;
         Optional<String> disabled = disabled(Card.Element.Choice.statusKey(index));
         Component title = label(choice.label(), choice.param());
+        if (disabled.isEmpty() && !choice.options().isEmpty()) {
+            int next = Math.floorMod(chosen + 1, choice.options().size());
+            slots.put(slot, () -> send(new CardOrders.Press.Choose(index, choice.param(), next)));
+        }
+        if (menu && choice.options().size() <= 8) {
+            choiceMenu(choice, index, chosen, disabled, title, key);
+            return;
+        }
         Name name = new Name(icon(choice.icon(), ItemStack.EMPTY), title, key, nameRoom(), compact);
         boolean icons = IntStream.range(0, choice.options().size())
             .anyMatch(option -> !optionIcon(choice, option).isEmpty());
@@ -799,10 +849,53 @@ public final class CardView {
         } else {
             lay(ID + "choice." + choice.param(), name, Math.max(0, width), Chip.height(icons), set);
         }
-        if (disabled.isEmpty() && !choice.options().isEmpty()) {
-            int next = Math.floorMod(chosen + 1, choice.options().size());
-            slots.put(slot, () -> send(new CardOrders.Press.Choose(index, choice.param(), next)));
+    }
+
+    /** Short lists open alongside the command. Longer lists keep the searchable picker. */
+    private void choiceMenu(Card.Element.Choice choice, int index, int chosen, Optional<String> disabled,
+                            Component title, KeyMapping key) {
+        String id = ID + "choice." + choice.param();
+        Component current = chosen < 0 ? Component.translatable(ID + "choice.none") : optionLabel(choice, chosen);
+        CommandButton open = new CommandButton(icon(choice.icon(), ItemStack.EMPTY)).press().key(key)
+            .menuRow(title.copy().append("  ").append(current.copy().withColor(Inks.QUIET & 0xFFFFFF))).submenu();
+        Tokens.name(open, id + ".open");
+        open.setActive(disabled.isEmpty() && !choice.options().isEmpty());
+        disabled.ifPresent(reason -> open.style(style -> style.tooltips(why(reason))));
+        UIElement row = new UIElement().layout(layout -> layout.widthPercent(100).flexShrink(0));
+        Tokens.name(row, id);
+        row.addChildren(open);
+        add(row);
+        widest = Math.max(widest, open.width() + FRAME);
+        grow(CommandButton.ROW_HEIGHT + 1);
+
+        List<CommandButton> options = new ArrayList<>();
+        for (int i = 0; i < choice.options().size(); i++) {
+            int picked = i;
+            Component words = optionLabel(choice, i);
+            ItemStack icon = optionIcon(choice, i);
+            CommandButton option = new CommandButton(icon).press().menuRow(words);
+            Tokens.name(option, id + "." + choice.options().get(i));
+            if (i == chosen) {
+                option.addClass("folkways_chosen");
+                option.tint(Inks.SELECTED);
+                if (icon.isEmpty()) {
+                    option.glyph("✓");
+                }
+            }
+            if (option.width() + 4 > ControlMenus.OPTION_WIDTH) {
+                option.style(style -> style.tooltips(words));
+            }
+            option.setOnClick(event -> {
+                if (event.button == 0 && open.isActive()) {
+                    ControlMenus.closeChoices();
+                    if (picked != chosen || choice.run().isPresent()) {
+                        send(new CardOrders.Press.Choose(index, choice.param(), picked));
+                    }
+                }
+            });
+            options.add(option);
         }
+        ControlMenus.choices(status.facility(), open, options);
     }
 
     /** A long choice's button: what is chosen, worn as its icon and name; a click opens the options. */
@@ -1321,7 +1414,9 @@ public final class CardView {
     // ---------------------------------------------------------------- shared
 
     private static Component label(Optional<Card.Label> label, String fallback) {
-        return label.map(Card.Label::component).orElseGet(() -> Component.literal(fallback));
+        return label.filter(Card.Label::translated)
+            .<Component>map(value -> Component.translatableWithFallback(value.text(), fallback))
+            .orElseGet(() -> Component.literal(label.map(Card.Label::text).orElse(fallback)));
     }
 
     private static Component nameOf(Card.Element element) {

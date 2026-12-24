@@ -6,6 +6,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
+import io.github.izakyl.folkways.assistant.guide.Guides;
 import io.github.izakyl.folkways.assistant.tool.ConfirmedAction;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
 import io.github.izakyl.folkways.assistant.tool.api.CaptureRequest;
@@ -468,8 +469,7 @@ final class AssistantSession {
                         + "For facilities, use print(help(\"facilities\")) for the worked gate example. Discover levers and "
                         + "gearboxes with controls(), save large candidate lists in client/scratch, and return a short "
                         + "summary. When you make a facility of a machine, calibrate everything it can do, such as "
-                        + "its drive, arms, tools and guns, not only the part asked about, and put it all in the facility; "
-                        + "work a picked box with a calibrated tool through @std//sweep, never hand-written passes. "
+                        + "its drive, arms, tools and guns, not only the part asked about, and put it all in the facility. "
                         + "Use facilities/<id or name>/parameters/<key> for facility and colony settings. "
                         + "Stage player facility definitions under facilities/<name>/definition and switches under "
                         + "triggers. Set a new path under facilities/<id>/runs to start a routine, or delete an active "
@@ -483,6 +483,9 @@ final class AssistantSession {
                         + "Never infer zero stock from unknown stores. Ask for details when needed. "
                         + "For mechanics questions, consult print(help(\"guide\")) and mechanics first, "
                         + "then combine them with reads of this colony.";
+                for (var chapter : Guides.chapters(Guides.Kind.PROMPT, language)) {
+                    system += "\n\n" + chapter.body();
+                }
                 agent = new Agent(runtime.model(), system, tools, runtime.options(), runtime.provider(),
                         runtime.model().input().contains("image") ? ScreenshotHistory::trim : null);
                 agent.replaceMessages(history);

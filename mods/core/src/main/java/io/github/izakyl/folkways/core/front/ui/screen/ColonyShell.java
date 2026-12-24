@@ -53,8 +53,8 @@ public final class ColonyShell
     private static final int MIN_HEIGHT = 200;
 
     private static final int NAV_WIDTH = 104;
-    // The narrowest a page is given beside the list of pages; with less room the list folds away (see NavFold).
-    private static final int PAGE_MIN = 360;
+    // Keep 360 units for page content plus a gap on each side, folding navigation at 480 GUI units.
+    private static final int PAGE_MIN = 360 + 2 * Rows.GAP;
 
     private static final int MENU_SIZE = (int) Window.TITLE_HEIGHT - 4;
     private static final int MENU_BAR = Inks.TEXT;

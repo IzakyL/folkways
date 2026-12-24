@@ -13,7 +13,7 @@ lang = {
         "heading": "H orientation",
         "heading.ns": "North–south",
         "heading.ew": "East–west",
-        "circle": "TLOF ○"
+        "circle": "Landing circle"
     },
     "zh_cn": {
         "title": "直升机坪",
@@ -21,7 +21,7 @@ lang = {
         "heading": "H 朝向",
         "heading.ns": "南北",
         "heading.ew": "东西",
-        "circle": "TLOF ○"
+        "circle": "起降圆圈"
     },
     "zh_hk": {
         "title": "直升機坪",
@@ -29,7 +29,7 @@ lang = {
         "heading": "H 朝向",
         "heading.ns": "南北",
         "heading.ew": "東西",
-        "circle": "TLOF ○"
+        "circle": "起降圓圈"
     },
     "zh_tw": {
         "title": "直升機坪",
@@ -37,7 +37,7 @@ lang = {
         "heading": "H 朝向",
         "heading.ns": "南北",
         "heading.ew": "東西",
-        "circle": "TLOF ○"
+        "circle": "起降圓圈"
     }
 }
 

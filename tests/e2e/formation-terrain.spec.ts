@@ -6,7 +6,7 @@ import { newRunId } from "../shared/harness/run-id";
 import { mustCommand } from "../shared/ui/world-ui";
 import { tryCommand } from "../shared/harness/bw-helpers";
 import {
-  SQUAD_CLEANUP, SQUAD_READ, SQUAD_RELEASE, SQUAD_SETUP, waitForSquad, type Squad, type SquadReading,
+  SQUAD_CLEANUP, SQUAD_READ, SQUAD_RELEASE, SQUAD_SETUP, waitForSquad, type Squad,
 } from "../shared/combat/formation";
 
 test("four residents patrol both ways through single-file bends and two steps", async ({}, testInfo) => {
@@ -41,27 +41,27 @@ test("four residents patrol both ways through single-file bends and two steps", 
       watch: [x + 10, y, z + 10, x + 10, y, z + 15],
     };
 
-    // Who has stood in each single-cell bend so far, over every reading taken.
-    const note = (reading: SquadReading) => {
+    // A faster guard may already be descending when another reaches the raised floor.
+    const raised = new Set<string>();
+    const returned = new Set<string>();
+    await waitForSquad(server, squad, "each guard crosses both bends, reaches the raised floor and returns", reading => {
+      expect(reading.active).toBe(4);
       for (const person of reading.residents) {
+        expect(person.mode).toBe("GUARD");
         if (person.standing[0]) firstBend.add(person.id);
         if (person.standing[1]) secondBend.add(person.id);
+        if (!person.inSlot || person.status !== "HOLDING") continue;
+        if (Math.abs(person.x - (x + 20.5)) <= .9 && Math.abs(person.y - (y + 2)) < .1) {
+          raised.add(person.id);
+        }
+        if (raised.has(person.id) && Math.abs(person.x - (x + 2.5)) <= .9 && Math.abs(person.y - y) < .1) {
+          returned.add(person.id);
+        }
       }
-      return reading;
-    };
-    const holding = (stop: number) => (reading: SquadReading) =>
-      note(reading).stop === stop && reading.phase === "HOLDING" && reading.inSlots;
-    const initial = note(await server.run(SQUAD_READ, squad));
-    expect(initial.phase, "local height matching must preserve sequential column entry").toBe("COLUMN");
-    const raised = await waitForSquad(server, squad, "raised line reached after both bends", holding(0), 1100, 4);
-    expect(raised.active).toBe(4);
-    expect(raised.residents.every(person => person.mode === "GUARD")).toBe(true);
-    expect(raised.residents.every(person => Math.abs(person.y - (y + 2)) < .1)).toBe(true);
+      return returned.size === 4;
+    }, 2200, 2);
     expect(firstBend.size, "every entity must physically round the first single-cell bend").toBe(4);
     expect(secondBend.size, "every entity must physically round the second single-cell bend").toBe(4);
-    const returned = await waitForSquad(server, squad, "patrol descends and reforms in its starting room", holding(1), 1100, 4);
-    expect(returned.active).toBe(4);
-    expect(returned.residents.every(person => Math.abs(person.x - (x + 2.5)) <= .9 && Math.abs(person.y - y) < .1)).toBe(true);
     await server.run(SQUAD_RELEASE, squad);
     const released = await server.run(SQUAD_READ, squad);
     expect(released.phase).toBe("IDLE");

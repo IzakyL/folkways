@@ -18,6 +18,16 @@ public interface DefenseControl {
 
         boolean defensiveOnly();
 
+        /** Whether the order keeps personal supplies under squad control between engagements. */
+        default boolean squadOrder() {
+            return false;
+        }
+
+        /** Whether the order can lend its runner to a personal supply trip or meal. */
+        default boolean mayResupply() {
+            return guarding();
+        }
+
         WorldPos destination();
 
         void engaging();
@@ -35,7 +45,7 @@ public interface DefenseControl {
         return false;
     }
 
-    default boolean failedWaiting(UUID resident) {
+    default boolean squadStandby(UUID resident) {
         return false;
     }
 }

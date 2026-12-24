@@ -60,7 +60,9 @@ public final class WriteAll implements Routine {
                 expected.add(new Routines.Expect(part.ref(), type, wanted.getValue()));
             }
             if (!part.shows(wanted.getValue())) {
-                nodes.add(Routines.write(call.owner(), part, wanted.getValue()));
+                // A press waits for a busy control, such as a gun still reloading, and for the action it starts.
+                nodes.add(type instanceof SignalType.Pulse ? Routines.press(call.owner(), part)
+                    : Routines.write(call.owner(), part, wanted.getValue()));
             }
         }
         Node done = Routines.await(call.id(), call.owner(), call.site(), expected, PATIENCE);

@@ -1036,8 +1036,10 @@ public final class Roaming {
             }
         }
         PathfindingLoad.graphHolds(this, points, links, shut, pieces);
+        long revision = published.islandRevision();
         published = new WayGraph(sorts, Map.copyOf(frozen), crossings, feetOf(roamers, sorts),
-            asked, trodden, closed, now);
+            asked, trodden, closed, now, published);
+        settled |= published.islandRevision() != revision;
     }
 
     private void say(String line) {

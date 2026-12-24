@@ -6,7 +6,7 @@ def suites = ["gameTestFixtures", "coreGametest", "vanillaBuildTest", "coreCooke
     "drawersTest", "functionalTest", "storageLaborTest", "ae2Test", "ae2LaborTest", "rs2Test", "rs2LaborTest",
     "networkLaborTest",
     "createStorageTest", "tomsTest", "colossalTest", "qioTest",
-    "golemsTest", "chiselsandbitsTest", "cbcTest", "letItWalkTest"]
+    "golemsTest", "chiselsandbitsTest", "cbcTest", "letItWalkTest", "lootrTest", "sableCoreTest"]
 
 suites.each { suite ->
     def sources = sourceSets.create(suite)
@@ -46,4 +46,11 @@ tasks.named("compileCoreGametestJava", JavaCompile) {
     // CURRENT is inlined into assertions; a version change must also rebuild otherwise unchanged tests.
     inputs.file(core.file("src/main/java/io/github/izakyl/folkways/core/base/persist/upgrade/DataVersion.java"))
         .withPropertyName("dataVersion")
+}
+
+tasks.named("processSableCoreTestResources") {
+    from(rootProject.file("tests/promo/sortie")) {
+        include "helm.json", "helm.star"
+        into "sortie"
+    }
 }

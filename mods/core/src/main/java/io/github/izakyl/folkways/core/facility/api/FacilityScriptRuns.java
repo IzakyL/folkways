@@ -442,16 +442,17 @@ final class FacilityScriptRuns {
                 run.writing = writing;
                 java.util.function.BiConsumer<UUID, Ending> ended = (id, ending) ->
                     server.execute(() -> batchEnded(entry, run, id, ending));
+                FacilityRides ride = entry.rides.owns(run.id) ? entry.rides : null;
                 if (batch.graph().nodes().stream().anyMatch(ItemCollection.class::isInstance)) {
                     if (!facilities.postRuns().startStaffedCollection(level, entry.facility, batch, run.resumed,
-                            entry.rides.owns(run.id), ended)) {
+                            ride, ended)) {
                         var stowing = new StowingScriptBatch(colony, facilities, entry.facility, batch);
                         run.batch = stowing.id();
                         colony.submit(ID, level.dimension(), Grown.of(stowing).atFacility(entry.facility.id()),
                             (id, ending) -> ended.accept(id, stowing.result(ending)));
                     }
                 } else if (!facilities.postRuns().start(level, entry.facility, batch, run.resumed,
-                        entry.rides.owns(run.id), ended)) {
+                        ride, ended)) {
                     colony.submit(ID, level.dimension(), Grown.of(batch).atFacility(entry.facility.id()), ended);
                 }
             }

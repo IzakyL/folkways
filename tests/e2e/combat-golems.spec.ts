@@ -47,9 +47,10 @@ test("real Modular Golems retain humanoid and barehanded combat, and recover nat
         kinds: [kind], positions: [{ x, y, z }], freeze_humans: false,
         trades: ["patrolling"], pack: [{ item: "minecraft:iron_sword", count: 1 }],
       });
+      // Let enrollment settle before spawning a visible enemy. Even a stationary zombie can trigger combat.
+      await tick.sprint(server, 20);
       const scene = await server.run(PREPARE, { colony, golem: String(cast.uuids[0]), player: player.name });
       active = scene;
-      await tick.sprint(server, 20);
       const initial = await server.run(READ, scene);
       readings.push({ kind, stage: "enrolled before attack", tick: 0, value: initial });
       expect(initial.className).toContain("dev.xkmc.modulargolems.");

@@ -64,33 +64,18 @@ public final class ClientUnits {
         return send(unit, UnitRequest.Operation.BOARD, residents, -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
-    public static long assign(UUID unit, UUID resident, int seat) {
-        return send(unit, UnitRequest.Operation.ASSIGN, List.of(resident), seat, -1, STOP, "", WeaponRules.DEFAULT);
+    public static long disband(UUID squad, List<UUID> residents) {
+        return send(squad, UnitRequest.Operation.DISBAND, residents, -1, -1, STOP, "", WeaponRules.DEFAULT);
+    }
+
+    public static long loot(List<UUID> residents, List<WorldPos> corners) {
+        var order = new Vehicles.Order(Vehicles.Action.STOP, corners, -1, Optional.empty(), Optional.empty());
+        return send(NONE, UnitRequest.Operation.LOOT, residents, -1, -1, order, "", WeaponRules.DEFAULT);
     }
 
     /** Seat -1 means all seats. */
     public static long leave(UUID unit, int seat) {
         return send(unit, UnitRequest.Operation.LEAVE, List.of(), seat, -1, STOP, "", WeaponRules.DEFAULT);
-    }
-
-    public static long order(UUID unit, Vehicles.Order order) {
-        return send(unit, UnitRequest.Operation.ORDER, List.of(), -1, -1, order, "", WeaponRules.DEFAULT);
-    }
-
-    /** Commits one waypoint against the current server queue without replaying completed legs. */
-    public static long appendPoint(UUID unit, WorldPos point,
-                                   boolean attackMove) {
-        return send(unit, UnitRequest.Operation.APPEND, List.of(), -1, -1,
-            new Vehicles.Order(attackMove ? Vehicles.Action.ATTACK_MOVE : Vehicles.Action.MOVE,
-                List.of(point), -1, Optional.empty(), Optional.empty()), "", WeaponRules.DEFAULT);
-    }
-
-    public static long cycle(UUID unit, int start) {
-        return send(unit, UnitRequest.Operation.CYCLE, List.of(), -1, start, STOP, "", WeaponRules.DEFAULT);
-    }
-
-    public static long selectWeapon(UUID unit, int seat, int index) {
-        return send(unit, UnitRequest.Operation.WEAPON, List.of(), seat, index, STOP, "", WeaponRules.DEFAULT);
     }
 
     /** Vehicle key: seatIndex/weaponName. Squad key: Loadouts provider id, or minecraft:melee. */
@@ -138,6 +123,11 @@ public final class ClientUnits {
         return send(unit, UnitRequest.Operation.PROFILE_BIND, List.of(profile), -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
+    /** Embarked squads get down beside the vehicle and return to command. */
+    public static long unload(UUID unit) {
+        return send(unit, UnitRequest.Operation.UNLOAD, List.of(), -1, -1, STOP, "", WeaponRules.DEFAULT);
+    }
+
     public static long releaseWhenIdle(UUID unit, boolean on) {
         return send(unit, UnitRequest.Operation.RELEASE_IDLE, List.of(), -1, on ? 1 : 0, STOP, "", WeaponRules.DEFAULT);
     }
@@ -146,22 +136,34 @@ public final class ClientUnits {
         return send(unit, UnitRequest.Operation.RELEASE_OWNERSHIP, List.of(), -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
-    public static long altitude(UUID unit, Vehicles.Altitude band) {
-        return send(unit, UnitRequest.Operation.ALTITUDE, List.of(), -1, band.ordinal(), STOP, "",
-            WeaponRules.DEFAULT);
-    }
-
     public static long targetFacility(UUID facility, int index, String routine, Optional<UUID> entity,
-                                    Optional<WorldPos> position) {
-        return targetFacility(facility, index, routine, entity, position.stream().toList());
+                                    Optional<WorldPos> position, boolean queued) {
+        return pickFacility(position.isPresent() && queued ? UnitRequest.Operation.FACILITY_QUEUE
+            : UnitRequest.Operation.FACILITY_TARGET, facility, index, routine, entity, position.stream().toList());
     }
 
     /** A target picked as several places, such as a box's two corners. */
     public static long targetFacility(UUID facility, int index, String routine, Optional<UUID> entity,
                                     List<WorldPos> positions) {
+        return pickFacility(UnitRequest.Operation.FACILITY_TARGET, facility, index, routine, entity, positions);
+    }
+
+    private static long pickFacility(UnitRequest.Operation operation, UUID facility, int index, String routine,
+                                     Optional<UUID> entity, List<WorldPos> positions) {
         var order = new Vehicles.Order(Vehicles.Action.STOP, List.copyOf(positions), -1, entity, Optional.empty());
-        return send(facility, UnitRequest.Operation.FACILITY_TARGET, List.of(), -1, index, order, routine,
+        return send(facility, operation, List.of(), -1, index, order, routine,
             WeaponRules.DEFAULT);
+    }
+
+    /** Picks one of a choice's options on a facility's card. */
+    public static long chooseFacility(UUID facility, int index, String parameter, int option) {
+        return send(facility, UnitRequest.Operation.FACILITY_CHOICE, List.of(), option, index, STOP, parameter,
+            WeaponRules.DEFAULT);
+    }
+
+    /** Presses a button on a facility's card. */
+    public static long runFacility(UUID facility, String routine) {
+        return send(facility, UnitRequest.Operation.FACILITY_RUN, List.of(), -1, -1, STOP, routine, WeaponRules.DEFAULT);
     }
 
     /** The last live status the server sent for a selected facility. */

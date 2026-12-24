@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
+import io.github.izakyl.folkways.core.inventory.api.InventoryProviders;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.facility.api.control.PortIdentity;
 import io.github.izakyl.folkways.core.inventory.api.port.StoreAccess;
@@ -55,6 +56,19 @@ public final class PortHooks implements Ports.Hooks {
             StoreAccess.checked(level, pos, priority, Ports.CONTAINERS, port), hooks);
         Containers.installPorts(PortHooks::anchor, (level, pos) -> level instanceof ServerLevel server
             ? StoreAccess.at(server, pos).isPresent() : Containers.at(level, pos).isPresent());
+    }
+
+    // Transfers resolve a live port at the observed anchor, including stores with no block entity.
+    public static void installStores() {
+        InventoryProviders.all().forEach((owner, provider) -> {
+            if (provider instanceof InventoryProviders.Store store) {
+                Ports.registerItem(owner, Ports.SPECIFIC, (level, pos) -> {
+                    var container = store.at(level, pos);
+                    if (container == null) return Optional.empty();
+                    return Optional.of(new SlotPort(PortIdentity.block(WorldPos.of(level, pos)), container));
+                });
+            }
+        });
     }
 
     private void observe(net.minecraft.server.MinecraftServer server) {

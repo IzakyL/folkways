@@ -12,4 +12,23 @@ public interface Reading {
 
     /** Empty while there is nothing to read: the block is unloaded or gone. */
     Optional<Value> read(ServerLevel level);
+
+    /** Whether the three vector components locate a point in world coordinates, shown when selected. */
+    default boolean isWorldPoint() {
+        return false;
+    }
+
+    static Reading worldPoint(Reading source) {
+        return new Reading() {
+            @Override
+            public Optional<Value> read(ServerLevel level) {
+                return source.read(level);
+            }
+
+            @Override
+            public boolean isWorldPoint() {
+                return true;
+            }
+        };
+    }
 }

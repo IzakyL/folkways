@@ -74,15 +74,25 @@ affects other systems through contributions.
 - **State is the world.** A facility judges itself only from the blocks and readings it involves. When they are
   missing or wrong it reports an `invalidReason`, submits no nodes and publishes no contributions, but stays
   registered and recovers once the cause is gone. A failed routine is resubmitted and replans from fresh readings.
-  Drawn facilities are removed only by explicit deletion on their card, by the assistant or by a script.
-- **Operators.** Besides the resident's vocation, a facility's work must pass two independent UUID whitelists,
+  Drawn facilities are removed only by explicit deletion on their card, by the AI agent or by a script.
+- **Operators.** Besides the resident's trade, a facility's work must pass two independent UUID whitelists,
   facility-to-resident and resident-to-facility; an empty list is unrestricted.
 - **Shapes and sources.** Players draw facilities as a block, point, route or area (`Claimed`); a `Delegation`
-  declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or assistant
-  definitions (`DefinedFacilities`), blocks recognized as workstations (`Prefabs`) and entities or services such as
-  minecarts, trains and build orders (`RuntimeFacilities`).
+  declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or AI agent
+  definitions (`DefinedFacilities`), including those a blueprint adds in `on_built`, from blocks recognized as
+  workstations (`Prefabs`) and from entities or services such as minecarts, trains and build orders
+  (`RuntimeFacilities`).
+- **Operation cards.** A facility definition binds controls to routines and chooses which routines its card offers.
+  Linking a station or labelling a block in a pattern does not generate an operation card. Loaded trains and carts
+  only supply parts: the same train can supply a drive and cargo ports while a facility offers only the loading
+  operation. Superb Warfare vehicles and weapon stations are prefabs with a default card, whose buttons run plain
+  routines over the vehicle's controls; an authored facility can bind the same controls. Places picked for a routine
+  can queue on any facility: the next leg starts once the control's `Signal.travel` reports arrival. Queues are not
+  saved.
 - **Lanes and control writes.** Lanes come only from facilities, never from block layout, and control writes belong
-  to routine runs.
+  to routine runs. Each write needs a resident or a directly commanded animal. A resident riding a facility can
+  operate controls from their current position. Other writes go to a resident at a covering post or to the colony
+  plan. Checking a reading needs no operator.
 - **Scripts.** A player-defined facility's gameplay decisions live in its Starlark script. Keep arithmetic too slow
   for Starlark in Java builtins, and pass world data to scripts as readings taken on the main thread.
 
@@ -118,6 +128,21 @@ and `Roaming` explores and prunes. Facility contributions add hop edges and chan
 timed at real walking speed, faster on blocks in the `folkways_core:fast_walk` tag, so residents prefer paving; block
 changes retire the edges they affect.
 
+The planner groups work by connected regions of the way graph. Residents work and move goods only within their
+region. A crossing joins regions as soon as it appears. A short grace period keeps a temporary gap from disrupting
+plans. Under squad control, residents fetch personal supplies themselves from the nearest suitable store in their
+region. If none has what they need, the need stays unmet.
+
+### Squads and orders
+
+In `core/command/combat/group`, `UnitGroup` keeps the squad ID, roster, formation and vehicles carrying members.
+`UnitGroups.form` reuses an exact roster or moves the selected members into a new squad without issuing an order.
+Only disbanding a squad or removing its last member deletes it.
+
+A squad takes one order at a time. `GroupCommand` tracks each member's progress independently, so a blocked
+member cannot hold up the others at a waypoint. `AreaLoot` assigns each target to one member at a time.
+When the order ends, the squad stands by and the card can show the reason (`EndReason`).
+
 ### Construction and drawings
 
 `core/build` turns a drawing into blocks. Drawings are blueprints (captured or uploaded structures) and patterns:
@@ -126,6 +151,22 @@ live under Vanilla's `folkways/pattern/`. `BuildOrders` and `BuildSite` break a 
 `CreativePrinting` places blocks directly in Creative mode. Damage control (`MaintenanceOrders`) repairs against a
 recorded baseline, and a finished construction gets a damage control zone by default. `Buildings` keeps a light record
 of each finished construction for its drawing's `on_built` script, whose changes can be undone and rerun.
+
+### Ship controls
+
+- **Terminals and stations**. The player links redstone link receivers, which become terminals, and station blocks to
+  an Anonymous Typewriter aboard (`BlockLinks`; scripts use the `links` state path of the block). The typewriter
+  stores both sets of positions as relative offsets. `HubPosts` lets the seated resident operate linked stations
+  while holding propulsion terminal leases. With no seated operator, `PostRuns` leaves station work to the
+  colony planner, which sends a resident to the station.
+- **Flight control**. On a player-built airship the AI agent defines the facility's routines and card from the
+  player's instructions. The sortie example in `tests/promo/` supplies its own flight commands. A facility script
+  reads the ship's pose and sets a target position or velocity and heading through `HelmServo`'s `setpoint` signal.
+  The resident at the typewriter operates the linked drives. `HelmFlight` surveys burners and propeller bearings, `AirshipPilot`
+  computes discrete LQR corrections and `PriorityFit` allocates force and torque across terminals. Flight sessions
+  are transient.
+- **World points**. `Reading.worldPoint` marks an XYZ reading as a world position. Opening the facility menu
+  displays a marker there, for example at a pod's predicted landing point.
 
 ### Districts
 
@@ -150,7 +191,7 @@ can update incrementally instead of rescanning. Changes that are not block write
 
 Resident numbers change through `Effects`, a ledger of modifiers that each name their source. Mood, opinions and
 relationship standings are derived from current situations and remembered experiences; only experiences, family ties
-and two innate trait IDs are saved. Talk only renders these outcomes, drawing on recent events that domains record in
+and two trait IDs are saved. Talk only renders these outcomes, drawing on recent events that domains record in
 Core's in-memory `ColonyTopics` log.
 
 ### State tree and scripts
@@ -163,7 +204,7 @@ nodes/<name>        fields/<name>   residents/…   …
 ```
 
 Writes go into a `StateDraft` for preview and apply once confirmed; a `Scope` limits what may be written. The
-assistant's tools, buildings' `on_built` scripts and the Starlark runtime (`core/script`) all use this tree.
+agent's tools, buildings' `on_built` scripts and the Starlark runtime (`core/script`) all use this tree.
 
 ## Persistence
 
