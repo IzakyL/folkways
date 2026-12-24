@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.init.ModItems;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
+import io.github.izakyl.folkways.core.combat.api.LandingSites;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.facility.api.Crew;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
@@ -25,7 +26,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
@@ -37,6 +40,9 @@ import net.minecraft.world.item.Items;
 final class WarfarePrefabs {
     private static final String UNIT = "folkways.rts.unit.";
     private static final String STATION = "folkways.warfare.station.";
+
+    private static final int MOST_AIRPORTS = 64;
+    private static final Map<ServerLevel, Known> AIRPORTS = new WeakHashMap<>();
 
     private final Map<String, Routine.Use> routines = new LinkedHashMap<>();
     private final List<Card.Element> card = new ArrayList<>();
@@ -58,6 +64,9 @@ final class WarfarePrefabs {
         supply(vehicle, controls);
         WarfarePrefabs prefab = new WarfarePrefabs();
         prefab.driven(WarfareVehicles.airframe(vehicle), orders);
+        if (orders.contains(WarfareHelm.Order.LAND)) {
+            prefab.lands(airports((ServerLevel) vehicle.level(), colony));
+        }
         // The hull is a unit of the command view already, and shows this card with its crew.
         return Optional.of(prefab.over(vehicle, controls, Optional.of(new VehicleCrew(vehicle, colony)),
             Visibility.HIDDEN));
@@ -99,9 +108,6 @@ final class WarfarePrefabs {
                 press("stop", "stop", Value.PULSE, Items.BARRIER, UNIT + "stop", Map.of());
             }
         }
-        if (orders.contains(WarfareHelm.Order.LAND)) {
-            press("land", "land", Value.PULSE, Items.FEATHER, UNIT + "op.land", Map.of());
-        }
         if (orders.contains(WarfareHelm.Order.SPRINT)) {
             press("sprint", "sprint", Value.of(true), Items.SUGAR, UNIT + "op.sprint", Map.of("sprint", Value.of(false)));
             press("sprint_off", "sprint", Value.of(false), Items.SUGAR, UNIT + "op.sprint_off",
@@ -117,6 +123,41 @@ final class WarfarePrefabs {
                     UNIT + "altitude." + name, Map.of());
             }
         }
+    }
+
+    /** Lands at the home airport; with several airports to choose from, the player picks one. */
+    private void lands(List<LandingSites.Airport> airports) {
+        Value home = new Value.Text(WarfareHelm.HOME);
+        var use = new Routine.Use(Routines.MOVE_TO, Map.of("drive", new Value.Text("land"), "target", home));
+        if (airports.size() < 2) {
+            button("land", use, Items.FEATHER, UNIT + "op.land", Map.of());
+            return;
+        }
+        List<String> options = new ArrayList<>(List.of(WarfareHelm.HOME));
+        List<String> names = new ArrayList<>(List.of(""));
+        airports.stream().limit(MOST_AIRPORTS).forEach(airport -> {
+            options.add(airport.id());
+            names.add(airport.name());
+        });
+        routines.put("land", use);
+        card.add(new Card.Element.Choice("target", options, names, List.of(),
+            Optional.of(BuiltInRegistries.ITEM.getKey(Items.FEATHER)),
+            Optional.of(new Card.Label(UNIT + "op.land", true)), Optional.empty(), Optional.of("land"), Map.of()));
+    }
+
+    /** The airports the colony's aircraft may use, looked up at most once a second. */
+    private static List<LandingSites.Airport> airports(ServerLevel level, Colony colony) {
+        long now = level.getGameTime();
+        Known known = AIRPORTS.get(level);
+        if (known == null || now - known.at() >= 20 || now < known.at()) {
+            known = new Known(now, LandingSites.airports(level));
+            AIRPORTS.put(level, known);
+        }
+        return known.airports().stream()
+            .filter(airport -> airport.colony().filter(id -> !id.equals(colony.id())).isEmpty()).toList();
+    }
+
+    private record Known(long at, List<LandingSites.Airport> airports) {
     }
 
     private void manned(VehicleEntity vehicle) {

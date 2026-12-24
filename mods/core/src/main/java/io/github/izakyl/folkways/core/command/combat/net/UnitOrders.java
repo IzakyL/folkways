@@ -64,6 +64,7 @@ public final class UnitOrders {
         if (request.operation() == UnitRequest.Operation.FACILITY_RUN
             || request.operation() == UnitRequest.Operation.FACILITY_TOGGLE
             || request.operation() == UnitRequest.Operation.FACILITY_TARGET
+            || request.operation() == UnitRequest.Operation.FACILITY_QUEUE
             || request.operation() == UnitRequest.Operation.FACILITY_PARAMETER
             || request.operation() == UnitRequest.Operation.FACILITY_CHOICE) {
             return FacilityOrders.apply(player, colony, request);
@@ -151,7 +152,7 @@ public final class UnitOrders {
             }
             case ROSTER -> Vehicles.Result.success();
             case DISBAND, LOOT, PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET,
-                FACILITY_PARAMETER, FACILITY_CHOICE ->
+                FACILITY_QUEUE, FACILITY_PARAMETER, FACILITY_CHOICE ->
                 Vehicles.Result.refused("unavailable");
         };
     }
@@ -228,7 +229,7 @@ public final class UnitOrders {
             var provider = Vehicles.of(entity).orElseThrow();
             units.add(new UnitSnapshot.Unit(entity.getUUID(), UnitSnapshot.Kind.VEHICLE, entity.getDisplayName(),
                 WorldSpaces.at(entity), provider.owner(entity), List.of(), provider.seats(entity),
-                provider.capabilities(entity), provider.status(entity), provider.weapons(entity),
+                provider.capabilities(entity), FacilityOrders.routed(colony, entity, provider.status(entity)), provider.weapons(entity),
                 vehicleRules(provider, entity), provider.readiness(entity, colony),
                 entity.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE), Vehicles.altitude(entity),
                 FacilityOrders.hull(colony, entity.getUUID()), !CrewSelection.aboard(colony, entity.getUUID()).isEmpty()));

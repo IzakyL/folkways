@@ -115,7 +115,8 @@ Core.
    You can keep several menus open. If a new menu would cover another, the older one
    closes automatically. Click the marker again to close a menu, or press Esc to close the most recent one.
    Edge markers point to off-screen facilities with warnings or open menus. Opening a menu also shows the
-   facility's position markers. When a control asks for a position, pick it directly in the world.
+   facility's position markers. When a control asks for a position, pick it directly in the world;
+   hold Shift to queue several, and the facility visits them in order.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
 

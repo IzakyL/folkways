@@ -76,6 +76,26 @@ public interface Operating {
     /** Runs a manual routine for the player, as an order. */
     List<DefinedFacilities.Problem> run(ServerPlayer by, String routine, Map<String, Value> arguments);
 
+    /** Runs a routine at a picked position once the positions ordered before it are done with. */
+    default List<DefinedFacilities.Problem> queue(ServerPlayer by, String routine, Map<String, Value> arguments) {
+        return run(by, routine, arguments);
+    }
+
+    /** Whether a position ordered of this routine is taken while an earlier one runs. */
+    default boolean routed(String routine, boolean queued) {
+        return false;
+    }
+
+    /** Whether positions picked for this routine can wait for one another. */
+    default boolean queues(String routine) {
+        return false;
+    }
+
+    /** Whether it keeps parameters; one that does not only runs what a choice runs. */
+    default boolean keepsParameters() {
+        return true;
+    }
+
     List<DefinedFacilities.Problem> setParameter(String parameter, Value value);
 
     List<DefinedFacilities.Problem> toggle(String trigger, boolean enabled);

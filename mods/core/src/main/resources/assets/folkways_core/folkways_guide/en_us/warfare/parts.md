@@ -62,7 +62,8 @@ Sends a Superb Warfare aircraft to circle a block position `[x,y,z]`. Written by
 ## `land/<uuid>`
 <!-- guide:parts/land/<uuid> requires=superbwarfare -->
 
-Orders a Superb Warfare aircraft to land. Pulse, written by its driver. Fixed-wing aircraft need a colony runway.
+Orders a Superb Warfare aircraft to land. Text, written by its driver: an airport id, or `home` for the airport it
+belongs to. Fixed-wing aircraft need a colony runway.
 
 ## `altitude/<uuid>`
 <!-- guide:parts/altitude/<uuid> requires=superbwarfare -->

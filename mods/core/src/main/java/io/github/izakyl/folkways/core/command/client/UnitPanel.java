@@ -236,6 +236,12 @@ final class UnitPanel implements UnitWindow.Panel {
                     tip = Component.translatable("folkways.rts.facility."
                         + (target.defaultCommand() ? "target.default" : "target.tip"));
                 }
+                case Card.Element.Choice choice when choice.run().isPresent() -> {
+                    routine = choice.run().orElseThrow();
+                    label = choice.label();
+                    icon = choice.icon();
+                    tip = Component.translatable("folkways.card.choice.open");
+                }
                 default -> {
                     continue;
                 }
@@ -268,12 +274,29 @@ final class UnitPanel implements UnitWindow.Panel {
                 if (element instanceof Card.Element.Target target) {
                     UnitSnapshot.Unit first = ready.getFirst();
                     owner.pickFacilityTarget(first.id(), card(first).indexOf(target), target);
+                } else if (element instanceof Card.Element.Choice choice) {
+                    choose(press, title, choice, ready);
                 } else {
                     ready.forEach(vehicle -> owner.track(ClientUnits.runFacility(vehicle.id(), routine), vehicle.id()));
                 }
             });
             table.addChildren(press);
         }
+    }
+
+    /** Opens a choice's options; the one picked is ordered of every hull that can take it. */
+    private void choose(UIElement anchor, Component title, Card.Element.Choice choice,
+            List<UnitSnapshot.Unit> ready) {
+        List<Picker.Row> rows = new ArrayList<>();
+        for (int option = 0; option < choice.options().size(); option++) {
+            Component name = choice.label(option).isEmpty()
+                ? Component.translatable(KEY + "option." + choice.options().get(option))
+                : Component.literal(choice.label(option));
+            rows.add(new Picker.Row(Integer.toString(option), name, ItemStack.EMPTY));
+        }
+        owner.popup(Picker.open(anchor, title, rows, null, picked -> ready.forEach(vehicle -> owner.track(
+            ClientUnits.chooseFacility(vehicle.id(), card(vehicle).indexOf(choice), choice.param(),
+                Integer.parseInt(picked)), vehicle.id()))));
     }
 
     static List<Card.Element> card(UnitSnapshot.Unit vehicle) {
@@ -283,8 +306,11 @@ final class UnitPanel implements UnitWindow.Panel {
     /** Why the hull's card cannot take this command now, once the server has said. */
     private static Optional<String> refusal(UnitSnapshot.Unit vehicle, Card.Element element) {
         return ClientUnits.facilityStatus(vehicle.id()).map(status -> status.disabled().get(
-            element instanceof Card.Element.Button button ? button.routine()
-                : Card.Element.Target.statusKey(card(vehicle).indexOf(element))));
+            switch (element) {
+                case Card.Element.Button button -> button.routine();
+                case Card.Element.Choice choice -> Card.Element.Choice.statusKey(card(vehicle).indexOf(choice));
+                default -> Card.Element.Target.statusKey(card(vehicle).indexOf(element));
+            }));
     }
 
     // Rows.table spaces rows one pixel apart. The page leaves five between groups.

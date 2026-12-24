@@ -128,6 +128,12 @@ public final class MoveTo implements Routine {
         }));
     }
 
+    @Override
+    public Signal.Travel travel(ServerLevel level, FacilityDefinition facility, Map<String, Value> arguments) {
+        return facility.resolve(level).get(driveName(arguments)) instanceof Signal drive
+            ? drive.travel(level, arguments.get("target")) : Signal.Travel.DROPPED;
+    }
+
     private static Optional<Signal> signal(ServerLevel level, Call call) {
         return drive(call)
             .flatMap(part -> Controls.resolve(level, part.ref()))

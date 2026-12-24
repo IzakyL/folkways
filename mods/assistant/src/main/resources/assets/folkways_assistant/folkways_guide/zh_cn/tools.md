@@ -773,7 +773,8 @@ def step(state, readings, args):
 
 设施可以建在移动结构上。对结构使用 `controls(structure="<UUID>")`：坐标采用结构自己的空间，设施随结构移动。
 部件接受世界坐标的操作位（例如 `destination`）会把结构开到那里；规程 `folkways_core:move_to` 默认把规程的 `target`
-写入 `destination`，运行持续到结构抵达或失败为止。结构提供的驻停或制动部件用 `folkways_core:write_all` 写入。
+写入 `destination`，运行持续到结构抵达或失败为止。对选取位置的 `target`，玩家可以按住 Shift 点选多个地点，
+设施会依次前往。结构提供的驻停或制动部件用 `folkways_core:write_all` 写入。
 依赖各操作位之前，先试验弄清它们各自移动什么。
 
 ```python

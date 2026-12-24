@@ -58,6 +58,21 @@ public non-sealed interface Signal extends Control {
         return Optional.empty();
     }
 
+    /**
+     * How the last destination written is coming along, asked once its write is over. A drive that takes its order at
+     * once and travels on by itself answers for it; for any other the end of the write is the arrival.
+     */
+    default Travel travel(ServerLevel level, Value destination) {
+        return Travel.ARRIVED;
+    }
+
+    enum Travel {
+        UNDERWAY,
+        ARRIVED,
+        // Given up, or replaced by another order.
+        DROPPED
+    }
+
     /** Starts native preparation for a scheduled pulse without firing it. */
     default void preparePulse(ServerLevel level, Mob writer) {
     }

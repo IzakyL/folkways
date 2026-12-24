@@ -33,14 +33,14 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The live side of one facility's card, sent only to the players looking at it: its title and card, what its parameters and
- * switches are set to, the readings its card names, which presses cannot be made now and why, its runs, its status
- * lines and lists, and its overlays. A facility with nothing loaded sends empty readings, lines and lists. Where the card
+ * switches are set to, the readings its card names, which presses cannot be made now and why, which picks can
+ * queue, its runs, its status lines and lists, and its overlays. A facility with nothing loaded sends empty readings, lines and lists. Where the card
  * stands in the world, {@code stands}, is in the level's storage coordinates, beside {@code site}, the block it is
  * carried with when the facility moves.
  */
 public record CardStatus(UUID colony, UUID facility, Component title, Card card, Map<String, Value> parameters,
                          Map<String, Boolean> triggers, List<Reading> readings, Map<String, String> disabled,
-                         List<String> running, Optional<Operating.Recent> recent, List<Line> lines,
+                         Set<String> queues, List<String> running, Optional<Operating.Recent> recent, List<Line> lines,
                          Map<String, List<Card.Row>> rows, List<Operating.Overlay> overlays, List<String> markers,
                          Optional<GlobalPos> site, Optional<Vec3> stands, Optional<Vec3> buildStands)
     implements CustomPacketPayload {
@@ -70,12 +70,14 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         triggers = Map.copyOf(triggers);
         readings = List.copyOf(readings);
         disabled = Map.copyOf(disabled);
+        queues = Set.copyOf(queues);
         running = List.copyOf(running);
         lines = List.copyOf(lines);
         rows = Map.copyOf(rows);
         overlays = List.copyOf(overlays);
         markers = List.copyOf(markers);
         if (markers.size() > overlays.size() || readings.size() > MAX || disabled.size() > MAX
+                || queues.size() > MAX
                 || running.size() > MAX || overlays.size() > MAX
                 || rows.size() > MAX || overlays.stream().anyMatch(overlay -> overlay instanceof Operating.Overlay.Path line
                     && (line.points().isEmpty() || line.points().size() > MAX))) {
@@ -108,6 +110,7 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         }
         Set<String> named = new LinkedHashSet<>();
         Map<String, String> disabled = new LinkedHashMap<>();
+        Set<String> queues = new LinkedHashSet<>();
         Map<String, List<Card.Row>> rows = new LinkedHashMap<>();
         Map<String, io.github.izakyl.folkways.core.facility.api.control.Reading> sources =
             level == null ? Map.of() : operating.readings(level);
@@ -133,8 +136,17 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
                 case Card.Element.Readout readout -> named.add(readout.reading());
                 case Card.Element.Button button -> operating.disabled(button.routine(), button.enabledWhen())
                     .ifPresent(why -> disabled.put(button.routine(), why));
-                case Card.Element.Target target -> operating.disabled(target.routine(), target.enabledWhen())
-                    .ifPresent(why -> disabled.put(Card.Element.Target.statusKey(index), why));
+                case Card.Element.Target target -> {
+                    String key = Card.Element.Target.statusKey(index);
+                    boolean queued = target.pick().acceptsPosition() && operating.queues(target.routine());
+                    if (queued) {
+                        queues.add(key);
+                    }
+                    operating.disabled(target.routine(), target.enabledWhen())
+                        // Another place can still be queued behind the one under way.
+                        .filter(why -> !(queued && why.equals("running") && operating.routed(target.routine(), true)))
+                        .ifPresent(why -> disabled.put(key, why));
+                }
                 case Card.Element.Choice choice -> operating.disabled(choice.run().orElse(""), choice.enabledWhen())
                     .ifPresent(why -> disabled.put(Card.Element.Choice.statusKey(index), why));
                 case Card.Element.Rows list -> {
@@ -175,7 +187,7 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         Optional<GlobalPos> site = level == null || at.equals(WorldPos.of(Level.OVERWORLD, BlockPos.ZERO))
             ? Optional.empty() : Optional.of(GlobalPos.of(level.dimension(), at.block(level)));
         return new CardStatus(colony.id(), operating.id(), operating.title(), card, operating.parameters(),
-            operating.switches(), readings, disabled, operating.running(), operating.recent(),
+            operating.switches(), readings, disabled, queues, operating.running(), operating.recent(),
             lines.subList(0, Math.min(lines.size(), MOST_LINES)), rows, overlays, markers, site,
             site.isEmpty() ? Optional.empty() : CardPlaces.at(level, operating.facility(), Card.Side.CONTROL, Card.Face.CONTROL),
             site.isEmpty() ? Optional.empty() : CardPlaces.at(level, operating.facility(), Card.Side.BUILD, Card.Face.CONTROL));
@@ -212,6 +224,8 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
             b.writeUtf(routine, MAX);
             b.writeUtf(reason, MAX);
         });
+        b.writeVarInt(queues.size());
+        queues.forEach(key -> b.writeUtf(key, MAX));
         b.writeVarInt(running.size());
         running.forEach(routine -> b.writeUtf(routine, MAX));
         b.writeBoolean(recent.isPresent());
@@ -270,6 +284,10 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         for (int n = count(b); n > 0; n--) {
             disabled.put(b.readUtf(MAX), b.readUtf(MAX));
         }
+        Set<String> queues = new LinkedHashSet<>();
+        for (int n = count(b); n > 0; n--) {
+            queues.add(b.readUtf(MAX));
+        }
         List<String> running = new ArrayList<>();
         for (int n = count(b); n > 0; n--) {
             running.add(b.readUtf(MAX));
@@ -300,7 +318,7 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         for (int n = count(b); n > 0; n--) {
             markers.add(b.readUtf());
         }
-        return new CardStatus(colony, facility, title, card, parameters, triggers, readings, disabled, running, recent,
+        return new CardStatus(colony, facility, title, card, parameters, triggers, readings, disabled, queues, running, recent,
             lines, rows, overlays, markers, b.readOptional(GlobalPos.STREAM_CODEC), b.readOptional(in -> in.readVec3()),
             b.readOptional(in -> in.readVec3()));
     }

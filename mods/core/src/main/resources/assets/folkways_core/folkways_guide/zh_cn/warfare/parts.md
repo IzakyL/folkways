@@ -53,7 +53,7 @@
 ## `land/<uuid>`
 <!-- guide:parts/land/<uuid> requires=superbwarfare -->
 
-命令 Superb Warfare 飞机降落。脉冲，由驾驶员写入。固定翼飞机需要聚落跑道。
+命令 Superb Warfare 飞机降落。由驾驶员写入文本：机场 id，或用 `home` 表示归属机场。固定翼飞机需要聚落跑道。
 
 ## `altitude/<uuid>`
 <!-- guide:parts/altitude/<uuid> requires=superbwarfare -->

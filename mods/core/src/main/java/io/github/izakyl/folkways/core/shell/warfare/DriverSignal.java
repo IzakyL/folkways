@@ -1,7 +1,9 @@
 package io.github.izakyl.folkways.core.shell.warfare;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.work.api.Seating;
 import io.github.izakyl.folkways.core.world.api.Stances;
@@ -25,6 +27,15 @@ interface DriverSignal extends Signal {
     @Override
     default WorldPos anchor() {
         return WorldSpaces.at(vehicle());
+    }
+
+    /** How the hull is getting on with an order of this kind to a block position. */
+    default Travel toward(Vehicles.Action action, Value destination) {
+        VehicleController pilot = VehicleController.of(vehicle());
+        var points = pilot.currentOrder().points();
+        boolean ours = pilot.currentOrder().action() == action && points.size() == 1
+            && Value.blockPosition(destination).filter(points.getFirst().cell()::equals).isPresent();
+        return !ours ? Travel.DROPPED : pilot.routeFinished() ? Travel.ARRIVED : Travel.UNDERWAY;
     }
 
     private Stances.Seat seat() {

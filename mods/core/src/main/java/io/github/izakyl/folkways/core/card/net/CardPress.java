@@ -31,6 +31,7 @@ public record CardPress(long request, UUID colony, UUID facility, CardOrders.Pre
             case CardOrders.Press.Pick pick -> {
                 b.writeByte(1);
                 CardCodec.value(b, java.util.Optional.of(pick.picked()));
+                b.writeBoolean(pick.queued());
             }
             case CardOrders.Press.Choose choose -> {
                 b.writeByte(2);
@@ -64,7 +65,7 @@ public record CardPress(long request, UUID colony, UUID facility, CardOrders.Pre
         String name = b.readUtf(MAX);
         CardOrders.Press press = switch (b.readByte()) {
             case 0 -> new CardOrders.Press.Run(index, name);
-            case 1 -> new CardOrders.Press.Pick(index, name, CardCodec.value(b).orElseThrow());
+            case 1 -> new CardOrders.Press.Pick(index, name, CardCodec.value(b).orElseThrow(), b.readBoolean());
             case 2 -> new CardOrders.Press.Choose(index, name, b.readVarInt());
             case 3 -> new CardOrders.Press.Step(index, name, b.readBoolean() ? 1 : -1);
             case 4 -> new CardOrders.Press.Set(index, name, CardCodec.value(b).orElseThrow());

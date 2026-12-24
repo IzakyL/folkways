@@ -28,8 +28,11 @@ public final class CardOrders {
         record Run(int index, String name) implements Press {
         }
 
-        /** A target element picked a place or an entity in the world. */
-        record Pick(int index, String name, Value picked) implements Press {
+        /** A target element picked a place or an entity in the world; a queued place waits for the ones before it. */
+        record Pick(int index, String name, Value picked, boolean queued) implements Press {
+            public Pick(int index, String name, Value picked) {
+                this(index, name, picked, false);
+            }
         }
 
         record Choose(int index, String name, int option) implements Press {
@@ -87,13 +90,16 @@ public final class CardOrders {
                 if (!fits(target.pick(), pick.picked())) {
                     return refused("pick");
                 }
-                var disabled = operating.disabled(name, target.enabledWhen());
+                boolean place = target.pick() != Card.Pick.BOX && pick.picked() instanceof Value.Vector;
+                var disabled = operating.disabled(name, target.enabledWhen())
+                    .filter(why -> !(place && why.equals("running") && operating.routed(name, pick.queued())));
                 if (disabled.isPresent()) {
                     return refused("disabled." + disabled.get());
                 }
                 Map<String, Value> arguments = new LinkedHashMap<>(target.arguments());
                 arguments.put("target", pick.picked());
-                problems = operating.run(player, name, arguments);
+                problems = place && pick.queued() ? operating.queue(player, name, arguments)
+                    : operating.run(player, name, arguments);
             }
             case Press.Choose choose -> {
                 if (!(element instanceof Card.Element.Choice choice) || !choice.param().equals(name)
@@ -105,7 +111,7 @@ public final class CardOrders {
                     return refused("disabled." + disabled.get());
                 }
                 Value selected = new Value.Text(choice.options().get(choose.option()));
-                problems = operating.setParameter(name, selected);
+                problems = operating.keepsParameters() ? operating.setParameter(name, selected) : List.of();
                 if (problems.isEmpty() && choice.run().isPresent()) {
                     problems = operating.run(player, choice.run().get(), Map.of(name, selected));
                 }

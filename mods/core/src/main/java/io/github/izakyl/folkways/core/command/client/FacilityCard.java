@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.core.BlockPos;
@@ -76,8 +77,8 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
     private CardStatus known() {
         UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
         return new CardStatus(unit.owner().orElse(new UUID(0, 0)), unit.id(), unit.name(), facility.card(),
-            facility.parameters(), facility.triggers(), List.of(), Map.of(), List.of(), Optional.empty(), List.of(),
-            Map.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty());
+            facility.parameters(), facility.triggers(), List.of(), Map.of(), Set.of(), List.of(), Optional.empty(),
+            List.of(), Map.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     @Override

@@ -1251,6 +1251,113 @@ public final class VehicleCommandGameTests {
     }
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 1200)
+    public static void hullTakesQueuedPlacesInOrder(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        WorldPos first = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(16, 0, 0)));
+        WorldPos second = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(30, 0, 0)));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("move"), "waiting for the card"))
+            .thenExecute(() -> {
+                var result = queue(f, "move", first);
+                helper.assertTrue(result.accepted(), "a queued place starts an idle hull: " + result);
+                result = queue(f, "move", second);
+                helper.assertTrue(result.accepted(), "the next place is queued: " + result);
+                helper.assertValueEqual(route(f), List.of(first.cell(), second.cell()), "the route");
+            }).thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .equals(List.of(first)), "the hull is only sent to the first place"))
+            .thenWaitUntil(() -> {
+                helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points().equals(List.of(second)),
+                    "the hull goes on to the second place");
+                helper.assertTrue(f.vehicle.position().distanceTo(first.cell().getBottomCenter()) < 8,
+                    "it left for the second place from the first");
+            }).thenWaitUntil(() -> helper.assertTrue(route(f).isEmpty()
+                && f.vehicle.position().distanceTo(second.cell().getBottomCenter()) < 5, "the hull ends its route"))
+            .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 600)
+    public static void anOrderOnTheHullDropsQueuedPlaces(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        WorldPos far = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(30, 0, 0)));
+        WorldPos near = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(20, 0, 8)));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("move"), "waiting for the card"))
+            .thenExecute(() -> helper.assertTrue(pick(f, "move", Optional.empty(), List.of(far)).accepted()
+                && queue(f, "move", near).accepted(), "a route of two places"))
+            .thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .equals(List.of(far)), "the hull is on its way"))
+            .thenIdle(5)
+            .thenExecute(() -> {
+                helper.assertTrue(pick(f, "move", Optional.empty(), List.of(near)).accepted(), "a new destination");
+                helper.assertValueEqual(route(f), List.of(near.cell()), "a plain order replaces the route");
+                helper.assertTrue(queue(f, "move", far).accepted(), "a place behind it");
+            }).thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .equals(List.of(near)), "the hull turns to the new destination"))
+            .thenIdle(5)
+            .thenExecute(() -> helper.assertTrue(press(f, "stop").accepted(), "the stop is accepted"))
+            .thenWaitUntil(() -> helper.assertTrue(route(f).isEmpty(), "the stop drops the route"))
+            .thenIdle(20)
+            .thenExecute(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points().isEmpty(),
+                "the hull does not set off again"))
+            .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 900)
+    public static void authoredDestinationsQueue(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 128, 64);
+        VehicleSeats.own(f.vehicle, f.colony.id());
+        f.bindDriver();
+        var facilities = DefinedFacilities.of(f.colony).orElseThrow();
+        var first = BlockPos.containing(f.start.add(16, 0, 0));
+        var second = BlockPos.containing(f.start.add(28, 0, 0));
+        helper.startSequence().thenIdle(40).thenExecute(() -> {
+            VehicleFacilityFixture.driver(helper, facilities, f.vehicle.getUUID());
+            for (BlockPos goal : List.of(first, second)) {
+                var problems = facilities.queue("driver", "deliver",
+                    Map.of("target", Value.of(goal.getX(), goal.getY(), goal.getZ())));
+                helper.assertTrue(problems.isEmpty(), "the destination is queued: " + problems);
+            }
+        }).thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+            .equals(List.of(WorldSpaces.at(f.level, first))), "the driver heads for the first place"))
+            .thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .equals(List.of(WorldSpaces.at(f.level, second))), "the driver goes on to the second place"))
+            .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 600)
+    public static void landingOffersTheAirports(GameTestHelper helper) {
+        Scene f = new Scene(helper, "ah_6", 160, 96);
+        var home = new LandingSites.Airport("choice-home-" + f.vehicle.getUUID(), "Home", Optional.empty());
+        var away = new LandingSites.Airport("choice-away-" + f.vehicle.getUUID(), "Away", Optional.empty());
+        var pads = List.of(
+            new LandingSites.Site(home.id() + "/pad", "Home pad", LandingSites.Kind.HELIPAD,
+                WorldSpaces.at(f.vehicle), 0, 32, 32, List.of(), home),
+            new LandingSites.Site(away.id() + "/pad", "Away pad", LandingSites.Kind.HELIPAD,
+                WorldSpaces.at(f.level, BlockPos.containing(f.start.add(40, 0, 0))), 0, 32, 32, List.of(), away));
+        var available = new AtomicBoolean(true);
+        LandingSites.register(level -> available.get() && level == f.level ? pads : List.of());
+        Cleanup.on(helper, () -> available.set(false));
+        f.bindDriver();
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(elements(f).stream().anyMatch(element ->
+                element instanceof Card.Element.Choice choice && choice.options().contains(away.id())),
+                "the card offers the airports"))
+            .thenExecute(() -> {
+                var choice = (Card.Element.Choice) elements(f).get(card(f).indexOf("land"));
+                helper.assertValueEqual(choice.options().getFirst(), "home", "the home airport comes first");
+                var result = choose(f, "land", choice.options().indexOf(away.id()));
+                helper.assertTrue(result.accepted(), "the airport is accepted: " + result);
+            }).thenWaitUntil(() -> {
+                var order = VehicleController.of(f.vehicle).currentOrder();
+                helper.assertTrue(order.action() == Vehicles.Action.LAND
+                    && order.airport().filter(away.id()::equals).isPresent(), "the pilot lands there: " + order);
+            }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
         timeoutTicks = 600)
     public static void hullCardMovesStopsAndAttacks(GameTestHelper helper) {
         Scene f = new Scene(helper, "lav_150", 96, 64);
@@ -2932,8 +3039,11 @@ public final class VehicleCommandGameTests {
 
     /** The routines on the card the hull shows in the command view. */
     private static List<String> card(Scene f) {
-        return elements(f).stream().map(element -> element instanceof Card.Element.Target target ? target.routine()
-            : ((Card.Element.Button) element).routine()).toList();
+        return elements(f).stream().map(element -> switch (element) {
+            case Card.Element.Target target -> target.routine();
+            case Card.Element.Choice choice -> choice.run().orElseThrow();
+            default -> ((Card.Element.Button) element).routine();
+        }).toList();
     }
 
     private static List<Card.Element> elements(Scene f) {
@@ -2947,6 +3057,25 @@ public final class VehicleCommandGameTests {
 
     private static Vehicles.Result pick(Scene f, String routine, Optional<UUID> target, List<WorldPos> points) {
         return operate(f, UnitRequest.Operation.FACILITY_TARGET, routine, target, points);
+    }
+
+    private static Vehicles.Result queue(Scene f, String routine, WorldPos point) {
+        return operate(f, UnitRequest.Operation.FACILITY_QUEUE, routine, Optional.empty(), List.of(point));
+    }
+
+    private static Vehicles.Result choose(Scene f, String routine, int option) {
+        var player = f.commander();
+        CombatSelectionOwnership.of(f.colony).select(player, List.of(f.vehicle.getUUID()));
+        int index = card(f).indexOf(routine);
+        var choice = (Card.Element.Choice) elements(f).get(index);
+        return UnitOrders.handle(player, new UnitRequest(1, f.colony.id(), f.vehicle.getUUID(),
+            UnitRequest.Operation.FACILITY_CHOICE, List.of(), option, index, new Vehicles.Order(Vehicles.Action.STOP,
+                List.of(), -1, Optional.empty(), Optional.empty()), choice.param(), WeaponRules.DEFAULT,
+            Optional.empty())).result();
+    }
+
+    private static List<BlockPos> route(Scene f) {
+        return DefinedFacilities.of(f.colony).orElseThrow().route(f.vehicle.getUUID());
     }
 
     private static Vehicles.Result operate(Scene f, UnitRequest.Operation operation, String routine,

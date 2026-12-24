@@ -14,6 +14,8 @@ public record Cue(List<Key> keys, Component does, float held, String binding) {
         USE,
         WHEEL,
         SNEAK,
+        /** Shift itself, whatever sneaking is bound to. */
+        SHIFT,
         JUMP,
         MODIFIER,
         ALTERNATE,

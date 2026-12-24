@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.shell.warfare;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
@@ -41,6 +42,11 @@ public record WarfareDrive(VehicleEntity vehicle) implements DriverSignal {
     @Override
     public SignalType type() {
         return SignalType.BLOCK_POSITION;
+    }
+
+    @Override
+    public Travel travel(ServerLevel level, Value destination) {
+        return toward(Vehicles.Action.MOVE, destination);
     }
 
     @Override

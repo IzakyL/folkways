@@ -86,7 +86,9 @@ affects other systems through contributions.
   Linking a station or labelling a block in a pattern does not generate an operation card. Loaded trains and carts
   only supply parts: the same train can supply a drive and cargo ports while a facility offers only the loading
   operation. Superb Warfare vehicles and weapon stations are prefabs with a default card, whose buttons run plain
-  routines over the vehicle's controls; an authored facility can bind the same controls.
+  routines over the vehicle's controls; an authored facility can bind the same controls. Places picked for a routine
+  can queue on any facility: the next leg starts once the control's `Signal.travel` reports arrival. Queues are not
+  saved.
 - **Lanes and control writes.** Lanes come only from facilities, never from block layout, and control writes belong
   to routine runs. Each write needs a resident or a directly commanded animal. A resident riding a facility can
   operate controls from their current position. Other writes go to a resident at a covering post or to the colony

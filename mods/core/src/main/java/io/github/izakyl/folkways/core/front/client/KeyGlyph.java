@@ -45,6 +45,7 @@ record KeyGlyph(Kind kind, String name) {
             case MIDDLE -> new KeyGlyph(Kind.MIDDLE, "");
             case USE -> bound(minecraft.options.keyUse);
             case SNEAK -> bound(minecraft.options.keyShift);
+            case SHIFT -> cap("Shift");
             case JUMP -> bound(minecraft.options.keyJump);
             case MODIFIER -> cap(Minecraft.ON_OSX ? "Cmd" : "Ctrl");
             case ALTERNATE -> cap(Minecraft.ON_OSX ? "Opt" : "Alt");

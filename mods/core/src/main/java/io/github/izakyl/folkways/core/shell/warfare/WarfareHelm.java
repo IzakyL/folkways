@@ -21,7 +21,8 @@ import net.minecraft.world.entity.Mob;
  * What a hull does besides driving to a {@link WarfareDrive destination}, one control for each thing this hull can do:
  * <ul>
  *   <li>{@code attack}: an entity's UUID to attack, or a block position to advance on while fighting;</li>
- *   <li>{@code stop}, {@code land} and {@code decoy}: pulses;</li>
+ *   <li>{@code stop} and {@code decoy}: pulses;</li>
+ *   <li>{@code land}: the id of the airport to land at, or {@value #HOME} for the one it belongs to;</li>
  *   <li>{@code loiter}: the block position to circle;</li>
  *   <li>{@code altitude}: the height band, 0 low, 1 cruise, 2 high;</li>
  *   <li>{@code sprint}: whether the engine runs at its boosted power.</li>
@@ -29,11 +30,14 @@ import net.minecraft.world.entity.Mob;
  */
 public record WarfareHelm(VehicleEntity vehicle, Order order) implements DriverSignal {
 
+    /** The airport a hull belongs to, wherever that is. */
+    public static final String HOME = "home";
+
     public enum Order {
         ATTACK(Vehicles.Action.ATTACK, SignalType.DATA),
         STOP(Vehicles.Action.STOP, SignalType.PULSE),
         LOITER(Vehicles.Action.LOITER, SignalType.BLOCK_POSITION),
-        LAND(Vehicles.Action.LAND, SignalType.PULSE),
+        LAND(Vehicles.Action.LAND, SignalType.DATA),
         // Every aircraft that can circle holds a height band.
         ALTITUDE(Vehicles.Action.LOITER, new SignalType.Real(0, Vehicles.Altitude.values().length - 1, 1)),
         SPRINT(Vehicles.Action.SPRINT, SignalType.BOOL),
@@ -75,6 +79,10 @@ public record WarfareHelm(VehicleEntity vehicle, Order order) implements DriverS
 
     @Override
     public Optional<String> check(Value value) {
+        if (order == Order.LAND) {
+            return value instanceof Value.Text airport && !airport.value().isBlank() ? Optional.empty()
+                : Optional.of("expected an airport id or \"" + HOME + "\"");
+        }
         if (order != Order.ATTACK) {
             return type().check(value);
         }
@@ -104,6 +112,15 @@ public record WarfareHelm(VehicleEntity vehicle, Order order) implements DriverS
     }
 
     @Override
+    public Travel travel(ServerLevel level, Value destination) {
+        return switch (order) {
+            case ATTACK -> toward(Vehicles.Action.ATTACK_MOVE, destination);
+            case LOITER -> toward(Vehicles.Action.LOITER, destination);
+            default -> Travel.ARRIVED;
+        };
+    }
+
+    @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
         if (writer == null || !enter(writer) || !valid(level) || check(value).isPresent()) {
             return Write.REFUSED;
@@ -113,7 +130,8 @@ public record WarfareHelm(VehicleEntity vehicle, Order order) implements DriverS
                 : give(Vehicles.Action.ATTACK_MOVE, value);
             case LOITER -> give(Vehicles.Action.LOITER, value);
             case STOP -> give(Vehicles.Action.STOP);
-            case LAND -> give(Vehicles.Action.LAND);
+            case LAND -> give(new Vehicles.Order(Vehicles.Action.LAND, List.of(), -1, Optional.empty(),
+                Optional.of(((Value.Text) value).value()).filter(airport -> !airport.equals(HOME))));
             case DECOY -> give(Vehicles.Action.DECOY);
             case ALTITUDE -> {
                 Vehicles.altitude(vehicle, Vehicles.Altitude.values()[(int) Math.round(((Value.Real) value).value())]);

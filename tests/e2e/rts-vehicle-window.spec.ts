@@ -127,6 +127,26 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
     await waitUnits(client, server, "the LAV stops", value =>
       value.units.find(unit => unit.id === lav)?.routePoints === 0);
 
+    // Holding Shift queues places: the pick stays armed until Esc, and the hull's route shows them all.
+    await clickElement(client, { id: OPERATION + "move" });
+    for (const [index, point] of [{ x: origin.x - 2, y: origin.y, z: origin.z + 8 },
+      { x: origin.x + 2, y: origin.y, z: origin.z + 11 }].entries()) {
+      const at = await client.run(PROJECT, { ...point, entity: "" });
+      await input.move(client, { x: at.x, y: at.y });
+      await frames(client, 3);
+      if (index === 0) {
+        await media.screenshot(client, { path: path.join(shots, "05c-move-hint.png") });
+      }
+      await input.click(client, { x: at.x, y: at.y }, { button: "left", modifiers: ["shift"] });
+      await waitUnits(client, server, `${index + 1} places on the route`, value =>
+        value.units.find(unit => unit.id === lav)?.routePoints === index + 1);
+    }
+    await media.screenshot(client, { path: path.join(shots, "05d-queued-route.png") });
+    await input.key(client, { keyCode: 256 });
+    await clickElement(client, { id: OPERATION + "stop" });
+    await waitUnits(client, server, "the stop drops the queue", value =>
+      value.units.find(unit => unit.id === lav)?.routePoints === 0);
+
     // A vehicle with residents is a mixed selection: the card stays with the shared commands, details close.
     await dragAround(client, origin, residents.slice(0, 2));
     await clickEntity(client, origin, bmp, ["shift"]);

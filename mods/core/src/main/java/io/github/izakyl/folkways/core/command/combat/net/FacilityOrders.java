@@ -16,6 +16,7 @@ import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.world.api.Realm;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,28 +56,30 @@ public final class FacilityOrders {
                 || !ownership.selectedVehicle(player, hull))) {
             return Vehicles.Result.refused("unauthorized");
         }
+        boolean picks = request.operation() == UnitRequest.Operation.FACILITY_TARGET
+            || request.operation() == UnitRequest.Operation.FACILITY_QUEUE;
         // A hull only attacks what the player may order an attack on; its crew's own colony and allies are not.
-        Optional<Entity> attacked = provider.isEmpty() || request.operation() != UnitRequest.Operation.FACILITY_TARGET
+        Optional<Entity> attacked = provider.isEmpty() || !picks
             ? Optional.empty() : request.order().target().map(player.serverLevel()::getEntity);
         LivingEntity observer = hull != null && hull.getFirstPassenger() instanceof LivingEntity rider ? rider : player;
         if (attacked.filter(target -> !Targets.explicitlyAttackable(target, observer, player)).isPresent()) {
             return Vehicles.Result.refused("target");
         }
         var card = operating.card().elements();
-        if (request.operation() == UnitRequest.Operation.FACILITY_TARGET
-                && (request.index() < 0 || request.index() >= card.size()
+        if (picks && (request.index() < 0 || request.index() >= card.size()
                     || !(card.get(request.index()) instanceof Card.Element.Target))) {
             return refused("hidden");
         }
         CardOrders.Press press = switch (request.operation()) {
-            case FACILITY_TARGET -> {
+            case FACILITY_TARGET, FACILITY_QUEUE -> {
                 int index = request.index();
                 var target = (Card.Element.Target) card.get(index);
                 Optional<Value> value = picked(player.serverLevel(), target.pick(), request);
                 if (value.isEmpty()) {
                     yield null;
                 }
-                yield new CardOrders.Press.Pick(index, name, value.get());
+                yield new CardOrders.Press.Pick(index, name, value.get(),
+                    request.operation() == UnitRequest.Operation.FACILITY_QUEUE);
             }
             case FACILITY_CHOICE -> new CardOrders.Press.Choose(request.index(), name, request.seat());
             case FACILITY_PARAMETER -> new CardOrders.Press.Step(request.index(), name, request.seat());
@@ -159,14 +162,15 @@ public final class FacilityOrders {
         return Optional.empty();
     }
 
-    static boolean loaded(ServerLevel level, io.github.izakyl.folkways.core.world.api.WorldPos point) {
+    static boolean loaded(ServerLevel level, WorldPos point) {
         return point.realm().equals(new Realm.Dimension(level.dimension()))
             && level.isInWorldBounds(point.cell()) && level.hasChunkAt(point.cell());
     }
 
     private static Vehicles.Result refused(String reason) {
         return new Vehicles.Result(false, ERROR + switch (reason) {
-            case "missing", "hidden", "manual", "unloaded", "refused", "background", "changed", "pick", "parameter" -> reason;
+            case "missing", "hidden", "manual", "unloaded", "refused", "background", "changed", "pick", "parameter",
+                "queue_full" -> reason;
             default -> "invalid";
         });
     }
@@ -217,6 +221,20 @@ public final class FacilityOrders {
             .filter(facility -> !facility.card().elements().isEmpty())
             .map(facility -> new UnitSnapshot.FacilityUnit(facility.extent(), facility.card(),
                 service.triggerStates(facility.name()), Map.of(), 0, 0)));
+    }
+
+    /** A hull's native route, followed by the places its facility sends it to afterwards. */
+    static Vehicles.Status routed(Colony colony, Entity hull, Vehicles.Status status) {
+        var route = DefinedFacilities.of(colony).map(service -> service.route(hull.getUUID())).orElse(List.of());
+        if (route.size() < 2 || status.route().points().isEmpty()) {
+            return status;
+        }
+        var points = new ArrayList<>(status.route().points());
+        route.stream().skip(1).limit(Math.max(0, Vehicles.MAX_POINTS - points.size()))
+            .forEach(cell -> points.add(WorldPos.of(hull.level(), cell)));
+        return new Vehicles.Status(status.health(), status.maxHealth(), status.energy(), status.maxEnergy(),
+            status.ammunition(), status.action(), new Vehicles.Route(points, status.route().current(),
+                status.route().cycleStart()), status.target(), status.firing(), status.runway());
     }
 
     /** Whether a selected id names one of the colony's facilities in the player's level. */

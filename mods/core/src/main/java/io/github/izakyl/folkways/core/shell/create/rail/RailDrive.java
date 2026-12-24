@@ -164,6 +164,38 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
     }
 
     @Override
+    public Travel travel(ServerLevel level, Value destination) {
+        if (!valid(level) || check(destination).isPresent()) {
+            return Travel.DROPPED;
+        }
+        GlobalStation station = station(level, destination);
+        if (station == null) {
+            return Travel.DROPPED;
+        }
+        if (station == train.getCurrentStation()) {
+            return Travel.ARRIVED;
+        }
+        // A schedule sets off on its own tick after it is sent to an entry.
+        boolean leaving = train.runtime.getSchedule() != null && !train.runtime.paused
+            && train.runtime.state == ScheduleRuntime.State.PRE_TRANSIT;
+        return leaving || train.navigation.isActive() && train.navigation.destination == station ? Travel.UNDERWAY
+            : Travel.DROPPED;
+    }
+
+    private GlobalStation station(ServerLevel level, Value target) {
+        var stations = train.graph.getPoints(EdgePointType.STATION).stream()
+            .filter(station -> level.dimension().equals(station.getBlockEntityDimension()));
+        if (target instanceof Value.Text text) {
+            return stations.filter(candidate -> candidate.name.equals(text.value()))
+                .min(Comparator.comparing(candidate -> candidate.id)).orElse(null);
+        }
+        Vec3 point = Vec3.atCenterOf(Value.blockPosition(target).orElseThrow());
+        return stations.min(Comparator.<GlobalStation>comparingDouble(candidate ->
+            Vec3.atCenterOf(candidate.getBlockEntityPos()).distanceToSqr(point))
+            .thenComparing(candidate -> candidate.id)).orElse(null);
+    }
+
+    @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
         if (writer == null || !(writer.getVehicle() instanceof CarriageContraptionEntity carriage)
                 || carriage.getCarriage() == null || carriage.getCarriage().train != train
@@ -177,18 +209,7 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
         if (!valid(level) || check(target).isPresent() || train.navigation.isActive()) {
             return Write.REFUSED;
         }
-        var stations = train.graph.getPoints(EdgePointType.STATION).stream()
-            .filter(station -> level.dimension().equals(station.getBlockEntityDimension()));
-        GlobalStation station;
-        if (target instanceof Value.Text text) {
-            station = stations.filter(candidate -> candidate.name.equals(text.value()))
-                .min(Comparator.comparing(candidate -> candidate.id)).orElse(null);
-        } else {
-            Vec3 point = Vec3.atCenterOf(Value.blockPosition(target).orElseThrow());
-            station = stations.min(Comparator.<GlobalStation>comparingDouble(candidate ->
-                Vec3.atCenterOf(candidate.getBlockEntityPos()).distanceToSqr(point))
-                .thenComparing(candidate -> candidate.id)).orElse(null);
-        }
+        GlobalStation station = station(level, target);
         if (station == null) {
             return Write.REFUSED;
         }

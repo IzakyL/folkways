@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Cue;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.client.ControlMenus;
+import io.github.izakyl.folkways.core.front.client.KeyHints;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.front.client.OverlayShapes;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
@@ -836,15 +837,15 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             for (UUID vehicle : vehicles) {
                 int index = unit(vehicle).map(UnitPanel::card).orElse(List.of()).indexOf(pick.target());
                 if (index >= 0) {
-                    window.track(ClientUnits.targetFacility(vehicle, index, pick.target().routine(), entity, position),
-                        vehicle);
+                    window.track(ClientUnits.targetFacility(vehicle, index, pick.target().routine(), entity, position,
+                        Screen.hasShiftDown()), vehicle);
                 }
             }
             mark(position);
             return;
         }
-        window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(), entity, position),
-            pick.facility());
+        window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(), entity, position,
+            Screen.hasShiftDown()), pick.facility());
     }
 
     private void mark(Optional<WorldPos> position) {
@@ -869,7 +870,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                     fail("folkways.rts.ground_required");
                     return;
                 }
-                window.track(ClientUnits.targetFacility(vehicle, index, target.routine(), hostile, point), vehicle);
+                window.track(ClientUnits.targetFacility(vehicle, index, target.routine(), hostile, point,
+                    Screen.hasShiftDown()), vehicle);
                 mark(point);
                 break;
             }
@@ -933,7 +935,10 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             if (button == InputConstants.MOUSE_BUTTON_RIGHT
                 || button == InputConstants.MOUSE_BUTTON_LEFT && ready()
                     && (box ? pickBoxCorner(x, y) : sendFacilityTarget(facilityPick, x, y))) {
-                arm(Command.NONE);
+                // Shift queues the place and keeps picking.
+                if (box || button == InputConstants.MOUSE_BUTTON_RIGHT || !Screen.hasShiftDown()) {
+                    arm(Command.NONE);
+                }
             }
             return true;
         }
@@ -1586,6 +1591,16 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                         + (facilityPick.target().pick() == Card.Pick.GROUND && !facilityPick.target().throughLiquids()
                             ? ".liquid" : ""))
                     : Component.translatable("folkways.rts.armed." + armed.name().toLowerCase(java.util.Locale.ROOT));
+            }
+            if (picking || armed == Command.LOOT) {
+                List<Cue> keys = new ArrayList<>();
+                if (picking && ClientUnits.facilityStatus(facilityPick.facility()).filter(status -> status.queues()
+                        .contains(Card.Element.Target.statusKey(facilityPick.index()))).isPresent()) {
+                    keys.add(Cue.of("folkways.rts.facility.target.queue", Cue.Key.SHIFT));
+                }
+                keys.add(Cue.of("folkways.rts.armed.cancel", Cue.Key.ESCAPE));
+                KeyHints.beside(graphics, label, 0xFFFFE29A, keys, mouseX, mouseY);
+                return;
             }
             int width = minecraft.font.width(label);
             graphics.fill(mouseX + 10, mouseY + 8, mouseX + 14 + width, mouseY + 20, 0xB0000000);

@@ -164,6 +164,7 @@ public final class DefinedFacilities {
         FacilityCrews.Call call = FacilityCrews.Call.NONE;
         boolean releaseIdle;
         int idleTicks;
+        FacilityRoutes.Route route;
         private Runnable unregister = () -> { };
 
         private void unpublish() {
@@ -181,6 +182,7 @@ public final class DefinedFacilities {
     private final Posts posts;
     private final PostRuns postRuns;
     private final FacilityCrews crews;
+    private final FacilityRoutes routes = new FacilityRoutes(this);
 
     public Posts posts() {
         return posts;
@@ -776,6 +778,28 @@ public final class DefinedFacilities {
     }
 
     public List<Problem> run(String name, String routine, Map<String, Value> arguments) {
+        return run(name, routine, arguments, false);
+    }
+
+    /** Sends the facility to a picked position once it is done with the ones ordered before; at once when idle. */
+    public List<Problem> queue(String name, String routine, Map<String, Value> arguments) {
+        return run(name, routine, arguments, true);
+    }
+
+    /** Whether a position ordered of this routine now is taken into the facility's route while an earlier one runs. */
+    boolean routed(String name, String routine, boolean queued) {
+        Entry entry = entry(name);
+        return entry != null && FacilityRoutes.open(entry, routine, queued);
+    }
+
+    /** The places the facility is on its way to, in order, in its level's storage coordinates. */
+    public List<BlockPos> route(UUID facility) {
+        return Stream.concat(facilities.values().stream(), runtimeEntries.values().stream())
+            .filter(entry -> entry.facility.id().equals(facility)).findFirst().map(FacilityRoutes::points)
+            .orElse(List.of());
+    }
+
+    private List<Problem> run(String name, String routine, Map<String, Value> arguments, boolean queued) {
         Entry entry = entry(name);
         if (entry == null) {
             return List.of(new Problem("name", "missing", name));
@@ -786,7 +810,9 @@ public final class DefinedFacilities {
         if (trigger.isEmpty()) {
             return List.of(new Problem("routine", "manual", routine));
         }
-        if (busy(entry, routine, arguments, null)) {
+        boolean waits = busy(entry, routine, arguments, null);
+        if (waits && !(FacilityRoutes.open(entry, routine, queued)
+                && Value.blockPosition(arguments.get("target")).isPresent())) {
             return List.of(new Problem("routine", "script_running", routine));
         }
         ServerLevel level = loaded(entry.facility);
@@ -796,8 +822,11 @@ public final class DefinedFacilities {
         if (entry.facility.invalidReason(level).isPresent()) {
             return List.of(new Problem("routine", "unknown", routine));
         }
-        entry.requests.keySet().removeIf(key -> entry.facility.switches().get(key).trigger().routine().equals(routine));
-        return begin(entry, trigger.get().getKey(), arguments);
+        if (!waits) {
+            entry.requests.keySet().removeIf(key ->
+                entry.facility.switches().get(key).trigger().routine().equals(routine));
+        }
+        return routes.run(entry, trigger.get().getKey(), routine, arguments, queued);
     }
 
     public List<Problem> previewRun(String name, String routine, Map<String, Value> arguments) {
@@ -817,7 +846,7 @@ public final class DefinedFacilities {
         return previewRun(facility, routine, arguments);
     }
 
-    private List<Problem> previewRun(FacilityDefinition facility, String routine, Map<String, Value> arguments) {
+    List<Problem> previewRun(FacilityDefinition facility, String routine, Map<String, Value> arguments) {
         var problem = manual(facility, routine);
         if (problem.isPresent()) {
             return List.of(problem.get());
@@ -1028,6 +1057,7 @@ public final class DefinedFacilities {
 
     void finished(Entry entry, String key, String ending) {
         entry.requests.remove(key);
+        FacilityRoutes.finished(entry, key, ending.equals("done"));
         String routine = entry.facility.switches().get(key).trigger().routine();
         entry.recent = new Result(routine, server.overworld().getGameTime(), ending, Optional.empty());
         if (!runtime(entry.facility.name())) {
@@ -1039,6 +1069,10 @@ public final class DefinedFacilities {
         Trigger trigger = entry.facility.switches().get(key).trigger();
         long now = server.overworld().getGameTime();
         request.failed(trigger.retry(), now, failure);
+        // Only an authored facility's request is tried again.
+        if (request.stalled != null || runtime(entry.facility.name())) {
+            FacilityRoutes.finished(entry, key, false);
+        }
         entry.recent = new Result(trigger.routine(), now, request.stalled == null ? "failed" : "stalled",
             Optional.of(failure.translationKey()));
         if (!runtime(entry.facility.name())) {
@@ -1089,6 +1123,8 @@ public final class DefinedFacilities {
         posts.refresh(worlds, declared, called, dismissed);
         postRuns.tick();
         tickFacilities();
+        entries.forEach(entry -> Optional.ofNullable(loaded(entry.facility)).ifPresent(level ->
+            routes.tick(entry, level)));
         crews.release(entries, this::crewOf);
         if (profile != null) {
             profile.tick(server.getTickCount(), System.nanoTime() - started);

@@ -137,15 +137,27 @@ public final class ClientUnits {
     }
 
     public static long targetFacility(UUID facility, int index, String routine, Optional<UUID> entity,
-                                    Optional<WorldPos> position) {
-        return targetFacility(facility, index, routine, entity, position.stream().toList());
+                                    Optional<WorldPos> position, boolean queued) {
+        return pickFacility(position.isPresent() && queued ? UnitRequest.Operation.FACILITY_QUEUE
+            : UnitRequest.Operation.FACILITY_TARGET, facility, index, routine, entity, position.stream().toList());
     }
 
     /** A target picked as several places, such as a box's two corners. */
     public static long targetFacility(UUID facility, int index, String routine, Optional<UUID> entity,
                                     List<WorldPos> positions) {
+        return pickFacility(UnitRequest.Operation.FACILITY_TARGET, facility, index, routine, entity, positions);
+    }
+
+    private static long pickFacility(UnitRequest.Operation operation, UUID facility, int index, String routine,
+                                     Optional<UUID> entity, List<WorldPos> positions) {
         var order = new Vehicles.Order(Vehicles.Action.STOP, List.copyOf(positions), -1, entity, Optional.empty());
-        return send(facility, UnitRequest.Operation.FACILITY_TARGET, List.of(), -1, index, order, routine,
+        return send(facility, operation, List.of(), -1, index, order, routine,
+            WeaponRules.DEFAULT);
+    }
+
+    /** Picks one of a choice's options on a facility's card. */
+    public static long chooseFacility(UUID facility, int index, String parameter, int option) {
+        return send(facility, UnitRequest.Operation.FACILITY_CHOICE, List.of(), option, index, STOP, parameter,
             WeaponRules.DEFAULT);
     }
 

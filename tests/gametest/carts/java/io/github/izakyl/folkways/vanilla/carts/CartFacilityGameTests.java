@@ -22,6 +22,7 @@ import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -88,7 +89,7 @@ public final class CartFacilityGameTests {
             helper.assertTrue(parts.card().elements().isEmpty() && parts.routines().isEmpty()
                 && parts.switches().isEmpty(), "a loaded cart only supplies parts");
             VehicleFacilityFixture.loader(helper, facilities, cart.getUUID());
-            var missing = new Value.Text(java.util.UUID.randomUUID().toString());
+            var missing = new Value.Text(UUID.randomUUID().toString());
             helper.assertTrue(!facilities.run("loader", "load", Map.of("target", missing)).isEmpty()
                     && facilities.recent("loader").flatMap(DefinedFacilities.Result::reason).isPresent(),
                 "a missing drop is refused with a reason");
@@ -153,7 +154,7 @@ public final class CartFacilityGameTests {
             .thenSucceed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
     public static void horsePullsCartToDestinationWithoutResidents(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos start = helper.absolutePos(new BlockPos(2, 1, 2));
@@ -191,6 +192,19 @@ public final class CartFacilityGameTests {
             })
             .thenWaitUntil(() -> helper.assertTrue(horse.distanceToSqr(goal.getBottomCenter()) < 2
                 && cart.getPulling() == horse && cart.getX() > start.getX(), "the horse pulls the cart to the goal"))
+            .thenWaitUntil(() -> helper.assertTrue(facilities.route(driverId(facilities)).isEmpty(),
+                "the horse is done with the first place"))
+            .thenExecute(() -> {
+                for (BlockPos stop : List.of(start.east(2), start)) {
+                    var queued = facilities.queue("driver", "deliver", Map.of("target", target(stop)));
+                    helper.assertTrue(queued.isEmpty(), "the way back is queued: " + queued);
+                }
+                helper.assertValueEqual(facilities.route(driverId(facilities)).size(), 2, "places on the route");
+            })
+            .thenWaitUntil(() -> helper.assertTrue(horse.getNavigation().getTargetPos() != null
+                && horse.getNavigation().getTargetPos().equals(start), "the horse goes on to the last place"))
+            .thenWaitUntil(() -> helper.assertTrue(horse.distanceToSqr(start.getBottomCenter()) < 9
+                && facilities.route(driverId(facilities)).isEmpty(), "the horse ends its route at the last place"))
             .thenExecute(() -> {
                 var driver = facilities.facilities().stream().filter(facility -> facility.name().equals("driver"))
                     .findFirst().orElseThrow();
@@ -323,4 +337,9 @@ public final class CartFacilityGameTests {
     private static Value.Vector target(BlockPos goal) {
         return new Value.Vector(List.of((double) goal.getX(), (double) goal.getY(), (double) goal.getZ()));
     }
+    private static UUID driverId(DefinedFacilities facilities) {
+        return facilities.facilities().stream().filter(facility -> facility.name().equals("driver")).findFirst()
+            .orElseThrow().id();
+    }
+
 }
