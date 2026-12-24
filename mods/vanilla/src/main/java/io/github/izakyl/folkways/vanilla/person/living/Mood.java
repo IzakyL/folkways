@@ -115,6 +115,10 @@ final class Mood {
             .findFirst().orElse(-DAY);
     }
 
+    boolean has(Kind kind) {
+        return memories.stream().anyMatch(memory -> memory.kind == kind);
+    }
+
     long sinceId(String id) {
         return memories.stream().filter(memory -> memory.kind.id.equals(id)).mapToLong(Memory::start)
             .max().orElse(-DAY);
@@ -168,6 +172,15 @@ final class Mood {
     int step(long now, int food, int fatigue, int home, double safety, boolean uncomfortable,
               double discomfort, int reassurance, int environment, double safetyWeight,
               double comfortWeight, double fineWeight, int personaMood) {
+        return step(now, food, fatigue, home, safety, uncomfortable, discomfort, reassurance,
+            environment, safetyWeight, comfortWeight, fineWeight, personaMood, 1.0);
+    }
+
+    // `fatigue` is the sleep deficit of the schedule in force, 0 to 3; `fatigueScale` weighs the penalty it
+    // subtracts, so a perk can lighten a short night without changing how many hours the schedule grants.
+    int step(long now, int food, int fatigue, int home, double safety, boolean uncomfortable,
+              double discomfort, int reassurance, int environment, double safetyWeight,
+              double comfortWeight, double fineWeight, int personaMood, double fatigueScale) {
         if (companySince == Long.MIN_VALUE && since(Kind.CHATTED) < 0) {
             companySince = now - DAY;
         }
@@ -191,8 +204,8 @@ final class Mood {
         experience(remembered, Kind.DINED, amount(Kind.DINED, now), now);
         experience(remembered, Kind.DRANK, amount(Kind.DRANK, now), now);
         situation(current, "housing", home < 0 ? (int) Math.round(home * discomfort) : home);
-        situation(current, "rest", fatigue >= Rest.SPENT ? -10 : fatigue > Rest.SLEEPY ? -5 : 0);
-        experience(remembered, Kind.RESTED, fatigue > Rest.SLEEPY ? 0 : amount(Kind.RESTED, now), now);
+        situation(current, "rest", sleepPenalty(fatigue, fatigueScale));
+        experience(remembered, Kind.RESTED, amount(Kind.RESTED, now), now);
         situation(current, "leisure", leisureMood(leisure));
         long chatted = Math.max(companySince, since(Kind.CHATTED));
         situation(current, "social", now - chatted > DAY * 2L ? -4 : 0);
@@ -248,6 +261,15 @@ final class Mood {
         double change = elapsed * 4.0 / 1000;
         value += Math.clamp(target - value, -change, change);
         return shift;
+    }
+
+    // Deficit one, two and three sleep slots cost 5, 7 and 10 mood; a full night costs nothing.
+    private static int sleepPenalty(int deficit, double scale) {
+        if (deficit <= 0) {
+            return 0;
+        }
+        int base = deficit >= 3 ? 10 : deficit == 2 ? 7 : 5;
+        return -(int) Math.floor(base * Math.max(0, scale) + 1e-9);
     }
 
     void attacked(long now) {

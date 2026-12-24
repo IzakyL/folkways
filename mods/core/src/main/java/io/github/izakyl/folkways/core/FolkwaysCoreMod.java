@@ -26,6 +26,7 @@ import io.github.izakyl.folkways.core.colony.internal.WorkDecoratorRegistry;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.facility.internal.FacilitySetup;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
+import io.github.izakyl.folkways.core.effect.perk.PerkLibrary;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.equipment.internal.EquipmentIntegration;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
@@ -323,6 +324,7 @@ public final class FolkwaysCoreMod {
 
     private static void declareEverything() {
         GlobalPerks.install(FolkwaysConfig::asceticAppetite);
+        PerkLibrary.install();
         Ledger.open();
         try {
             ModLoader.postEventWrapContainerInModOrder(new Declaring(Refinements::register,

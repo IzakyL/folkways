@@ -35,7 +35,7 @@ test("dining: hungry residents sit down to the dishes set on a shared table", as
     await place(server, waiter, at(-7, -1));
     for (const [i, uuid] of diners.entries()) await place(server, uuid, at(9, -5 + i * 1.5));
     run.note("vitals", await setVitals(server, cast.colony_id, [
-      { uuid: waiter, food: 20, tired: 0 }, ...diners.map(uuid => ({ uuid, food: 20, tired: 0 }))]));
+      { uuid: waiter, food: 20 }, ...diners.map(uuid => ({ uuid, food: 20 }))]));
     run.note("dining", await stageDining(server, cast.colony_id, [area], 900));
     await fixCamera(scene, at(0, 8, 5), at(0, -2.5, 0), 45);
 
@@ -45,7 +45,7 @@ test("dining: hungry residents sit down to the dishes set on a shared table", as
     const preRoll = await rollUntil(server, 20, 120_000, sample, (state: any) => state.portions >= 4);
     run.note("preRoll", preRoll.log);
     expect(preRoll.ready, "the waiter must set dishes before the diners get hungry").toBe(true);
-    run.note("hungry", await setVitals(server, cast.colony_id, diners.map(uuid => ({ uuid, food: 6, tired: 0 }))));
+    run.note("hungry", await setVitals(server, cast.colony_id, diners.map(uuid => ({ uuid, food: 6 }))));
     // Diners take the nearest free chair, so they start spread along both sides of the table.
     const spots = [at(-4, 1), at(0, 1), at(4, 1), at(-2, -6), at(2, -6)];
     for (const [i, uuid] of diners.entries()) await place(server, uuid, spots[i]);

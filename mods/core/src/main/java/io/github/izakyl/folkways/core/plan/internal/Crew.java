@@ -39,7 +39,7 @@ public record Crew(List<Hand> hands) {
     public record Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
                        List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
                        List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
-                       Operators.Permissions operators, Duty duty) {
+                       Operators.Permissions operators, Duty duty, boolean workTime) {
 
         public Hand {
             licences = List.copyOf(licences);
@@ -47,12 +47,32 @@ public record Crew(List<Hand> hands) {
             cargo = cargo.stream().map(ItemStack::copy).toList();
         }
 
+        /**
+         * A hand read without an answer from the resident's schedule: free to work, as before. Only the reader
+         * that knows the day and the resident passes {@link #workTime()}.
+         */
+        public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
+                    List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
+                    List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
+                    Operators.Permissions operators, Duty duty) {
+            this(who, at, packCells, packCapacity, pace, licences, tools, holding, cargo, toolRules, space,
+                personalOnly, operators, duty, true);
+        }
+
+        public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
+                    List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
+                    List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
+                    Operators.Permissions operators, boolean workTime) {
+            this(who, at, packCells, packCapacity, pace, licences, tools, holding, cargo, toolRules, space,
+                personalOnly, operators, Duty.ON, workTime);
+        }
+
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
                     List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
                     List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
                     Operators.Permissions operators) {
             this(who, at, packCells, packCapacity, pace, licences, tools, holding, cargo, toolRules, space,
-                personalOnly, operators, Duty.ON);
+                personalOnly, operators, Duty.ON, true);
         }
 
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,

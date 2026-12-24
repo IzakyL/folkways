@@ -7,6 +7,8 @@ import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleGate;
+import io.github.izakyl.folkways.core.testing.DayClock;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -50,12 +52,14 @@ public final class RtsLivingGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void selectionShortcutsAndCommandsDeferSleepButDoNotEraseRestDebt(GameTestHelper helper) {
+    public static void selectionShortcutsAndCommandsDeferSleepWithoutChangingScheduleFatigue(GameTestHelper helper) {
         var level = helper.getLevel();
         Colony colony = Colonies.mint(level.getServer());
+        DayClock clock = DayClock.of(colony, true);
         Body body = PersonBody.RESIDENT.get().create(level);
         var player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "rest_commander"));
         try {
+            level.setDayTime(7 * 2400L);
             BlockPos feet = helper.absolutePos(new BlockPos(2, 1, 2));
             helper.setBlock(new BlockPos(2, 0, 2), Blocks.STONE);
             body.mob().moveTo(feet.getX() + .5, feet.getY(), feet.getZ() + .5);
@@ -75,10 +79,6 @@ public final class RtsLivingGameTests {
                 List.of(body.id()),
                 id -> Writer.of().uuid("resident", id).integer("FoodLevel", 20).decimal("Saturation", 0).decimal("Exhaustion", 0).tag())
                 .children(
-                "rest",
-                List.of(body.id()),
-                id -> Writer.of().uuid("resident", id).decimal("Tired", Rest.SPENT).tag())
-                .children(
                 "claims",
                 List.of(body.id()),
                 id -> Writer.of().uuid("resident", id).blob("bed", bed.save()).tag())
@@ -89,7 +89,7 @@ public final class RtsLivingGameTests {
             helper.assertTrue(
                 living.urges(worker, colony.view(level)).stream()
                 .anyMatch(urge -> urge.id().equals(LivingPresence.SLEEP)),
-                "a fully exhausted uncontrolled resident still requests its own bed");
+                "a resident in the schedule's sleep slot requests their own bed");
             helper.assertTrue(
                 ownership.select(player, List.of(body.id())), "the actual commander acquires"
                 + " selection ownership");
@@ -109,24 +109,26 @@ public final class RtsLivingGameTests {
             helper.assertTrue(
                 living.urges(worker, colony.view(level)).stream()
                 .anyMatch(urge -> urge.id().equals(LivingPresence.SLEEP)),
-                "releasing the last references restores the unchanged sleep need");
+                "releasing the last references restores sleep in the sleep slot");
             var hold = ResidentCommands.of(colony).hold(body, bed);
             helper.assertFalse(
                 living.urges(worker, colony.view(level)).stream()
                 .anyMatch(urge -> urge.id().equals(LivingPresence.SLEEP)),
                 "a valid standalone manual order also postpones sleep");
             hold.close();
+            int deficit = ScheduleGate.sleepDeficit(colony, level, body.resident());
+            helper.assertValueEqual(deficit, 0, "the standard schedule grants a full night");
             Mood mood = new Mood();
-            mood.step(level.getGameTime(), 20, living.tirednessOf(body.id()).orElseThrow(), 0, 0, false);
+            mood.step(level.getGameTime(), 20, deficit, 0, 0, false);
             helper.assertValueEqual(
                 mood.reasons.get("rest"),
-                -10,
-                "postponing sleep preserves exhaustion and its existing mood penalty instead of"
-                + " granting free rest");
+                0,
+                "a full night carries no fatigue penalty, and postponing sleep never rewrites the schedule");
         } finally {
             body.mob().discard();
             player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
             colony.raze();
+            clock.close();
         }
         helper.succeed();
     }

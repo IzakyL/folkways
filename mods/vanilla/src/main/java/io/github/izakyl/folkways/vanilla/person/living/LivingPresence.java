@@ -3,8 +3,14 @@ package io.github.izakyl.folkways.vanilla.person.living;
 import io.github.izakyl.folkways.core.build.BuildOrders;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.effect.Scope;
+import io.github.izakyl.folkways.core.effect.perk.PerkLibrary;
 import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
+import io.github.izakyl.folkways.core.schedule.api.ResidentSchedules;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleClock;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleGate;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleKind;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleState;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.RoomUses;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
@@ -66,6 +72,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -104,6 +112,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
 
     static final ResourceLocation SLEEP = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sleep");
 
+    private static final Urge OFF_DUTY = Urge.offDuty(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "off_duty"));
 
     private static final Notice UNCLAIMED_SAID = new Notice("folkways.page.living.unclaimed", List.of());
     private static final Notice CLAIMED_SAID = new Notice("folkways.housing.claimed", List.of());
@@ -115,14 +124,11 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
 
     private final Watermark hunger = new Watermark(14, 4, Hunger.REGEN_FOOD_LEVEL);
 
-    private final Watermark tiredness =
-        new Watermark(Rest.SLEEPY, Rest.SPENT, Rest.RESTED);
-
     private final Map<UUID, Hunger> bellies = new LinkedHashMap<>();
 
-    private final Map<UUID, Rest> wear = new LinkedHashMap<>();
-    private final Map<UUID, SleepAction> pendingSleep = new LinkedHashMap<>();
-    private final Map<UUID, AwakeTime> awakeTime = new LinkedHashMap<>();
+    private final Map<UUID, Long> slots = new LinkedHashMap<>();
+    // When each resident was first read against the schedule, so a newcomer is not blamed for a night before them.
+    private final Map<UUID, Long> sleepSeen = new LinkedHashMap<>();
 
     private final Map<UUID, Component> lastWork = new LinkedHashMap<>();
     private final Map<UUID, Long> lastRemark = new LinkedHashMap<>();
@@ -151,18 +157,29 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (pets.removed(id)) { unwritten = true; write(); }
     }
 
-    private record CachedEffects(long tick, ServerLevel level, BlockPos at, Effects effects) { }
+    private record CachedEffects(long tick, ServerLevel level, BlockPos at, boolean night, Effects effects) { }
     private final Map<UUID, CachedEffects> effectCache = new LinkedHashMap<>();
 
     Effects effects(UUID resident, ServerLevel level, BlockPos at) {
+        boolean night = Math.floorMod(level.getDayTime(), (long) ScheduleClock.DAY_TICKS)
+            >= ScheduleClock.DAY_TICKS / 2;
         CachedEffects cached = effectCache.get(resident);
-        if (cached != null && cached.tick() == level.getGameTime() && cached.level() == level && cached.at().equals(at)) {
+        if (cached != null && cached.tick() == level.getGameTime() && cached.level() == level
+                && cached.at().equals(at) && cached.night() == night) {
             return withSocial(cached.effects(), level, resident);
         }
         Mood mood = moods.get(resident);
         List<Effects.Part> parts = new ArrayList<>();
         if (mood != null) {
             parts.add(new Effects.Part("mood", Modifier.multiply(Stats.WORK_SPEED, Mood.speed(mood.value))));
+        }
+        if (level.getEntity(resident) instanceof ResidentEntity person) {
+            Effects abilities = person.perks().effects();
+            if (night && abilities.has(Stats.NIGHT_OWL)) {
+                parts.add(new Effects.Part(PerkLibrary.NIGHT_OWL, Modifier.multiply(Stats.WORK_SPEED, 1.20)));
+            } else if (!night && abilities.has(Stats.EARLY_BIRD)) {
+                parts.add(new Effects.Part(PerkLibrary.EARLY_BIRD, Modifier.multiply(Stats.WORK_SPEED, 1.20)));
+            }
         }
         rooms.requestNearby(level, at);
         for (var space : rooms.spacesAt(level, at)) {
@@ -196,7 +213,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             comfortRate(Fields.value(level, Fields.COMFORT, at) * traitWeight(level, resident, "comfort")))));
         parts.add(diningPart(level, at));
         Effects result = Effects.of(parts);
-        effectCache.put(resident, new CachedEffects(level.getGameTime(), level, at.immutable(), result));
+        effectCache.put(resident, new CachedEffects(level.getGameTime(), level, at.immutable(), night, result));
         return withSocial(result, level, resident);
     }
 
@@ -380,18 +397,16 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             }
         }
         unwritten |= bellies.keySet().retainAll(belonging);
-        unwritten |= wear.keySet().retainAll(belonging);
-        pendingSleep.keySet().retainAll(belonging);
-        awakeTime.keySet().retainAll(belonging);
         unwritten |= moods.keySet().retainAll(belonging);
         effectCache.keySet().retainAll(belonging);
+        sleepSeen.keySet().retainAll(belonging);
         opinionCache.keySet().removeIf(pair -> !belonging.contains(pair.first()) || !belonging.contains(pair.second()));
         lastWork.keySet().retainAll(belonging);
         lastRemark.keySet().retainAll(belonging);
+        slots.keySet().retainAll(belonging);
         leisure.retain(belonging);
         conversations.retain(belonging);
         hunger.retain(belonging);
-        tiredness.retain(belonging);
         nameplates(server);
         write();
     }
@@ -559,17 +574,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                 }
                 Entity found = level.getEntity(resident.id());
                 if (!(found instanceof LivingEntity living) || !living.isAlive() || living.isRemoved()) {
-                    awakeTime.remove(resident.id());
                     continue;
-                }
-                int awake =
-                    awakeTime
-                    .computeIfAbsent(resident.id(), id -> new AwakeTime())
-                    .observe(level.getGameTime(), !living.isSleeping());
-                if (awake > 0) {
-                    wear.computeIfAbsent(resident.id(), id -> new Rest())
-                        .awake(awake * view.effectsOf(resident).value(Stats.FATIGUE));
-                    unwritten = true;
                 }
                 Hunger his = bellies.computeIfAbsent(resident.id(), id -> new Hunger());
                 his.setExhaustionRateMul((float) view.effectsOf(resident).value(Stats.APPETITE));
@@ -598,11 +603,13 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                     int environment = (int) Math.round(bed.map(at -> rooms.homeComfort(level, at.block(level)))
                         .orElseGet(() -> Fields.value(level, Fields.COMFORT, living.blockPosition())));
                     Effects traits = view.effectsOf(resident);
-                    int shift = mood.step(level.getGameTime(), his.foodLevel(), tirednessOf(resident.id()).orElse(Rest.RESTED),
+                    // The schedule's sleep slots decide fatigue; a bed and a slept night settle it.
+                    int shift = mood.step(level.getGameTime(), his.foodLevel(), fatigueDeficit(resident.id(), level),
                         home, safety, rain, traits.value(Stats.DISCOMFORT), Wards.comfort(level, living.blockPosition()), environment,
                         traitWeight(level, resident.id(), "safety"), traitWeight(level, resident.id(), "comfort"),
                         traitWeight(level, resident.id(), "fine_meal"),
-                        living instanceof ResidentEntity person ? (int) Math.round(person.traitOffset("mood")) : 0);
+                        living instanceof ResidentEntity person ? (int) Math.round(person.traitOffset("mood")) : 0,
+                        fatigueScale(living, traits));
                     effectCache.remove(resident.id());
                     long now = level.getGameTime();
                     if (now - lastRemark.getOrDefault(resident.id(), -24000L) >= 1200) {
@@ -640,14 +647,16 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         his.setExhaustionRateMul((float) body.effects().value(Stats.APPETITE));
         his.addExhaustion((float) (effort.workDone() * Hunger.WORK_EXHAUSTION_PER_UNIT
             + effort.distance() * Hunger.WALK_EXHAUSTION_PER_BLOCK), level.getDifficulty());
-        double fatigue = body.effects().value(Stats.FATIGUE);
-        boolean hauling = body.doing().map(doing -> doing.toward().orElse(doing.what()).getPath())
-            .filter(doing -> doing.equals("fetching") || doing.equals("stowing") || doing.equals("picking_up")).isPresent();
-        double travelFatigue = hauling ? body.effects().value(Stats.FATIGUE,
-            Vocations.HAULING) : fatigue;
-        // Elapsed awake time is charged by tick(), never again by a delayed execution total.
-        wear.computeIfAbsent(body.id(), id -> new Rest()).walked(effort.distance() * travelFatigue);
         unwritten = true;
+    }
+
+    // The fatigue mood penalty is weighted by the resident's perks, hauling work included.
+    private static double fatigueScale(Entity entity, Effects effects) {
+        boolean hauling = Bodies.of(entity).flatMap(Body::doing)
+            .map(doing -> doing.toward().orElse(doing.what()).getPath())
+            .filter(path -> path.equals("fetching") || path.equals("stowing") || path.equals("picking_up"))
+            .isPresent();
+        return hauling ? effects.value(Stats.FATIGUE, Vocations.HAULING) : effects.value(Stats.FATIGUE);
     }
 
     private void autoFeed(LivingEntity entity, Hunger hunger, ServerLevel level) {
@@ -691,21 +700,147 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     }
 
     private SleepRhythm rhythm(ServerLevel level, UUID resident) {
-        return SleepRhythm.of(level, ResidentSettings.read(colony).hours(resident).value());
+        return SleepRhythm.of(colony, level, ResidentSettings.read(colony).hours(resident).value());
+    }
+
+    boolean onDuty(ServerLevel level, UUID resident) {
+        return rhythm(level, resident).onDuty();
     }
 
     public List<Urge> urges(Worker who, ColonyView colony) {
         List<Urge> felt = new ArrayList<>();
-        eating(who, colony).ifPresent(felt::add);
-        SleepRhythm rhythm = rhythm(colony.level(), who.resident().id());
-        sleeping(who, colony, rhythm).ifPresent(felt::add);
-        if (felt.isEmpty() && this.colony.residents().contains(who.resident())) {
-            if (!directed(who.resident().id())) {
-                dining.drinking(who, colony).ifPresent(felt::add);
+        ServerLevel level = colony.level();
+        SleepRhythm rhythm = rhythm(level, who.resident().id());
+        Optional<ScheduleKind> slot = ScheduleGate.now(this.colony, level, who.resident());
+        if (slot.isEmpty()) {
+            eating(who, colony).ifPresent(felt::add);
+            sleeping(who, colony, rhythm).ifPresent(felt::add);
+            if (felt.isEmpty() && this.colony.residents().contains(who.resident())) {
+                if (!directed(who.resident().id())) {
+                    dining.drinking(who, colony).ifPresent(felt::add);
+                }
+                if (felt.isEmpty()) { leisure.urge(who, colony).ifPresent(felt::add); }
             }
-            if (felt.isEmpty()) { leisure.urge(who, colony).ifPresent(felt::add); }
+            // A passive reservation stops colony labour without blocking meals, commands or flight.
+            if (!rhythm.onDuty()) {
+                felt.add(OFF_DUTY);
+            }
+            return List.copyOf(felt);
+        }
+        // A slot boundary ends whatever the resident was doing, so nothing they started in the last slot runs on
+        // into this one: the next slot begins from where they stand.
+        if (slotEnds(who.resident().id(), level.getDayTime())) {
+            return List.of(OFF_DUTY);
+        }
+        boolean member = this.colony.residents().contains(who.resident());
+        switch (slot.get()) {
+            case WORK -> {
+                // Work comes first: the planned pipeline, kept to work slots by ScheduleGate.workTime, offers the
+                // resident's work. A meal and a drink remain survival valves waiting behind work. With no work
+                // ready the registered leisure fallback keeps the resident from standing idle; it is an IDLE urge
+                // that never preempts, so the runtime withholds it whenever work is ready and yields it as soon
+                // as work appears, turning to the job at once.
+                Optional<Urge> meal = eating(who, colony);
+                if (meal.isPresent()) {
+                    felt.add(starving(who) ? meal.get() : asFallback(meal.get()));
+                }
+                if (felt.isEmpty() && member) {
+                    if (!directed(who.resident().id())) {
+                        dining.drinking(who, colony).map(LivingPresence::asFallback).ifPresent(felt::add);
+                    }
+                    if (felt.isEmpty()) { leisure.urge(who, colony, true).ifPresent(felt::add); }
+                }
+                if (!rhythm.onDuty()) {
+                    felt.add(OFF_DUTY);
+                }
+            }
+            case LEISURE -> {
+                // A leisure slot takes leisure actions only: the registered leisure actions in LeisureActions,
+                // with eating and drinking as survival valves while they are needed. Leisure.urge never withholds
+                // a scheduled leisure action, and its registry always has the relaxing fallback, so the slot
+                // cannot fall through to no action.
+                eating(who, colony).ifPresent(felt::add);
+                if (felt.isEmpty() && member) {
+                    if (!directed(who.resident().id())) {
+                        dining.drinking(who, colony).ifPresent(felt::add);
+                    }
+                    if (felt.isEmpty()) { leisure.urge(who, colony, true).ifPresent(felt::add); }
+                }
+                felt.add(OFF_DUTY);
+            }
+            case SLEEP -> {
+                // The night takes no work, no leisure and no ordinary meal; only a critical hunger may break it.
+                if (starving(who)) {
+                    eating(who, colony).ifPresent(felt::add);
+                }
+                scheduledSleeping(who, colony).ifPresent(felt::add);
+                felt.add(OFF_DUTY);
+            }
         }
         return List.copyOf(felt);
+    }
+
+    /**
+     * Whether a slot boundary lies between the slot this resident last acted in and this one, and so ends what
+     * they were doing. No activity crosses a boundary, except that two neighbouring sleep slots are one night and
+     * a run may cross the day boundary, so sleep keeps its progress there.
+     */
+    private boolean slotEnds(UUID resident, long dayTime) {
+        long slot = ScheduleClock.absoluteSlot(dayTime);
+        Long seen = slots.put(resident, slot);
+        if (seen == null || seen == slot) {
+            return false;
+        }
+        if (seen + 1 == slot) {
+            String today = ResidentSchedules.read(colony, dayTime).slotsOf(resident);
+            int before = (int) Math.floorMod(seen, (long) ScheduleClock.SLOTS);
+            int now = (int) Math.floorMod(slot, (long) ScheduleClock.SLOTS);
+            if (today.charAt(before) == ScheduleKind.SLEEP.letter()
+                    && today.charAt(now) == ScheduleKind.SLEEP.letter()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the resident's hunger has reached the point where it overrides whatever the day asks of them. */
+    private boolean starving(Worker who) {
+        return foodLevelOf(who.resident().id()).filter(hunger::urgent).isPresent();
+    }
+
+    /** The same urge, offered only while no work is ready: it ranks below work and never cuts into it. */
+    private static Urge asFallback(Urge urge) {
+        return new Urge(urge.id(), urge.weight(), false, urge.take(), Urge.Priority.IDLE,
+            urge.reservation(), false, urge.disposition(), urge.hours());
+    }
+
+    /**
+     * Sleep as the schedule asks for it: the walk home starts with the sleep run and never before it, and the run
+     * ends at the first slot that is not sleep.
+     */
+    private Optional<Urge> scheduledSleeping(Worker who, ColonyView colony) {
+        if (directed(who.resident().id())) {
+            return Optional.empty();
+        }
+        ServerLevel level = colony.level();
+        Optional<WorldPos> bed = bedFor(who.resident().id()).filter(where -> where.in(level));
+        if (bed.isEmpty()) {
+            return Optional.empty();
+        }
+        OptionalInt left = ScheduleGate.sleepTicksLeft(this.colony, level, who.resident());
+        if (left.isEmpty()) {
+            return Optional.empty();
+        }
+        Urge sleep = new Urge(SLEEP, Urge.SPARE, !who.effects().has(Stats.PATIENT),
+            () -> new SleepAction(this, level, bed.get().block(level), left.getAsInt(), who.resident(), true))
+            .withPreemption(Disposition.END);
+        return Optional.of(sleep);
+    }
+
+    /** Whether the resident's schedule has left its sleep run, whatever the night still owes. */
+    boolean sleepOverdue(ServerLevel level, Resident resident) {
+        return resident != null
+            && ScheduleGate.now(colony, level, resident).filter(kind -> kind != ScheduleKind.SLEEP).isPresent();
     }
 
     private Optional<Urge> eating(Worker who, ColonyView colony) {
@@ -740,6 +875,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         return Optional.of(holding ? eat.withPreemption(Disposition.END) : eat);
     }
 
+    // The fallback for a resident no schedule covers: off duty on fixed hours, or night for flexible hours.
     private Optional<Urge> sleeping(Worker who, ColonyView colony, SleepRhythm rhythm) {
         // Withdrawing this urge also lets the same runner finish an existing sleeping gesture
         // safely.
@@ -747,30 +883,18 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (directed(who.resident().id())) {
             return Optional.empty();
         }
-        Rest tired = wear.get(who.resident().id());
-        if (tired == null) {
-            return Optional.empty();
-        }
         ServerLevel level = colony.level();
         Optional<WorldPos> bed = bedFor(who.resident().id()).filter(where -> where.in(level));
-        // A shift change must release a sleeper even if the bed was far away or the clock skipped.
-        if (rhythm.scheduled() && rhythm.onDuty() && tired.tiredness() < Rest.SPENT) {
-            tiredness.forget(who.resident().id());
-            return Optional.empty();
-        }
         double blocks = walkHome(who.body(), bed, level, rhythm);
         int lead = SleepRhythm.lead(blocks);
-        if (!tiredness.holds(who.resident().id(), tired.tirednessAfter(lead, blocks), rhythm.holdAt(lead))
-                || bed.isEmpty()) {
+        if (!rhythm.sleepDue(lead) || bed.isEmpty()) {
             return Optional.empty();
         }
         BlockPos where = bed.get().block(level);
-        boolean urgent = tiredness.urgent(tired.tiredness());
-        double weight = urgent ? Urge.NOW : Urge.SPARE;
-        Urge sleep = new Urge(SLEEP, weight, urgent || !who.effects().has(Stats.PATIENT),
-            () -> new SleepAction(this, level, where, rhythm.sleepTicks(lead, tired.ticksToSleepOff())))
+        Urge sleep = new Urge(SLEEP, Urge.SPARE, !who.effects().has(Stats.PATIENT),
+            () -> new SleepAction(this, level, where, rhythm.sleepTicks(lead)))
             .withPreemption(Disposition.END);
-        return Optional.of(urgent ? sleep.asUrgent() : sleep);
+        return Optional.of(sleep);
     }
 
     // Without a bed here, or a clock to beat, there is no walk to plan for.
@@ -786,8 +910,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     @Override
     public List<Line> debugResidentLines(UUID resident, ColonyView view) {
         Hunger belly = bellies.get(resident);
-        Rest tired = displayedRest(resident, view.level());
-        if (belly == null && tired == null) {
+        if (belly == null) {
             return List.of();
         }
         List<Line> lines = new ArrayList<>();
@@ -802,26 +925,25 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         SleepRhythm rhythm = rhythm(view.level(), resident);
         double blocks = walkHome(entity, bed, view.level(), rhythm);
         int lead = SleepRhythm.lead(blocks);
-        if (tired != null) {
-            lines.add(debugLine("rest", tired.tiredness(), tired.tiredness() <= 0 ? 0 : tired.ticksToSleepOff()));
-            var reading = tiredness.reading(resident);
-            lines.add(marks("rest_mark", reading.engaged(), rhythm.holdAt(lead), reading.urgentAt(),
-                reading.restoreTo()));
-            lines.add(debugLine("sleep_rhythm", rhythm.now(), lead, debugWord(!rhythm.cycles() ? "still_clock"
-                : rhythm.nightAt(lead) ? "night" : "day"), tired.tirednessAfter(lead, blocks)));
-        }
-
-        String sleep = directed(resident) ? "directed" : tired == null ? "vitals_unobserved"
-            : !tiredness.reading(resident).engaged() ? (rhythm.scheduled() && rhythm.onDuty() ? "on_duty"
-                : rhythm.cycles() && !rhythm.scheduled() && !rhythm.nightAt(lead)
-                && tired.tirednessAfter(lead, blocks) >= SleepRhythm.NIGHT_HOLD ? "not_night" : "not_tired")
+        int sleepSlots = ScheduleGate.sleepSlots(this.colony, view.level(), resident);
+        int limit = fatigueLimit(resident, view.level());
+        int deficit = fatigueDeficit(resident, view.level());
+        lines.add(debugLine("sleep_slots", Math.min(sleepSlots, limit), limit, deficit));
+        lines.add(debugLine("sleep_rhythm", rhythm.now(), lead, debugWord(!rhythm.cycles() ? "still_clock"
+            : rhythm.nightAt(lead) ? "night" : "day"), rhythm.sleepDue(lead)));
+        Optional<ScheduleKind> kind = ScheduleGate.now(colony, view.level(), resident);
+        String sleep = directed(resident) ? "directed"
+            : kind.isPresent() ? (kind.get() != ScheduleKind.SLEEP ? "not_sleep_slot"
+                : bed.isEmpty() ? "no_bed" : !bed.get().in(view.level()) ? "bed_elsewhere" : "none")
+            : rhythm.scheduled() && rhythm.onDuty() ? "on_duty"
+            : !rhythm.sleepDue(lead) ? "not_night"
             : bed.isEmpty() ? "no_bed" : !bed.get().in(view.level()) ? "bed_elsewhere" : "none";
         lines.add(debugLine("sleep", debugWord(sleep), DebugText.where(bed.map(at -> at.in(view.level().dimension())
             ? at.cell().toShortString() : at.toString()).orElse("-"))));
         var observed = colony.inventory().snapshot().residents().get(resident);
         boolean seen = observed != null && observed.state() == InventorySnapshot.State.OBSERVED;
-        boolean meal = seen && entity instanceof LivingEntity living && observed.pack().stream().anyMatch(slot -> {
-            ItemStack stack = slot.stackCopy();
+        boolean meal = seen && entity instanceof LivingEntity living && observed.pack().stream().anyMatch(bagSlot -> {
+            ItemStack stack = bagSlot.stackCopy();
             return wouldEat(resident, stack, stack.isEmpty() ? null : stack.getFoodProperties(living));
         });
         String eat = belly == null ? "vitals_unobserved" : !hunger.reading(resident).engaged() ? "not_hungry"
@@ -887,11 +1009,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         return belly == null ? Optional.empty() : Optional.of(belly.foodLevel());
     }
 
-    Optional<Integer> tirednessOf(UUID resident) {
-        Rest tired = wear.get(resident);
-        return tired == null ? Optional.empty() : Optional.of(tired.tiredness());
-    }
-
     boolean wouldEat(UUID resident, ItemStack stack, FoodProperties food) {
         Hunger belly = bellies.get(resident);
         return belly != null && FoodSafety.usable(Fronts.of(colony).settings(LivingContent.ID), stack, food)
@@ -944,24 +1061,50 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         return "other";
     }
 
-    void trackSleep(UUID resident, SleepAction sleep) {
-        pendingSleep.put(resident, sleep);
+    /** How much fatigue a resident can carry: two grades for a vigorous one, three for everybody else. */
+    int fatigueLimit(UUID resident, ServerLevel level) {
+        return level.getEntity(resident) instanceof ResidentEntity person
+            && person.perks().effects().has(Stats.VIGOROUS) ? 2 : 3;
     }
 
-    void forgetSleep(UUID resident, SleepAction sleep) {
-        pendingSleep.remove(resident, sleep);
+    /**
+     * How many grades of fatigue the resident carries. A short schedule leaves the difference from its limit. A
+     * resident with no bed here, or whose latest sleep run was not slept, carries at least one grade, never above
+     * the limit. Those no schedule covers, and worlds without a day clock, carry none.
+     */
+    int fatigueDeficit(UUID resident, ServerLevel level) {
+        if (!ScheduleGate.cycles(colony, level)) {
+            return 0;
+        }
+        Resident who = colony.residents().stream().filter(entry -> entry.id().equals(resident)).findFirst().orElse(null);
+        if (who == null || !ScheduleGate.covers(who)) {
+            return 0;
+        }
+        long dayTime = level.getDayTime();
+        ScheduleState state = ResidentSchedules.read(colony, dayTime);
+        int limit = fatigueLimit(resident, level);
+        int deficit = Math.min(limit, Math.max(0, limit - state.sleepSlots(resident)));
+        boolean bed = bedFor(resident).filter(at -> at.in(level)).isPresent();
+        if (!bed || !lastSleepSlept(resident, level, state, dayTime)) {
+            deficit = Math.min(limit, Math.max(1, deficit));
+        }
+        return deficit;
     }
 
-    // Show time already spent in bed, even during a suspended gesture. Only settlement changes saved fatigue.
-    private Rest displayedRest(UUID resident, ServerLevel level) {
-        Rest rest = wear.get(resident);
-        SleepAction sleep = pendingSleep.get(resident);
-        return rest == null || sleep == null ? rest : sleep.preview(rest, restRate(resident, level));
-    }
-
-    private int displayedFatigue(UUID resident, ServerLevel level) {
-        Rest rest = displayedRest(resident, level);
-        return rest == null ? Rest.RESTED : rest.tiredness();
+    // Whether the latest sleep run has a rested mood earned during it; a newcomer has not yet reached one.
+    private boolean lastSleepSlept(UUID resident, ServerLevel level, ScheduleState state, long dayTime) {
+        OptionalLong end = state.lastSleepEnd(resident, dayTime);
+        if (end.isEmpty()) {
+            return true;
+        }
+        long baseline = sleepSeen.computeIfAbsent(resident, id -> dayTime);
+        Mood mood = moods.get(resident);
+        if (mood == null || !mood.has(Mood.Kind.RESTED)) {
+            return end.getAsLong() <= baseline;
+        }
+        long sinceStart = dayTime - end.getAsLong() + state.sleepRunTicks(resident);
+        long restedAge = level.getGameTime() - mood.since(Mood.Kind.RESTED);
+        return restedAge <= sinceStart;
     }
 
     private double restRate(UUID resident, ServerLevel level) {
@@ -971,23 +1114,19 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         return effects.value(Stats.REST_RATE);
     }
 
-    boolean slept(UUID resident, int ticks, ServerLevel level) {
-        return slept(resident, ticks, level, true);
-    }
-
-    boolean slept(UUID resident, long ticks, ServerLevel level, boolean restorative) {
-        Rest tired = wear.get(resident);
-        if (tired == null) {
+    // A completed sleep grants the rested mood; the room and comfort scale it through REST_RATE.
+    boolean slept(UUID resident, ServerLevel level, boolean restorative) {
+        if (!bellies.containsKey(resident)) {
             return false;
         }
-        tired.sleep(ticks * restRate(resident, level));
         if (restorative) {
             String grade = bedroom(level, resident).map(room -> room.grade().name().toLowerCase(java.util.Locale.ROOT))
                 .orElse("");
-            assignMood(resident).remember(Mood.Kind.RESTED, grade, 4, level.getGameTime());
+            int amount = (int) Math.round(4 * restRate(resident, level));
+            assignMood(resident).remember(Mood.Kind.RESTED, grade, Math.max(0, amount), level.getGameTime());
+            unwritten = true;
+            write();
         }
-        unwritten = true;
-        write();
         return true;
     }
 
@@ -1069,8 +1208,8 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     }
 
     public void closed(Closing why) {
-        awakeTime.clear();
         lastWork.clear();
+        sleepSeen.clear();
         lastRemark.clear();
         dining.clear();
         conversations.clear();
@@ -1079,15 +1218,12 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (why == Closing.RAZED) {
             beds.clear();
             bellies.clear();
-            wear.clear();
-            pendingSleep.clear();
             moods.clear();
             nameplates.clear();
             editedSigns.clear();
             leisure.clear();
             pets.clear();
             hunger.forget();
-            tiredness.forget();
             unwritten = false;
             return;
         }
@@ -1109,9 +1245,10 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (his == null) {
             return List.of();
         }
-        int fatigue = displayedFatigue(resident, colony.level());
+        int limit = fatigueLimit(resident, colony.level());
+        int deficit = fatigueDeficit(resident, colony.level());
         return List.of(Line.gauge(LivingContent.FULLNESS, his.foodLevel(), Hunger.MAX_FOOD_LEVEL),
-            Line.gauge(LivingContent.FATIGUE, fatigue, Rest.SPENT));
+            Line.gauge(LivingContent.FATIGUE, deficit, limit));
     }
 
     @Override
@@ -1137,7 +1274,9 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         tag.put("relationships", relationships);
         tag.putInt("mood", (int) mood.value);
         tag.putDouble("speed", Math.round(Mood.speed(mood.value) * 100) / 100.0);
-        tag.putInt("fatigue", displayedFatigue(resident, view.level()));
+        tag.putInt("fatigue", fatigueDeficit(resident, view.level()));
+        tag.putInt("fatigue_max", fatigueLimit(resident, view.level()));
+        tag.putInt("sleep_slots", ScheduleGate.sleepSlots(this.colony, view.level(), resident));
         CompoundTag reasons = new CompoundTag();
         mood.reasons.forEach(reasons::putInt);
         tag.put("reasons", reasons);
@@ -1323,8 +1462,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             .children("edited_signs", editedSigns, WorldPos::save)
             .children("hunger", bellies.entrySet(),
                 entry -> stamped(entry.getKey(), entry.getValue().save()))
-            .children("rest", wear.entrySet(),
-                entry -> stamped(entry.getKey(), entry.getValue().save()))
             .children("moods", moods.entrySet(), entry -> stamped(entry.getKey(), entry.getValue().save()))
             .tag();
     }
@@ -1357,13 +1494,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                 Hunger his = new Hunger();
                 his.load(belly);
                 bellies.put(resident, his);
-            });
-        }
-        for (Reader spent : reader.requiredChildren("rest")) {
-            spent.uuid("resident").ifPresent(resident -> {
-                Rest tired = new Rest();
-                tired.load(spent);
-                wear.put(resident, tired);
             });
         }
     }

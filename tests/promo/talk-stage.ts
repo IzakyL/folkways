@@ -93,7 +93,7 @@ export async function castColony(stage: Stage, looks: string[], dorm: Vec, held:
   if (residents.length !== looks.length) throw new Error(`Expected ${looks.length} residents, found ${residents.length}`);
   await licenseCrewFast(server, residents.map(uuid => ({ uuid, trades: [] })));
   for (const uuid of residents) await world.command(server, `data merge entity ${uuid} {Invulnerable:1b}`);
-  await setVitals(server, founded.colony_id, residents.map(uuid => ({ uuid, food: 20, tired: 0 })));
+  await setVitals(server, founded.colony_id, residents.map(uuid => ({ uuid, food: 20 })));
   return { colony: founded.colony_id, residents };
 }
 

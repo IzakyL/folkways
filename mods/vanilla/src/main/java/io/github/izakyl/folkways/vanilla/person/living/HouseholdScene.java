@@ -86,7 +86,7 @@ public final class HouseholdScene {
         scene.idle(10);
         scene.overlay()
             .showText(90)
-            .text("Tired residents sleep in their own beds; without one, they can't sleep and lose mood.")
+            .text("Residents follow the colony schedule: work, leisure and sleep. Sleep slots may wrap from the end of the day to its start; when a sleep slot comes they go to their own bed, and without a bed they cannot sleep.")
             .pointAt(residentA.at().add(0.0, 1.5, 0.0))
             .placeNearTarget()
             .attachKeyFrame();
@@ -101,7 +101,7 @@ public final class HouseholdScene {
         residentA.walkTo(scene, util.vector().topOf(4, 0, 4));
         scene.overlay()
             .showText(80)
-            .text("Work and walking consume food; fatigue grows with time awake and distance walked.")
+            .text("The sleep slots in the schedule decide fatigue: with a bed and the latest night slept it follows the shortfall, while no bed or an unslept night leaves at least 1 level; each level lowers mood.")
             .pointAt(residentA.at().add(0.0, 1.5, 0.0))
             .placeNearTarget()
             .attachKeyFrame();
@@ -132,7 +132,7 @@ public final class HouseholdScene {
 
         scene.overlay()
             .showText(90)
-            .text("Hold the book: the drumstick shows fullness, the moon shows fatigue.")
+            .text("Hold the book to see a card over each resident: a drumstick for fullness and a moon for current fatigue, full at the holder's cap.")
             .pointAt(residentA.at().add(0.0, 2.2, 0.0))
             .placeNearTarget()
             .attachKeyFrame();

@@ -14,9 +14,8 @@ import { commandPos, tryCommand } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 
 const RESIDENT_TYPE = "folkways_vanilla:resident";
-const SPENT = 1200;
 
-test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInfo) => {
+test("a keeper at the desk gets up and goes to bed when its schedule reaches sleep", async ({}, testInfo) => {
   test.setTimeout(BUDGET.quick);
   ensureOut("e2e");
   const runId = newRunId();
@@ -32,8 +31,7 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
     const grounded = await waitForGroundedPlayer(server);
     const player = grounded.name;
     await tryCommand(server, `op ${player}`);
-    await tryCommand(server, "gamerule doDaylightCycle false");
-    await tryCommand(server, "time set day");
+    await tryCommand(server, "time set 19000");
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     const at = (x: number, z: number, dy = 0) => ({ x: origin.x + x, y: origin.y + dy, z: origin.z + z });
     const founded = await foundColonyFast(server, client, player, { origin, residentCount: 1 });
@@ -79,7 +77,7 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
     }
     expect(seated, "the keeper takes the seat by the stock ticker").toBe(true);
 
-    evidence.worn = await wearResidents(server, colony_id, { food: 20, exhaustion: 0, tired: SPENT });
+    evidence.worn = await wearResidents(server, colony_id, { food: 20, exhaustion: 0 });
     const samples: any[] = [];
     let slept = false;
     for (let ticks = 0; ticks < 4_000 && !slept; ticks += 100) {
@@ -93,7 +91,7 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
       });
     }
     evidence.samples = samples;
-    expect(slept, `the worn-out keeper never lay down: ${JSON.stringify(samples.slice(-3))}`).toBe(true);
+    expect(slept, `the keeper never lay down in the scheduled sleep slots: ${JSON.stringify(samples.slice(-3))}`).toBe(true);
   } catch (error) {
     pair?.failing(error);
     throw error;

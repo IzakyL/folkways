@@ -19,6 +19,7 @@ public final class PerkPool {
     private static final Map<String, Perk> BY_ID = new LinkedHashMap<>();
     private static final Map<ResourceLocation, List<String>> VOCATION_POOLS = new LinkedHashMap<>();
     private static final List<String> GLOBAL_POOL = new ArrayList<>();
+    private static final List<String> LIBRARY_POOL = new ArrayList<>();
     private static final Set<String> FIXED_GLOBALS = new LinkedHashSet<>();
 
     public static final String STOIC = "global_stoic";
@@ -42,6 +43,17 @@ public final class PerkPool {
                 throw new IllegalStateException("perk " + perk.id() + " is already registered");
             }
             GLOBAL_POOL.add(perk.id());
+        }
+    }
+
+    /** The perk library: shared words every resident draws on top of the global pool, like the global pool itself. */
+    public static void library(Perk... perks) {
+        for (Perk perk : perks) {
+            Perk existing = BY_ID.putIfAbsent(perk.id(), perk);
+            if (existing != null) {
+                throw new IllegalStateException("perk " + perk.id() + " is already registered");
+            }
+            LIBRARY_POOL.add(perk.id());
         }
     }
 
@@ -83,6 +95,10 @@ public final class PerkPool {
 
     public static int globalDepth() {
         return depthOf(GLOBAL_POOL);
+    }
+
+    public static int libraryDepth() {
+        return depthOf(LIBRARY_POOL);
     }
 
     private static int depthOf(List<String> pool) {
@@ -127,11 +143,20 @@ public final class PerkPool {
     }
 
     public static boolean global(String id) {
-        return GLOBAL_POOL.contains(id) || FIXED_GLOBALS.contains(id);
+        return GLOBAL_POOL.contains(id) || FIXED_GLOBALS.contains(id) || LIBRARY_POOL.contains(id);
+    }
+
+    /** Whether this id belongs to the perk library, drawn beside the global pool. */
+    public static boolean library(String id) {
+        return LIBRARY_POOL.contains(id);
     }
 
     public static List<String> globalCandidates(Map<String, Integer> ranks) {
         return candidates(GLOBAL_POOL, ranks);
+    }
+
+    public static List<String> libraryCandidates(Map<String, Integer> ranks) {
+        return candidates(LIBRARY_POOL, ranks);
     }
 
     private static List<String> candidates(List<String> pool, Map<String, Integer> ranks) {

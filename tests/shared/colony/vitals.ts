@@ -1,15 +1,14 @@
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask } from "./colony-tasks";
 
-// A fresh colony starts everyone fed, rested and whole, so every card starts with the same readings.
-// These spread the vitals out, but keep each resident clear of the marks where they would drop work to eat
-// or sleep (food 14, fatigue 800), and below food 18 whenever they are hurt, so nothing heals it back.
+// A fresh colony starts everyone fed and whole, so every card starts with the same readings.
+// These spread hunger and health out, but keep each resident clear of the mark where they would drop work to eat
+// (food 14), and below food 18 whenever they are hurt, so nothing heals it back.
 const HEALTH = [1.0, 0.7, 0.85, 0.55, 1.0, 0.8, 0.95];
 const FOOD = [19, 16, 15, 17, 18, 15, 17];
-const TIRED = [150, 500, 300, 700, 600, 250, 450];
 
 export async function varyVitals(server: MinecraftServer, colony_id: string) {
-  return runColonyTask(server, VARY_VITALS, { colony_id, health: HEALTH, food: FOOD, tired: TIRED });
+  return runColonyTask(server, VARY_VITALS, { colony_id, health: HEALTH, food: FOOD });
 }
 
 const VARY_VITALS = defineTask<Record<string, any>, Record<string, any>>({
@@ -46,16 +45,11 @@ if (presence == null) {
 }
 List<?> health = args.list("health");
 List<?> food = args.list("food");
-List<?> tired = args.list("tired");
 
 @SuppressWarnings("unchecked")
 Map<UUID, Object> bellies = (Map<UUID, Object>) open(presence.getClass().getDeclaredField("bellies")).get(presence);
-@SuppressWarnings("unchecked")
-Map<UUID, Object> wear = (Map<UUID, Object>) open(presence.getClass().getDeclaredField("wear")).get(presence);
 Class<?> hungerType = Class.forName("io.github.izakyl.folkways.vanilla.person.living.Hunger");
-Class<?> restType = Class.forName("io.github.izakyl.folkways.vanilla.person.living.Rest");
 Constructor<?> newHunger = open(hungerType.getDeclaredConstructor());
-Constructor<?> newRest = open(restType.getDeclaredConstructor());
 
 List<Object> set = new ArrayList<Object>();
 int i = 0;
@@ -64,13 +58,10 @@ for (Resident resident : colony.residents()) {
     int slot = i++;
     double wholeness = ((Number) health.get(slot % health.size())).doubleValue();
     int fed = ((Number) food.get(slot % food.size())).intValue();
-    double spent = ((Number) tired.get(slot % tired.size())).doubleValue();
 
     Object belly = bellies.computeIfAbsent(id, key -> make(newHunger));
     open(hungerType.getDeclaredField("foodLevel")).setInt(belly, fed);
     open(hungerType.getDeclaredField("saturationLevel")).setFloat(belly, 0.0F);
-    Object rest = wear.computeIfAbsent(id, key -> make(newRest));
-    open(restType.getDeclaredField("tired")).setDouble(rest, spent);
 
     Float hp = null;
     for (ServerLevel level : server.getAllLevels()) {
@@ -85,7 +76,6 @@ for (Resident resident : colony.residents()) {
     one.put("uuid", String.valueOf(id));
     one.put("health", hp);
     one.put("food", Integer.valueOf(fed));
-    one.put("tired", Double.valueOf(spent));
     set.add(one);
 }
 return Sync.stamp(Map.of("ok", Boolean.TRUE, "set", set));
@@ -108,11 +98,12 @@ private static <T extends AccessibleObject> T open(T member) {
 });
 
 /**
- * Sets every resident's hunger (food, exhaustion, no saturation) and tiredness, in the living presence's own books,
- * kept by resident and reached no other way. Answers how many residents it set.
+ * Sets every resident's hunger (food, exhaustion, no saturation), in the living presence's own books,
+ * kept by resident and reached no other way. Fatigue is derived from the schedule and is not set here.
+ * Answers how many residents it set.
  */
 export async function wearResidents(server: MinecraftServer, colony_id: string,
-  wear: { food: number; exhaustion: number; tired: number }): Promise<{ set: number }> {
+  wear: { food: number; exhaustion: number }): Promise<{ set: number }> {
   return runColonyTask(server, WEAR, { colony_id, ...wear }) as Promise<{ set: number }>;
 }
 
@@ -140,20 +131,14 @@ Object presence = colony.service(LivingContent.ID, Object.class)
     .orElseThrow(() -> Fail.unavailable("the colony has no folkways_vanilla:living presence"));
 @SuppressWarnings("unchecked")
 Map<UUID, Object> bellies = (Map<UUID, Object>) open(presence.getClass().getDeclaredField("bellies")).get(presence);
-@SuppressWarnings("unchecked")
-Map<UUID, Object> wear = (Map<UUID, Object>) open(presence.getClass().getDeclaredField("wear")).get(presence);
 Class<?> hungerType = Class.forName("io.github.izakyl.folkways.vanilla.person.living.Hunger");
-Class<?> restType = Class.forName("io.github.izakyl.folkways.vanilla.person.living.Rest");
 Constructor<?> newHunger = open(hungerType.getDeclaredConstructor());
-Constructor<?> newRest = open(restType.getDeclaredConstructor());
 int set = 0;
 for (Resident resident : colony.residents()) {
     Object belly = bellies.computeIfAbsent(resident.id(), key -> make(newHunger));
     open(hungerType.getDeclaredField("foodLevel")).setInt(belly, (int) args.number("food"));
     open(hungerType.getDeclaredField("saturationLevel")).setFloat(belly, 0.0F);
     open(hungerType.getDeclaredField("exhaustionLevel")).setFloat(belly, (float) args.number("exhaustion"));
-    Object rest = wear.computeIfAbsent(resident.id(), key -> make(newRest));
-    open(restType.getDeclaredField("tired")).setDouble(rest, args.number("tired"));
     set++;
 }
 return Sync.stamp(Map.of("ok", Boolean.TRUE, "set", Integer.valueOf(set)));

@@ -55,6 +55,9 @@ import io.github.izakyl.folkways.core.front.engine.operation.WorkLevel;
 import io.github.izakyl.folkways.core.front.ui.panel.Inlays;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.WorkingHours;
+import io.github.izakyl.folkways.core.schedule.api.ResidentSchedules;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleClock;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleState;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -146,6 +149,7 @@ public final class ResidentsPage implements Draw {
     private static final String MAX = "max";
     private static final String ID = "id";
     private static final String NAMED = "named";
+    private static final String SCHEDULE = "schedule";
 
     private final State state = new State();
     private ListTag roster = new ListTag();
@@ -241,6 +245,7 @@ public final class ResidentsPage implements Draw {
     private final Map<VocationGroup, UIElement> groupHeadings = new LinkedHashMap<>();
     private UIElement doing;
     private UIElement marks;
+    private Label schedule;
     private TextField nameField;
     private Button renameButton;
     private final List<Inlay> inlays = new ArrayList<>();
@@ -377,6 +382,9 @@ public final class ResidentsPage implements Draw {
 
         doing = SignLine.of();
         marks = SignLine.of();
+        schedule = Rows.text(Component.empty());
+        schedule.setDisplay(false);
+        Tokens.name(schedule, "folkways.resident.schedule");
         tracks = Rows.page();
         Tokens.name(tracks, "folkways.resident.vocations");
         LevelWindow.Tabs tabs = new LevelWindow.Tabs("folkways.resident.detail.");
@@ -387,7 +395,7 @@ public final class ResidentsPage implements Draw {
         tabs.select(0);
 
         body = Rows.page().addChildren(Rows.strip().addChildren(marks, doing),
-            Rows.strip().addChildren(nameField, rename), tabs.strip(), tabs.content());
+            Rows.strip().addChildren(nameField, rename), schedule, tabs.strip(), tabs.content());
         body.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
         body.onMessage(RENAME, told -> nook(player, null).propose(named(told.getString(NAME))));
         return body;
@@ -889,6 +897,22 @@ public final class ResidentsPage implements Draw {
         return tag;
     }
 
+    /** The resident's schedule as one line; empty for a resident no schedule is kept for. */
+    private static Component scheduleLine(Player player, Body body) {
+        if (!body.kind().workDefaults()) {
+            return Component.empty();
+        }
+        Optional<Colony> colony = Pages.colonyOf(player);
+        Optional<ServerLevel> level = Pages.levelOf(player);
+        if (colony.isEmpty() || level.isEmpty()) {
+            return Component.empty();
+        }
+        long dayTime = level.get().getDayTime();
+        ScheduleState state = ResidentSchedules.read(colony.get(), dayTime);
+        return ScheduleLine.of(state.planOf(body.id()).title(), state.overridden(body.id()),
+            state.slotsOf(body.id()), ScheduleClock.slotOf(dayTime));
+    }
+
     private static Sentence told(Body body) {
         return body.doing().map(Sentence::of)
             .orElseGet(() -> Sentence.of(Sentence.word(new Notice(UNASSIGNED, List.of()))));
@@ -907,6 +931,7 @@ public final class ResidentsPage implements Draw {
             .orElseGet(() -> body.get().mob().getDisplayName())));
         tag.putBoolean(NAMED, inlays.stream().anyMatch(inlay -> inlay.names(body.get())));
         tag.put(DOING, told(body.get()).save());
+        tag.put(SCHEDULE, Pages.text(player.registryAccess(), scheduleLine(player, body.get())));
         Sentence marks = Sentence.EMPTY;
         Optional<ServerLevel> level = Pages.levelOf(player);
         if (colony.isPresent() && level.isPresent()) {
@@ -1482,6 +1507,11 @@ public final class ResidentsPage implements Draw {
         }
         if (doing != null) {
             SignLine.show(doing, Sentence.load(compound.getList(DOING, Tag.TAG_COMPOUND)));
+        }
+        if (schedule != null) {
+            Component line = Pages.readText(registries, compound.get(SCHEDULE));
+            schedule.setText(line);
+            schedule.setDisplay(!line.getString().isEmpty());
         }
         if (place != null && !showing.isEmpty()) {
             showPlace(compound, UUID.fromString(showing), name,

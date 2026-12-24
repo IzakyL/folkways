@@ -132,8 +132,8 @@ export async function layDiningTable(server: MinecraftServer, larder: Vec, porti
   return server.run(LAY_DINING_TABLE, { larder: [larder.x, larder.y, larder.z], portions });
 }
 
-/** Food 0..20 and tiredness per resident, written into the living presence's own books. */
-export async function setVitals(server: MinecraftServer, colony_id: string, vitals: Array<{ uuid: string; food: number; tired: number }>) {
+/** Food 0..20 per resident, written into the living presence's own books. Fatigue is read from the schedule. */
+export async function setVitals(server: MinecraftServer, colony_id: string, vitals: Array<{ uuid: string; food: number }>) {
   return runColonyTask(server, SET_VITALS, { colony_id, vitals });
 }
 
@@ -278,21 +278,15 @@ Colony colony=ColonyGround.of(server,UUID.fromString(args.string("colony_id"))).
 Object presence=colony.service(LivingContent.ID,Object.class).orElseThrow();
 @SuppressWarnings("unchecked")
 Map<UUID,Object> bellies=(Map<UUID,Object>)open(presence.getClass().getDeclaredField("bellies")).get(presence);
-@SuppressWarnings("unchecked")
-Map<UUID,Object> wear=(Map<UUID,Object>)open(presence.getClass().getDeclaredField("wear")).get(presence);
 Class<?> hungerType=Class.forName("io.github.izakyl.folkways.vanilla.person.living.Hunger");
-Class<?> restType=Class.forName("io.github.izakyl.folkways.vanilla.person.living.Rest");
 Constructor<?> newHunger=open(hungerType.getDeclaredConstructor());
-Constructor<?> newRest=open(restType.getDeclaredConstructor());
 var set=new ArrayList<Object>();
 for(var raw:args.list("vitals")){
   var one=(Map<?,?>)raw;var id=UUID.fromString(String.valueOf(one.get("uuid")));
   Object belly=bellies.computeIfAbsent(id,key->make(newHunger));
   open(hungerType.getDeclaredField("foodLevel")).setInt(belly,((Number)one.get("food")).intValue());
   open(hungerType.getDeclaredField("saturationLevel")).setFloat(belly,0.0F);
-  Object rest=wear.computeIfAbsent(id,key->make(newRest));
-  open(restType.getDeclaredField("tired")).setDouble(rest,((Number)one.get("tired")).doubleValue());
-  set.add(Map.of("uuid",id.toString(),"food",one.get("food"),"tired",one.get("tired")));
+  set.add(Map.of("uuid",id.toString(),"food",one.get("food")));
 }
 return Sync.stamp(Map.of("ok",true,"set",set));
 `,

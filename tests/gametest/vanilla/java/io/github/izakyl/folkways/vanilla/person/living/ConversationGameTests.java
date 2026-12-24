@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.front.api.read.Residents;
 import io.github.izakyl.folkways.core.resident.api.Doing;
+import io.github.izakyl.folkways.core.testing.DayClock;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
@@ -36,6 +37,8 @@ public final class ConversationGameTests {
         var colony = Colonies.mint(level.getServer());
         var living = new LivingPresence(colony);
         var conversations = new Conversations(colony, living);
+        var clock = DayClock.of(colony, true);
+        long day = level.getDayTime();
         BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
         ResidentEntity first = PersonBody.RESIDENT.get().create(level);
         ResidentEntity second = PersonBody.RESIDENT.get().create(level);
@@ -52,6 +55,8 @@ public final class ConversationGameTests {
         };
         Residents.listen(listener);
         try {
+            // Chatting is an overlay: it is allowed even in a work slot, while work continues.
+            level.setDayTime(6000);
             first.setDoing(Doing.open(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "harvesting")));
             var work = first.doing();
             var idle = second.doing();
@@ -90,6 +95,8 @@ public final class ConversationGameTests {
             helper.assertValueEqual(events.size(), 1, "cooldown prevents another conversation");
         } finally {
             Residents.unlisten(listener);
+            level.setDayTime(day);
+            clock.close();
             first.discard();
             second.discard();
             colony.raze();

@@ -5,7 +5,7 @@ import { take, type PromoPair } from "./promo-kit";
 import { castColony, fixCamera, openScene, place, readScene, rollUntil, setVitals, shoot } from "./cookery-scene";
 import { buildElevator, readElevator } from "./elevator-stage";
 
-// A Create elevator beside a raised sleeping loft. Four worn-out residents on the ground want their beds upstairs; the
+// A Create elevator beside a raised sleeping loft. Four residents on the ground want their beds upstairs; the
 // cabin is the only way up, so they walk in, stand on its moving floor while it rises and walk out to bed.
 
 const RISE = 6;
@@ -21,7 +21,7 @@ return ElevatorOutlines.shown().stream().map(outline -> Map.of(
 ` }),
 });
 
-test("elevator: tired residents ride a Create elevator up to their beds", async ({}, testInfo) => {
+test("elevator: sleepers ride a Create elevator up to their beds", async ({}, testInfo) => {
   const run = take("create-elevator");
   let pair: PromoPair | undefined;
   try {
@@ -50,7 +50,7 @@ test("elevator: tired residents ride a Create elevator up to their beds", async 
     run.note("cast", cast);
     run.note("elevator", await buildElevator(server, scene.name, cast.colony_id, scene.o));
     for (const [i, uuid] of cast.residents.entries()) await place(server, uuid, at(-7 + i * 2, -16));
-    run.note("vitals", await setVitals(server, cast.colony_id, cast.residents.map(uuid => ({ uuid, food: 20, tired: 1000 }))));
+    run.note("vitals", await setVitals(server, cast.colony_id, cast.residents.map(uuid => ({ uuid, food: 20 }))));
     // The camera looks at the open north face of the cabin and the loft beside it.
     await fixCamera(scene, at(-5, -22, 9), at(-3, -4, 3), 50);
 
@@ -63,7 +63,7 @@ test("elevator: tired residents ride a Create elevator up to their beds", async 
     const sample = async () => ({ ...await readScene(server, cast.colony_id, cast.residents, []),
       lift: await readElevator(server, cast.colony_id, scene.o) });
     const evidence = await shoot(run, scene, "01-elevator",
-      "Fixed view of a Create elevator beside a raised sleeping loft: four tired residents walk into the cabin, stand "
+      "Fixed view of a Create elevator beside a raised sleeping loft: four sleepers walk into the cabin, stand "
       + "on its floor as it rises and walk out to their beds upstairs", SECONDS, 20, sample, { beds });
     run.note("activity", evidence);
     const rode = new Set(evidence.flatMap((one: any) => one.lift.passengers.map((p: any) => p.uuid)));

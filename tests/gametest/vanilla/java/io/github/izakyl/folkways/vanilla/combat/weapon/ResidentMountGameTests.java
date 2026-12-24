@@ -290,6 +290,8 @@ public final class ResidentMountGameTests {
         WorldPos destination = WorldPos.of(helper.getLevel(), helper.absolutePos(new BlockPos(22, 1, 4)));
         Set<UUID> mounted = new LinkedHashSet<>();
         Set<UUID> worked = new LinkedHashSet<>();
+        long[] lastDayTime = {helper.getLevel().getDayTime()};
+        int[] clockJumps = {0};
         List<Node> nodes = riders.stream().<Node>map(rider -> new Node() {
             private final NodeSpec spec = NodeSpec.of(UUID.randomUUID(), PersonContent.ID,
                 new WorkSite.AtBlock(destination), Stances.at(destination), Workload.Once.of(5)).done();
@@ -316,11 +318,19 @@ public final class ResidentMountGameTests {
             (id, how) -> { });
         scene.labor = new LaborFixture(scene.colony, helper.getLevel());
         helper.onEachTick(() -> {
+            long now = helper.getLevel().getDayTime();
+            if (Math.abs(now - lastDayTime[0]) > 2) {
+                clockJumps[0]++;
+            }
+            lastDayTime[0] = now;
             scene.labor.tick();
             riders.stream().filter(ResidentMounts::riding).forEach(rider -> mounted.add(rider.id()));
         });
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(worked.size() == 3,
-                "all three riders reach the same workshop: worked=" + worked.size()))
+                "all three riders reach the same workshop: worked=" + worked.size()
+                    + " dayTime=" + helper.getLevel().getDayTime()
+                    + " slot=" + (Math.floorMod(helper.getLevel().getDayTime(), 24000L) / 2400L)
+                    + " clockJumps=" + clockJumps[0]))
             .thenExecute(() -> {
                 helper.assertTrue(mounted.size() == 3, "all three workers fetched and rode their own horse");
                 double minimum = Double.MAX_VALUE;

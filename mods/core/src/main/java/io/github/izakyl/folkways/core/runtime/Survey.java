@@ -20,6 +20,7 @@ import io.github.izakyl.folkways.core.plan.internal.Crew;
 import io.github.izakyl.folkways.core.plan.internal.Known;
 import io.github.izakyl.folkways.core.plan.internal.Situation;
 import io.github.izakyl.folkways.core.plan.internal.Stock;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleGate;
 import io.github.izakyl.folkways.core.plan.internal.StorageTransport;
 import io.github.izakyl.folkways.core.transport.api.TransportSnapshot;
 import io.github.izakyl.folkways.core.transport.api.TransportTravel;
@@ -76,6 +77,7 @@ final class Survey {
             && one.at().realm().equals(other.at().realm()) && one.packCells() == other.packCells()
             && one.packCapacity() == other.packCapacity() && one.pace() == other.pace()
             && one.personalOnly() == other.personalOnly() && one.duty() == other.duty()
+            && one.workTime() == other.workTime()
             && one.operators().equals(other.operators())
             && one.licences().equals(other.licences()) && sameStacks(one.tools(), other.tools())
             && sameStacks(one.cargo(), other.cargo()) && one.toolRules().equals(other.toolRules());
@@ -195,6 +197,10 @@ final class Survey {
             if (cached != null && moved(cached.at(), Feet.of(body.mob()), ways)) {
                 handsOf.add(body.id());
             }
+            // A slot boundary can take a hand out of work without touching anything else about it.
+            if (cached != null && cached.workTime() != workTime(colony, level, body)) {
+                handsOf.add(body.id());
+            }
             // A setting can request missing clothing without changing the pack or native armor slots yet.
             // Re-read that hand so Kits can publish or withdraw its real clothing delivery.
             if (cached != null && !Equipment.wanted(colony.works(), body).equals(equipmentRead.get(body.id()))) {
@@ -267,7 +273,8 @@ final class Survey {
                     continue;
                 }
                 handsOf.remove(resident);
-                answered |= readHand(colony, present.get(resident), resident, operators, ways, seen, cargoChanged);
+                answered |= readHand(colony, level, present.get(resident), resident, operators, ways, seen,
+                    cargoChanged);
             }
         } finally {
             budget.pause();
@@ -366,14 +373,18 @@ final class Survey {
         stands = around.done();
     }
 
+    /** Whether the resident's schedule leaves them free to take work at this moment of the day. */
+    private static boolean workTime(ColonyData colony, ServerLevel level, Body body) {
+        return body == null || ScheduleGate.workTime(colony.works(), level, body.resident());
+    }
+
     // A drop can move a resident between islands without changing realm, inventory or licences.
     private static boolean moved(WorldPos from, WorldPos to, Ways ways) {
         return !from.equals(to) && (!from.sameRealm(to) || !Objects.equals(ways.island(from), ways.island(to)));
     }
 
-    private boolean readHand(ColonyData colony, Body body, UUID resident, Operators operators, Ways ways,
-            BiConsumer<Body, Boolean> seen,
-            Consumer<UUID> cargoChanged) {
+    private boolean readHand(ColonyData colony, ServerLevel level, Body body, UUID resident, Operators operators,
+            Ways ways, BiConsumer<Body, Boolean> seen, Consumer<UUID> cargoChanged) {
         if (body != null && reserved.contains(resident)) {
             seen.accept(body, false);
             return hands.remove(resident) != null;
@@ -410,7 +421,8 @@ final class Survey {
             tools,
             Optional.empty(),
             kit.cargoIn(contents), KitRules.snapshot(colony.works()), space, personalOnly.contains(resident),
-                operators.permissions(resident), offDuty.getOrDefault(resident, Crew.Duty.ON)));
+                operators.permissions(resident), offDuty.getOrDefault(resident, Crew.Duty.ON),
+                workTime(colony, level, body)));
         Crew.Hand current = hands.get(resident);
         if (had != null && !current.cargo().isEmpty() && !sameStacks(had.cargo(), current.cargo())) {
             cargoChanged.accept(resident);

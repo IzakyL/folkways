@@ -50,13 +50,13 @@ public final class DebugText {
     private static final Set<String> WAIT_WORDS = Set.of("pending", "queued", "dirty", "waiting", "approaching",
         "settling", "committing", "beats", "winding_up", "stalled", "urge", "unobserved", "unloaded", "moving",
         "way_pending", "not_ready", "worker_away", "beyond_horizon", "controller", "directed", "engaged",
-        "vitals_unobserved", "inventory_unobserved");
+        "vitals_unobserved", "inventory_unobserved", "not_sleep_slot");
     private static final Set<String> BAD_WORDS = Set.of("failed", "declined", "differs", "unsupported",
         "unavailable", "no_free_hand", "no_licence", "not_assigned", "no_tool", "no_way", "pack_full", "pack_busy", "claim_taken",
         "same_worker_split", "no_free_stand", "pack_order", "death", "revoked", "no_bed", "bed_elsewhere",
         "no_meal", "off_graph");
     private static final Set<String> MUTED_WORDS = Set.of("done", "cancelled", "idle", "none", "nobody", "false",
-        "released", "replaced", "other", "terminal", "not_hungry", "not_tired");
+        "released", "replaced", "other", "terminal", "not_hungry");
 
     /** Section headers and the sprite drawn before each. */
     private static final Map<String, String> ICONS = Map.ofEntries(

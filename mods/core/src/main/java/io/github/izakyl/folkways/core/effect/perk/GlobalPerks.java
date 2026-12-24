@@ -32,7 +32,6 @@ public final class GlobalPerks {
             new Perk(LONGARM, 3, Grant.added(Stats.REACH, () -> REACH_BY_RANK)),
             new Perk(BRISK, 3, Grant.multiplied(Stats.MOVE_SPEED, () -> STRIDE_BY_RANK)),
             new Perk(ASCETIC, 3, Grant.multiplied(Stats.APPETITE, asceticAppetite)),
-            new Perk("global_tireless", 3, Grant.multiplied(Stats.FATIGUE, () -> List.of(0.90, 0.80, 0.70))),
             new Perk("global_easygoing", 3, Grant.multiplied(Stats.DISCOMFORT, () -> List.of(0.85, 0.70, 0.55))),
             new Perk("global_sociable", 3, Grant.multiplied(Stats.SOCIAL_RECOVERY, () -> List.of(1.15, 1.30, 1.50))));
     }
