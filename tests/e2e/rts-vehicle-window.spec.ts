@@ -76,7 +76,7 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
     // A squad forms once a selection is ordered; its command card sits at the bottom right.
     await dragAround(client, origin, residents.slice(0, 2));
     await rightClickGround(client, { x: origin.x, y: origin.y, z: origin.z + 4 });
-    const squad = await waitUnits(client, server, "squad focused", value => value.units.some(unit => unit.kind === "SQUAD"
+    await waitUnits(client, server, "squad focused", value => value.units.some(unit => unit.kind === "SQUAD"
       && unit.id === value.focus));
     await waitForElement(client, { id: WINDOW });
     await frames(client, 5);
@@ -188,7 +188,15 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
     await waitForElement(client, { id: UNIT + "unload" }, { state: "absent" });
 
     // A selected squad embarks into the LAV's berths; its card offers Unload squads only while a squad is aboard.
-    await dragAround(client, origin, squad.selected);
+    // The crews were taken from whoever stood nearest, so ask who is still on foot, and bring them into view.
+    const walkers = await server.run(ON_FOOT, { residents });
+    expect(walkers.length).toBeGreaterThan(0);
+    for (const [index, resident] of walkers.entries()) {
+      await mustCommand(server, `tp ${resident} ${origin.x + index * 2}.5 ${origin.y} ${origin.z + 12}.5`);
+    }
+    await tick.sprint(server, 2);
+    await frames(client, 5);
+    await dragAround(client, origin, walkers);
     await waitUnits(client, server, "passengers selected", value =>
       value.selected.length > 0 && value.vehicles.length === 0 && !value.controlPending);
     await clickElement(client, { id: UNIT + "board" });
@@ -258,6 +266,22 @@ async function dragAround(client: MinecraftClient, origin: Vec, entities: string
   const to = { x: Math.max(...boxes.map(box => box.right)) + 6, y: Math.max(...boxes.map(box => box.bottom)) + 6 };
   await input.drag(client, { from, to, steps: 8, button: "left" });
 }
+
+const ON_FOOT = defineTask<{ residents: string[] }, string[]>({
+  name: "folkways.rts-vehicle-window.on-foot", side: "server",
+  source: javaTask({
+    imports: ["java.util.ArrayList", "java.util.UUID", "net.minecraft.server.MinecraftServer"],
+    body: `
+var out=new ArrayList<String>();
+for(var level:((MinecraftServer)ctx.server()).getAllLevels()){
+  for(var id:Args.of(ctx).strings("residents")){
+    var entity=level.getEntity(UUID.fromString(id));
+    if(entity!=null&&!entity.isPassenger())out.add(id);
+  }
+}
+return out;`,
+  }),
+});
 
 const READ_UNITS = defineTask<void, Units>({
   name: "folkways.rts-vehicle-window.read-units", side: "client",
