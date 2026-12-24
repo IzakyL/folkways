@@ -13,10 +13,11 @@ import com.lowdragmc.lowdraglib2.gui.util.WindowDragHelper;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import io.github.izakyl.folkways.core.front.api.ui.Inks;
+import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.front.api.ui.Veil;
 import io.github.izakyl.folkways.core.front.client.IconTooltips;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -34,6 +35,8 @@ public final class Window implements Pane {
     private static final float CLOSE_SIZE = 18f;
 
     private static final float BESIDE_GAP = 6f;
+
+    private static final int EDGE = 0xFF6F7F7A;
 
     private static int raising = 1;
 
@@ -54,6 +57,7 @@ public final class Window implements Pane {
     private Runnable dismissed = () -> {
     };
     private boolean open;
+    private boolean passing;
     private int order;
     private boolean centring = true;
     private boolean automaticPosition = true;
@@ -68,6 +72,7 @@ public final class Window implements Pane {
     private boolean staggerBeside;
     private IGuiTexture dressedPlate;
     private boolean overlapping;
+    private boolean covered;
 
     private Window(String id, Component title, WindowGeometry.Box byDefault,
             float minWidth, float minHeight) {
@@ -165,7 +170,24 @@ public final class Window implements Pane {
 
     /** How tall a compact window's title bar is, and its close button. */
     public static final float COMPACT_TITLE_HEIGHT = 12f;
+    /**
+     * How much of a compact window's height is not its body: the slim title bar, the plate's padding about it and the
+     * body ({@link Plates#PAD_X}, the stylesheet's {@code panel_bg} padding), and the gap between them.
+     */
+    public static final float COMPACT_CHROME = COMPACT_TITLE_HEIGHT + 2 * Plates.PAD_X + 2;
     private static final float COMPACT_CLOSE_SIZE = 11f;
+    private static final float COMPACT_TITLE_PADDING = 1f;
+
+    /** The compact title bar with just its caption and close button, before the frame's padding. */
+    public static float compactTitleWidth(Component title) {
+        return compactTitleWidth(title, 0);
+    }
+
+    /** The compact title bar with its caption, this many small actions (as the dock's pin) and its close button. */
+    public static float compactTitleWidth(Component title, int actions) {
+        return Minecraft.getInstance().font.width(title) + 2 * COMPACT_TITLE_PADDING
+            + (actions + 1) * (Rows.GAP + COMPACT_CLOSE_SIZE);
+    }
 
     /**
      * Gives the window a slim title bar, as a card standing small in the world has, or the usual one back: its title
@@ -174,29 +196,35 @@ public final class Window implements Pane {
     public void compactTitle(boolean compact) {
         float height = compact ? COMPACT_TITLE_HEIGHT : TITLE_HEIGHT;
         float close = compact ? COMPACT_CLOSE_SIZE : CLOSE_SIZE;
-        titleBar.layout(layout -> layout.height(height).paddingHorizontal(compact ? 1 : 4));
+        titleBar.layout(layout -> layout.height(height).paddingHorizontal(compact ? COMPACT_TITLE_PADDING : 4));
         closeButton.layout(layout -> layout.width(close).height(close));
         body.layout(layout -> layout.gapAll(compact ? 2 : 5));
+    }
+
+    /** A control menu closes from its world marker or Escape. Use the caption's end for its status. */
+    public void menuTitle(UIElement status) {
+        compactTitle(true);
+        titleBar.removeChild(closeButton);
+        titleBar.addChildren(status);
+    }
+
+    public void titleTooltip(List<Component> lines) {
+        caption.style(style -> style.tooltips(lines.toArray(Component[]::new)));
     }
 
     /** Style class of a window's frame, the dark see-through plate the world's own cards stand on. */
     public static final String PLATE = "folkways_plate";
 
-    /** A plate's opacity before the player's text background setting, and the least it hides of the world. */
-    private static final float PLATE_OPACITY = 0.8F;
-    private static final float PLATE_FLOOR = 0.80F;
-
     /**
      * How much of the world a plate hides: the player's text background opacity where they set one, never so little
-     * that bright ground washes out its words.
+     * that bright ground washes out its words ({@link Plates}).
      */
     public static float plateOpacity() {
-        return LDLib2.isRemote() ? Math.max(PLATE_FLOOR, Minecraft.getInstance().options
-            .getBackgroundOpacity(PLATE_OPACITY)) : PLATE_OPACITY;
+        return LDLib2.isRemote() ? Plates.opacity() : Plates.OPACITY;
     }
 
     private static IGuiTexture plateTexture(float opacity) {
-        return new ColorRectTexture((Math.round(opacity * 255.0F) << 24) | (Inks.PLATE & 0xFFFFFF));
+        return new ColorRectTexture(Plates.color(opacity));
     }
 
     /** Sets how much of the world the window's plate hides, as the world's cards beside it do. */
@@ -204,7 +232,19 @@ public final class Window implements Pane {
         frame.style(style -> style.background(plateTexture(opacity)));
     }
 
-    void overlapping(boolean value) {
+    /**
+     * Has the window stand out from those it lies over, by a line around it, and stand back from those over it, by
+     * fading what it shows. Its plate stays whole: words of one window seen through another would read as neither.
+     */
+    void stacked(boolean over, boolean under) {
+        if (over != overlapping || under != covered) {
+            covered = under;
+            frame.style(style -> style.overlay(over || under ? new Veil(under, over ? EDGE : 0) : IGuiTexture.EMPTY));
+        }
+        overlapping(over);
+    }
+
+    private void overlapping(boolean value) {
         if (overlapping == value) {
             return;
         }
@@ -254,6 +294,9 @@ public final class Window implements Pane {
         centring = false;
         wantedWidth = frame.getSizeWidth();
         wantedHeight = frame.getSizeHeight();
+        if (passing) {
+            return;
+        }
         WindowGeometry.put(id, new WindowGeometry.Box(
             frame.getLayoutX(), frame.getLayoutY(), frame.getSizeWidth(), frame.getSizeHeight()));
     }
@@ -448,6 +491,17 @@ public final class Window implements Pane {
 
     public Window setOnClose(Runnable closed) {
         onClose = closed;
+        return this;
+    }
+
+    /** Has the close button do this in place of closing, for a window that may have something to ask first. */
+    void closing(Runnable asked) {
+        closeButton.setOnClick(event -> asked.run());
+    }
+
+    /** For a window on one thing among many: where the player leaves it is not remembered. */
+    Window passing() {
+        passing = true;
         return this;
     }
 

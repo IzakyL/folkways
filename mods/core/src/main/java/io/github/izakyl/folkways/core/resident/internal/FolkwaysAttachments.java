@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RawUpgrades;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.BodyStateAccess;
@@ -56,13 +57,20 @@ public final class FolkwaysAttachments {
     private static Licences licencesFor(IAttachmentHolder holder) {
         return new ResidentLicences(holder instanceof Entity entity
             ? BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())
-            : NOT_A_BODY, () -> {
+            : NOT_A_BODY, () -> holder instanceof Entity entity ? above(entity) : Optional.empty(), () -> {
                 if (holder instanceof Entity entity && entity.level() instanceof ServerLevel level) {
                     Bodies.colonyOf(entity)
                         .flatMap(id -> Colonies.of(level.getServer(), id))
                         .ifPresent(colony -> colony.licencesChanged());
                 }
             });
+    }
+
+    private static Optional<ResidentLicences.Above> above(Entity entity) {
+        return entity.level() instanceof ServerLevel level ? Bodies.colonyOf(entity)
+            .flatMap(id -> Colonies.of(level.getServer(), id))
+            .map(colony -> new ResidentLicences.Above(ResidentSettings.read(colony), entity.getUUID()))
+            : Optional.empty();
     }
 
     private static final Codec<Optional<UUID>> OWNER_CODEC = UUIDUtil.CODEC.xmap(Optional::of, Optional::orElseThrow);
@@ -139,7 +147,7 @@ public final class FolkwaysAttachments {
             @Override
             public Licences licences(Body body) {
                 Licences licences = body.mob().getExistingDataOrNull(LICENCES);
-                return licences == null ? new ResidentLicences(body.kind().id(),
+                return licences == null ? new ResidentLicences(body.kind().id(), () -> above(body.mob()),
                     () -> body.mob().getExistingDataOrNull(LICENCES),
                     () -> {
                         initialize(body.mob());

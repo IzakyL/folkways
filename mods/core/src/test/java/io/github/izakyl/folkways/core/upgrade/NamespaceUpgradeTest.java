@@ -37,7 +37,7 @@ public final class NamespaceUpgradeTest {
 
     @Test
     public void versionFourRewritesOnlyDeclaredIdsOnEverySurface() {
-        assertEquals(10, DataVersion.CURRENT);
+        assertEquals(11, DataVersion.CURRENT);
         for (Surface surface : Surface.values()) {
             CompoundTag raw = new CompoundTag();
             raw.putInt("folkways_carving:resolution", 8);
@@ -176,16 +176,46 @@ public final class NamespaceUpgradeTest {
 
         Upgrades.upgrade(Surface.ENTITY, raw, 4);
 
-        for (String key : new String[] {"controller", "vehicle_crew", "vehicle_seat", "resident_shot"}) {
+        for (String key : new String[] {"controller", "vehicle_crew", "resident_shot"}) {
             assertEquals(key, persistent.getString("folkways_core:" + key));
             assertFalse(persistent.contains("folkways_firearms:" + key));
         }
+        // Version 8 drops per-seat crew loans; crews are no longer pinned to seats.
+        assertFalse(persistent.contains("folkways_core:vehicle_seat"));
+        assertFalse(persistent.contains("folkways_firearms:vehicle_seat"));
         assertEquals("warfare_pending", persistent.getString("folkways_vanilla:warfare_pending"));
         assertFalse(persistent.contains("folkways_firearms:warfare_pending"));
         assertEquals(lease, persistent.getCompound("folkways_core:seat_stance").getUUID("token"));
         assertEquals(vehicle, persistent.getCompound("folkways_core:seat_stance").getUUID("entity"));
         assertFalse(persistent.contains("folkways_vanilla:station_seat"));
         assertEquals("colony", persistent.getString("folkways_tacz_colony"));
+    }
+
+    @Test
+    public void versionSixDropsSeatAssignmentsButKeepsOwnershipAndHome() {
+        CompoundTag raw = new CompoundTag();
+        CompoundTag persistent = new CompoundTag();
+        raw.put("NeoForgeData", persistent);
+        CompoundTag crew = new CompoundTag();
+        UUID owner = UUID.randomUUID();
+        crew.putUUID("owner", owner);
+        crew.putUUID("seat0", UUID.randomUUID());
+        crew.putUUID("seat12", UUID.randomUUID());
+        crew.putString("homeAirport", "north");
+        persistent.put("folkways_core:vehicle_crew", crew);
+        CompoundTag loan = new CompoundTag();
+        loan.putUUID("vehicle", UUID.randomUUID());
+        loan.putInt("seat", 0);
+        persistent.put("folkways_core:vehicle_seat", loan);
+
+        Upgrades.upgrade(Surface.ENTITY, raw, 5);
+
+        CompoundTag kept = persistent.getCompound("folkways_core:vehicle_crew");
+        assertEquals(owner, kept.getUUID("owner"));
+        assertEquals("north", kept.getString("homeAirport"));
+        assertFalse(kept.contains("seat0"));
+        assertFalse(kept.contains("seat12"));
+        assertFalse(persistent.contains("folkways_core:vehicle_seat"));
     }
 
     @Test

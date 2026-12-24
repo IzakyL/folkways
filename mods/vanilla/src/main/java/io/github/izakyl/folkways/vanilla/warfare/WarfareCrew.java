@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.facility.api.Appointment;
 import io.github.izakyl.folkways.core.facility.api.Post;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
@@ -23,7 +24,6 @@ import io.github.izakyl.folkways.core.shell.warfare.VehicleTraffic;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareVehicles;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
-import io.github.izakyl.folkways.core.work.api.Disposition;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -37,12 +37,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -51,7 +48,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 public final class WarfareCrew extends WarfareVehicles {
-    static final ResourceLocation ID = VehicleSeats.POST_SOURCE;
+    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "vehicle_control");
     static final ResourceLocation CREW = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "vehicle_crew");
 
     private final Map<VehicleController, VehicleTactics> tactics = new HashMap<>();
@@ -62,35 +59,21 @@ public final class WarfareCrew extends WarfareVehicles {
     }
 
     @Override
+    public ResourceLocation postSource() {
+        return ID;
+    }
+
+    @Override
     protected void forget(VehicleController pilot) {
         tactics.remove(pilot);
     }
 
     @Override
-    protected void routineStarted(Colony colony, ServerPlayer player, VehicleEntity vehicle, String routine) {
-        if (routine.equals("move_to")) {
-            var route = status(vehicle).route();
-            CrewSelection.trackVehicle(colony, player, vehicle,
-                new Vehicles.Order(Vehicles.Action.MOVE, route.points(), route.cycleStart(),
-                    Optional.empty(), Optional.empty()));
-        }
-    }
-
-    @Override
     protected void tickCrew(VehicleEntity vehicle, VehicleController pilot) {
         ServerLevel level = (ServerLevel) vehicle.level();
-        for (int seat = 0; seat < vehicle.getMaxPassengers(); seat++) {
-            Optional<UUID> assigned = VehicleSeats.assigned(vehicle, seat);
-            if (assigned.isEmpty()) {
-                continue;
-            }
-            Entity member = level.getEntity(assigned.orElseThrow());
-            if (member != null && (!member.isAlive() || !(member instanceof LivingEntity living)
-                || !VehicleSeats.matches(living, vehicle, seat) || Bodies.of(member)
-                .filter(body -> body.colonyId().equals(VehicleSeats.owner(vehicle))).isEmpty())) {
-                VehicleSeats.release(vehicle, seat);
-            }
-        }
+        PICKS.entrySet().removeIf(entry -> entry.getValue().vehicle.equals(vehicle.getUUID())
+            && level.getEntity(entry.getKey()) instanceof LivingEntity member && (!member.isAlive()
+                || Bodies.of(member).filter(body -> body.colonyId().equals(VehicleSeats.owner(vehicle))).isEmpty()));
         if (vehicle.getPassengers().stream().anyMatch(passenger -> !(passenger instanceof Mob mob)
             || !VehicleSeats.holds(vehicle, mob))) {
             pilot.cancel();
@@ -125,9 +108,58 @@ public final class WarfareCrew extends WarfareVehicles {
         return VehicleTactics.nextPoint(order, point, count);
     }
 
+    /** The profile's seats are the crew; a hull no colony owns yet keeps the default driver and armed seats. */
     @Override
-    protected boolean maySwap(VehicleEntity vehicle, Body body, Entity other, int from) {
-        return from >= 0 && other.getVehicle() == vehicle && VehicleSeats.holds(vehicle, body.mob());
+    public Set<Integer> crewSeats(VehicleEntity vehicle) {
+        if (!(vehicle.level() instanceof ServerLevel level)) {
+            return defaultCrew(vehicle);
+        }
+        return VehicleSeats.owner(vehicle).flatMap(id -> Colonies.of(level.getServer(), id)).flatMap(colony -> {
+            var profiles = new VehicleProfiles(colony, vehicle.registryAccess());
+            return profiles.assigned(vehicle)
+                .or(() -> profiles.defaultFor(BuiltInRegistries.ENTITY_TYPE.getKey(vehicle.getType())));
+        }).map(profile -> Set.copyOf(profile.seats())).orElseGet(() -> defaultCrew(vehicle));
+    }
+
+    @Override
+    protected Optional<UUID> pending(VehicleEntity vehicle, int seat) {
+        return PICKS.entrySet().stream().filter(entry -> entry.getValue().at(vehicle, seat)).map(Map.Entry::getKey)
+            .findFirst();
+    }
+
+    @Override
+    protected void picked(VehicleEntity vehicle, Body body, int seat) {
+        PICKS.entrySet().removeIf(entry -> entry.getValue().at(vehicle, seat) && !entry.getKey().equals(body.id()));
+        PICKS.put(body.id(), new Pick(vehicle.getUUID(), seat, vehicle.level().getGameTime()));
+    }
+
+    @Override
+    protected void unpicked(VehicleEntity vehicle, int seat) {
+        PICKS.values().removeIf(pick -> pick.vehicle.equals(vehicle.getUUID()) && (seat < 0 || pick.seat == seat));
+    }
+
+    static void unpick(UUID resident, VehicleEntity vehicle, int seat) {
+        PICKS.computeIfPresent(resident, (id, pick) -> pick.at(vehicle, seat) ? null : pick);
+    }
+
+    static void pick(VehicleEntity vehicle, Body body, int seat) {
+        ((WarfareCrew) WarfareVehicles.provider()).picked(vehicle, body, seat);
+    }
+
+    static Optional<UUID> pickAt(VehicleEntity vehicle, int seat) {
+        return ((WarfareCrew) WarfareVehicles.provider()).pending(vehicle, seat);
+    }
+
+    static boolean picked(UUID resident) {
+        return PICKS.containsKey(resident);
+    }
+
+    static void absentSince(UUID resident, long time) {
+        Optional.ofNullable(PICKS.get(resident)).ifPresent(pick -> pick.absentSince = time);
+    }
+
+    static boolean picks(UUID resident, VehicleEntity vehicle, int seat) {
+        return Optional.ofNullable(PICKS.get(resident)).filter(pick -> pick.at(vehicle, seat)).isPresent();
     }
 
     @Override
@@ -174,18 +206,6 @@ public final class WarfareCrew extends WarfareVehicles {
         return order(vehicle, new Vehicles.Order(action, List.of(destination), -1, Optional.empty(), Optional.empty()));
     }
 
-    @Override
-    public Vehicles.Result appendPoint(Entity entity, WorldPos point, boolean attackMove) {
-        return locked(entity) ? Vehicles.Result.refused("unavailable")
-            : tactics((VehicleEntity) entity).append(point, attackMove);
-    }
-
-    @Override
-    public Vehicles.Result cycle(Entity entity, int start) {
-        return locked(entity) ? Vehicles.Result.refused("unavailable")
-            : tactics((VehicleEntity) entity).cycle(start);
-    }
-
     static void declare(Declaring event) {
         Posts.register(WarfareCrew::posts);
         event.vocation(new VocationSpec(CREW, List.of()).ordered(711));
@@ -194,59 +214,141 @@ public final class WarfareCrew extends WarfareVehicles {
             scope.tick(supply::tick);
         });
         event.urges(Commands.ORDERS, (colony, who, view) -> urges(who));
+        Posts.appoint(Commands.ORDERS, (colony, who, view) -> appointments(who));
     }
 
+    /** An order sends a resident to one seat; it lives only in memory, and a reload leaves the native seats. */
+    private static final class Pick {
+        final UUID vehicle;
+        final int seat;
+        final long since;
+        boolean boarded;
+        long absentSince = -1;
+
+        Pick(UUID vehicle, int seat, long since) {
+            this.vehicle = vehicle;
+            this.seat = seat;
+            this.since = since;
+        }
+
+        boolean at(VehicleEntity hull, int index) {
+            return vehicle.equals(hull.getUUID()) && seat == index;
+        }
+    }
+
+    private static final Map<UUID, Pick> PICKS = new HashMap<>();
+
+    // Whoever has a seat to be in is kept from other work, also while boarding or away for a need.
     static List<Urge> urges(Worker who) {
-        CompoundTag loan = who.body().getPersistentData().getCompound(VehicleSeats.SEAT);
-        if (!loan.hasUUID("vehicle") || !(who.body().level() instanceof ServerLevel level)) {
-            return List.of();
+        return who.body().level() instanceof ServerLevel level && ordered(level, who).isPresent()
+            ? List.of(Urge.reserve(ID)) : List.of();
+    }
+
+    static List<Appointment> appointments(Worker who) {
+        return who.body().level() instanceof ServerLevel level
+            ? ordered(level, who).flatMap(pick -> appointment(level, pick, who.body())).stream().toList() : List.of();
+    }
+
+    // The seat the player's order has for the resident, unless the order is over.
+    private static Optional<Pick> ordered(ServerLevel level, Worker who) {
+        UUID id = who.resident().id();
+        Pick pick = PICKS.get(id);
+        if (pick == null) {
+            return rejoin(level, who);
         }
-        Entity entity = level.getEntity(loan.getUUID("vehicle"));
+        Entity entity = level.getEntity(pick.vehicle);
         if (!(entity instanceof VehicleEntity vehicle)) {
-            if (!loan.contains("absentSince")) {
-                loan.putLong("absentSince", level.getGameTime());
+            if (pick.absentSince < 0) {
+                pick.absentSince = level.getGameTime();
             }
-            if (level.getGameTime() - loan.getLong("absentSince") < 200) {
-                return List.of(Urge.reserve(ID));
+            if (level.getGameTime() - pick.absentSince < 200) {
+                return Optional.of(pick);
             }
-            who.body().getPersistentData().remove(VehicleSeats.SEAT);
-            return List.of();
+            PICKS.remove(id, pick);
+            return Optional.empty();
         }
-        loan.remove("absentSince");
-        int seat = loan.getInt("seat");
+        pick.absentSince = -1;
         if (vehicle.isWreck() || vehicle.isRemoved()) {
             VehicleSeats.clear(vehicle);
-            who.body().getPersistentData().remove(VehicleSeats.SEAT);
-            return List.of();
+            PICKS.remove(id, pick);
+            return Optional.empty();
         }
-        if (!VehicleSeats.assigned(vehicle, seat).filter(who.resident().id()::equals).isPresent()) {
-            who.body().getPersistentData().remove(VehicleSeats.SEAT);
-            return List.of();
+        boolean seated = who.body().getVehicle() == vehicle && vehicle.getSeatIndex(who.body()) == pick.seat;
+        pick.boarded |= seated;
+        Entity sitter = vehicle.getNthEntity(pick.seat);
+        // Getting up ends the order, as does someone else taking the seat or never getting there.
+        if (!seated && (pick.boarded || sitter != null && sitter != who.body()
+                || level.getGameTime() - pick.since >= 1200)) {
+            PICKS.remove(id, pick);
+            return Optional.empty();
         }
-        if (who.body().getVehicle() != vehicle && level.getGameTime() - loan.getLong("assignedAt") >= 1200) {
-            VehicleSeats.release(vehicle, seat);
-            return List.of();
-        }
-        return VehicleSeats.owner(vehicle).flatMap(id -> Colonies.of(level.getServer(), id)).flatMap(Posts::of)
-            .map(posts -> {
-                var station = new VehiclePost(vehicle, seat, who.body());
-                var intent = ID.withPath(ID.getPath() + "/" + vehicle.getUUID() + "/" + seat);
-                // Keep the passive reservation while boarding or temporarily yielding to a personal urge.
-                return List.of(posts.urge(station.post(level), () -> station.demanded(level), intent, Urge.DIRE,
-                    true, Disposition.END), Urge.reserve(ID));
-            }).orElseGet(List::of);
+        return Optional.of(pick);
     }
 
-    private static List<Post> posts(ServerLevel level, Colony colony) {
+    // An embarked squad's rider found in its berth after a reload takes the berth up again.
+    private static Optional<Pick> rejoin(ServerLevel level, Worker who) {
+        if (!(who.body().getVehicle() instanceof VehicleEntity vehicle) || !VehicleSeats.holds(vehicle, who.body())) {
+            return Optional.empty();
+        }
+        int seat = vehicle.getSeatIndex(who.body());
+        UUID colony = VehicleSeats.owner(vehicle).orElseThrow();
+        if (WarfareVehicles.provider().crewSeat(vehicle, seat) || Colonies.of(level.getServer(), colony)
+                .filter(found -> CrewSelection.embarked(found, who.resident().id(), vehicle.getUUID())).isEmpty()) {
+            return Optional.empty();
+        }
+        Pick pick = new Pick(vehicle.getUUID(), seat, level.getGameTime());
+        pick.boarded = true;
+        PICKS.put(who.resident().id(), pick);
+        return Optional.of(pick);
+    }
+
+    private static Optional<Appointment> appointment(ServerLevel level, Pick pick, Mob body) {
+        if (!(level.getEntity(pick.vehicle) instanceof VehicleEntity vehicle)) {
+            return Optional.empty();
+        }
+        int seat = pick.seat;
+        boolean crew = WarfareVehicles.provider().crewSeat(vehicle, seat);
+        return VehicleSeats.owner(vehicle).flatMap(id -> Colonies.of(level.getServer(), id)).flatMap(Posts::of)
+            .map(posts -> {
+                var station = new VehiclePost(vehicle, seat, body, crew,
+                    () -> picks(body.getUUID(), vehicle, seat));
+                var intent = ID.withPath(ID.getPath() + "/" + vehicle.getUUID() + "/" + seat);
+                // The player put them aboard, so they crew it at any hour.
+                Post post = station.post(level);
+                return new Appointment(intent, () -> posts.duty(post, () -> station.demanded(level)),
+                    post.demand().priority(), Urge.DIRE, Urge.Hours.ANY);
+            });
+    }
+
+    /**
+     * A manned hull's crew seats are standing posts any crew resident may staff; a seat someone was ordered to is
+     * filled by that order instead, and still carries out what the facility asks of it. A hull with no crew
+     * aboard or on the way asks for none.
+     */
+    static List<Post> posts(ServerLevel level, Colony colony) {
         List<Post> found = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
             if (!(entity instanceof VehicleEntity vehicle) || vehicle.isWreck() || vehicle.getLocked()
                     || VehicleSeats.owner(vehicle).filter(colony.id()::equals).isEmpty()) {
                 continue;
             }
-            for (int seat = 0; seat < vehicle.getMaxPassengers(); seat++) {
-                var occupant = vehicle.getNthEntity(seat);
-                found.add(new VehiclePost(vehicle, seat, occupant instanceof Mob mob ? mob : null).post(level));
+            Set<Integer> crew = WarfareVehicles.provider().crewSeats(vehicle);
+            boolean manned = crew.stream().anyMatch(seat -> PICKS.values().stream().anyMatch(pick -> pick.at(vehicle, seat))
+                || vehicle.getNthEntity(seat) instanceof LivingEntity rider && VehicleSeats.holds(vehicle, rider));
+            if (!manned) {
+                continue;
+            }
+            for (int seat : crew) {
+                int index = seat;
+                if (PICKS.values().stream().anyMatch(pick -> pick.at(vehicle, index))) {
+                    found.add(new VehiclePost(vehicle, seat, null, true, () -> true).ordered(level));
+                    continue;
+                }
+                Entity sitter = vehicle.getNthEntity(seat);
+                if (sitter != null && !(sitter instanceof Mob mob && VehicleSeats.holds(vehicle, mob))) {
+                    continue;
+                }
+                found.add(new VehiclePost(vehicle, seat, (Mob) sitter, true, () -> true).post(level));
             }
         }
         return found;
@@ -256,30 +358,33 @@ public final class WarfareCrew extends WarfareVehicles {
         return body.licences().trade(Vocations.required(CREW)).filter(body.licences()::allows).isPresent();
     }
 
+    // Crew seats need the crew vocation; anyone may ride in a berth.
     @Override
-    protected boolean mayBoard(Body body) {
-        return crewAllowed(body);
+    protected boolean mayBoard(VehicleEntity vehicle, Body body, int seat) {
+        return !crewSeat(vehicle, seat) || crewAllowed(body);
     }
 
     @Override
     protected void boarding(ServerLevel level, VehicleEntity vehicle, Body body, int seat) {
-        body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-            .ifPresent(colony -> CrewSelection.board(colony, body.id(),
-                vehicle.getSeat(seat).weapons().isEmpty() && seat != 0));
-        body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id)).ifPresent(colony -> {
-            VehicleProfile profile = profile(vehicle, colony);
-            profile.equipment().ifPresent(equipment ->
+        Colony colony = body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id)).orElse(null);
+        if (colony == null) {
+            return;
+        }
+        boolean crew = crewSeat(vehicle, seat);
+        if (crew || !CrewSelection.embarked(colony, body.id(), vehicle.getUUID())) {
+            CrewSelection.board(colony, body.id());
+        }
+        if (crew) {
+            profile(vehicle, colony).equipment().ifPresent(equipment ->
                 EquipmentProfiles.of(colony).assign(List.of(body.id()), Optional.of(equipment)));
-        });
+        }
     }
 
     static VehicleProfile profile(VehicleEntity vehicle, Colony colony) {
         var profiles = new VehicleProfiles(colony, vehicle.registryAccess());
         var type = BuiltInRegistries.ENTITY_TYPE.getKey(vehicle.getType());
         VehicleProfile profile = profiles.assigned(vehicle).or(() -> profiles.defaultFor(type)).orElseGet(() -> {
-            Set<Integer> required = Vehicles.of(vehicle).orElseThrow().seats(vehicle).stream()
-                .filter(seat -> seat.index() == 0 || !seat.weapons().isEmpty())
-                .map(Vehicles.Seat::index).collect(Collectors.toSet());
+            Set<Integer> required = defaultCrew(vehicle);
             var created = new VehicleProfile(UUID.randomUUID(), vehicle.getType().getDescriptionId(), type, required,
                 Optional.empty(), List.of(), 0, Map.of());
             profiles.replace(created);
@@ -317,12 +422,15 @@ public final class WarfareCrew extends WarfareVehicles {
             return Vehicles.Result.refused("unavailable");
         }
         if (!selected.isEmpty()) {
+            // A selected squad embarks into berths as passengers and stays a squad; crew seats are never theirs.
             List<Vehicles.Seat> passengers = seats(vehicle).stream()
                 .filter(seat -> seat.role() == Vehicles.Role.PASSENGER && seat.occupant().isEmpty()).toList();
-            if (passengers.size() < selected.size() || selected.stream().anyMatch(body -> !crewAllowed(body)
+            if (passengers.size() < selected.size() || selected.stream().anyMatch(body -> body.mob().isPassenger()
                 || !VehicleBoarding.hasFooting(vehicle, body.mob()))) {
                 return Vehicles.Result.refused("no_passenger_seats");
             }
+            VehicleSeats.own(vehicle, colony.id());
+            CrewSelection.embark(colony, selected, vehicle);
             for (int n = 0; n < selected.size(); n++) {
                 Vehicles.Result result = board(vehicle, selected.get(n), passengers.get(n).index());
                 if (!result.accepted()) {
@@ -373,7 +481,10 @@ public final class WarfareCrew extends WarfareVehicles {
         VehicleProfile profile = profile(vehicle, colony);
         List<Vehicles.Seat> empty = seats(vehicle).stream().filter(seat -> seat.occupant().isEmpty())
             .filter(seat -> profile.seats().contains(seat.index()))
-            .sorted(Comparator.comparing(Vehicles.Seat::role)).toList();
+            .sorted(Comparator.comparing(Vehicles.Seat::role).thenComparingInt(Vehicles.Seat::index)).toList();
+        if (!sorted.isEmpty() && !empty.isEmpty()) {
+            VehicleSeats.own(vehicle, colony.id());
+        }
         int assigned = 0;
         for (Body body : sorted) {
             if (assigned == empty.size()) {

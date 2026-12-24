@@ -112,8 +112,8 @@ public final class MembersPage implements Draw {
         // Handing the colony to a team is asked twice: past it, the team decides who keeps it, the founder included.
         Label warning = Rows.text(Component.translatable("folkways.charter.entrust.warning"));
         UIElement confirming = Rows.page().addChildren(warning, Rows.actions(
-            named("folkways.charter.entrust.back", new Button()
-                .setText(Component.translatable("folkways.action.back"))
+            named("folkways.charter.entrust.cancel", new Button()
+                .setText(Component.translatable("folkways.action.cancel"))
                 .setOnServerClick(event -> asking = false)),
             named("folkways.charter.entrust.confirm", new Button()
                 .setText(Component.translatable("folkways.charter.entrust.confirm"))

@@ -207,13 +207,14 @@ public final class Task {
                 if (cell.source().role().equals("parapet")) panel.merge(pos.getX(), pos.getY(), Math::max);
             }
         }
-        if (Math.abs(high.get(12) - 3.0) > 0.001) throw new AssertionError("deck lost its gentle two-block rise");
+        if (Math.abs(high.get(12) - 5.0) > 0.001) throw new AssertionError("deck lost its four-block rise");
         if (high.get(3) - low.get(3) <= high.get(12) - low.get(12))
             throw new AssertionError("arch shoulders must be thicker than crown");
-        for (int x = 4; x <= 8; x++) {
-            if (!Objects.equals(panel.get(x), panel.get(4))) throw new AssertionError("uneven panel top in first bay");
+        // The railing climbs with the deck, then runs level over the crown.
+        for (int x = 6; x <= 18; x++) {
+            if (panel.get(x) == null) throw new AssertionError("missing railing over the crown at " + x);
+            if (!Objects.equals(panel.get(x), panel.get(12))) throw new AssertionError("uneven panel top over the crown");
         }
-        if (panel.get(9) == null) throw new AssertionError("missing railing at former post position");
         for (int x = 0; x <= 24; x++) {
             if (!Objects.equals(high.get(x), high.get(24-x))) throw new AssertionError("asymmetric deck profile");
         }

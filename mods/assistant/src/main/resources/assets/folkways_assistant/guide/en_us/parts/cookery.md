@@ -1,5 +1,5 @@
 ## `input`
-<!-- guide:parts/input -->
+<!-- guide:parts/input requires=kaleidoscope_cookery -->
 
 Transfers recipe items through a Kaleidoscope Cookery appliance's input.
 Item stack and positive integer count. The chopping board accepts one item with a matching recipe via its native

@@ -144,6 +144,21 @@ public final class CartGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void lyingDownLetsGoOfACartHitchedByHand(GameTestHelper helper) {
+        try (Rig rig = new Rig(helper, "hand_cart")) {
+            rig.hitch();
+            rig.cart.setItem(0, new ItemStack(Items.DIAMOND, 3));
+            rig.body.startSleeping(rig.body.blockPosition());
+            rig.cart.tick();
+            helper.assertTrue(rig.cart.getPulling() == null && rig.cart.getItem(0).getCount() == 3,
+                "nobody in bed has a cart in hand");
+            rig.cart.setPulling(rig.body);
+            helper.assertTrue(rig.cart.getPulling() == null, "a sleeper cannot be given a cart");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void aDeadPullerLeavesItsLoadedCartBehind(GameTestHelper helper) {
         try (Rig rig = new Rig(helper, "hand_cart")) {
             rig.hitch();

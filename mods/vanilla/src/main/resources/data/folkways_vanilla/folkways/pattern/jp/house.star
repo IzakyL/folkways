@@ -21,7 +21,7 @@ knobs = [
 ]
 lang = {
     "en_us": {
-        "title": "Japanese two-storey machiya",
+        "title": "Japanese two-story machiya",
         "occupants": "Residents", "occupants.1": "One", "occupants.2": "Two", "occupants.4": "Four",
         "wall": "White walls", "roof": "Roof tiles", "beam": "Timber", "base": "Foundation", "floor": "Floor",
         "error.house.size": "Mark a zone at least 13 by 13 blocks",

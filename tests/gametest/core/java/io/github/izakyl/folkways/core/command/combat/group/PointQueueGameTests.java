@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -51,34 +50,26 @@ public final class PointQueueGameTests {
         List<WorldPos> route = List.of(scene.at(12, 8), scene.at(18, 8), scene.at(18, 16), scene.at(8, 16));
         scene.groups.appendSelectionPoint(scene.people, route.getFirst(), false);
         UnitGroup group = scene.group();
-        WorldPos initialCaptain = group.captain().orElseThrow();
         helper.assertTrue(
             group.pointQueueOpen()
             && group.pointRoute().equals(List.of(route.getFirst()))
             && !scene.handles().isEmpty(),
             "the first click owns actual movement immediately");
-        helper.onEachTick(
-            () ->
-                group.captain()
-                    .ifPresent(
-                    captain ->
-                        group.destinations()
-                            .values()
-                            .forEach(
-                            slot ->
-                                helper.assertTrue(
-                                    slot.cell().distSqr(captain.cell())
-                                    <= 3 * 3,
-                                    "every member moves around the current logical captain"))));
-        var sequence =
-            helper.startSequence()
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    !group.captain().orElseThrow().equals(initialCaptain)
-                    && group.patrolStop() == 0
-                    && group.phase() == UnitGroup.Phase.LINE,
-                    "the initial click starts travelling before any second click is sent"))
+        // Observe each member separately. Two members may be on different legs of the same loop.
+        int[] stops = {0, 1, 2, 3, 1, 2};
+        int[] visits = new int[scene.people.size()];
+        helper.onEachTick(() -> {
+            for (int i = 0; i < visits.length; i++) {
+                if (visits[i] == stops.length) continue;
+                Body body = scene.people.get(i);
+                if (scene.holdingNear(body, route.get(stops[visits[i]]))) visits[i]++;
+            }
+        });
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(
+                scene.people.getFirst().mob().blockPosition().distSqr(scene.at(2, 7).cell()) >= 4
+                    && group.patrolStop() == 0,
+                "the initial click starts movement before any second click is sent"))
             .thenExecute(
             () -> {
                 WorldPos movingCaptain = group.captain().orElseThrow();
@@ -94,29 +85,11 @@ public final class PointQueueGameTests {
                     && group.cycleStart() == 1
                     && !group.pointQueueOpen(),
                     "A-B-C-D-B closes B-C-D while keeping A as an unvisited mandatory prefix");
-            });
-        for (int stop : new int[] {0, 1, 2, 3, 1, 2}) {
-            sequence.thenWaitUntil(
-                () ->
-                    helper.assertTrue(
-                        group.patrolStop() == stop && group.phase() == UnitGroup.Phase.HOLDING,
-                        "all members assemble at each queued point in order: " + stop))
-                .thenExecute(
-                () -> {
-                    helper.assertTrue(
-                        group.captain().orElseThrow().equals(route.get(stop)),
-                        "the captain reaches the exact mandatory click");
-                    scene.assertAssembled(group);
-                })
-                .thenIdle(19)
-                .thenExecute(
-                () ->
-                    helper.assertValueEqual(
-                        group.patrolStop(),
-                        stop,
-                        "every complete assembly remains at its point for twenty ticks"));
-        }
-        sequence.thenExecute(
+            })
+            .thenWaitUntil(() -> helper.assertTrue(
+                java.util.Arrays.stream(visits).allMatch(count -> count == stops.length),
+                "each member visits the prefix once and repeats the chosen suffix in order"))
+            .thenExecute(
             () -> {
                 helper.assertTrue(
                     group.pointRoute().equals(route) && group.cycleStart() == 1,
@@ -137,7 +110,7 @@ public final class PointQueueGameTests {
         scene.groups.appendSelectionPoint(scene.people, first, false);
         UnitGroup group = scene.group();
         var generation = group.pointCommandId();
-        AtomicLong assembledAt = new AtomicLong(Long.MIN_VALUE);
+        AtomicLong lastArrival = new AtomicLong(Long.MIN_VALUE);
         AtomicBoolean completed = new AtomicBoolean();
         helper.onEachTick(
             () -> {
@@ -145,22 +118,22 @@ public final class PointQueueGameTests {
                     return;
                 }
                 if (scene.holding()) {
-                    assembledAt.compareAndSet(Long.MIN_VALUE, scene.level.getGameTime());
+                    lastArrival.compareAndSet(Long.MIN_VALUE, scene.level.getGameTime());
                 } else {
-                    assembledAt.set(Long.MIN_VALUE);
+                    lastArrival.set(Long.MIN_VALUE);
                 }
                 if (group.routeComplete()) {
                     completed.set(true);
                     helper.assertTrue(
-                        assembledAt.get() != Long.MIN_VALUE && scene.level.getGameTime() - assembledAt.get() >= 20,
-                        "an open terminal point completes only after twenty consecutive physically assembled ticks");
+                        lastArrival.get() != Long.MIN_VALUE && scene.level.getGameTime() - lastArrival.get() >= 20,
+                        "an open terminal point completes only after the last member finishes its own twenty-tick dwell");
                 }
             });
         helper.startSequence()
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.HOLDING, "the first point is fully assembled"))
+                    group.phase() == UnitGroup.Phase.HOLDING, "members hold the first point"))
             // A completed open endpoint is waiting for input, not a stalled 2400-tick route
             // leg.
             .thenIdle(2450)
@@ -169,7 +142,7 @@ public final class PointQueueGameTests {
                 helper.assertTrue(
                     group.pointQueueOpen() && group.patrolStop() == 0 && group.routeComplete(),
                     "the open endpoint finishes its dwell and retains its complete squad and queue while waiting");
-                scene.assertAssembled(group);
+                scene.assertAtDestinations(group);
                 List<ResidentCommands.Order> handles = scene.handles();
                 scene.groups.appendSelectionPoint(scene.people, second, false);
                 scene.assertUnchanged(group, handles, first, 0);
@@ -195,7 +168,7 @@ public final class PointQueueGameTests {
             () -> {
                 helper.assertTrue(
                     group.captain().orElseThrow().equals(second), "the late point is the new anchor");
-                scene.assertAssembled(group);
+                scene.assertAtDestinations(group);
                 group.release();
                 helper.assertTrue(
                     !group.pointQueueOpen()
@@ -207,96 +180,53 @@ public final class PointQueueGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 3800)
-    public static void longCombatPausesTravelBudgetThenReassemblesAndResumesTheSameRoute(GameTestHelper helper) {
+    public static void longCombatPausesOnlyTheEngagedMembersRoute(GameTestHelper helper) {
         Scene scene = new Scene(helper);
         List<WorldPos> stops = List.of(scene.at(8, 10), scene.at(16, 10));
-        PointRoute route = new PointRoute(scene.groups, scene.people, stops, 0, false, true);
-        UnitGroup group = scene.groups.stopSelection(scene.people);
-        group.startPoints(route);
+        for (var stop : stops) scene.groups.appendSelectionPoint(scene.people, stop, true);
+        UnitGroup group = scene.group();
+        var generation = group.pointCommandId();
+        Body fighter = scene.people.getFirst();
+        List<Body> others = scene.people.subList(1, scene.people.size());
         AtomicBoolean fighting = new AtomicBoolean();
-        AtomicLong budgetAtContact = new AtomicLong();
-        AtomicBoolean returning = new AtomicBoolean();
-        AtomicLong reassembledAt = new AtomicLong(Long.MIN_VALUE);
-        AtomicReference<List<ResidentCommands.Order>> combatHandles = new AtomicReference<>();
-        // Renew the same short combat leases used by real guards. This isolates route accounting
-        // from enemy health, weapons and damage while the real command runner retains every slot.
-        helper.onEachTick(
-            () -> {
-                if (fighting.get()) {
-                    scene.handles().forEach(ResidentCommands.Order::engaging);
-                }
-                if (!returning.get()) {
-                    return;
-                }
-                if (group.patrolStop() == 0) {
-                    boolean ready = scene.people.stream()
-                        .allMatch(body -> scene.commands.current(body.id())
-                            .filter(order -> order.status() == ResidentCommands.Status.HOLDING
-                                && !order.engaged()
-                                && !order.yieldingToDanger()
-                                && Reach.standingAt(body.mob().position(),
-                                order.destination().block(scene.level)))
-                            .isPresent());
-                    if (ready) {
-                        reassembledAt.compareAndSet(Long.MIN_VALUE, scene.level.getGameTime());
-                    } else {
-                        reassembledAt.set(Long.MIN_VALUE);
-                    }
-                } else {
-                    helper.assertTrue(
-                        reassembledAt.get() != Long.MIN_VALUE
-                        && scene.level.getGameTime() - reassembledAt.get() >= 20,
-                        "leaving the mandatory stop requires twenty physical, combat-free assembly ticks after return");
-                }
-            });
+        AtomicLong returnedAt = new AtomicLong(Long.MIN_VALUE);
+        // Renew one real guard lease beyond the travel timeout. Other members should finish both legs.
+        helper.onEachTick(() -> {
+            var order = scene.commands.current(fighter.id()).orElseThrow();
+            if (fighting.get()) {
+                order.engaging();
+            } else if (!order.engaged() && scene.holdingNear(fighter, stops.getFirst())) {
+                returnedAt.compareAndSet(Long.MIN_VALUE, scene.level.getGameTime());
+            }
+        });
         helper.startSequence()
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    group.patrolStop() == 0 && group.phase() == UnitGroup.Phase.HOLDING,
-                    "the complete squad first reaches its initial patrol point"))
-            .thenExecute(
-            () -> {
-                budgetAtContact.set(route.travellingTicks());
-                combatHandles.set(scene.handles());
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingNear(fighter, stops.getFirst()),
+                "the guard reaches the first stop"))
+            .thenExecute(() -> {
                 fighting.set(true);
-                scene.handles().forEach(ResidentCommands.Order::engaging);
+                scene.commands.current(fighter.id()).orElseThrow().engaging();
             })
             .thenIdle(2450)
-            .thenExecute(
-            () -> {
-                helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.ENGAGING && group.patrolStop() == 0,
-                    "combat beyond the complete route timeout keeps the same patrol point active");
-                scene.assertUnchanged(group, combatHandles.get(), stops.getFirst(), 0);
-                helper.assertTrue(
-                    route.travellingTicks() <= budgetAtContact.get() + 1,
-                    "active combat leases consume no route travel budget, even before nextStop resets it");
+            .thenExecute(() -> {
+                helper.assertTrue(others.stream().allMatch(body -> scene.holdingNear(body, stops.getLast())),
+                    "the other members finish the route during the fight");
+                helper.assertTrue(group.failedMembers().isEmpty() && !group.routeComplete()
+                    && group.pointCommandId().equals(generation) && group.patrolStop() == 0,
+                    "the fighting member retains the first stop without a travel timeout");
                 fighting.set(false);
-                returning.set(true);
-                Body displaced = scene.people.getLast();
-                BlockPos slot = group.destinations().get(displaced.id()).block(scene.level);
-                displaced.mob().moveTo(slot.getX() + 1.5, slot.getY(), slot.getZ() + .5);
+                returnedAt.set(Long.MIN_VALUE);
             })
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    group.patrolStop() == 0 && reassembledAt.get() != Long.MIN_VALUE,
-                    "the combat lease expires and every survivor physically reforms before the dwell completes"))
-            .thenExecute(() -> scene.assertAssembled(group))
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    group.patrolStop() == 1 && group.phase() == UnitGroup.Phase.HOLDING,
-                    "the original route continues after a long battle without a stale travel timeout"))
-            .thenExecute(
-            () -> {
-                scene.assertAssembled(group);
-                helper.assertTrue(
-                    group.pointRoute().equals(stops)
-                    && group.captain().orElseThrow().equals(stops.get(1)),
-                    "post-combat movement retains the original mandatory points and logical captain");
-                group.release();
+            .thenWaitUntil(() -> helper.assertTrue(group.patrolStop() == 1,
+                "the guard resumes its own route after combat"))
+            .thenExecute(() -> helper.assertTrue(returnedAt.get() != Long.MIN_VALUE
+                && scene.level.getGameTime() - returnedAt.get() >= 20,
+                "the guard completes its own twenty combat-free ticks before leaving"))
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(),
+                "the last guard completes the second stop"))
+            .thenExecute(() -> {
+                scene.assertAtDestinations(group);
+                helper.assertTrue(group.pointRoute().equals(stops) && group.pointCommandId().equals(generation),
+                    "combat preserves the authored points and command identity");
             })
             .thenSucceed();
     }
@@ -362,7 +292,7 @@ public final class PointQueueGameTests {
         scene.groups.commandSelectionPoints(scene.people, List.of(replacement), -1, false);
         UnitGroup next = scene.group();
         helper.assertTrue(
-            next != original
+            next == original
             && next.pointRoute().equals(List.of(replacement))
             && next.cycleStart() == -1
             && !next.pointQueueOpen(),
@@ -437,6 +367,14 @@ public final class PointQueueGameTests {
             }
         }
 
+        boolean holdingNear(Body body, WorldPos point) {
+            return commands.current(body.id())
+                .filter(order -> order.status() == ResidentCommands.Status.HOLDING
+                    && order.destination().cell().distSqr(point.cell()) <= 9
+                    && Reach.standingAt(body.mob().position(), order.destination().block(level)))
+                .isPresent();
+        }
+
         boolean holding() {
             return people.stream()
                 .allMatch(
@@ -449,7 +387,7 @@ public final class PointQueueGameTests {
                         .isPresent());
         }
 
-        void assertAssembled(UnitGroup group) {
+        void assertAtDestinations(UnitGroup group) {
             helper.assertTrue(
                 people.stream()
                 .allMatch(

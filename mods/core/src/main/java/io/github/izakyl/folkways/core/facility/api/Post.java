@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.PostKey;
+import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Seating;
@@ -19,12 +20,29 @@ import java.util.function.Predicate;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 
-/** A resolved duty place. Its source decides what the occupant can operate and when the post is wanted. */
+/**
+ * A resolved duty place. Its source decides what the occupant can operate and when the post is wanted. Only a
+ * resident holding {@code requirement}, when there is one, may staff it.
+ */
 public record Post(PostKey key, WorkSite site, Stances stance, Predicate<ControlRef> covers, Demand demand,
-                   Station station) {
+                   Optional<Vocation> requirement, Station station) {
+
+    public Post {
+        java.util.Objects.requireNonNull(requirement, "requirement");
+    }
 
     public Post(PostKey key, WorkSite site, Stances stance, Predicate<ControlRef> covers, Demand demand) {
         this(key, site, stance, covers, demand, Station.NATIVE);
+    }
+
+    public Post(PostKey key, WorkSite site, Stances stance, Predicate<ControlRef> covers, Demand demand,
+            Station station) {
+        this(key, site, stance, covers, demand, Optional.empty(), station);
+    }
+
+    public Post(PostKey key, WorkSite site, Stances stance, Predicate<ControlRef> covers, Demand demand,
+            Vocation requirement, Station station) {
+        this(key, site, stance, covers, demand, Optional.of(requirement), station);
     }
 
     public boolean covers(ServerLevel level, ControlRef ref) {
@@ -32,7 +50,7 @@ public record Post(PostKey key, WorkSite site, Stances stance, Predicate<Control
             return true;
         }
         var control = Controls.resolve(level, ref);
-        if (control.isEmpty() || !ref.at().in(level) || !level.isLoaded(ref.at().block(level))) {
+        if (control.isEmpty() || !control.get().direct() || !ref.at().in(level) || !level.isLoaded(ref.at().block(level))) {
             return false;
         }
         if (control.get().stance(level).orElse(null) instanceof Stances.Seat seat) {
@@ -135,6 +153,18 @@ public record Post(PostKey key, WorkSite site, Stances stance, Predicate<Control
         }
 
         default void leave(Mob body) {
+        }
+
+        /**
+         * Whether the occupant would leave nothing half done by going now. Until then a need that can wait, the end
+         * of the shift or the post no longer being wanted keeps them in place.
+         */
+        default boolean atStoppingPoint(ServerLevel level, Post post, Mob body) {
+            return true;
+        }
+
+        /** The occupant turned to a need and comes back to the post after. */
+        default void away(Mob body) {
         }
 
         default Set<ControlRef> retainedControls() {

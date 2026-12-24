@@ -14,10 +14,12 @@
     "core-fixtures": {"project": "vanilla", "owner": "core", "sourceSet": "gameTestFixtures", "directory": "fixtures/core-fixtures"},
     "vanilla-fixtures": {"project": "vanilla", "owner": "vanilla", "sourceSet": "vanillaGameTestFixtures", "directory": "fixtures/vanilla-fixtures"},
     "ae2": {"project": "vanilla", "owner": "core", "sourceSet": "ae2Test", "directory": "ae2"},
+    "liberate": {"project": "vanilla", "owner": "vanilla", "sourceSet": "liberateTest", "directory": "liberate"},
     "cbc": {"project": "vanilla", "owner": "core", "sourceSet": "cbcTest", "directory": "cbc"},
     "curios": {"project": "vanilla", "owner": "core", "sourceSet": "curiosTest", "directory": "curios"},
     "accessories": {"project": "vanilla", "owner": "core", "sourceSet": "accessoriesTest", "directory": "accessories"},
     "letitwalk": {"project": "vanilla", "owner": "core", "sourceSet": "letItWalkTest", "directory": "letitwalk"},
+    "lootr": {"project": "vanilla", "owner": "core", "sourceSet": "lootrTest", "directory": "lootr"},
     "rs2": {"project": "vanilla", "owner": "core", "sourceSet": "rs2Test", "directory": "rs2"},
     "storage-common": {"project": "vanilla", "owner": "core", "sourceSet": "storageTest", "directory": "fixtures/storage-common"},
     "storage-sophisticated-storage": {"project": "vanilla", "owner": "core", "sourceSet": "sophisticatedStorageTest", "directory": "storage-sophisticated-storage"},
@@ -45,6 +47,7 @@
     "create": {"project": "vanilla", "owner": "vanilla", "sourceSet": "createTest", "directory": "create"},
     "firefighting": {"project": "vanilla", "owner": "vanilla", "sourceSet": "firefightingTest", "directory": "firefighting"},
     "sable": {"project": "vanilla", "owner": "vanilla", "sourceSet": "sableTest", "directory": "sable"},
+    "sable-core": {"project": "vanilla", "owner": "core", "sourceSet": "sableCoreTest", "directory": "sable/core"},
     "save-upgrade": {"project": "vanilla", "owner": "vanilla", "sourceSet": "saveUpgradeTest", "directory": "save-upgrade"},
     "epicfight": {"project": "vanilla", "owner": "vanilla", "sourceSet": "epicfightTest", "directory": "epicfight"},
     "tacz": {"project": "vanilla", "owner": "vanilla", "sourceSet": "taczTest", "directory": "tacz"},
@@ -208,8 +211,8 @@
     },
     "sable": {
       "modules": ["core", "vanilla", "assistant"],
-      "libs": ["create", "geckolib", "sable", "sable-companion"],
-      "sources": ["core-fixtures", "vanilla-fixtures", "sable"],
+      "libs": ["create", "geckolib", "sable", "sable-companion", "create-aeronautics"],
+      "sources": ["core-fixtures", "vanilla-fixtures", "sable", "sable-core"],
       "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
       "directory": "run/gametest/sable",
       "properties": {"folkways.core.integrationTests": "true"}
@@ -230,6 +233,14 @@
       "directory": "run/gametest/cbc",
       "properties": {"folkways.core.integrationTests": "true"}
     },
+    "liberate": {
+      "modules": ["core", "vanilla", "assistant"],
+      "libs": ["create", "createbigcannons", "ritchiesprojectilelib", "geckolib", "curios-liberate", "createliberate"],
+      "sources": ["core-fixtures", "liberate"],
+      "namespaces": ["folkways_core", "folkways_vanilla"],
+      "directory": "run/gametest/liberate",
+      "properties": {"folkways.core.integrationTests": "true"}
+    },
     "cbc-sable": {
       "modules": ["core", "vanilla", "assistant"],
       "libs": ["create", "createbigcannons", "ritchiesprojectilelib", "sable", "sable-companion"],
@@ -244,6 +255,14 @@
       "sources": ["core-fixtures", "letitwalk"],
       "namespaces": ["folkways_core"],
       "directory": "run/gametest/letitwalk",
+      "properties": {"folkways.core.integrationTests": "true"}
+    },
+    "lootr": {
+      "modules": ["core", "vanilla"],
+      "libs": ["lootr"],
+      "sources": ["core-fixtures", "lootr"],
+      "namespaces": ["folkways_core"],
+      "directory": "run/gametest/lootr",
       "properties": {"folkways.core.integrationTests": "true"}
     },
     "storage-sophisticated-storage": {

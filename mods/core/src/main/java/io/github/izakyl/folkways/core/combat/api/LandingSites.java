@@ -100,6 +100,12 @@ public final class LandingSites {
         PROVIDERS.add(provider);
     }
 
+    /** The airports the current sites belong to, without surveying their runways. */
+    public static List<Airport> airports(ServerLevel level) {
+        return PROVIDERS.stream().flatMap(provider -> provider.sites(level).stream()).map(Site::airport).distinct()
+            .toList();
+    }
+
     public static List<Site> in(ServerLevel level) {
         var sites = PROVIDERS.stream().flatMap(provider -> provider.sites(level).stream()).toList();
         FACILITIES.forEach(provider -> provider.retain(level, sites));

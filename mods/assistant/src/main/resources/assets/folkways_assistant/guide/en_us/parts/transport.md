@@ -1,5 +1,5 @@
 ## `destination/<uuid>`
-<!-- guide:parts/destination/<uuid> -->
+<!-- guide:parts/destination/<uuid> requires=create,astikorcartsredux,superbwarfare -->
 
 Sends a loaded Create train, AstikorCarts cart or Superb Warfare vehicle toward a destination.
 Data with a block position `[x,y,z]` in integer coordinates. Create trains also accept an exact nonblank station
@@ -10,8 +10,8 @@ name. The suffix identifies the train or vehicle, so keep the discovered ID incl
   select by station ID. Wait for previous navigation to finish. The adapter finds a native route, selects a matching
   entry on a running schedule when possible, otherwise starts navigation directly and pauses the current schedule.
   Use the train's current station and navigation state to confirm arrival before unloading.
-- AstikorCarts Redux. Attach a mob puller natively first. An operator must sit on the horse, or be the mob doing the
-  pulling. Give a reachable loaded cell and wait for the cart itself to reach the loading area. Folkways requests
+- AstikorCarts Redux. Attach a mob puller natively first. The puller follows the order itself, even if a horse has
+  no rider. Give a reachable loaded cell and wait for the cart itself to reach the loading area. Folkways requests
   navigation from the puller. Native pulling then moves the cart, including its lag behind corners. A player
   controlling either entity blocks the write. Use the plowing signal to engage the blades.
 - Superb Warfare. This part requests native vehicle movement through the Folkways vehicle provider. Use an unlocked,
@@ -22,20 +22,23 @@ name. The suffix identifies the train or vehicle, so keep the discovered ID incl
 None of these writes reserves the unloading area. Use fresh vehicle positions and the cargo port after movement.
 
 ## `cargo/<uuid>`
-<!-- guide:parts/cargo/<uuid> -->
+<!-- guide:parts/cargo/<uuid> requires=create,astikorcartsredux -->
 
 Transfers items to or from a Create train carriage or an AstikorCarts cargo cart.
 Item stack and positive integer count. The native container defines filters, slot limits and available counts.
 The suffix is a carriage entity or cart UUID. Park at the loading area, transfer exact stacks and verify the moved
 count before dispatch. Do not assume all cargo on a train is in a single carriage.
+If the facility binds an item pick to `folkways_core:deposit`, pick a dropped stack within three blocks of the
+cargo port. A resident carries it to the
+vehicle unless a resident at a covering post loads it from there.
 
 - Create exposes the carriage's mounted item handler when there are accessible slots. Native mounted storage
-  decides which blocks supply slots; tanks do not become item slots. The port moves with the carriage and is remote.
-- AstikorCarts Redux exposes the native inventory of cargo-bearing carts as a remote port. A seat is
+  decides which blocks supply slots; tanks do not become item slots. The port moves with the carriage.
+- AstikorCarts Redux exposes the native inventory of cargo-bearing carts as an item port. A seat is
   distinct from the cargo port. Drawn entities without a cargo inventory, including a plow, have no cargo part.
 
 ## `plowing/<uuid>`
-<!-- guide:parts/plowing/<uuid> -->
+<!-- guide:parts/plowing/<uuid> requires=astikorcartsredux -->
 
 Engages or disengages an AstikorCarts Redux plow.
 Write a Boolean from beside the plow. Feedback reads the native switch state. Load the tools, turn plowing on
@@ -44,7 +47,7 @@ The blades work when the hitched plow moves horizontally. By hand, right-click t
 sneak-right-click to open its tool slots.
 
 ## `tools/<uuid>`
-<!-- guide:parts/tools/<uuid> -->
+<!-- guide:parts/tools/<uuid> requires=astikorcartsredux -->
 
 Transfers items into and out of the three native slots of an AstikorCarts Redux plow.
 Transfer an item stack and a positive integer count from beside the plow. The native slots accept ordinary

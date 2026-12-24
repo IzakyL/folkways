@@ -106,7 +106,7 @@ test("the book admits usable and unusable stores; the unusable store card explai
       expect(facility, `the colony holds the ${name}`).toBeTruthy();
       const row = `folkways.book.facility.${facility}`;
       await waitForPresent(server, client, row);
-      expect(textUnder(await panelElements(client), row)).toContain("Storage");
+      expect(textUnder(await panelElements(client), row)).toContain("Store");
     }
     await openBlockCard(server, client, player.name, barrel);
     await expect.poll(async () => {

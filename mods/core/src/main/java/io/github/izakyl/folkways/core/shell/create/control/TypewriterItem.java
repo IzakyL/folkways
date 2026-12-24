@@ -9,6 +9,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -55,7 +56,8 @@ public final class TypewriterItem extends BlockItem {
         var level = context.getLevel();
         var pos = context.getClickedPos();
         var target = level.getBlockEntity(pos);
-        if (!(target instanceof Terminal) && !(target instanceof RedstoneLinkBlockEntity)) {
+        boolean station = !(target instanceof Terminal) && !(target instanceof RedstoneLinkBlockEntity);
+        if (station && (!(level instanceof ServerLevel world) || !Links.station(world, pos))) {
             return InteractionResult.PASS;
         }
         if (level.isClientSide()) {
@@ -69,6 +71,11 @@ public final class TypewriterItem extends BlockItem {
         var points = new ArrayList<>(points(stack));
         if (!sameSpace(stack, level, pos)) {
             message = "folkways.core.control_hub.space";
+        } else if (station) {
+            if (!points.remove(pos)) {
+                points.add(pos.immutable());
+            }
+            message = "folkways.core.control_hub.connections";
         } else if (target instanceof Terminal terminal) {
             terminal.reconcile();
             if (terminal.unbound()) {

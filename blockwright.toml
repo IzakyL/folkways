@@ -540,6 +540,11 @@ jecharacters5 = { target = ["client"] }
 [profile.sable.mods]
 sable = { target = ["server", "client"] }
 
+# Drop pod launchers on camera aboard a ship.
+[profile.visual-stations.mods]
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+
 # The cookery integration runs against the real kitchen mod, on the ground and aboard a ship.
 [profile.cookery.mods]
 kaleidoscope_cookery = { target = ["server", "client"] }
@@ -1120,10 +1125,95 @@ kotlinforforge = { target = ["server", "client"] }
 [profile.talk.mods]
 folkways_talk = { target = ["server", "client"] }
 
+[mods.createliberate]
+url = "https://cdn.modrinth.com/data/B5C84kmv/versions/OkDqYlgS/createliberate-26.2.607-fix1.jar"
+sha512 = "74f726f1a46f7b4cac50d03c29f86863f8116d0889d80e6ef1295767f7f1c15a2ca7ecc26fa2b3de7fa962ad0e62d5e2a93c1f0253ce10178ebd4a9910ed5c94"
+target = []
+
+[mods.curios-liberate]
+url = "https://cdn.modrinth.com/data/vvuO3ImH/versions/yohfFbgD/curios-neoforge-9.5.1%2B1.21.1.jar"
+sha512 = "5981a267686b744e7e3c227f78cbcd5267c14ac6979a28e814695f4589273998563147207fef4a5cdb7cdbdc39797cd95d9e4abadb55869f18e02a38d0654ae5"
+target = []
+
+[profile.liberate.mods]
+createliberate = { target = ["server", "client"] }
+curios-liberate = { target = ["server", "client"] }
+geckolib = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+
+[profile.promo-drop-bay.neoforge]
+jvm_args = ["-Xmx3G"]
+
+[profile.promo-drop-bay.neoforge.server]
+world = "vanilla"
+properties = { "level-seed" = "folkways-promo", "view-distance" = "12" }
+
+[profile.promo-drop-bay.neoforge.client]
+game_args = ["--width", "1920", "--height", "1080"]
+options = { lang = "zh_cn", guiScale = "2", overrideWidth = "1920", overrideHeight = "1080", maxFps = "260", renderDistance = "12", graphicsMode = "1", entityShadows = "true", entityDistanceScaling = "4.0", biomeBlendRadius = "3", ao = "true", tutorialStep = "none", pauseOnLostFocus = "false", bobView = "false", fovEffectScale = "0.0", soundCategory_music = "0.0", soundCategory_record = "0.0", soundCategory_ambient = "0.0" }
+
+[profile.promo-drop-bay.neoforge.client.display]
+device = "gpu"
+width = 1920
+height = 1080
+
+[profile.promo-drop-bay.mods]
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+let_it_walk = { target = ["server", "client"] }
+createliberate = { target = ["server", "client"] }
+curios-liberate = { target = ["server", "client"] }
+geckolib = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+diorama = { target = ["client"] }
+
 [mods.diorama]
-url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/z0hfNJpM/diorama-0.13.0%2Bneoforge-1.21.1.jar"
-sha512 = "ace5743727a3840adcc6b796a8efc7f0d0be0ae6ec739ad4e1f4f7260bdb7544419e23547bc8ca9a701d033f476b5f08e65e295735343040c7e800284b6400b6"
+url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/SsfWJEVF/diorama-0.15.1%2Bneoforge-1.21.1.jar"
+sha512 = "9bf379b525ba713366e6467e7205531a89843ef5b97e4e1bcc06c2180ba51f6dda2c80e660013b91c442fbc21eee29df893c0891a791da92639a4533e6f628cc"
 target = []
 
 [profile.diorama.mods]
 diorama = { target = ["client"] }
+
+# When Dungeons Arise for dungeon showcases.
+[mods.when-dungeons-arise]
+url = "https://cdn.modrinth.com/data/8DfbfASn/versions/XIRJSFQ0/DungeonsArise-1.21.1-2.1.68-release.jar"
+sha512 = "cf87e06c8a49c9147fac2cf4d218d0e0eb56bb75819ab85f84ed7ae775bb3e259e2ebd5c423696d4d9026f6a69698babf5e7c82c74e480fbbf107359ef30a97e"
+target = []
+
+# Per-player loot containers (MIT).
+[mods.lootr]
+url = "https://cdn.modrinth.com/data/EltpO5cN/versions/SPOrIzX8/lootr-neoforge-1.21.1-1.11.38.127.jar"
+sha512 = "7496051c1ba98f8801b8eb81773d1baec16166c3d2c5682476bd6f9433f794095099cea609fd5610525edb7c450b1bacd0011a31763e91c77c9a0034c8245ca3"
+target = []
+
+[profile.lootr.mods]
+lootr = { target = ["server", "client"] }
+
+# Create: Radars with its built-in Sable support (source-available licence, never bundled); it requires CBC.
+[mods.create_radar]
+url = "https://cdn.modrinth.com/data/BLu2Yqfq/versions/ayKJWhGv/create_radar-5.1.3-1.21.1.jar"
+sha512 = "ec7901d75bf16ca6c1f0507840a0d8e65629e67940b4959401d776b68e45ef3c4e07c329a2507cb9ec70eb1ea4e1bbaf84435585e28e04acc40ce08f0313802a"
+target = []
+
+[profile.radars.mods]
+create_radar = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+
+# CBC: Firepower Components (MIT): compact mounts and external magazines for cannons.
+[mods.cbc_firepower_components]
+url = "https://cdn.modrinth.com/data/fRWr6eJq/versions/ib0YOkuc/cbc_firepower_components-neoforge-1.21.1-0.4.4%2Bmc.1.21.1-neoforge.jar"
+sha512 = "f3a2e56e390e128a824fc3933eee3b3eecbad28894182341b5e42f4a599e40dc56884d227219247d42ba875aeff390c645b3ebf1563ca30b5125f6d394aef7c7"
+target = []
+
+[profile.firepower.mods]
+cbc_firepower_components = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }

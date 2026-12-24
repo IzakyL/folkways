@@ -4,6 +4,6 @@
   "package": "io.github.izakyl.folkways.vanilla.carts.mixin",
   "plugin": "io.github.izakyl.folkways.core.shell.carts.CartMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["DrawnCartMixin"],
+  "mixins": ["DrawnCartMixin", "PullerMixin"],
   "injectors": { "defaultRequire": 1 }
 }

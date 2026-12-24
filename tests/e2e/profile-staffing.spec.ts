@@ -76,7 +76,7 @@ test("zone and route cards select interchangeable loadouts and total headcounts 
       const elements = await panelElements(client);
       return elements.filter(element => element.displayed && ancestorsOf(elements, element)
         .every(parent => parent.displayed !== false)).map(element => element.text).join(" ");
-    }).toContain("Ranged profile required");
+    }).toContain("Ranged equipment profile required");
     await screen.dismiss(client);
   } catch (error) { pair?.failing(error); throw error; }
   finally { await pair?.teardown(testInfo); }

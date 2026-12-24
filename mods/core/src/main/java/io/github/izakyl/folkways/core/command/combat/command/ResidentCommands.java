@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.combat.api.Commands;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.core.combat.api.Supplies;
 import io.github.izakyl.folkways.core.combat.api.Targets;
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.command.combat.net.SelectionOrders;
@@ -120,8 +121,29 @@ public final class ResidentCommands {
             return mode == Mode.GUARD;
         }
 
+        @Override
+        public boolean squadOrder() {
+            return !guarding() || deliberateGuard;
+        }
+
+        @Override
+        public boolean mayResupply() {
+            return (mode == Mode.HOLD || guarding()) && !engaged() && !yieldingToDanger()
+                && !Combatant.get().engaged(body) && !Combatant.get().fleeing(body);
+        }
+
         UUID step() {
             return step;
+        }
+
+        // A replacement has its own urge identity: it safely interrupts even a trip already in
+        // progress.
+        ResourceLocation intent() {
+            return ResourceLocation.fromNamespaceAndPath("folkways_core", "command/" + (mode == Mode.ATTACK ? step : id));
+        }
+
+        public boolean carriedOutBy(ResourceLocation urge) {
+            return intent().equals(urge);
         }
 
         public Status status() {
@@ -382,28 +404,23 @@ public final class ResidentCommands {
 
     List<Urge> urges(Worker who) {
         Order order = active.get(who.resident().id());
-        if (order == null || !active(order)) {
+        if (order == null || Vehicles.carried(order.body) || !active(order)) {
             return List.of();
         }
-        // The planner lends this same runner to the guard's supply route, then the order takes it back.
+        // The planner borrows an ordinary guard's runner for its supply route.
         if (order.guarding() && Supplies.of(colony).underway(order.resident())) {
             return List.of();
         }
         if (order.mode == Mode.ATTACK) {
             order.attackRange = Combatant.get().range(who);
         }
-        // A replacement has its own urge identity: it safely interrupts even a trip already in
-        // progress.
-        ResourceLocation intent =
-            ResourceLocation.fromNamespaceAndPath(
-            "folkways_core", "command/" + (order.mode == Mode.ATTACK ? order.step : order.id));
         double weight = order.mode == Mode.GUARD ? Urge.DIRE - .5 : Urge.DIRE + (order.mode == Mode.RETREAT ? 2 : 1);
         if (order.yieldingToDanger()) {
             weight = Math.min(weight, Urge.DIRE - .5);
         }
         return List.of(
             new Urge(
-            intent,
+            order.intent(),
             weight,
             true,
             () ->
@@ -531,6 +548,11 @@ public final class ResidentCommands {
 
     void tick(MinecraftServer ignored) {
         for (Order order : List.copyOf(active.values())) {
+            if (Vehicles.carried(order.body) && valid(order.body)) {
+                // Flight and time waiting for launch do not count against a ground order.
+                order.movingSince++;
+                continue;
+            }
             if (!valid(order.body) || order.mode == Mode.ATTACK && attackTarget(order).isEmpty()) {
                 release(order);
             } else if (order.mode == Mode.ATTACK) {

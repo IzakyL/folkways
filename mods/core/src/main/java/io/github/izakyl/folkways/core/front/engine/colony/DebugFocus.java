@@ -88,7 +88,7 @@ public final class DebugFocus {
                 target = requested;
                 card.add(Line.text(Component.translatable("folkways.debug.overlay.facility",
                     DebugText.where(block.pos().toShortString()))));
-                facilities.forEach(facility -> card.add(Line.text(facility.title())));
+                facilities.forEach(facility -> card.add(Line.text(facility.shownTitle(colony))));
                 if (debug != null) {
                     card.addAll(debug.lines());
                     for (DebugWork work : debug.work()) {

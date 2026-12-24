@@ -332,6 +332,7 @@ public final class FolkwaysCoreMod {
         } finally {
             Ledger.close();
         }
+        PortHooks.installStores();
         Relating relating = new Relating();
         try {
             ModLoader.postEventWrapContainerInModOrder(relating);

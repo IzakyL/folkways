@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.equipment.api;
 
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -11,7 +10,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
-import java.util.function.Function;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 
@@ -19,17 +17,6 @@ import net.minecraft.server.MinecraftServer;
 public final class EquipmentSuppliers {
     private static volatile Map<ResourceLocation, EquipmentSupplier> suppliers = Map.of();
     private static final List<BiConsumer<Colony, UUID>> LISTENERS = new CopyOnWriteArrayList<>();
-
-    private static volatile Function<Colony, WorkingHours> hours = colony -> WorkingHours.FLEXIBLE;
-
-    /** Supplies the hours shown when a profile follows the colony. */
-    public static void colonyHours(Function<Colony, WorkingHours> source) {
-        hours = Objects.requireNonNull(source);
-    }
-
-    public static WorkingHours colonyHours(Colony colony) {
-        return hours.apply(colony);
-    }
 
     private EquipmentSuppliers() {
     }

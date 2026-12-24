@@ -7,6 +7,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
@@ -15,7 +16,6 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.equipment.api.GearGroup;
 import io.github.izakyl.folkways.core.equipment.api.GearSlot;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
-import io.github.izakyl.folkways.core.card.api.notice.Sentence;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.ItemPicker;
@@ -23,17 +23,15 @@ import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
-import io.github.izakyl.folkways.core.front.api.ui.Segments;
-import io.github.izakyl.folkways.core.front.api.ui.SignLine;
+import io.github.izakyl.folkways.core.front.api.ui.Tick;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.api.ui.Windows;
-import io.github.izakyl.folkways.core.front.api.ui.WorkingHoursEditor;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.item.api.ItemQuery;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentKits;
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -77,17 +75,14 @@ public final class EquipmentPage implements Draw {
     private static final float ENTRY_HEIGHT = 170;
     private final EquipmentDesk desk;
     private CompoundTag shown = new CompoundTag();
+    private final ArrayDeque<CompoundTag> pending = new ArrayDeque<>();
     private String sent = "";
-    private int sequence;
     private boolean client;
     private UUID focused;
     private ResourceLocation accessoryGroup;
     private UIElement profileList, details, empty, figureRow, chips, accessories, accessoryChoice;
     private UIElement editorBody, boardHost, wornTrees;
-    private Button riding;
-    private WorkingHoursEditor shift;
-    private CompoundTag shiftRequest;
-    private Segments reaction;
+    private Toggle riding;
     private String gearSchema = "";
     private Button createButton;
     private TextField name;
@@ -99,13 +94,7 @@ public final class EquipmentPage implements Draw {
     private final List<Label> slotNames = new ArrayList<>();
     private Map<ResourceLocation, ItemStack> dressed = new LinkedHashMap<>();
     private ItemPicker.Sending items;
-    private Pane assignments, editor;
-    private final List<UIElement> residentRows = new ArrayList<>(), residentJobs = new ArrayList<>();
-    private final List<Label> residentNames = new ArrayList<>();
-    private final List<Button> residentButtons = new ArrayList<>();
-    private final Label residentRange = Rows.value(Component.empty());
-    private UIElement residentPager;
-    private final Label assignmentNotice = Rows.note(Component.empty());
+    private Pane editor;
     // The editor covers the page's own notice, so a refusal is repeated under the entry being edited.
     private final Label editorNotice = Rows.note(Component.empty());
     private TextField target, threshold;
@@ -147,7 +136,7 @@ public final class EquipmentPage implements Draw {
             }
             if (player instanceof ServerPlayer server) {
                 try {
-                    desk.apply(server, TagParser.parseTag(raw.substring(raw.indexOf('\n') + 1)));
+                    desk.apply(server, TagParser.parseTag(raw));
                 } catch (Exception rejected) {
                     desk.apply(server, new CompoundTag());
                 }
@@ -254,26 +243,9 @@ public final class EquipmentPage implements Draw {
         figureRow.layout(layout -> layout.widthAuto().flexShrink(1).flexWrap(FlexWrap.WRAP).gapAll(GAP + 2));
         UIElement actions = Rows.strip().addChildren(figureRow, Rows.spacer(),
             button("duplicate", () -> send(request("duplicate"))),
-            danger(button("delete", () -> send(request("delete")))),
-            button("assign_residents", () -> assignments.open()));
+            danger(button("delete", () -> send(request("delete")))));
         actions.layout(layout -> layout.flexWrap(FlexWrap.WRAP).gapAll(GAP));
-        return Rows.page().addChildren(line, actions, orders());
-    }
-
-    private UIElement orders() {
-        reaction = new Segments(KEY + "reaction", List.of(
-            new Picker.Row("engage", text("engage"), ItemStack.EMPTY),
-            new Picker.Row("flee", text("flee"), ItemStack.EMPTY)), null, choice -> {
-                CompoundTag request = request("engage");
-                request.putBoolean("engage", choice.equals("engage"));
-                send(request);
-            });
-        shift = new WorkingHoursEditor(KEY + "shift", true, hours -> {
-            shiftRequest.put("shift", hours.save());
-            send(shiftRequest);
-        });
-        UIElement response = Rows.strip().addChildren(Rows.value(text("reaction")), reaction);
-        return Rows.page().addChildren(response, Rows.value(text("shift")), shift);
+        return Rows.page().addChildren(line, actions);
     }
 
     private static Button danger(Button button) {
@@ -284,9 +256,9 @@ public final class EquipmentPage implements Draw {
     // Slots stand either side of the figure as in a character's inventory; accessory groups share a column.
     private UIElement board() {
         UIElement left = column(AlignItems.FLEX_END), right = column(AlignItems.FLEX_START);
-        riding = button("riding", () -> {
+        riding = Tick.named(KEY + "riding", text("riding"), on -> {
             CompoundTag request = request("riding");
-            request.putBoolean("riding", !shown.getBoolean("riding"));
+            request.putBoolean("riding", on);
             send(request);
         });
         right.addChildren(riding);
@@ -656,48 +628,10 @@ public final class EquipmentPage implements Draw {
 
     @Override
     public void windows(Player player, Windows desk) {
-        windowsResidents(desk);
         editorBody = editorBody();
         // Sized to the editor's few lines rather than a page-sized window of empty glass.
         editor = desk.add("equipment_entry", text("entry"), editorBody, Windows.WIDTH, ENTRY_HEIGHT);
         editor.onDismiss(() -> focused = null);
-    }
-
-    private void windowsResidents(Windows desk) {
-        UIElement table = Rows.table();
-        table.layout(layout -> layout.minWidth(270));
-        for (int n = 0; n < EquipmentDesk.RESIDENT_PAGE; n++) {
-            int index = n;
-            Label resident = Rows.name(Component.empty());
-            resident.layout(layout -> layout.width(70).flexGrow(0));
-            UIElement job = SignLine.of();
-            job.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
-            Button choose = button("resident." + n, () -> chooseResident(residentButtons.get(index), index));
-            choose.layout(layout -> layout.width(96).flexShrink(0));
-            limit(choose);
-            UIElement row = Rows.row().addChildren(resident, job, choose);
-            residentNames.add(resident);
-            residentJobs.add(job);
-            residentButtons.add(choose);
-            residentRows.add(row);
-            table.addChildren(row);
-        }
-        var scroll = Rows.fills(Rows.wideBox());
-        scroll.addScrollViewChild(table);
-        residentRange.textStyle(style -> style.textColor(Rows.QUIET));
-        residentPager = Rows.strip().addChildren(
-            button("previous", () -> page(-EquipmentDesk.RESIDENT_PAGE)), residentRange,
-            button("next", () -> page(EquipmentDesk.RESIDENT_PAGE)));
-        residentPager.layout(layout -> layout.gapAll(GAP));
-        residentPager.setDisplay(false);
-        UIElement body = Rows.fills(Rows.page()).addChildren(scroll, residentPager, assignmentNotice);
-        assignments = desk.add("equipment_residents", text("assign_title"), body);
-    }
-
-    private void page(int by) {
-        CompoundTag request = request("page");
-        request.putInt("offset", Math.max(0, shown.getInt("residentOffset") + by));
-        send(request);
     }
 
     // The entry editor: replace or remove a slot's item; a carried entry also keeps its amounts and place.
@@ -841,43 +775,6 @@ public final class EquipmentPage implements Draw {
         return Optional.empty();
     }
 
-    private void chooseResident(UIElement host, int index) {
-        ListTag residents = shown.getList("residents", Tag.TAG_COMPOUND);
-        if (index >= residents.size()) {
-            return;
-        }
-        CompoundTag resident = residents.getCompound(index).copy();
-        ListTag choices = shown.getList("profiles", Tag.TAG_COMPOUND).copy();
-        List<Picker.Leaf> options = new ArrayList<>();
-        options.add(new Picker.Leaf("none", "", text("none"), KEY + "choose.none"));
-        for (Tag value : choices) {
-            CompoundTag profile = (CompoundTag) value;
-            String id = profile.getUUID("id").toString();
-            options.add(new Picker.Leaf(id, "", Component.literal(profile.getString("name")), KEY + "choose." + id));
-        }
-        // A profile's key is its UUID: the picker's default tooltip would show it raw, so the rows carry none.
-        Picker picker = new Picker(KEY + "assignment", false).immediate(true).size(210, 260)
-            .tooltips(leaf -> new Component[0]);
-        picker.fill(options);
-        Component who = Pages.readText(Minecraft.getInstance().level.registryAccess(), resident.get("name"));
-        picker.open(host, text("profile_for", who), Set.of(), picked -> {
-            String key = picked.getFirst();
-            CompoundTag request = new CompoundTag();
-            request.putString("action", "assign_resident");
-            request.putUUID("resident", resident.getUUID("id"));
-            if (resident.hasUUID("assigned")) {
-                request.putUUID("expected", resident.getUUID("assigned"));
-            }
-            if (!key.equals("none")) {
-                CompoundTag profile = choices.stream().map(CompoundTag.class::cast)
-                    .filter(value -> value.getUUID("id").toString().equals(key)).findFirst().orElseThrow();
-                request.putUUID("profile", profile.getUUID("id"));
-                request.putLong("revision", profile.getLong("revision"));
-            }
-            send(request);
-        });
-    }
-
     private TextField number(int least) {
         TextField field = new TextField();
         field.setNumbersOnlyInt(least, 4096);
@@ -924,7 +821,27 @@ public final class EquipmentPage implements Draw {
     }
 
     private void send(CompoundTag request) {
-        sent = ++sequence + "\n" + request;
+        pending.addLast(request.copy());
+        if (pending.size() == 1) {
+            sendNext();
+        }
+    }
+
+    private void sendNext() {
+        CompoundTag next = pending.getFirst();
+        next.putUUID("requestId", UUID.randomUUID());
+        sent = next.toString();
+    }
+
+    private void acknowledge(CompoundTag reply) {
+        if (pending.isEmpty() || !reply.hasUUID("received")
+            || !reply.getUUID("received").equals(pending.getFirst().getUUID("requestId"))) {
+            return;
+        }
+        pending.removeFirst();
+        if (!pending.isEmpty()) {
+            sendNext();
+        }
     }
 
     private boolean stackedProfiles;
@@ -948,6 +865,7 @@ public final class EquipmentPage implements Draw {
         if (!(value instanceof CompoundTag tag)) {
             return;
         }
+        acknowledge(tag);
         CompoundTag previous = shown;
         shown = tag;
         var registries = player.registryAccess();
@@ -962,18 +880,9 @@ public final class EquipmentPage implements Draw {
             boardHost.clearAllChildren();
             boardHost.addChildren(board());
         }
-        riding.setText(text("riding").copy().append(shown.getBoolean("riding") ? " ☑" : " ☐"));
+        riding.setOn(shown.getBoolean("riding"), false);
         ridingRows.forEach(row -> row.setDisplay(shown.getBoolean("riding")));
         boolean chosen = tag.hasUUID("profile");
-        if (chosen) {
-            reaction.mark(tag.getBoolean("engage") ? "engage" : "flee");
-            // Keep the revision the player started dragging against, even when a newer one arrives.
-            if (!shift.dragging()) {
-                shiftRequest = request("shift");
-                shift.sync(WorkingHours.read(tag.getCompound("shift")),
-                    WorkingHours.read(tag.getCompound("colonyHours")));
-            }
-        }
         if (chosen && (!previous.hasUUID("profile") || !tag.getUUID("profile").equals(previous.getUUID("profile"))
             || !tag.getString("name").equals(previous.getString("name")))) {
             name.setText(tag.getString("name"));
@@ -1059,7 +968,6 @@ public final class EquipmentPage implements Draw {
         }
         footer.setText(Pages.readText(registries, tag.get("footer")));
         notice.setText(Pages.readText(registries, tag.get("message")));
-        assignmentNotice.setText(Pages.readText(registries, tag.get("message")));
         editorNotice.setText(Pages.readText(registries, tag.get("message")));
         if (editor != null && editor.isOpen()) {
             Optional<CompoundTag> now = entryRow(focused), was = Optional.empty();
@@ -1072,28 +980,6 @@ public final class EquipmentPage implements Draw {
             }
             showEditor(now.isPresent() && (was.isEmpty() || now.get().getInt("target") != was.get().getInt("target")
                 || now.get().getInt("threshold") != was.get().getInt("threshold")));
-        }
-        residents(registries, tag);
-    }
-
-    private void residents(HolderLookup.Provider registries, CompoundTag tag) {
-        ListTag residents = tag.getList("residents", Tag.TAG_COMPOUND);
-        int count = tag.getInt("residentCount"), offset = tag.getInt("residentOffset");
-        if (residentPager != null) {
-            residentPager.setDisplay(count > EquipmentDesk.RESIDENT_PAGE);
-            residentRange.setText(Component.literal((offset + 1) + "–"
-                + Math.min(count, offset + EquipmentDesk.RESIDENT_PAGE) + " / " + count));
-        }
-        for (int n = 0; n < residentButtons.size(); n++) {
-            residentRows.get(n).setDisplay(n < residents.size());
-            if (n < residents.size()) {
-                CompoundTag row = residents.getCompound(n);
-                residentNames.get(n).setText(Pages.readText(registries, row.get("name")));
-                SignLine.show(residentJobs.get(n), Sentence.load(row.getList("job", Tag.TAG_COMPOUND)));
-                Component assignment = Pages.readText(registries, row.get("assignment"));
-                residentButtons.get(n).setText(assignment);
-                residentButtons.get(n).style(style -> style.tooltips(assignment));
-            }
         }
     }
 }

@@ -396,7 +396,7 @@ test("with FTB Teams, the founder hands the colony to their party, which then sa
     evidence.handed = handed;
     expect(handed.team).not.toBeNull();
     expect(handed.founder).toBe((await read(server, playerName)).player);
-    await waitForText(client, /Kept by the FTB team .*Settlers/);
+    await waitForText(client, /FTB team .*Settlers.* manages the colony/);
     const shown = (id: string) => panelElements(client)
       .then((elements) => elements.some((element) => element.id === id && element.displayed && element.width > 0));
     expect(await shown("folkways.charter.admit")).toBe(false);
@@ -422,7 +422,7 @@ test("with FTB Teams, the founder hands the colony to their party, which then sa
     expect(orphaned.current).toBe(colony);
     expect(orphaned.colonies.find((one) => one.id === colony)!.members).toEqual([orphaned.player]);
     await openMembers();
-    await waitForText(client, /a team that is gone/);
+    await waitForText(client, /disbanded team/);
     await clickElement(client, { id: "folkways.charter.release" });
     await tick.sprint(server, 5);
     expect((await kept()).team).toBeNull();

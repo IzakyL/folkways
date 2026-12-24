@@ -18,11 +18,9 @@ import io.github.izakyl.folkways.core.front.engine.net.ZoneSnapshot;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -31,7 +29,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -53,14 +50,14 @@ public final class ColonyHighlightState {
      * From above, how much a card grows for each block it stands from the camera at the least, so its words stay as
      * tall as a resident's card's near the camera, about eight pixels of the interface, however far it is pulled back.
      */
-    private static final float SCALE_PER_BLOCK = 0.0029F;
+    static final float SCALE_PER_BLOCK = 0.0029F;
     private static final double CARD_HEAD_ROOM = 0.6D;
     private static final double PATH_HEAD_ROOM = 1.8D;
     private static final double PLACARD_RANGE = 160.0D;
     static final float[] PLACARD_RGB = {0.98F, 0.74F, 0.30F};
     private static final float PLACARD_FILL = 0.30F;
     static final float RIBBON_FILL = 0.45F;
-    private static final double RIBBON_HEIGHT = 0.12D;
+    static final double RIBBON_HEIGHT = 0.12D;
     private static final double MEMBER_RANGE = 48.0D;
     private static final double MEMBER_RANGE_SQR = MEMBER_RANGE * MEMBER_RANGE;
     private static final long PING_WINDOW_MS = 5000L;
@@ -71,6 +68,7 @@ public final class ColonyHighlightState {
     private static final GhostRenderer OWED = new GhostRenderer();
     private static final List<BlockPos> MEMBERS = new ArrayList<>();
     private static final List<ZoneSnapshot> ZONES = new ArrayList<>();
+    private static final Map<UUID, String> CUSTOM_NAMES = new HashMap<>();
     private static final Map<UUID, List<Line>> NOTES = new HashMap<>();
     /** What each thing's card says while it is worked, from above in control mode. */
     private static final Map<UUID, List<Line>> CONTROL_NOTES = new HashMap<>();
@@ -113,12 +111,14 @@ public final class ColonyHighlightState {
             OWED.show(level, GhostRecipes.show(level, owedGhosts));
         }
         NOTES.clear();
+        CUSTOM_NAMES.clear();
         CONTROL_NOTES.clear();
         WARNS.clear();
         SITES.clear();
         STANDS.clear();
         CONTROL_STANDS.clear();
         packet.notes().forEach(note -> {
+            note.customName().ifPresent(name -> CUSTOM_NAMES.put(note.id(), name));
             NOTES.put(note.id(), note.build());
             CONTROL_NOTES.put(note.id(), note.control());
             if (note.warns()) {
@@ -187,6 +187,7 @@ public final class ColonyHighlightState {
             owedGhosts = List.of();
             GhostRecipes.clear();
             NOTES.clear();
+            CUSTOM_NAMES.clear();
             SITES.clear();
             STANDS.clear();
             CONTROL_STANDS.clear();
@@ -452,14 +453,9 @@ public final class ColonyHighlightState {
                                 PLACARD_RGB[0], PLACARD_RGB[1], PLACARD_RGB[2], PLACARD_FILL));
                     }
                 }
-                case Placard.Outline.Path path -> {
-                    for (BlockPos cell : ribbon(level, path.points())) {
-                        if (Placed.at(level, cell, partialTick).centre().distanceTo(camera) > PLACARD_RANGE) {
-                            continue;
-                        }
-                        ribbonCell(level, poseStack, fills, cell, PLACARD_RGB, RIBBON_FILL, partialTick);
-                    }
-                }
+                case Placard.Outline.Path path -> new PathRibbon(level, poseStack, fills, PLACARD_RGB, partialTick,
+                    cell -> Placed.at(level, cell, partialTick).centre().distanceTo(camera) <= PLACARD_RANGE)
+                    .draw(path.points(), RIBBON_FILL);
             }
         }
     }
@@ -469,47 +465,13 @@ public final class ColonyHighlightState {
         return Placed.at(level, corner, 1.0F).point(bounds.getCenter().subtract(Vec3.atLowerCornerOf(corner)));
     }
 
-    static void ribbonCell(Level level, PoseStack poseStack, VertexConsumer fills, BlockPos cell,
-            float[] rgb, float alpha, float partialTick) {
-        double floor = floorOf(level, cell);
-        Placed.drawAt(level, poseStack, cell, partialTick, () ->
-            LevelRenderer.addChainedFilledBoxVertices(poseStack, fills, cell.getX(), floor + 0.02D,
-                cell.getZ(), cell.getX() + 1.0D, floor + RIBBON_HEIGHT, cell.getZ() + 1.0D,
-                rgb[0], rgb[1], rgb[2], alpha));
-    }
-
     /** The middle of a ribbon's top face over a cell, where a line along the ribbon shows above the ground. */
     static Vec3 surface(BlockGetter level, BlockPos cell) {
         return new Vec3(cell.getX() + 0.5D, floorOf(level, cell) + RIBBON_HEIGHT, cell.getZ() + 0.5D);
     }
 
-    private static double floorOf(BlockGetter level, BlockPos cell) {
+    static double floorOf(BlockGetter level, BlockPos cell) {
         return level.getBlockState(cell).isAir() ? cell.getY() : cell.getY() + 1.0D;
-    }
-
-    // A stretch between points on different ships, or between a ship and the ground, is no ribbon: their cells
-    // are kept millions of blocks apart, and there is no way along the stored cells from one to the other.
-    static Set<BlockPos> ribbon(Level level, List<BlockPos> points) {
-        Set<BlockPos> cells = new LinkedHashSet<>();
-        for (int at = 1; at < points.size(); at++) {
-            BlockPos from = points.get(at - 1);
-            BlockPos to = points.get(at);
-            if (!Placed.together(level, from, to)) {
-                cells.add(from);
-                cells.add(to);
-                continue;
-            }
-            int steps = Math.max(1, from.distManhattan(to));
-            for (int step = 0; step <= steps; step++) {
-                double t = step / (double) steps;
-                cells.add(BlockPos.containing(Mth.lerp(t, from.getX(), to.getX()) + 0.5D,
-                    Mth.lerp(t, from.getY(), to.getY()) + 0.5D, Mth.lerp(t, from.getZ(), to.getZ()) + 0.5D));
-            }
-        }
-        if (points.size() == 1) {
-            cells.add(points.getFirst());
-        }
-        return cells;
     }
 
     private static void drawPlacardOutlines(Level level, PoseStack poseStack, VertexConsumer lines,
@@ -564,7 +526,7 @@ public final class ColonyHighlightState {
             if (site != null && (Overhead.on() || OverheadTools.zoneCardInFirstPerson(zone.delegation()))) {
                 card(Placed.at(minecraft.level, site, partialTick).point(stands.getOrDefault(zone.id(),
                     new Vec3(.5, 1 + CARD_HEAD_ROOM, .5))),
-                    told(zone.delegation(), zone.id(), controlling), camera, look);
+                    told(zone.delegation(), zone.id(), controlling), camera, look, Optional.of(zone.id()));
             }
         }
         for (ColonyPath path : Layer.PATHS.cards() ? PathSelection.paths() : List.<ColonyPath>of()) {
@@ -572,7 +534,7 @@ public final class ColonyHighlightState {
             if (site != null) {
                 card(Placed.at(minecraft.level, site, partialTick).point(stands.getOrDefault(path.id(),
                     new Vec3(.5, PATH_HEAD_ROOM, .5))),
-                    told(path.delegation(), path.id(), controlling), camera, look);
+                    told(path.delegation(), path.id(), controlling), camera, look, Optional.of(path.id()));
             }
         }
         if (Layer.WORKS.cards()) {
@@ -587,7 +549,7 @@ public final class ColonyHighlightState {
                         && PathSelection.paths().stream().noneMatch(path -> path.id().equals(id))
                         && (Overhead.on() || WARNS.contains(id)) && !placarded.contains(id)) {
                     card(Placed.at(minecraft.level, site, partialTick).point(stands.getOrDefault(id,
-                        new Vec3(.5, 1 + CARD_HEAD_ROOM, .5))), lines, camera, WorldCards.Look.INFO);
+                        new Vec3(.5, 1 + CARD_HEAD_ROOM, .5))), lines, camera, WorldCards.Look.INFO, Optional.of(id));
                 }
             });
         }
@@ -619,7 +581,7 @@ public final class ColonyHighlightState {
             return List.of();
         }
         List<Line> lines = new ArrayList<>();
-        lines.add(Line.told(DelegationNames.told(delegation)));
+        lines.add(Line.told(DelegationNames.told(delegation, Optional.ofNullable(CUSTOM_NAMES.get(id)))));
         lines.addAll(control);
         return lines;
     }
@@ -627,7 +589,7 @@ public final class ColonyHighlightState {
     // What it is, then what has been noted of it.
     private static List<Line> titled(ResourceLocation delegation, UUID id) {
         List<Line> lines = new ArrayList<>();
-        lines.add(Line.told(DelegationNames.told(delegation)));
+        lines.add(Line.told(DelegationNames.told(delegation, Optional.ofNullable(CUSTOM_NAMES.get(id)))));
         lines.addAll(NOTES.getOrDefault(id, List.of()));
         return lines;
     }
@@ -662,10 +624,29 @@ public final class ColonyHighlightState {
     }
 
     private static void card(Vec3 anchor, List<Line> lines, Vec3 camera) {
-        card(anchor, lines, camera, WorldCards.Look.PLACARD);
+        card(anchor, lines, camera, WorldCards.Look.PLACARD, Optional.empty());
     }
 
-    private static void card(Vec3 anchor, List<Line> lines, Vec3 camera, WorldCards.Look look) {
+    /**
+     * What a thing's card says from above in control mode, its title first, as its mark carries it and its menu
+     * shows it; empty when it says nothing there.
+     */
+    public static List<Line> controlLines(UUID id) {
+        for (ZoneSnapshot zone : ZONES) {
+            if (zone.id().equals(id)) {
+                return told(zone.delegation(), zone.id(), true);
+            }
+        }
+        for (ColonyPath path : PathSelection.paths()) {
+            if (path.id().equals(id)) {
+                return told(path.delegation(), path.id(), true);
+            }
+        }
+        return CONTROL_NOTES.getOrDefault(id, List.of());
+    }
+
+    private static void card(Vec3 anchor, List<Line> lines, Vec3 camera, WorldCards.Look look,
+            Optional<UUID> facility) {
         if (lines == null || lines.isEmpty() || anchor.distanceTo(camera) > CARD_RANGE) {
             return;
         }
@@ -673,7 +654,10 @@ public final class ColonyHighlightState {
         if (!rows.isEmpty()) {
             float scale = Overhead.on() ? Math.max(CARD_SCALE, (float) anchor.distanceTo(camera) * SCALE_PER_BLOCK)
                 : CARD_SCALE;
-            WorldCards.queue(anchor, rows, scale, look, camera);
+            // In control mode, a mark warns when the facility is wrong or its card says what stands in the way.
+            WorldCards.queue(anchor, rows, scale, look, camera, controlling() ? facility.map(id ->
+                new ControlMarks.Tag(id, WARNS.contains(id)
+                    || lines.stream().anyMatch(Line.Blocked.class::isInstance))) : Optional.empty());
         }
     }
 
@@ -714,6 +698,7 @@ public final class ColonyHighlightState {
         GhostRecipes.clear();
         recipesNeeded = true;
         NOTES.clear();
+        CUSTOM_NAMES.clear();
         CONTROL_NOTES.clear();
         WARNS.clear();
         SITES.clear();

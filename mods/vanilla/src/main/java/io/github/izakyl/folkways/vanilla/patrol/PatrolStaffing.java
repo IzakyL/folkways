@@ -1,9 +1,9 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.base.persist.Required;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
+import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.front.api.Fronts;
@@ -14,7 +14,6 @@ import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -162,9 +161,8 @@ public final class PatrolStaffing {
 
     // Compatible unmet demand, shared by all allowed profiles; it is not additive across profiles.
     public int shortageFor(UUID profile) {
-        boolean engages = EquipmentProfiles.of(colony).get(profile).filter(EquipmentProfile::engage).isPresent();
         return compositions.keySet().stream()
-            .filter(target -> station(target) ? engages : allowed(target).contains(profile))
+            .filter(target -> station(target) || allowed(target).contains(profile))
             .mapToInt(this::shortage).sum();
     }
 
@@ -239,7 +237,7 @@ public final class PatrolStaffing {
         return body.mob().isAlive() && !body.mob().isRemoved()
             && colony.residents().stream().anyMatch(resident -> resident.id().equals(body.id()))
             && body.licences().of(PatrolContent.trade()).isPresent()
-            && LivingContent.onDuty(colony, (ServerLevel) body.mob().level(), body.id());
+            && ResidentSettings.read(colony).onDuty((ServerLevel) body.mob().level(), body.id());
     }
 
     private String status(MinecraftServer server, UUID target, int index, UUID resident) {
@@ -260,6 +258,9 @@ public final class PatrolStaffing {
         if (!eligible(body.get())) {
             return "unavailable";
         }
+        if (!Operators.read(colony).permissions(resident).allows(target)) {
+            return "not_admitted";
+        }
         ServerLevel level = (ServerLevel) body.get().mob().level();
         if (!target(level, target)) {
             return "unloaded";
@@ -278,7 +279,7 @@ public final class PatrolStaffing {
             return restriction;
         }
         DefenseControl control = DefenseControl.of(colony);
-        if (control.current(resident).isPresent() || control.reserved(resident) || control.failedWaiting(resident)) {
+        if (control.current(resident).isPresent() || control.reserved(resident) || control.squadStandby(resident)) {
             return "controlled";
         }
         return "filled";
@@ -371,12 +372,22 @@ public final class PatrolStaffing {
                 if (position.member().isPresent()) {
                     continue;
                 }
+                // Somebody suited may be free but not allowed here; the vacancy then says so.
+                String vacancy = position.status();
                 for (UUID id : candidates) {
-                    if (!used.contains(id) && status(server, target, index, id).equals("filled")) {
-                        composition.positions.set(index, new Position(position.id(), Optional.of(id), "filled"));
+                    if (used.contains(id)) {
+                        continue;
+                    }
+                    String fit = status(server, target, index, id);
+                    if (fit.equals("filled")) {
+                        composition.positions.set(index, new Position(position.id(), Optional.of(id), fit));
                         used.add(id);
                         dirty = true;
                         break;
+                    }
+                    if (fit.equals("not_admitted") && vacancy.equals("unfilled")) {
+                        vacancy = fit;
+                        composition.positions.set(index, new Position(position.id(), Optional.empty(), fit));
                     }
                 }
             }

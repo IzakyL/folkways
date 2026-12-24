@@ -1,10 +1,11 @@
 package io.github.izakyl.folkways.core.front.client.ponder;
 
+import com.mojang.datafixers.util.Either;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
 import io.github.izakyl.folkways.core.front.api.ui.Cues;
 import io.github.izakyl.folkways.core.front.client.Lessons;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import net.createmod.catnip.gui.ScreenOpener;
 import net.createmod.ponder.api.registration.StoryBoardEntry;
 import net.createmod.ponder.enums.PonderKeybinds;
@@ -14,11 +15,13 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import org.jetbrains.annotations.Nullable;
 
 @OnlyIn(Dist.CLIENT)
 public final class PonderHint {
@@ -56,7 +59,8 @@ public final class PonderHint {
         return null;
     }
 
-    public static void hover(ResourceLocation lesson, Component title) {
+    /** Offers a lesson, or none, under a title, or under none where what is pointed at names itself. */
+    public static void hover(@Nullable ResourceLocation lesson, @Nullable Component title) {
         hovered = lesson;
         hoveredTitle = title;
     }
@@ -93,13 +97,18 @@ public final class PonderHint {
     }
 
     public static void renderPrompt(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (hoveredTitle == null) {
-            return;
+        List<Either<FormattedText, TooltipComponent>> lines = new ArrayList<>();
+        if (hoveredTitle != null) {
+            lines.add(Either.left(hoveredTitle));
         }
-        Optional<TooltipComponent> cues = hovered == null ? Optional.empty() : Optional.of(new Cues(
-            List.of(Cue.of("folkways.keys.ponder", Cue.Key.PONDER).held(progress)), true));
-        graphics.renderTooltip(Minecraft.getInstance().font, List.of(hoveredTitle), cues, ItemStack.EMPTY,
-            mouseX, mouseY);
+        if (hovered != null) {
+            lines.add(Either.right(new Cues(
+                List.of(Cue.of("folkways.keys.ponder", Cue.Key.PONDER).held(progress)), true)));
+        }
+        if (!lines.isEmpty()) {
+            graphics.renderComponentTooltipFromElements(Minecraft.getInstance().font, lines, mouseX, mouseY,
+                ItemStack.EMPTY);
+        }
     }
 
     public static void play(ResourceLocation lesson) {

@@ -15,12 +15,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
 
-// What is typed into an item search, read the same way when it is searched and when it is kept as a rule. Words are
-// all asked for at once and "|" offers another set of them; "@mod" is where an item comes from, "#tag" a tag it
-// carries, and a bare word its id. A whole name means just that one: "@create" is Create and no other mod, "#logs"
-// the logs tag, "minecraft:arrow" the arrow; part of one means any it is part of. "*" and "?" stand for any run of letters and any one letter.
-// A search also finds a bare word in an item's name, which a rule cannot: names are the reader's language, and the
-// server keeps none.
+// Persisted queries always use the same registry-based language, independent of client settings.
 public final class ItemQuery {
 
     private static final int CACHED_QUERIES = 256;
@@ -35,18 +30,18 @@ public final class ItemQuery {
         });
 
     @Nullable
-    private static volatile OptionQuery.Known known;
+    private static volatile RuleQuery.Known known;
 
     private final String text;
-    private final OptionQuery query;
+    private final RuleQuery query;
 
-    private ItemQuery(OptionQuery query) {
+    private ItemQuery(RuleQuery query) {
         this.text = query.text();
         this.query = query;
     }
 
     public static Optional<ItemQuery> parse(String typed) {
-        return OptionQuery.parse(typed).map(ItemQuery::new);
+        return RuleQuery.parse(typed).map(ItemQuery::new);
     }
 
     // Tags and mods are read again once tags reload.
@@ -62,7 +57,7 @@ public final class ItemQuery {
     // The one item or tag this names, when it is a single whole id with nothing else asked.
     Optional<ItemFilter> lone() {
         return query.lone().flatMap(word -> {
-            OptionQuery.Known world = known();
+            RuleQuery.Known world = known();
             if (word.startsWith("#") && world.tags().contains(word.substring(1))) {
                 return Optional.of(ItemFilter.tag(ResourceLocation.parse(word.substring(1))));
             }
@@ -89,7 +84,7 @@ public final class ItemQuery {
      * Saved rules use {@link #matches(Item)} and never consult this matcher or a translated name.
      */
     public boolean matches(Item item, @Nullable String name, BiPredicate<String, String> nameMatcher) {
-        OptionQuery.Known world = known();
+        RuleQuery.Known world = known();
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
         return query.matches(world,
             id.toString(), id.getNamespace(), item.builtInRegistryHolder().tags()
@@ -109,8 +104,8 @@ public final class ItemQuery {
         });
     }
 
-    private static OptionQuery.Known known() {
-        OptionQuery.Known held = known;
+    static RuleQuery.Known known() {
+        RuleQuery.Known held = known;
         if (held == null) {
             Set<String> mods = new HashSet<>();
             Set<String> items = new HashSet<>();
@@ -125,7 +120,7 @@ public final class ItemQuery {
                 tags.add(tag.location().toString());
                 tagPaths.add(tag.location().getPath());
             });
-            held = new OptionQuery.Known(Set.copyOf(mods), Set.copyOf(items), Set.copyOf(tags), Set.copyOf(tagPaths));
+            held = new RuleQuery.Known(Set.copyOf(mods), Set.copyOf(items), Set.copyOf(tags), Set.copyOf(tagPaths));
             known = held;
         }
         return held;

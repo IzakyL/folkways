@@ -32,6 +32,8 @@ public record WorkExecution(Colony colony, Phases phases, Phases personal, Holdi
     public sealed interface Event {
         record Started(UUID node, UUID resident) implements Event { }
         record Failed(UUID node, RefusalKind why) implements Event { }
+        // The resident holds the tenure from here on, and the plan is done with it.
+        record Manned(UUID node) implements Event { }
         record Cancelled(Node node) implements Event { }
         record Released(UUID node) implements Event { }
         record Forgotten(UUID node) implements Event { }

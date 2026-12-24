@@ -18,14 +18,9 @@ import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -61,29 +56,6 @@ public final class PointRouteGameTests {
         // Keep the mandatory click beyond the navigator's horizon while every internal leg
         // remains nearby. This reproduces the 64-block navigator / 128-block command mismatch.
         people.forEach(body -> body.mob().getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(8));
-        AtomicReference<WorldPos> previousCaptain = new AtomicReference<>();
-        AtomicBoolean previousMoving = new AtomicBoolean(true);
-        AtomicBoolean continuousAdvance = new AtomicBoolean();
-        helper.onEachTick(
-            () -> {
-                var group = scene.groups.ofResident(people.getFirst().id());
-                if (group.isEmpty()) {
-                    return;
-                }
-                WorldPos current = group.get().captain().orElseThrow();
-                if (previousCaptain.get() != null && !current.equals(previousCaptain.get()) && previousMoving.get()) {
-                    continuousAdvance.set(true);
-                }
-                previousCaptain.set(current);
-                previousMoving.set(people.stream()
-                    .anyMatch(body -> scene.commands.current(body.id())
-                        .filter(order -> order.status() == ResidentCommands.Status.MOVING
-                            && !Reach.standingAt(body.mob().position(), order.destination().block(scene.level)))
-                        .isPresent()));
-                helper.assertTrue(
-                    group.get().phase() != UnitGroup.Phase.FAILED_WAITING,
-                    "open grass must not fail while members are still making progress");
-            });
         helper.startSequence()
             .thenIdle(5)
             .thenExecute(
@@ -109,9 +81,8 @@ public final class PointRouteGameTests {
                 helper.assertTrue(
                     scene.group().captain().orElseThrow().equals(goal),
                     "partial paths never skip the click");
-                helper.assertTrue(
-                    continuousAdvance.get(),
-                    "at least one intermediate leg advances before exact all-member HOLDING");
+                helper.assertTrue(scene.group().failedMembers().isEmpty(),
+                    "neither resident fails while following useful partial paths");
                 scene.assertAtSlots();
                 helper.assertTrue(
                     people.stream()
@@ -125,17 +96,17 @@ public final class PointRouteGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1200)
-    public static void temporarilyAirborneReferenceWaitsAndRetriesInsteadOfFailingTheSquad(GameTestHelper helper) {
+    public static void temporarilyAirborneMemberRetainsItsRoute(GameTestHelper helper) {
         Scene scene = new Scene(helper);
         List<Body> people = scene.people();
         scene.groups.commandSelectionPoints(people, List.of(scene.at(19, 1, 10)), -1, false);
         UnitGroup group = scene.group();
-        people.forEach(body -> body.mob().setOnGround(false));
+        people.getFirst().mob().setOnGround(false);
         group.tick();
         helper.assertTrue(
-            group.phase() == UnitGroup.Phase.WAITING_FOR_MEMBER && group.failedMembers().isEmpty(),
+            group.commandId().isPresent() && group.failedMembers().isEmpty(),
             "one temporarily unavailable ground path retains the current command for a later tick");
-        people.forEach(body -> body.mob().setOnGround(true));
+        people.getFirst().mob().setOnGround(true);
         helper.startSequence()
             .thenWaitUntil(
             () ->
@@ -168,8 +139,8 @@ public final class PointRouteGameTests {
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.FAILED_WAITING,
-                    "a blocked mandatory point must finish bounded recovery in controlled failure"))
+                    group.phase() == UnitGroup.Phase.IDLE && group.commandId().isEmpty(),
+                    "a blocked mandatory point must end the command after bounded recovery"))
             .thenExecute(
             () -> {
                 helper.assertTrue(
@@ -190,90 +161,83 @@ public final class PointRouteGameTests {
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
-                    scene.group().routeComplete(), "a new nearby command replaces failure waiting"))
+                    scene.group() == group && group.routeComplete(), "the same squad completes a new nearby command"))
             .thenExecute(scene::assertAtSlots)
             .thenSucceed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1800)
-    public static void retainedMissingMemberPreventsMandatoryStopCompletionUntilItReturns(GameTestHelper helper) {
+    public static void retainedMissingMemberResumesItsOwnRouteWhenItReturns(GameTestHelper helper) {
         Scene scene = new Scene(helper);
         List<Body> people = scene.people();
         WorldPos first = scene.at(12, 1, 10);
+        WorldPos second = scene.at(19, 1, 10);
         scene.groups.appendSelectionPoint(people, first, false);
-        scene.groups.appendSelectionPoint(people, scene.at(19, 1, 10), false);
+        scene.groups.appendSelectionPoint(people, second, false);
         UnitGroup group = scene.group();
+        var generation = group.pointCommandId();
         CompoundTag saved = new CompoundTag();
-        Body away = people.get(1);
-        AtomicLong reunitedAt = new AtomicLong(Long.MIN_VALUE);
-        helper.onEachTick(
-            () -> {
-                if (group.patrolStop() == 0 && group.missing().isEmpty() && scene.allAtSlots()) {
-                    reunitedAt.compareAndSet(Long.MIN_VALUE, scene.level.getGameTime());
-                }
-                if (group.patrolStop() > 0) {
-                    helper.assertTrue(
-                        reunitedAt.get() != Long.MIN_VALUE
-                        && scene.level.getGameTime() - reunitedAt.get() >= 20,
-                        "the returned complete squad must finish the mandatory stop's own dwell before advancing");
-                }
-            });
+        Body away = people.getLast();
         helper.startSequence()
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    group.captain().orElseThrow().equals(first)
-                    && group.phase() == UnitGroup.Phase.HOLDING,
-                    "the squad first physically assembles at its mandatory point"))
-            .thenExecute(
-            () -> {
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingNear(away, first),
+                "the second member reaches its first stop"))
+            .thenExecute(() -> {
                 away.mob().save(saved);
                 away.mob().remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                reunitedAt.set(Long.MIN_VALUE);
             })
-            .thenIdle(40)
-            .thenExecute(
-            () -> {
-                helper.assertTrue(
-                    group.members().contains(away.id()) && group.missing().equals(Set.of(away.id())),
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingNear(people.getFirst(), second),
+                "the loaded member reaches the second stop without waiting for the unloaded member"))
+            .thenExecute(() -> {
+                helper.assertTrue(group.members().contains(away.id()) && group.missing().equals(Set.of(away.id())),
                     "the temporarily unloaded resident remains an actual member");
-                helper.assertTrue(
-                    group.patrolStop() == 0
-                    && !group.routeComplete()
-                    && group.phase() == UnitGroup.Phase.WAITING_FOR_MEMBER
-                    && group.waitingMembers() == 1,
-                    "present residents cannot finish the missing member's mandatory stop or skip ahead");
                 Body returned = (Body) EntityType.loadEntityRecursive(saved, scene.level, entity -> entity);
                 scene.bodies.set(1, returned);
                 scene.level.addFreshEntity(returned.mob());
             })
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    group.routeComplete(),
-                    "the reunited squad eventually completes the following stop"))
-            .thenExecute(scene::assertAtSlots)
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete() && scene.allAtSlots(),
+                "the returned member finishes its own route"))
+            .thenExecute(() -> {
+                helper.assertTrue(group.pointCommandId().equals(generation) && group.failedMembers().isEmpty(),
+                    "the same command finishes without losing a member");
+                scene.assertAtSlots();
+            })
             .thenSucceed();
     }
 
-    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void individualRecoveryNeverReassignsAHealthyMembersExistingTarget(GameTestHelper helper) {
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 2800)
+    public static void trappedFirstMemberCannotBlockAnotherMembersQueue(GameTestHelper helper) {
         Scene scene = new Scene(helper);
         List<Body> people = scene.people();
-        WorldPos anchor = scene.at(12, 1, 10);
-        PointRoute route = new PointRoute(scene.groups, people, List.of(anchor), -1);
-        var previous = new LinkedHashMap<UUID, WorldPos>();
-        previous.put(people.getFirst().id(), anchor);
-        WorldPos healthy = scene.at(10, 1, 10);
-        previous.put(people.get(1).id(), healthy);
-        // An existing healthy handle still names this slot. The recovery planner must reserve
-        // that exact target rather than silently moving its bookkeeping to a nearby safe cell.
-        helper.setBlock(new BlockPos(10, 1, 10), Blocks.STONE);
-        List<WorldPos> recovered = route.slots(people, anchor, previous, Set.of(), Set.of(people.getFirst().id()));
-        helper.assertTrue(
-            recovered.get(1).equals(healthy) && !recovered.getFirst().equals(healthy),
-            "only the replaced member may change target; unchanged handles retain their exact reserved cells");
-        helper.succeed();
+        Body trapped = people.getFirst();
+        Body free = people.getLast();
+        for (BlockPos cell : BlockPos.betweenClosed(1, 1, 7, 3, 3, 9)) {
+            if (cell.getY() == 3 || cell.getX() != 2 || cell.getZ() != 8) {
+                helper.setBlock(cell, Blocks.STONE);
+            }
+        }
+        WorldPos first = scene.at(10, 1, 16);
+        WorldPos second = scene.at(19, 1, 8);
+        scene.groups.appendSelectionPoint(people, first, false);
+        scene.groups.appendSelectionPoint(people, second, false);
+        UnitGroup group = scene.group();
+        var generation = group.pointCommandId();
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingNear(free, first),
+                "the free member visits the first point despite the trapped first member"))
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingNear(free, second),
+                "the free member independently advances to the second point"))
+            .thenWaitUntil(() -> helper.assertTrue(group.failedMembers().equals(Set.of(trapped.id())),
+                "only the trapped member exhausts recovery"))
+            .thenExecute(() -> {
+                helper.assertTrue(scene.holdingNear(free, second) && group.pointCommandId().equals(generation),
+                    "recovery preserves the healthy member's destination and command");
+                helper.assertTrue(group.members().size() == 2 && scene.groups.ofResident(free.id()).orElseThrow() == group,
+                    "the two members keep their squad");
+            })
+            .thenExecute(() -> scene.groups.appendSelectionPoint(people, scene.at(12, 1, 6), false))
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete() && scene.holdingNear(free, scene.at(12, 1, 6)),
+                "a later click extends the surviving route despite the other member's failure"))
+            .thenSucceed();
     }
 
     private static final class Scene {
@@ -322,6 +286,14 @@ public final class PointRouteGameTests {
 
         UnitGroup group() {
             return groups.ofResident(bodies.getFirst().id()).orElseThrow();
+        }
+
+        boolean holdingNear(Body body, WorldPos point) {
+            return commands.current(body.id())
+                .filter(order -> order.status() == ResidentCommands.Status.HOLDING
+                    && order.destination().cell().distSqr(point.cell()) <= 9
+                    && Reach.standingAt(body.mob().position(), order.destination().block(level)))
+                .isPresent();
         }
 
         boolean allAtSlots() {

@@ -5,11 +5,11 @@ import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
 import { mustCommand } from "../shared/ui/world-ui";
 import {
-  SQUAD_CLEANUP, SQUAD_READ, SQUAD_RELEASE, SQUAD_SETUP, waitForSquad, type Squad, type SquadReading,
+  SQUAD_CLEANUP, SQUAD_READ, SQUAD_RELEASE, SQUAD_SETUP, waitForSquad, type Squad,
 } from "../shared/combat/formation";
 import { layFloor } from "../shared/combat/overhead";
 
-test("four armed residents patrol, initiate combat, reform, and resume their route", async ({}, testInfo) => {
+test("four armed residents patrol, initiate combat and independently resume their route", async ({}, testInfo) => {
   test.setTimeout(450_000);
   let pair: E2EPair | undefined;
   let squad: Squad | undefined;
@@ -36,28 +36,27 @@ test("four armed residents patrol, initiate combat, reform, and resume their rou
     }));
     squad = { ...await server.run(SQUAD_SETUP, { x, y, z, melee: true, route }), watch: [] };
 
-    const slots = (reading: SquadReading) => reading.residents.map(resident => ({ id: resident.id, slot: resident.slot }));
-    function expectFormed(reading: SquadReading, offset: number) {
-      expect(reading.inSlots, "every entity must physically stand in its own assigned slot").toBe(true);
+    // Each guard can leave as soon as its own dwell finishes. Sample arrivals across readings.
+    const first = new Map<string, string>();
+    const second = new Map<string, string>();
+    await waitForSquad(server, squad, "each guard visits the first two stops", reading => {
       expect(reading.active).toBe(4);
-      expect(reading.residents.every(resident => resident.mode === "GUARD")).toBe(true);
-      expect(new Set(reading.residents.map(resident => resident.slot)).size).toBe(4);
-      for (const resident of reading.residents) {
-        expect(Math.abs(resident.x - (x + offset + .5))).toBeLessThanOrEqual(.9);
-      }
       expect(reading.ownedWeapons).toEqual([1, 1, 1, 1]);
-    }
-
-    const first = await waitForSquad(server, squad, "first stop assembled", reading => reading.stop === 0
-      && reading.phase === "HOLDING" && reading.inSlots, 600);
-    expectFormed(first, 8);
-    const second = await waitForSquad(server, squad, "second stop assembled", reading => reading.stop === 1
-      && reading.phase === "HOLDING" && reading.inSlots, 650);
-    expectFormed(second, 18);
-    expect(slots(second)).not.toEqual(slots(first));
+      for (const resident of reading.residents) {
+        expect(resident.mode).toBe("GUARD");
+        if (!resident.inSlot || resident.status !== "HOLDING") continue;
+        if (Math.abs(resident.x - (x + 8.5)) <= .9) first.set(resident.id, resident.slot);
+        if (Math.abs(resident.x - (x + 18.5)) <= .9 && first.has(resident.id)) {
+          second.set(resident.id, resident.slot);
+        }
+      }
+      return second.size === 4;
+    }, 1250, 4);
+    expect(new Set(first.values()).size).toBe(4);
+    expect(new Set(second.values()).size).toBe(4);
 
     // The server task only creates a passive enemy. It gives no resident target, damage, or movement result.
-    squad = { ...squad, enemy: await server.run(SPAWN_ENEMY, { ...squad, x, y, z }) };
+    squad = { ...squad, enemy: await server.run(SPAWN_ENEMY, { x, y, z }) };
     const before = await server.run(SQUAD_READ, squad);
     expect(before.enemyAlive).toBe(true);
     expect(before.enemyHealth).toBe(before.enemyMaxHealth);
@@ -66,25 +65,40 @@ test("four armed residents patrol, initiate combat, reform, and resume their rou
 
     const fought = await waitForSquad(server, squad, "patrol initiates real combat", reading => reading.enemyAlive
       && reading.enemyHealth < before.enemyHealth && reading.phase === "ENGAGING", 400, 4);
-    expect(fought.stop, "combat must pause the same route stop").toBe(1);
     expect(fought.enemyHasTarget, "the NoAI enemy never acquires a resident").toBe(false);
     expect(fought.residentsProvoked, "none of the residents needed to be attacked first").toBe(false);
     expect(fought.residents.every(resident => resident.health === 20)).toBe(true);
-    expect(slots(fought), "combat must retain the original return slots").toEqual(slots(second));
-    expect(fought.residents.map(resident => resident.order), "combat must retain the original guard handles")
-      .toEqual(second.residents.map(resident => resident.order));
-    expect(fought.residents.some(resident => Math.abs(resident.x - (x + 18.5)) > .9),
-      "melee guards must actually leave the formation to reach the distant enemy").toBe(true);
+    const fighters = fought.residents.filter(resident => resident.engaged);
+    expect(fighters.some(resident => !resident.inSlot),
+      "melee guards must leave their own slots to reach the distant enemy").toBe(true);
+    for (const fighter of fighters) {
+      expect(fighter.mode).toBe("GUARD");
+      expect(fighter.order).not.toBe("NONE");
+    }
 
-    // Let native weapon sessions finish the enemy; no kill command or target removal ends the fight.
-    const reformed = await waitForSquad(server, squad, "enemy defeated and original formation restored", reading => !reading.enemyAlive
-      && reading.stop === 1 && reading.phase === "HOLDING" && reading.inSlots, 700, 4);
-    expectFormed(reformed, 18);
-    expect(slots(reformed)).toEqual(slots(second));
-    expect(reformed.residentsProvoked).toBe(false);
-    const resumed = await waitForSquad(server, squad, "third stop reached after combat", reading => reading.stop === 2
-      && reading.phase === "HOLDING" && reading.inSlots, 700);
-    expectFormed(resumed, 4);
+    // Native weapon sessions finish the fight. Each participant returns to the slot it left;
+    // uninvolved guards can already be on a different leg.
+    const returned = new Set<string>();
+    const resumed = new Set<string>();
+    const after = await waitForSquad(server, squad, "guards return to their own slots and resume patrol", reading => {
+      for (const resident of reading.residents) {
+        const fighter = fighters.find(person => person.id === resident.id);
+        if (fighter && !returned.has(resident.id)) {
+          expect(resident.slot, "the interrupted leg keeps its destination").toBe(fighter.slot);
+          expect(resident.order, "combat preserves the guard handle").toBe(fighter.order);
+          if (!resident.engaged && resident.inSlot && resident.status === "HOLDING") returned.add(resident.id);
+          continue;
+        }
+        if (!reading.enemyAlive && resident.mode === "GUARD" && resident.inSlot
+          && resident.status === "HOLDING" && Math.abs(resident.x - (x + 4.5)) <= .9) {
+          resumed.add(resident.id);
+        }
+      }
+      return resumed.size === 4;
+    }, 1400, 4);
+    expect(after.enemyAlive).toBe(false);
+    expect(after.residentsProvoked).toBe(false);
+    expect(after.ownedWeapons).toEqual([1, 1, 1, 1]);
 
     await server.run(SQUAD_RELEASE, squad);
     const released = await server.run(SQUAD_READ, squad);
@@ -107,20 +121,16 @@ test("four armed residents patrol, initiate combat, reform, and resume their rou
 });
 
 // A passive, sturdy zombie beyond the second stop: the squad must notice it on its own.
-const SPAWN_ENEMY = defineTask<Squad & { x: number; y: number; z: number }, string>({
+const SPAWN_ENEMY = defineTask<{ x: number; y: number; z: number }, string>({
   name: "folkways.formation-patrol.enemy", side: "server",
   source: javaTask({
     imports: [
       "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.EquipmentSlot",
       "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
-      "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.command.combat.group.UnitGroups",
     ],
     body: `
 var args = Args.of(ctx);
 var level = ((MinecraftServer)ctx.server()).overworld();
-var colony = Colonies.of(level.getServer(), UUID.fromString(args.string("colony"))).orElseThrow();
-var group = UnitGroups.of(colony).group(UUID.fromString(args.string("group"))).orElseThrow();
-if (group.patrolStop() != 1) throw new IllegalStateException("the patrol must be at its second stop before contact");
 var enemy = EntityType.ZOMBIE.create(level);
 enemy.setNoAi(true); enemy.setPersistenceRequired();
 enemy.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));

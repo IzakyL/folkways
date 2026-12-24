@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.Post;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleBoarding;
+import io.github.izakyl.folkways.core.shell.warfare.VehicleController;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleSeats;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareAmmo;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareDrive;
@@ -22,51 +23,69 @@ import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 
-/** A native seat with an approach chosen for its assigned resident. */
+/**
+ * A native seat: a crew post, or a berth a passenger rides in. With a resident given, the approach is chosen for it
+ * and only it may take the seat; without one, any resident the post admits walks to the seat's own footings.
+ */
 final class VehiclePost implements Post.Station {
     private final VehicleEntity vehicle;
     private final int seat;
+    private final boolean crew;
+    private final BooleanSupplier wanted;
     private final UUID assigned;
     private final Stances approach;
     private final boolean reachable;
     private boolean seatUnavailable;
     private long waitingSince = -1;
 
-    VehiclePost(VehicleEntity vehicle, int seat, Mob body) {
+    VehiclePost(VehicleEntity vehicle, int seat, Mob body, boolean crew, BooleanSupplier wanted) {
         this.vehicle = vehicle;
         this.seat = seat;
+        this.crew = crew;
+        this.wanted = wanted;
         assigned = body == null ? null : body.getUUID();
         boolean aboard = body != null && VehicleSeats.holds(vehicle, body);
         var destination = body == null || aboard ? Optional.<BlockPos>empty()
             : VehicleBoarding.footing(vehicle, body);
-        reachable = aboard || destination.isPresent();
-        approach = aboard ? Stances.WHEREVER
+        reachable = body == null || aboard || destination.isPresent();
+        approach = body == null ? null : aboard ? Stances.WHEREVER
             : Stances.at(vehicle.level(), destination.orElse(vehicle.blockPosition()));
     }
 
     Post post(ServerLevel level) {
+        return post(level, new Post.Demand(Post.Staffing.STANDING, Urge.Priority.CONTROL, false));
+    }
+
+    /** The post as the facility sees it while a boarding order fills it: open to its routines, offered to no one else. */
+    Post ordered(ServerLevel level) {
+        return post(level, new Post.Demand(Post.Staffing.ON_DEMAND, Urge.Priority.CONTROL, true));
+    }
+
+    private Post post(ServerLevel level, Post.Demand demand) {
         var stance = new Stances.Seat(vehicle.getUUID(), seat);
         return new Post(VehicleSeats.postKey(vehicle, seat),
             new WorkSite.AtSeat(vehicle.getUUID(), seat, WorldSpaces.at(vehicle)), stance,
-            ref -> Controls.resolve(level, ref)
+            ref -> crew && Controls.resolve(level, ref)
                 .filter(control -> control.entityId().filter(vehicle.getUUID()::equals).isPresent())
                 .filter(control -> control instanceof WarfareAmmo
                     || control.stance(level).filter(stance::equals).isPresent()).isPresent(),
-            new Post.Demand(Post.Staffing.STANDING, Urge.Priority.CONTROL, true), this);
+            demand,
+            crew ? Optional.of(Vocations.required(WarfareCrew.CREW)) : Optional.empty(), this);
     }
 
     @Override
     public void describe(NodeSpec.Builder spec) {
-        spec.vocation(Vocations.required(WarfareCrew.CREW)).effort(new WorkEffort.PerTick(1.0D / 20.0D));
+        spec.effort(new WorkEffort.PerTick(1.0D / 20.0D));
     }
 
     @Override
     public Stances approach(Post post) {
-        return approach;
+        return approach == null ? post.stance() : approach;
     }
 
     @Override
@@ -86,12 +105,12 @@ final class VehiclePost implements Post.Station {
 
     @Override
     public boolean admits(Mob body) {
-        return body.getUUID().equals(assigned);
+        return assigned == null || body.getUUID().equals(assigned);
     }
 
     boolean demanded(ServerLevel level) {
         return reachable && vehicle.level() == level && !vehicle.isRemoved() && !vehicle.isWreck()
-            && VehicleSeats.assigned(vehicle, seat).filter(id -> id.equals(assigned)).isPresent();
+            && wanted.getAsBoolean();
     }
 
     @Override
@@ -123,8 +142,8 @@ final class VehiclePost implements Post.Station {
 
     private Post.Boarding giveUp() {
         seatUnavailable = true;
-        if (VehicleSeats.assigned(vehicle, seat).filter(id -> id.equals(assigned)).isPresent()) {
-            VehicleSeats.release(vehicle, seat);
+        if (assigned != null) {
+            WarfareCrew.unpick(assigned, vehicle, seat);
         }
         return Post.Boarding.REFUSED;
     }
@@ -135,8 +154,13 @@ final class VehiclePost implements Post.Station {
     }
 
     @Override
+    public boolean atStoppingPoint(ServerLevel level, Post post, Mob body) {
+        return vehicle.isRemoved() || VehicleController.atRest(vehicle) && VehicleController.of(vehicle).routeFinished();
+    }
+
+    @Override
     public Set<ControlRef> retainedControls() {
-        return seat == 0 && !WarfareMount.emplacement(vehicle) ? Set.of(new WarfareDrive(vehicle).ref()) : Set.of();
+        return crew && seat == 0 && !WarfareMount.emplacement(vehicle) ? Set.of(new WarfareDrive(vehicle).ref()) : Set.of();
     }
 
     @Override

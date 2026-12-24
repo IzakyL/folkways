@@ -52,7 +52,7 @@ final class StowingScriptBatch implements RunBoundary {
                     result = ending;
                 }
             };
-            if (!facilities.postRuns().start(level, facility, batch, false, false, ended)) {
+            if (!facilities.postRuns().start(level, facility, batch, false, null, ended)) {
                 colony.submit(DefinedFacilities.ID, level.dimension(), Grown.of(batch).atFacility(facility.id()), ended);
             }
         }

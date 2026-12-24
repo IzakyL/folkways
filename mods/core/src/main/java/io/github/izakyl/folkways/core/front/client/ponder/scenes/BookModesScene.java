@@ -27,7 +27,7 @@ public final class BookModesScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("book_modes", "One book, three gestures");
+        scene.title("book_modes", "Book gestures");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -53,7 +53,7 @@ public final class BookModesScene {
 
         scene.overlay()
             .showText(70)
-            .text("Left-click with the book to act on the world. What it does depends on its gesture, which shows on the book itself.")
+            .text("The book's icon shows what your left-click will do.")
             .pointAt(middle)
             .attachKeyFrame();
         scene.idle(80);
@@ -65,7 +65,7 @@ public final class BookModesScene {
         scene.overlay().showOutline(PonderPalette.GREEN, "member", chestArea, 80);
         scene.overlay()
             .showText(80)
-            .text("Taking in: left-click a block or creature to add it to the colony. Click again to remove it.")
+            .text("Take in blocks or creatures; click again to release them.")
             .pointAt(util.vector().blockSurface(chest, Direction.SOUTH))
             .placeNearTarget()
             .attachKeyFrame();
@@ -78,7 +78,7 @@ public final class BookModesScene {
         scene.idle(30);
         scene.overlay()
             .showText(80)
-            .text("Sneak and scroll to turn the book to its next gesture: taking in, marking out a box, or drawing a line.")
+            .text("Sneak and scroll to switch between selecting objects, selecting areas and drawing paths.")
             .pointAt(middle)
             .attachKeyFrame();
         scene.idle(90);
@@ -94,7 +94,7 @@ public final class BookModesScene {
         scene.overlay().showOutline(PonderPalette.WHITE, DRAFT, framed, 100);
         scene.overlay()
             .showText(80)
-            .text("Marking out: left-click two opposite corners to mark out a box.")
+            .text("Left-click opposite corners to select an area.")
             .pointAt(util.vector().topOf(4, 0, 2))
             .placeNearTarget()
             .attachKeyFrame();
@@ -109,7 +109,7 @@ public final class BookModesScene {
         scene.overlay().showOutline(PonderPalette.WHITE, DRAFT, pushed, 110);
         scene.overlay()
             .showText(100)
-            .text("Hold Ctrl (Cmd on Mac) and scroll. Before the box is done, this sets how far out a Ctrl-click places a corner. After, it pushes or pulls the face you aim at.")
+            .text("Ctrl-scroll (Cmd on Mac) adjusts Ctrl-click corner distance, then moves the targeted face once both corners are set.")
             .pointAt(eastFace)
             .placeNearTarget()
             .attachKeyFrame();
@@ -122,7 +122,7 @@ public final class BookModesScene {
         scene.idle(45);
         scene.overlay()
             .showText(90)
-            .text("Right-click to finish. The book asks what the box becomes, such as a farm or a pasture, and its card opens.")
+            .text("Right-click to choose the area's purpose and open its card.")
             .pointAt(util.vector().topOf(4, 1, 2))
             .placeNearTarget()
             .attachKeyFrame();
@@ -141,7 +141,7 @@ public final class BookModesScene {
         }
         scene.overlay()
             .showText(80)
-            .text("Drawing a line: each left-click adds a point. Right-click to finish and choose what the route becomes.")
+            .text("Left-click to add points to the path. Right-click to choose its purpose.")
             .pointAt(stops.get(2))
             .placeNearTarget()
             .attachKeyFrame();
@@ -154,7 +154,7 @@ public final class BookModesScene {
         scene.idle(30);
         scene.overlay()
             .showText(70)
-            .text("Sneak and left-click to throw away the box or line you are drawing.")
+            .text("Sneak and left-click to cancel the current area or path.")
             .pointAt(stops.get(3))
             .placeNearTarget()
             .attachKeyFrame();
@@ -167,7 +167,7 @@ public final class BookModesScene {
         scene.idle(45);
         scene.overlay()
             .showText(90)
-            .text("Right-click an area, route or block the colony already holds to open its card. Anywhere else, it opens the book.")
+            .text("Right-click a resident for their settings, or a colony area, route or block for its card; elsewhere, open the book.")
             .pointAt(util.vector().topOf(4, 1, 2))
             .placeNearTarget()
             .attachKeyFrame();

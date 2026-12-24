@@ -128,6 +128,10 @@ public final class Purity {
             // A derived subscription points back into the shared world index, not colony-owned state.
             return value.getClass().getName();
         }
+        if (value.getClass().isHidden()) {
+            // A lambda is behavior, not state; following what it captured would leave the colony's own fields.
+            return "lambda";
+        }
         if (value instanceof CompoundTag tag) {
             return tag.copy();
         }

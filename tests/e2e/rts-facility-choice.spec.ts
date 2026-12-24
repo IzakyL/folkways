@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
-import { clickElement, panelElements, selectElement, waitForElement } from "../ldlib2";
+import { clickElement, hoverElement, panelElements, selectElement, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool, pickBuildMode, pickRtsTool } from "../shared/combat/overhead";
 import { PREPARE_RESIDENTS, PROJECT, type Vec } from "../shared/combat/rts-fixtures";
@@ -46,7 +46,7 @@ test("RTS facility card choices save a parameter and run a routine with the chos
     const pickFacility = async () => {
       const at = await client.run(PROJECT, { ...site, entity: "" });
       await input.click(client, { x: at.x, y: at.y }, { button: "left" });
-      await waitForElement(client, { id: "folkways.window.folkways_dock" });
+      await waitForElement(client, { id: "folkways.card.body" });
     };
     const card = () => panelElements(client);
     const opener = (choice: string) => ({ id: `${FACILITY}choice.${choice}.open` });
@@ -65,8 +65,33 @@ test("RTS facility card choices save a parameter and run a routine with the chos
         await clickElement(client, { text: "Confirm" });
       }
     };
-    await pickFacility();
-    await expect.poll(() => chosen("gear", "low", "Low")).toBe(true);
+
+    // Neighbouring facilities each wear a mark over their bodies. A click on a mark opens that facility's menu
+    // beside it, even while another menu is open.
+    const reading = (_offset: number, title: string) => client.run(MARK, { title });
+    // The three central facilities are less than a block apart, so their marks stand close together.
+    const labels = [[-5, "Port"], [-0.5, "Left"], [0, "Gearbox"], [0.5, "Right"], [5, "Starboard"]] as const;
+    await expect.poll(async () => {
+      const hits = [];
+      for (const [offset, title] of labels) {
+        hits.push(await reading(offset, title));
+      }
+      return hits.every(hit => hit.y >= 0);
+    }, { timeout: 12_000 }).toBe(true);
+    await shoot(client, testInfo, "choice-dense", 1);
+    for (const [offset, title] of [labels[0], labels[4], labels[2]]) {
+      const pixel = await reading(offset, title);
+      expect(pixel.y, title).toBeGreaterThanOrEqual(0);
+      await input.click(client, pixel, { button: "left" });
+      await waitForElement(client, { text: title });
+      expect((await card()).some(element => element.id === "folkways.window.folkways_menu")).toBe(true);
+    }
+    // A click on an open menu's mark closes it again: only the gearbox's menu stays.
+    for (const [offset, title] of [labels[0], labels[4]]) {
+      await input.click(client, await reading(offset, title), { button: "left" });
+      await expect.poll(async () => (await card()).some(element => element.text === title)).toBe(false);
+    }
+    await waitForElement(client, opener("gear"));
     expect(selectElement(await card(), { id: FACILITY + "choice.shell" }), "the shell is a build setting").toBeUndefined();
 
     // The build side shows the saved shell setting; the dock may present it as a picker instead of segments.
@@ -90,14 +115,34 @@ test("RTS facility card choices save a parameter and run a routine with the chos
     await pickRtsTool(client);
     await frames(client, 5);
     await pickFacility();
-    await expect.poll(() => chosen("gear", "low", "Low")).toBe(true);
-    await choose("gear", "high", "High");
+    // Hover opens the choices beside the row. Escape dismisses just that submenu.
+    const gear = opener("gear");
+    const high = chip("gear", "high");
+    await waitForElement(client, gear);
+    expect(selectElement(await card(), high)).toBeUndefined();
+    await hoverElement(client, gear);
+    const option = (await waitForElement(client, high))!;
+    const choices = await card();
+    const row = selectElement(choices, gear)!;
+    expect(selectElement(choices, chip("gear", "low"))?.classes).toContain("folkways_chosen");
+    expect(option.classes ?? []).not.toContain("folkways_chosen");
+    expect(option.x >= row.x + row.width || option.x + option.width <= row.x,
+      "the options stand beside the gear row").toBe(true);
+    await input.key(client, { keyCode: 256 });
+    await waitForElement(client, high, { state: "absent" });
+    await waitForElement(client, gear);
+    expect((await server.run(READ_GEARBOX, site)).gear).toBe("low");
+
+    // Choosing the option takes effect immediately, without a confirmation dialog.
+    await clickElement(client, gear);
+    await clickElement(client, high);
+    await waitForElement(client, high, { state: "absent" });
     await expect.poll(async () => {
       await tick.sprint(server, 15);
       await frames(client, 3);
-      const { gear, lever } = await server.run(READ_GEARBOX, site);
-      return { gear, lever, done: (await card()).some(element => element.text === "Last: shift · done") };
-    }, { timeout: 45_000 }).toEqual({ gear: "high", lever: true, done: true });
+      const { gear, lever, completed } = await server.run(READ_GEARBOX, site);
+      return { gear, lever, completed };
+    }, { timeout: 45_000 }).toEqual({ gear: "high", lever: true, completed: "shift" });
 
     // Returning to the build side, the shell choice is disabled while the lever is on.
     await pickBuildMode(client);
@@ -170,7 +215,6 @@ const SET_UP_GEARBOX = defineTask<Vec & { colony: string }, boolean>({
       "io.github.izakyl.folkways.core.facility.api.control.Value", "io.github.izakyl.folkways.core.plan.api.Refinement",
       "net.minecraft.world.level.block.state.properties.AttachFace"],
     body: SCENE + `
-level.setBlockAndUpdate(lever, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
 var shift = ResourceLocation.parse("folkways_core:e2e_choice_shift");
 Routines.register(new Routine() {
   public ResourceLocation id() { return shift; }
@@ -184,35 +228,62 @@ Routines.register(new Routine() {
       call.rig()));
   }
 });
-var data = Map.of(
-  "name", name,
-  "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
-    "min", List.of(x, y, z), "max", List.of(x, y, z)))),
-  "controls", Map.of("lever", Map.of("part", "lever", "offset", List.of(0, 0, 0))),
-  "parameters", Map.of("gear", "low"),
-  "routines", Map.of("shift", Map.of("use", shift.toString())),
-  "triggers", Map.of("shift", Map.of("kind", "manual", "routine", "shift")),
-  "ui", Map.of("card", Map.of("build", List.of(Map.of("choice", "shell", "label", "Shell", "options", List.of("solid", "he", "shrapnel"),
-      "labels", List.of("Solid", "Explosive", "Shrapnel"),
-      "icons", List.of("minecraft:iron_ingot", "minecraft:tnt", "minecraft:flint"),
-      "default", "he", "enabled_when", Map.of("lever", false))),
-    "control", List.of(Map.of("choice", "gear", "label", "Gear", "icon", "minecraft:repeater", "options", List.of("low", "high"),
-      "labels", List.of("Low", "High"), "run", "shift"),
-    Map.of("readout", "lever", "as", "light", "label", "High gear")))));
-var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
-if (!problems.isEmpty()) {
-  throw new IllegalStateException(problems.toString());
+for (int side = -2; side <= 2; side++) {
+  int column = x + side;
+  String title = List.of("Port", "Left", name, "Right", "Starboard").get(side + 2);
+  double offset = Math.abs(side) == 2 ? side * 1.5 : -side * 0.5;
+  level.setBlockAndUpdate(new BlockPos(column, y, z), Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
+  var data = Map.of(
+    "name", title,
+    "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
+      "min", List.of(column, y, z), "max", List.of(column, y, z)))),
+    "controls", Map.of("lever", Map.of("part", "lever", "offset", List.of(0, 0, 0))),
+    "parameters", Map.of("gear", "low"),
+    "routines", Map.of("shift", Map.of("use", shift.toString())),
+    "triggers", Map.of("shift", Map.of("kind", "manual", "routine", "shift")),
+    "ui", Map.of("places", Map.of("control_info", List.of(offset + 0.5, 2, 0.5),
+        "control_control", List.of(offset + 0.5, 2, 0.5)),
+      "card", Map.of("build", List.of(Map.of("choice", "shell", "label", "Shell", "options", List.of("solid", "he", "shrapnel"),
+        "labels", List.of("Solid", "Explosive", "Shrapnel"),
+        "icons", List.of("minecraft:iron_ingot", "minecraft:tnt", "minecraft:flint"),
+        "default", "he", "enabled_when", Map.of("lever", false))),
+      "control", List.of(Map.of("choice", "gear", "label", "Gear", "icon", "minecraft:repeater", "options", List.of("low", "high"),
+        "labels", List.of("Low", "High"), "run", "shift"),
+      Map.of("readout", "lever", "as", "light", "label", "High gear")))));
+  var problems = facilities.apply(facilities.preview(title, Optional.of(data)));
+  if (!problems.isEmpty()) {
+    throw new IllegalStateException(problems.toString());
+  }
 }
 return true;`,
   }),
 });
 
-const READ_GEARBOX = defineTask<Vec & { colony: string }, { shell: string; gear: string; lever: boolean }>({
+const READ_GEARBOX = defineTask<Vec & { colony: string }, { shell: string; gear: string; lever: boolean; completed: string }>({
   name: "folkways.rts-facility-choice.read", side: "server",
   source: javaTask({ imports: SERVER_IMPORTS, body: SCENE + `
 var view = facilities.read(name).orElseThrow();
 var parameters = (Map<?, ?>) view.data().get("parameters");
 return Map.of("shell", parameters.get("shell"), "gear", parameters.get("gear"),
+  "completed", view.recent().filter(result -> result.ending().equals("done")).map(result -> result.routine()).orElse(""),
   "lever", level.getBlockState(lever).getValue(LeverBlock.POWERED));
 ` }),
+});
+
+// Where a facility's mark stands on the screen, by its facility's name; y is -1 while it is not marked there.
+const MARK = defineTask<{ title: string }, { x: number; y: number }>({
+  name: "folkways.rts-facility-choice.mark", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.front.client.ControlMarks",
+      "io.github.izakyl.folkways.core.command.combat.net.ClientUnits"],
+    body: `
+var title = Args.of(ctx).string("title");
+for (var mark : ControlMarks.shown()) {
+  if (!mark.edge() && ClientUnits.unit(mark.id()).filter(unit -> unit.name().getString().equals(title)).isPresent()) {
+    return Map.of("x", (double) mark.x(), "y", (double) mark.y());
+  }
+}
+return Map.of("x", -1.0, "y", -1.0);
+`,
+  }),
 });

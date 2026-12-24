@@ -23,7 +23,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 public final class SteamerScene {
     private SteamerScene() { }
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("cookery_steamer", "The steamer: layers, lid and heat");
+        scene.title("cookery_steamer", "Using the steamer");
         PonderScenery.openWorld(scene, util, 7);
         PonderScenery.grassGround(scene, util, 7);
         BlockPos base = util.grid().at(3, 2, 3);
@@ -38,7 +38,7 @@ public final class SteamerScene {
         ItemStack book = PonderScenery.book(Shape.Gesture.POINT);
         scene.overlay().showControls(util.vector().topOf(top), Pointing.DOWN, 60).leftClick().withItem(book);
         scene.overlay().showOutline(PonderPalette.GREEN, base, util.select().fromTo(base, top), 80);
-        scene.overlay().showText(95).text("A stack of steamers is one kitchen station. A half block holds four portions, a full block eight. Heat rises only through full blocks, up to four high.")
+        scene.overlay().showText(95).text("One stack, one station. Half blocks hold four portions, full blocks eight. Heat crosses full blocks only, up to four high.")
             .pointAt(util.vector().centerOf(base)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         var resident = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(5, 0, 3), 90);
@@ -48,16 +48,16 @@ public final class SteamerScene {
             for (int slot = 0; slot < 3; slot++) { steamer.getItems().set(slot, new ItemStack(ModItems.RAW_DOUGH.get())); }
         });
         resident.hold(scene, ItemStack.EMPTY);
-        scene.overlay().showText(95).text("A task takes one fully empty block and fills it in one go. Food in other blocks is left alone.")
+        scene.overlay().showText(95).text("Tasks fill one completely empty block at once, leaving other blocks untouched.")
             .pointAt(util.vector().centerOf(top)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         scene.world().modifyBlock(top, state -> state.setValue(SteamerBlock.HAS_LID, true), false);
         scene.overlay().showControls(util.vector().topOf(top), Pointing.DOWN, 65).rightClick().whileSneaking();
-        scene.overlay().showText(95).text("The resident closes the top lid. Lower layers are covered by the ones above; a half block under another steamer blocks the heat.")
+        scene.overlay().showText(95).text("Only the top needs a lid. Half blocks underneath block heat.")
             .pointAt(util.vector().topOf(top)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         scene.world().setBlock(base.below(), HeatScene.litStove().setValue(com.github.ysbbbbbb.kaleidoscopecookery.block.kitchen.StoveBlock.LIT, false), false);
-        scene.overlay().showText(90).text("It still needs heat below. Without heat, the batch cools and waits.")
+        scene.overlay().showText(90).text("Without heat below, the batch cools and waits.")
             .pointAt(util.vector().centerOf(base.below())).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.world().setBlock(base.below(), HeatScene.litStove(), false);
@@ -67,14 +67,14 @@ public final class SteamerScene {
                 steamer.getCookingTime()[slot] = -1;
             }
         });
-        scene.overlay().showText(95).text("Residents collect only when all their portions are steamed. Taking out empties the whole block, so a task never shares a block with you.")
+        scene.overlay().showText(95).text("All portions must finish together. Collection empties the block; tasks never share yours.")
             .pointAt(util.vector().centerOf(top)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         scene.world().modifyBlockEntity(top, SteamerBlockEntity.class, steamer -> steamer.getItems().clear());
         scene.world().modifyBlock(top, state -> state.setValue(SteamerBlock.HAS_LID, false), false);
         resident.hold(scene, new ItemStack(ModItems.MANTOU.get(), 3));
         resident.walkTo(scene, util.vector().topOf(1, 0, 2));
-        scene.overlay().showText(100).text("The food goes to storage once, and the lid is put back as it was. A changed batch is refused rather than breaking the steamer.")
+        scene.overlay().showText(100).text("Food is stored once; the lid is restored. Changed batches are refused, not broken.")
             .pointAt(util.vector().topOf(store)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.markAsFinished();

@@ -17,6 +17,7 @@ import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 
 public final class ColonyData implements TravelSources {
 
@@ -60,6 +61,11 @@ public final class ColonyData implements TravelSources {
         this.server = server;
         claims.on(server);
         inventory.bindWrites(server);
+    }
+
+    /** A chunk of a moving structure loaded, with the cells the colony holds in it. */
+    public void structureLoaded(ServerLevel level, ChunkPos chunk) {
+        claims.structureLoaded(level, chunk);
     }
 
     MinecraftServer server() {

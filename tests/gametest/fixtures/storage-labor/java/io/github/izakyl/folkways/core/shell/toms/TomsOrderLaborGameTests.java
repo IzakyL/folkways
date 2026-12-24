@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.shell.toms;
 
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.front.engine.colony.MemberToggle;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
@@ -10,6 +9,7 @@ import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
@@ -61,7 +61,7 @@ public final class TomsOrderLaborGameTests {
         ((Container) level.getBlockEntity(helper.absolutePos(STOCK))).setItem(0, new ItemStack(Items.IRON_INGOT, 20));
         var player = FakePlayerFactory.getMinecraft(level);
         Colony colony = Charters.found(player, "toms delivery");
-        WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
+        Levels.first(colony, Vocations.HAULING);
         AtomicBoolean closed = new AtomicBoolean();
         LaborFixture labor = new LaborFixture(colony, level);
         var body = PersonBody.RESIDENT.get().create(level);

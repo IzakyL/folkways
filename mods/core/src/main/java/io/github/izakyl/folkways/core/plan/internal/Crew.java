@@ -23,10 +23,23 @@ public record Crew(List<Hand> hands) {
         hands = List.copyOf(hands);
     }
 
+    /** Those at work: whom the plan grows new work for. */
+    public Crew onDuty() {
+        List<Hand> working = hands.stream().filter(Hand::onDuty).toList();
+        return working.size() == hands.size() ? this : new Crew(working);
+    }
+
+    /** What a hand may be given: any work it is fit for, only putting away the goods it carries, or nothing. */
+    public enum Duty {
+        ON,
+        RETURNING,
+        OFF
+    }
+
     public record Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
                        List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
                        List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
-                       Operators.Permissions operators, boolean workTime) {
+                       Operators.Permissions operators, Duty duty, boolean workTime) {
 
         public Hand {
             licences = List.copyOf(licences);
@@ -41,9 +54,25 @@ public record Crew(List<Hand> hands) {
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
                     List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
                     List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
+                    Operators.Permissions operators, Duty duty) {
+            this(who, at, packCells, packCapacity, pace, licences, tools, holding, cargo, toolRules, space,
+                personalOnly, operators, duty, true);
+        }
+
+        public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
+                    List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
+                    List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
+                    Operators.Permissions operators, boolean workTime) {
+            this(who, at, packCells, packCapacity, pace, licences, tools, holding, cargo, toolRules, space,
+                personalOnly, operators, Duty.ON, workTime);
+        }
+
+        public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
+                    List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
+                    List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
                     Operators.Permissions operators) {
             this(who, at, packCells, packCapacity, pace, licences, tools, holding, cargo, toolRules, space,
-                personalOnly, operators, true);
+                personalOnly, operators, Duty.ON, true);
         }
 
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
@@ -86,6 +115,10 @@ public record Crew(List<Hand> hands) {
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
                     List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding) {
             this(who, at, packCells, packCapacity, pace, licences, tools, holding, List.of());
+        }
+
+        public boolean onDuty() {
+            return duty == Duty.ON;
         }
 
         public UUID id() {

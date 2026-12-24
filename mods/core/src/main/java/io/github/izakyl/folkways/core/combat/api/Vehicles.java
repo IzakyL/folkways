@@ -215,6 +215,10 @@ public final class Vehicles {
         }
     }
 
+    public static boolean carried(Body body) {
+        return body.mob().isPassenger() && of(body.mob().getVehicle()).map(Provider::carriesIndividual).orElse(false);
+    }
+
     public interface Provider {
         default ResourceLocation type(Entity entity) {
             return BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
@@ -232,6 +236,11 @@ public final class Vehicles {
 
         List<Seat> seats(Entity entity);
 
+        /** Carries a member separately while the rest of their squad continues on the ground. */
+        default boolean carriesIndividual() {
+            return false;
+        }
+
         default boolean ownsSeat(Body body) {
             return false;
         }
@@ -248,8 +257,6 @@ public final class Vehicles {
             return Result.refused("unsupported");
         }
 
-        Result board(Entity entity, Body body, int seat);
-
         default Result boardAvailable(Entity entity, Colony colony,
                                       List<Body> selected) {
             return Result.refused("unsupported");
@@ -257,17 +264,12 @@ public final class Vehicles {
 
         Result leave(Entity entity, int seat);
 
+        /** Squads embarked as passengers get down beside the hull and return to command as squads. */
+        default Result unload(Entity entity, Colony colony) {
+            return Result.refused("unsupported");
+        }
+
         Result order(Entity entity, Order order);
-
-        default Result appendPoint(Entity entity, WorldPos point, boolean attackMove) {
-            return Result.refused("unsupported");
-        }
-
-        default Result cycle(Entity entity, int start) {
-            return Result.refused("unsupported");
-        }
-
-        Result selectWeapon(Entity entity, int seat, int index);
 
         Status status(Entity entity);
 

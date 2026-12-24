@@ -110,11 +110,17 @@ final class Routing implements Refinement {
     private final Map<Route, TransportTravel.Result> known = new HashMap<>();
     private final Carry direct = new Carry();
     private final Map<Price, OptionalLong> prices = new HashMap<>();
+    private DirectTransport hauling = new DirectTransport();
     private TransportPublication publication;
     private Session session;
 
     void begin(TransportPublication publication) {
+        begin(publication, null);
+    }
+
+    void begin(TransportPublication publication, Islands islands) {
         this.publication = publication;
+        hauling = new DirectTransport(islands);
         prices.clear();
         requested.clear();
         known.clear();
@@ -139,7 +145,12 @@ final class Routing implements Refinement {
         if (session != null) {
             throw new IllegalStateException("trunks never chain; their material legs must carry directly");
         }
-        if (context.planning().orElseThrow().transports().entries().isEmpty()) {
+        // This also covers the fallback that lays a carry without asking for a quote.
+        if (!hauling.connected(transport.from(), transport.to())) {
+            plan.because(Why.NO_WAY);
+            return OptionalLong.of(0);
+        }
+        if (context.planning().orElseThrow().transports().entries().isEmpty() || returning(transfer.from(), plan)) {
             return OptionalLong.of(plan.attempt(() -> direct.lay(transfer, plan)));
         }
         if (transfer.to() instanceof To.Feeding feeding && !feeding.edge().carried()
@@ -164,6 +175,12 @@ final class Routing implements Refinement {
         return OptionalLong.of(plan.attempt(() -> direct.lay(transfer, plan)));
     }
 
+    // Whoever is off duty puts goods straight away, whatever its trades: a trunk would leave it work beyond that.
+    private static boolean returning(From from, Plan plan) {
+        return from instanceof From.Carried carried && plan.crew().hands().stream()
+            .anyMatch(hand -> hand.id().equals(carried.hand()) && !hand.onDuty());
+    }
+
     private static boolean canFallBack(Transfer transfer, Stock stock) {
         if (!(transfer.from() instanceof From.Carried)) {
             return true;
@@ -179,6 +196,9 @@ final class Routing implements Refinement {
     public OptionalLong estimate(Intent intent, Context context) {
         if (!(intent instanceof TransportIntent transport) || context.planning().isEmpty()) {
             return OptionalLong.empty();
+        }
+        if (!hauling.connected(transport.from(), transport.to())) {
+            return OptionalLong.of(Costs.UNREACHABLE);
         }
         Planning now = context.planning().orElseThrow();
         if (now.transports().entries().isEmpty()) {
@@ -197,7 +217,7 @@ final class Routing implements Refinement {
         TransportTravel cached = (kind, start, end, departure) -> known.computeIfAbsent(new Route(kind, start, end),
             ignored -> view.travel().estimate(kind, start, end, departure));
         var snapshot = new TransportSnapshot(view.version(), view.at(), cached, view.carriers());
-        var direct = new TransportPublication.Offering(new DirectTransport(), snapshot, true);
+        var direct = new TransportPublication.Offering(hauling, snapshot, true);
         TransportEndpoint from = transport.from();
         TransportEndpoint to = transport.to();
         ItemSpec goods = transport.goods();
@@ -371,7 +391,7 @@ final class Routing implements Refinement {
                 destinationHands.add(hand.id());
             }
         }
-        DirectTransport mode = new DirectTransport();
+        DirectTransport mode = hauling;
         TransportMode quoting = new TransportMode() {
             public ResourceLocation id() {
                 return mode.id();
@@ -402,7 +422,10 @@ final class Routing implements Refinement {
         TransportTravel cached = (kind, from, to, departure) -> routes.computeIfAbsent(new Route(kind, from, to),
             ignored -> view.estimate(kind, from, to, departure));
         List<TransportSnapshot.Carrier> carriers = new ArrayList<>();
-        for (Crew.Hand hand : plan.crew().hands()) {
+        for (Crew.Hand hand : plan.crew().onDuty().hands()) {
+            if (hand.personalOnly()) {
+                continue;
+            }
             long room = hand.capacity(transfer.goods());
             if (transfer.from() instanceof From.Carried carried && carried.hand().equals(hand.id())) {
                 room += carried.stacks().stream().filter(stack -> Goods.matches(stack, transfer.goods()))
@@ -470,6 +493,10 @@ final class Routing implements Refinement {
     }
 
     private long carry(Transfer transfer, Plan plan) {
+        if (!hauling.connected(transfer.intent().from(), transfer.intent().to())) {
+            plan.because(Why.NO_WAY);
+            return 0;
+        }
         Laying.Mark mark = plan.mark();
         try {
             return direct.lay(transfer, plan);

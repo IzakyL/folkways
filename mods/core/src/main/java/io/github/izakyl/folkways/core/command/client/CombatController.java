@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.command.client;
 
 import io.github.izakyl.folkways.core.card.api.Card;
+import io.github.izakyl.folkways.core.card.client.ClientCards;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
@@ -13,7 +14,10 @@ import io.github.izakyl.folkways.core.command.combat.ui.CombatContent;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
+import io.github.izakyl.folkways.core.front.client.ControlMenus;
+import io.github.izakyl.folkways.core.front.client.KeyHints;
 import io.github.izakyl.folkways.core.front.client.Overhead;
+import io.github.izakyl.folkways.core.front.client.OverlayShapes;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.world.api.Footing;
@@ -64,7 +68,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private static final int PATH = 0xFFFF776E;
     private static final int RING_STEPS = 72;
     private static final int CLOSE_RADIUS = 12;
-    private static final int MAX_ROUTE_SAMPLES = 512;
+    private static final int MAX_ROUTE_SEGMENTS = 512;
     /** Between the group dock and the command card beside it. */
     private static final int DOCK_CLEARANCE = 4;
     /** How far right the command card must leave room for the dock to stand beside it: a few group cells. */
@@ -76,7 +80,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private final LinkedHashSet<UUID> selected = new LinkedHashSet<>();
     // The server selection contains both resident and vehicle UUIDs.
     private final LinkedHashSet<UUID> vehicles = new LinkedHashSet<>();
-    private final LinkedHashSet<UUID> facilities = new LinkedHashSet<>();
     private final UnitWindow window = new UnitWindow(this);
     private static final Map<UUID, Entity> SEEN = new HashMap<>();
     private int unitsIn;
@@ -115,13 +118,13 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private record Context(UUID player, UUID colony, Realm realm) {
     }
 
-    /** A command button waiting for its target: the next left click in the world completes it. */
+    /** A command button waiting for a target in the world. */
     enum Command {
         NONE,
         MOVE,
         ATTACK,
         BOARD,
-        LOITER
+        LOOT
     }
 
     /** Input-only route context while a replacement is waiting for its authoritative reply. */
@@ -176,7 +179,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             return;
         }
         synchronizeControl();
-        boolean retained = !selected.isEmpty() || !vehicles.isEmpty() || !facilities.isEmpty() || shortcuts.values().stream().anyMatch(group -> !group.isEmpty());
+        boolean retained = !selected.isEmpty() || !vehicles.isEmpty() || shortcuts.values().stream().anyMatch(group -> !group.isEmpty());
         if (!active()) {
             if (retained && heartbeatIn-- <= 0) {
                 CombatPackets.heartbeat();
@@ -239,7 +242,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         if (ClientUnits.snapshot().isPresent()) {
             vehicles.removeIf(id -> unit(id).filter(unit -> unit.kind() == UnitSnapshot.Kind.VEHICLE).isEmpty());
-            facilities.removeIf(id -> unit(id).filter(unit -> unit.kind() == UnitSnapshot.Kind.FACILITY).isEmpty());
         }
     }
 
@@ -273,11 +275,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         if (!active() || context == null) {
             return Optional.empty();
         }
-        if (vehicles.size() == 1 && selected.isEmpty() && facilities.isEmpty()) {
+        if (vehicles.size() == 1 && selected.isEmpty()) {
             return unit(vehicles.iterator().next());
-        }
-        if (!facilities.isEmpty() && vehicles.isEmpty() && selected.isEmpty()) {
-            return facilities.size() == 1 ? unit(facilities.iterator().next()) : Optional.empty();
         }
         if (vehicles.isEmpty() && !selected.isEmpty()) {
             return ClientUnits.units().stream()
@@ -299,7 +298,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     public void selectResidents(Set<UUID> residents) {
         if (ready()) {
             vehicles.clear();
-            facilities.clear();
             replaceSelection(residents);
         }
     }
@@ -315,25 +313,27 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         return active() ? Set.copyOf(vehicles) : Set.of();
     }
 
-    @Override
-    public Set<UUID> selectedFacilities() {
-        return active() ? Set.copyOf(facilities) : Set.of();
+    /**
+     * The facilities whose menus are open from above, the one worked last at the end: their keys, picks and overlays
+     * are the command view's while no residents or vehicles are selected.
+     */
+    private Set<UUID> facilities() {
+        Set<UUID> open = new LinkedHashSet<>();
+        if (active()) {
+            ControlMenus.opened().stream().filter(id -> unit(id).filter(unit -> unit.kind()
+                == UnitSnapshot.Kind.FACILITY).isPresent()).forEach(open::add);
+        }
+        return open;
     }
 
-    @Override
-    public void selectFacility(UUID facility) {
-        if (ready()) {
-            vehicles.clear();
-            facilities.clear();
-            facilities.add(facility);
-            replaceSelection(Set.of());
-        }
+    /** Opens a facility's menu beside its mark. */
+    public boolean openFacility(UUID facility) {
+        return ready() && ControlMenus.open(facility);
     }
 
     @Override
     public void selectVehicle(UUID vehicle) {
         if (ready()) {
-            facilities.clear();
             replaceSelection(Set.of());
             selectVehicles(Set.of(vehicle), false);
         }
@@ -347,6 +347,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     @Override
     public void arm(Command command) {
         facilityPick = null;
+        boxCorner = null;
         armed = command;
     }
 
@@ -447,58 +448,44 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             && facilityBox(unit, minecraft.getTimer().getGameTimeDeltaPartialTick(false)).isPresent()).toList();
     }
 
-    /** The facility whose extent the pointer is on, nearest first; any block in front hides it. */
+    /** A visible block facility takes precedence over the selection box of its enclosing hull. */
     private Optional<UUID> facilityAt(double x, double y) {
         Minecraft minecraft = Minecraft.getInstance();
         return Overhead.screenRay(x, y).flatMap(ray -> {
             Vec3 end = ray.origin().add(ray.direction().scale(512));
             BlockHitResult obstruction = minecraft.level.clip(new ClipContext(ray.origin(), end,
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, minecraft.player));
-            double nearest = obstruction.getLocation().distanceToSqr(ray.origin()) + .05;
+            double limit = obstruction.getLocation().distanceToSqr(ray.origin()) + .05;
+            double nearest = limit;
             UUID found = null;
+            FacilityBox selected = null;
             float partialTick = minecraft.getTimer().getGameTimeDeltaPartialTick(false);
             for (UnitSnapshot.Unit unit : listedFacilities()) {
-                Optional<Vec3> hit = facilityBox(unit, partialTick).flatMap(box -> box.clip(ray.origin(), end));
-                if (hit.isPresent() && hit.get().distanceToSqr(ray.origin()) <= nearest) {
-                    nearest = hit.get().distanceToSqr(ray.origin());
-                    found = unit.id();
+                var candidate = facilityBox(unit, partialTick);
+                if (candidate.isEmpty()) continue;
+                var box = candidate.get();
+                var hit = box.clip(ray.origin(), end);
+                if (hit.isEmpty()) continue;
+                double distance = hit.get().distanceToSqr(ray.origin());
+                if (distance > limit) continue;
+                if (selected != null && selected.frame().isPresent()
+                        && selected.frame().map(WorldSpaces.Frame::id).equals(box.frame().map(WorldSpaces.Frame::id))) {
+                    if (encloses(box.local(), selected.local())) continue;
+                    if (!encloses(selected.local(), box.local()) && distance > nearest) continue;
+                } else if (distance > nearest) {
+                    continue;
                 }
+                nearest = distance;
+                found = unit.id();
+                selected = box;
             }
             return Optional.ofNullable(found);
         });
     }
 
-    /**
-     * The one facility a box picks: the one whose drawn outline the box covers most, as a share of that outline, and
-     * of equal shares the nearest to the camera.
-     */
-    private Optional<UUID> boxedFacility(CombatProjection projection, CombatProjection.Rect area) {
-        Minecraft minecraft = Minecraft.getInstance();
-        Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
-        float partialTick = minecraft.getTimer().getGameTimeDeltaPartialTick(false);
-        UUID best = null;
-        double bestShare = 0;
-        double bestDistance = Double.POSITIVE_INFINITY;
-        for (UnitSnapshot.Unit unit : listedFacilities()) {
-            Optional<FacilityBox> box = facilityBox(unit, partialTick);
-            Optional<CombatProjection.Rect> drawn = box.flatMap(value -> value.bounds(projection))
-                .filter(area::intersects);
-            if (drawn.isEmpty()) {
-                continue;
-            }
-            CombatProjection.Rect rect = drawn.get();
-            double width = Math.min(rect.right(), area.right()) - Math.max(rect.left(), area.left());
-            double height = Math.min(rect.bottom(), area.bottom()) - Math.max(rect.top(), area.top());
-            double whole = Math.max(1e-6, (rect.right() - rect.left()) * (rect.bottom() - rect.top()));
-            double share = Math.max(0, width) * Math.max(0, height) / whole;
-            double distance = box.get().world(box.get().local().getCenter()).distanceToSqr(eye);
-            if (share > bestShare + 1e-6 || Math.abs(share - bestShare) <= 1e-6 && distance < bestDistance) {
-                best = unit.id();
-                bestShare = share;
-                bestDistance = distance;
-            }
-        }
-        return Optional.ofNullable(best);
+    private static boolean encloses(AABB outer, AABB inner) {
+        return outer.minX <= inner.minX && outer.minY <= inner.minY && outer.minZ <= inner.minZ
+            && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ;
     }
 
     private void selectVehicles(Set<UUID> next, boolean additive) {
@@ -524,67 +511,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         // Seated residents leave the RTS roster as crew; follow them into the vehicle's window.
         replaceSelection(Set.of());
         selectVehicles(Set.of(vehicle), false);
-    }
-
-    private void commandVehicles(double x, double y, boolean targets) {
-        if (ClientUnits.snapshot().isEmpty()) {
-            fail("folkways.rts.syncing");
-            return;
-        }
-        if (targets && !Screen.hasControlDown()) {
-            Optional<Entity> target = target(x, y);
-            if (target.isPresent()) {
-                for (UUID vehicle : vehicles) {
-                    window.track(ClientUnits.order(vehicle, new Vehicles.Order(Vehicles.Action.ATTACK, List.of(), -1,
-                        Optional.of(target.get().getUUID()), Optional.empty())), vehicle);
-                }
-                return;
-            }
-        }
-        Optional<WorldPos> point = ground(x, y);
-        if (point.isEmpty()) {
-            fail("folkways.rts.ground_required");
-            return;
-        }
-        Vehicles.Action action = attackMoveMode ? Vehicles.Action.ATTACK_MOVE : Vehicles.Action.MOVE;
-        for (UUID vehicle : vehicles) {
-            if (Screen.hasControlDown()) {
-                var status = unit(vehicle).map(UnitSnapshot.Unit::status);
-                int closing = status.map(value -> nearWaypoint(x, y, value.route().points(),
-                    value.route().cycleStart() < 0)).orElse(-1);
-                if (closing >= 0 && status.orElseThrow().route().points().size() > closing + 1) {
-                    window.track(ClientUnits.cycle(vehicle, closing), vehicle);
-                } else {
-                    window.track(ClientUnits.appendPoint(vehicle, point.get(), attackMoveMode), vehicle);
-                }
-            } else {
-                // Fixed wing cannot stop over a point: sent there, it circles it.
-                boolean fixedWing = unit(vehicle).filter(found -> found.capabilities().airframe()
-                    == Vehicles.Airframe.FIXED_WING && found.capabilities().actions().contains(Vehicles.Action.LOITER))
-                    .isPresent();
-                if (action == Vehicles.Action.MOVE && point.get().realm() instanceof Realm.Dimension
-                        && moveFacility(vehicle, point.get())) {
-                    continue;
-                }
-                window.track(ClientUnits.order(vehicle, new Vehicles.Order(fixedWing ? Vehicles.Action.LOITER : action,
-                    List.of(point.get()), -1, Optional.empty(), Optional.empty())), vehicle);
-            }
-        }
-        moveMarker = point.get();
-        markerUntil = Util.getMillis() + 3000;
-    }
-
-    private boolean moveFacility(UUID vehicle, WorldPos point) {
-        var card = unit(vehicle).flatMap(UnitSnapshot.Unit::facility).map(facility -> facility.card().elements()).orElse(List.of());
-        for (int index = 0; index < card.size(); index++) {
-            if (card.get(index) instanceof Card.Element.Target target
-                    && target.defaultCommand() && target.pick() == Card.Pick.GROUND) {
-                window.track(ClientUnits.targetFacility(vehicle, index, target.routine(), Optional.empty(),
-                    Optional.of(point)), vehicle);
-                return true;
-            }
-        }
-        return false;
     }
 
     private void synchronizeControl() {
@@ -616,8 +542,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 Set<UUID> nextFacilities = state.selection().stream()
                     .filter(id -> unit(id).filter(value -> value.kind() == UnitSnapshot.Kind.FACILITY).isPresent())
                     .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-                facilities.clear();
-                facilities.addAll(nextFacilities);
                 Set<UUID> next = new LinkedHashSet<>(state.selection());
                 next.removeAll(nextVehicles);
                 next.removeAll(nextFacilities);
@@ -760,11 +684,11 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         Cue camera = Overhead.edgeScroll() ? Cue.of("folkways.keys.overhead.edge")
             : Cue.of("folkways.keys.overhead.fly", Cue.Key.WALK);
-        if (!facilities.isEmpty() && active()) {
-            // A facility has a card of its own, whose buttons wear their keys, and no orders on the ground.
+        if (!facilities().isEmpty() && selected.isEmpty() && vehicles.isEmpty() && !playerSelected && active()) {
+            // A facility has a menu of its own, whose buttons wear their keys, and no orders on the ground.
             return List.of(
-                Cue.of("folkways.rts.facility.hint.select", Cue.Key.CLICK),
-                Cue.of("folkways.rts.facility.hint.deselect", Cue.Key.ESCAPE),
+                Cue.of("folkways.rts.facility.hint.menu", Cue.Key.CLICK),
+                Cue.of("folkways.rts.facility.hint.close", Cue.Key.ESCAPE),
                 camera);
         }
         return List.of(
@@ -805,12 +729,17 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         boxCorner = null;
     }
 
+    @Override
+    public boolean picking(Card.Element element) {
+        return facilityPick != null && facilityPick.target().equals(element) && vehicles.contains(facilityPick.facility());
+    }
+
     private boolean pickingFacilityTarget() {
         if (facilityPick != null) {
             FacilityPick pick = facilityPick;
             var card = unit(pick.facility()).flatMap(UnitSnapshot.Unit::facility)
                 .map(facility -> facility.card().elements()).orElse(List.of());
-            if (!facilities.contains(pick.facility()) || pick.index() >= card.size()
+            if (!facilities().contains(pick.facility()) && !vehicles.contains(pick.facility()) || pick.index() >= card.size()
                 || !pick.target().equals(card.get(pick.index()))) {
                 facilityPick = null;
             }
@@ -822,22 +751,25 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         Minecraft minecraft = Minecraft.getInstance();
         Card.Pick kind = pick.target().pick();
         Optional<UUID> entity = aimedEntity(x, y, candidate -> candidate != minecraft.player
-            && kind.acceptsEntity(candidate instanceof ItemEntity), true).map(Entity::getUUID);
+            && kind.acceptsEntity(candidate instanceof ItemEntity), true, liquids(pick.target())).map(Entity::getUUID);
         Optional<WorldPos> position = !kind.acceptsPosition() || entity.isPresent() ? Optional.empty()
-            : kind == Card.Pick.GROUND ? ground(x, y)
-                : blockHit(x, y).map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
+            : kind == Card.Pick.GROUND || vehicles.contains(pick.facility()) ? facilityGround(x, y, pick.target())
+                : blockHit(x, y, liquids(pick.target())).map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
         if (entity.isEmpty() && position.isEmpty()) {
             fail("folkways.rts.facility.error.pick");
             return false;
         }
-        sendFacilityTarget(pick, entity, position);
+        // The marker under the pointer, rather than the ground seen through it.
+        sendFacilityTarget(pick, entity, Screen.hasShiftDown() && vehicles.contains(pick.facility())
+            ? vehicles.stream().flatMap(vehicle -> closing(vehicle, x, y).stream()).findFirst().or(() -> position)
+            : position);
         return true;
     }
 
     /** A box is two clicked blocks, its opposite corners; true once the second is clicked and the box sent. */
-    private boolean pickBoxCorner(FacilityPick pick, double x, double y) {
+    private boolean pickBoxCorner(double x, double y) {
         Minecraft minecraft = Minecraft.getInstance();
-        Optional<BlockPos> hit = blockHit(x, y).map(CombatController::worldCell);
+        Optional<BlockPos> hit = boxHit(x, y);
         if (hit.isEmpty()) {
             fail("folkways.rts.facility.error.pick");
             return false;
@@ -846,9 +778,18 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             boxCorner = hit.get();
             return false;
         }
-        window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(),
-            Optional.empty(), List.of(WorldPos.of(minecraft.level, boxCorner), WorldPos.of(minecraft.level, hit.get()))),
-            pick.facility());
+        var corners = List.of(WorldPos.of(minecraft.level, boxCorner), WorldPos.of(minecraft.level, hit.get()));
+        if (armed == Command.LOOT) {
+            if (selected.isEmpty()) {
+                fail("folkways.rts.select_first");
+            } else {
+                window.track(ClientUnits.loot(List.copyOf(selected), corners), selected.iterator().next());
+            }
+        } else {
+            var pick = facilityPick;
+            window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(),
+                Optional.empty(), corners), pick.facility());
+        }
         boxCorner = null;
         return true;
     }
@@ -869,7 +810,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         double[] xs = {min.getX(), max.getX()};
         double[] ys = {min.getY(), max.getY()};
         double[] zs = {min.getZ(), max.getZ()};
-        int[] budget = {MAX_ROUTE_SAMPLES * 4};
+        int[] budget = {MAX_ROUTE_SEGMENTS * 4};
         for (int axis = 0; axis < 3; axis++) {
             for (int a = 0; a < 2; a++) {
                 for (int b = 0; b < 2; b++) {
@@ -894,23 +835,66 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     private void sendFacilityTarget(FacilityPick pick, Optional<UUID> entity, Optional<WorldPos> position) {
-        window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(), entity, position),
-            pick.facility());
+        if (vehicles.contains(pick.facility())) {
+            // One pick orders every selected hull whose card has the same command.
+            for (UUID vehicle : vehicles) {
+                int index = unit(vehicle).map(UnitPanel::card).orElse(List.of()).indexOf(pick.target());
+                if (index >= 0) {
+                    window.track(ClientUnits.targetFacility(vehicle, index, pick.target().routine(), entity, position,
+                        Screen.hasShiftDown()), vehicle);
+                }
+            }
+            mark(position);
+            return;
+        }
+        window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(), entity, position,
+            Screen.hasShiftDown()), pick.facility());
+    }
+
+    private void mark(Optional<WorldPos> position) {
+        position.ifPresent(point -> {
+            moveMarker = point;
+            markerUntil = Util.getMillis() + 3000;
+        });
+    }
+
+    /** A plain right-click runs each selected hull's own default command: on a hostile, or on the ground. */
+    private void defaultVehicleTargets(double x, double y) {
+        Optional<UUID> hostile = target(x, y).map(Entity::getUUID);
+        for (UUID vehicle : vehicles) {
+            var card = unit(vehicle).map(UnitPanel::card).orElse(List.of());
+            for (int index = 0; index < card.size(); index++) {
+                if (!(card.get(index) instanceof Card.Element.Target target) || !target.defaultCommand()
+                        || !(hostile.isPresent() ? target.pick().acceptsEntity(false) : target.pick().acceptsPosition())) {
+                    continue;
+                }
+                Optional<WorldPos> point = hostile.isPresent() ? Optional.empty() : facilityGround(x, y, target);
+                if (hostile.isEmpty() && point.isEmpty()) {
+                    fail("folkways.rts.ground_required");
+                    return;
+                }
+                window.track(ClientUnits.targetFacility(vehicle, index, target.routine(), hostile,
+                    hostile.isEmpty() && Screen.hasShiftDown() ? closing(vehicle, x, y).or(() -> point) : point,
+                    Screen.hasShiftDown()), vehicle);
+                mark(point);
+                break;
+            }
+        }
     }
 
     private void defaultFacilityTarget(double x, double y) {
-        UUID id = facilities.iterator().next();
+        UUID id = List.copyOf(facilities()).getLast();
         var card = unit(id).flatMap(UnitSnapshot.Unit::facility).map(facility -> facility.card().elements()).orElse(List.of());
         var minecraft = Minecraft.getInstance();
-        var entity = aimedEntity(x, y, candidate -> candidate != minecraft.player, true);
-        var block = blockHit(x, y);
-        boolean attachment = block.filter(hit -> hit.getDirection() != Direction.UP
-            || minecraft.level.getBlockEntity(hit.getBlockPos()) != null).isPresent();
         for (int index = 0; index < card.size(); index++) {
             if (!(card.get(index) instanceof Card.Element.Target target) || !target.defaultCommand()) {
                 continue;
             }
             var pick = new FacilityPick(id, index, target);
+            var entity = aimedEntity(x, y, candidate -> candidate != minecraft.player, true, liquids(target));
+            var block = blockHit(x, y, liquids(target));
+            boolean attachment = block.filter(hit -> hit.getDirection() != Direction.UP
+                || minecraft.level.getBlockEntity(hit.getBlockPos()) != null).isPresent();
             if (entity.isPresent()) {
                 if (target.pick().acceptsEntity(entity.get() instanceof ItemEntity)) {
                     sendFacilityTarget(pick, entity.map(Entity::getUUID), Optional.empty());
@@ -919,7 +903,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 continue;
             }
             Optional<WorldPos> point = switch (target.pick()) {
-                case GROUND -> ground(x, y);
+                case GROUND -> facilityGround(x, y, target);
                 case BLOCK, POS, ENTITY_OR_POS -> block.map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
                 case ENTITY_OR_BLOCK -> block.filter(hit -> attachment)
                     .map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
@@ -950,12 +934,15 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             }
             return true;
         }
-        if (pickingFacilityTarget()) {
-            boolean box = facilityPick.target().pick() == Card.Pick.BOX;
+        if (armed == Command.LOOT || pickingFacilityTarget()) {
+            boolean box = armed == Command.LOOT || facilityPick.target().pick() == Card.Pick.BOX;
             if (button == InputConstants.MOUSE_BUTTON_RIGHT
                 || button == InputConstants.MOUSE_BUTTON_LEFT && ready()
-                    && (box ? pickBoxCorner(facilityPick, x, y) : sendFacilityTarget(facilityPick, x, y))) {
-                facilityPick = null;
+                    && (box ? pickBoxCorner(x, y) : sendFacilityTarget(facilityPick, x, y))) {
+                // Shift queues the place and keeps picking.
+                if (box || button == InputConstants.MOUSE_BUTTON_RIGHT || !Screen.hasShiftDown()) {
+                    arm(Command.NONE);
+                }
             }
             return true;
         }
@@ -1010,27 +997,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 }
                 vehicleAt(x, y).ifPresentOrElse(this::board, () -> fail("folkways.rts.board_pick"));
             }
-            case LOITER -> loiter(x, y);
             case NONE -> {
             }
         }
-    }
-
-    private void loiter(double x, double y) {
-        Optional<WorldPos> point = ground(x, y);
-        if (point.isEmpty()) {
-            fail("folkways.rts.ground_required");
-            return;
-        }
-        for (UUID vehicle : vehicles) {
-            if (unit(vehicle).filter(found -> found.capabilities().actions().contains(Vehicles.Action.LOITER))
-                .isPresent()) {
-                window.track(ClientUnits.order(vehicle, new Vehicles.Order(Vehicles.Action.LOITER,
-                    List.of(point.get()), -1, Optional.empty(), Optional.empty())), vehicle);
-            }
-        }
-        moveMarker = point.get();
-        markerUntil = Util.getMillis() + 3000;
     }
 
     /**
@@ -1061,7 +1030,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             }
             return;
         }
-        if (selected.isEmpty() && vehicles.isEmpty() && !facilities.isEmpty()) {
+        if (selected.isEmpty() && vehicles.isEmpty() && !facilities().isEmpty()) {
             if (smart) {
                 defaultFacilityTarget(x, y);
             }
@@ -1078,11 +1047,11 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 return;
             }
         }
-        if (!vehicles.isEmpty()) {
-            commandVehicles(x, y, smart || attack);
-            if (selected.isEmpty()) {
-                return;
-            }
+        if (smart && !vehicles.isEmpty()) {
+            defaultVehicleTargets(x, y);
+        }
+        if (selected.isEmpty()) {
+            return;
         }
         PendingRoute pending = pendingReplacement;
         List<WorldPos> inputRoute = pending == null ? route : pending.points;
@@ -1211,6 +1180,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         Set<UUID> nextFacilities = new LinkedHashSet<>();
         CombatProjection.Rect area = CombatProjection.Rect.between(startX, startY, endX, endY);
         boolean click = Math.hypot(endX - startX, endY - startY) < 4;
+        // A facility's own marks are the screen's, which opens their menus before a click reaches here.
         if (click) {
             double nearest = Double.POSITIVE_INFINITY;
             UUID pointed = null;
@@ -1236,7 +1206,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 vehicleAt(endX, endY).ifPresentOrElse(nextVehicles::add,
                     () -> facilityAt(endX, endY).ifPresent(nextFacilities::add));
             }
-        } else {
+        } else if (!click) {
             for (LivingEntity resident : residents.values()) {
                 projection
                     .bounds(resident.getBoundingBox())
@@ -1246,30 +1216,19 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             for (UnitSnapshot.Unit unit : ClientUnits.units()) {
                 Entity vehicle = SEEN.get(unit.id());
                 if (vehicle != null && ownVehicle(unit)) {
+                    // Keep a box around selectable riders focused on their squad.
+                    if (unit.seats().stream().anyMatch(seat -> seat.occupant().filter(next::contains).isPresent())) {
+                        continue;
+                    }
                     projection.bounds(vehicle.getBoundingBox()).filter(area::intersects)
                         .ifPresent(bounds -> nextVehicles.add(unit.id()));
                 }
             }
-            // Facilities are picked by a box only when it holds no residents or vehicles, as buildings are elsewhere.
-            if (next.isEmpty() && nextVehicles.isEmpty()) {
-                boxedFacility(projection, area).ifPresent(nextFacilities::add);
-            }
         }
-        // At most one facility, and never with residents or vehicles: a facility picked replaces the selection, a unit
-        // picked drops the facility.
+        // A click on a facility opens its menu beside its mark, as a click on the mark does; what is selected stays.
         if (!nextFacilities.isEmpty()) {
-            UUID picked = nextFacilities.iterator().next();
-            boolean again = additiveSelection && click && facilities.contains(picked);
-            facilities.clear();
-            vehicles.clear();
-            if (!again) {
-                facilities.add(picked);
-            }
-            replaceSelection(Set.of());
+            ControlMenus.open(nextFacilities.iterator().next());
             return true;
-        }
-        if (!next.isEmpty() || !nextVehicles.isEmpty() || !additiveSelection) {
-            facilities.clear();
         }
         if (additiveSelection) {
             Set<UUID> combined = new LinkedHashSet<>(selected);
@@ -1304,9 +1263,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER)) == 0) {
             for (KeyMapping mapping : CombatKeys.ALL) {
                 if (mapping.matches(keyCode, scanCode) && mapping.isConflictContextAndModifierActive()) {
-                    // A facility slot is only a key while a facility is selected: otherwise, in edge-scroll mode, W and
-                    // the rest stay plain keys.
-                    if (CombatKeys.facilitySlot(mapping) >= 0 && facilities.isEmpty()) {
+                    // A facility slot is only a key while a facility's menu or a hull's card is open: otherwise, in
+                    // edge-scroll mode, W and the rest stay plain keys.
+                    if (CombatKeys.facilitySlot(mapping) >= 0 && facilities().isEmpty() && vehicles.isEmpty()) {
                         continue;
                     }
                     command(mapping);
@@ -1335,14 +1294,16 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && armed != Command.NONE) {
-            armed = Command.NONE;
+            arm(Command.NONE);
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE
-                && (playerSelected || !selected.isEmpty() || !vehicles.isEmpty() || !facilities.isEmpty())) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && (playerSelected || !selected.isEmpty() || !vehicles.isEmpty())) {
             vehicles.clear();
-            facilities.clear();
             replaceSelection(Set.of());
+            return true;
+        }
+        // With nothing selected, Escape closes the menu worked last, one at a time.
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && ControlMenus.escape()) {
             return true;
         }
         return false;
@@ -1367,13 +1328,13 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             }
             return;
         }
-        if (selected.isEmpty() && vehicles.isEmpty() && facilities.isEmpty()) {
+        if (selected.isEmpty() && vehicles.isEmpty() && facilities().isEmpty()) {
             fail("folkways.rts.select_first");
             return;
         }
         if (mapping != CombatKeys.STOP && mapping != CombatKeys.RELEASE) {
             // A command-card key presses its button, so the key and the click do exactly the same thing; a key
-            // whose button the card does not show (a ground vehicle's Land) does nothing.
+            // whose button the card does not show does nothing.
             int slot = CombatKeys.facilitySlot(mapping);
             if (slot >= 0) {
                 window.press(CombatKeys.facility(slot));
@@ -1384,19 +1345,15 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             return;
         }
         if (mapping == CombatKeys.STOP) {
-            for (UUID vehicle : vehicles) {
-                if (ClientUnits.snapshot().isPresent()) {
-                    window.track(ClientUnits.order(vehicle, new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1,
-                        Optional.empty(), Optional.empty())), vehicle);
-                }
-            }
             if (!selected.isEmpty() && sendRouteRequest(() -> CombatPackets.stop(List.copyOf(selected))) >= 0) {
                 cancelPendingRoute();
+            }
+            if (!vehicles.isEmpty()) {
+                window.press("stop");
             }
         } else {
             Set<UUID> all = new LinkedHashSet<>(selected);
             all.addAll(vehicles);
-            all.addAll(facilities);
             if (!CombatPackets.release(List.copyOf(all))) {
                 fail("folkways.rts.syncing");
             }
@@ -1410,7 +1367,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         Set<UUID> all = new LinkedHashSet<>(next);
         all.addAll(vehicles);
-        all.addAll(facilities);
         if (all.size() > CombatPackets.MAX_MEMBERS || !CombatPackets.select(List.copyOf(all))) {
             fail("folkways.rts.syncing");
             return;
@@ -1438,7 +1394,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             playerWalk.clear();
             clearRoute();
             vehicles.clear();
-            facilities.clear();
         }
         heartbeatIn = 40;
     }
@@ -1454,10 +1409,11 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     private Optional<Entity> aimedEntity(double x, double y, Predicate<Entity> eligible) {
-        return aimedEntity(x, y, eligible, false);
+        return aimedEntity(x, y, eligible, false, ClipContext.Fluid.NONE);
     }
 
-    private Optional<Entity> aimedEntity(double x, double y, Predicate<Entity> eligible, boolean includeItems) {
+    private Optional<Entity> aimedEntity(double x, double y, Predicate<Entity> eligible, boolean includeItems,
+                                         ClipContext.Fluid liquids) {
         Minecraft minecraft = Minecraft.getInstance();
         return Overhead.screenRay(x, y)
             .flatMap(
@@ -1469,7 +1425,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                     ray.origin(),
                     end,
                     ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE,
+                    liquids,
                     minecraft.player));
                 double nearest = obstruction.getLocation().distanceToSqr(ray.origin());
                 Entity aimed = null;
@@ -1488,41 +1444,57 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             });
     }
 
+    private static ClipContext.Fluid liquids(Card.Element.Target target) {
+        return target.throughLiquids() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY;
+    }
+
+    /** The world cell under the pointer while a box is being picked, for looting or for a facility. */
+    private Optional<BlockPos> boxHit(double x, double y) {
+        return blockHit(x, y, armed == Command.LOOT || facilityPick == null ? ClipContext.Fluid.NONE
+            : liquids(facilityPick.target())).map(CombatController::worldCell);
+    }
+
     private Optional<BlockHitResult> blockHit(double x, double y) {
+        return blockHit(x, y, ClipContext.Fluid.NONE);
+    }
+
+    private Optional<BlockHitResult> blockHit(double x, double y, ClipContext.Fluid liquids) {
         Minecraft minecraft = Minecraft.getInstance();
         return Overhead.screenRay(x, y).map(ray -> minecraft.level.clip(new ClipContext(
             ray.origin(), ray.origin().add(ray.direction().scale(512)), ClipContext.Block.COLLIDER,
-            ClipContext.Fluid.NONE, minecraft.player))).filter(hit -> hit.getType() == HitResult.Type.BLOCK);
+            liquids, minecraft.player))).filter(hit -> hit.getType() == HitResult.Type.BLOCK);
     }
 
     private Optional<WorldPos> ground(double x, double y) {
-        Minecraft minecraft = Minecraft.getInstance();
-        return Overhead.screenRay(x, y)
-            .flatMap(
-            ray -> {
-                BlockHitResult hit =
-                    minecraft.level.clip(
-                    new ClipContext(
-                    ray.origin(),
-                    ray.origin().add(ray.direction().scale(512)),
-                    ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE,
-                    minecraft.player));
-                if (hit.getType() != HitResult.Type.BLOCK) {
-                    return Optional.empty();
+        return footing(x, y).filter(point -> context != null && point.realm().equals(context.realm()));
+    }
+
+    // Facility target requests carry world coordinates, even when the player stands on a moving structure.
+    private Optional<WorldPos> facilityGround(double x, double y, Card.Element.Target target) {
+        Optional<WorldPos> surface = target.throughLiquids() ? Optional.empty() : liquidSurface(x, y);
+        return surface.or(() -> footing(x, y)).filter(point -> point.realm() instanceof Realm.Dimension);
+    }
+
+    // The open cell above the liquid under the pointer, when liquid is what the pointer meets first.
+    private Optional<WorldPos> liquidSurface(double x, double y) {
+        var level = Minecraft.getInstance().level;
+        return blockHit(x, y, ClipContext.Fluid.ANY).map(BlockHitResult::getBlockPos)
+            .filter(cell -> !level.getFluidState(cell).isEmpty())
+            .map(cell -> {
+                BlockPos above = cell.above();
+                while (!level.getFluidState(above).isEmpty()) {
+                    above = above.above();
                 }
-                BlockPos feet = hit.getBlockPos().above();
-                if (!minecraft.level.hasChunkAt(feet)
-                    || !Footing.withFeetAt(minecraft.level, feet)
-                    || !minecraft.level.getFluidState(feet).isEmpty()
-                    || !minecraft.level.getFluidState(feet.above()).isEmpty()) {
-                    return Optional.empty();
-                }
-                WorldPos point = WorldPos.of(minecraft.level, feet);
-                return context != null && point.realm().equals(context.realm())
-                    ? Optional.of(point)
-                    : Optional.empty();
+                return WorldPos.of(level, above);
             });
+    }
+
+    private Optional<WorldPos> footing(double x, double y) {
+        var level = Minecraft.getInstance().level;
+        return blockHit(x, y).map(hit -> hit.getBlockPos().above())
+            .filter(feet -> level.hasChunkAt(feet) && Footing.withFeetAt(level, feet)
+                && level.getFluidState(feet).isEmpty() && level.getFluidState(feet.above()).isEmpty())
+            .map(feet -> WorldPos.of(level, feet));
     }
 
     private int nearWaypoint(double x, double y, List<WorldPos> points, boolean open) {
@@ -1587,7 +1559,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 });
         }
         Set<UUID> chosen = new LinkedHashSet<>(selected);
-        chosen.addAll(facilities);
+        chosen.addAll(facilities());
         // The dock keeps left of the selection's command card, which stands on the bottom at the right; when the card
         // leaves it no room there, as in a narrow window, the dock stands on the card's top instead.
         List<ScreenRectangle> windows = window.covered();
@@ -1604,23 +1576,39 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         cards.render(graphics, mouseX, mouseY, chosen, residents, listedFacilities().stream().map(UnitSnapshot.Unit::id)
             .collect(java.util.stream.Collectors.toSet()), shortcuts, visibleFailure(), limit, floor);
         boolean picking = pickingFacilityTarget();
-        boolean cornered = picking && facilityPick.target().pick() == Card.Pick.BOX && boxCorner != null;
+        boolean cornered = boxCorner != null && (armed == Command.LOOT || picking);
         if (cornered) {
-            BlockPos to = blockHit(mouseX, mouseY).map(CombatController::worldCell).orElse(boxCorner);
+            BlockPos to = boxHit(mouseX, mouseY).orElse(boxCorner);
             drawPickedBox(graphics, projection, to);
         }
         if (picking || armed != Command.NONE) {
             // The armed command rides the pointer until a click completes or cancels it.
             Component label;
             if (cornered) {
-                BlockPos to = blockHit(mouseX, mouseY).map(CombatController::worldCell).orElse(boxCorner);
+                BlockPos to = boxHit(mouseX, mouseY).orElse(boxCorner);
                 label = Component.translatable("folkways.rts.facility.target.pick.box.second",
                     Math.abs(to.getX() - boxCorner.getX()) + 1, Math.abs(to.getY() - boxCorner.getY()) + 1,
                     Math.abs(to.getZ() - boxCorner.getZ()) + 1);
             } else {
                 label = picking
-                    ? Component.translatable("folkways.rts.facility.target.pick." + facilityPick.target().pick().key())
+                    ? Component.translatable("folkways.rts.facility.target.pick." + facilityPick.target().pick().key()
+                        + (facilityPick.target().pick() == Card.Pick.GROUND && !facilityPick.target().throughLiquids()
+                            ? ".liquid" : ""))
                     : Component.translatable("folkways.rts.armed." + armed.name().toLowerCase(java.util.Locale.ROOT));
+            }
+            if (picking || armed == Command.LOOT) {
+                List<Cue> keys = new ArrayList<>();
+                if (picking && ClientUnits.facilityStatus(facilityPick.facility()).filter(status -> status.queues()
+                        .contains(Card.Element.Target.statusKey(facilityPick.index()))).isPresent()
+                        && unit(facilityPick.facility()).filter(unit -> unit.status().route().cycleStart() >= 0).isEmpty()) {
+                    boolean loop = vehicles.contains(facilityPick.facility())
+                        && closing(facilityPick.facility(), mouseX, mouseY).isPresent();
+                    keys.add(Cue.of(loop ? "folkways.rts.facility.target.loop" : "folkways.rts.facility.target.queue",
+                        Cue.Key.SHIFT));
+                }
+                keys.add(Cue.of("folkways.rts.armed.cancel", Cue.Key.ESCAPE));
+                KeyHints.beside(graphics, label, 0xFFFFE29A, keys, mouseX, mouseY);
+                return;
             }
             int width = minecraft.font.width(label);
             graphics.fill(mouseX + 10, mouseY + 8, mouseX + 14 + width, mouseY + 20, 0xB0000000);
@@ -1648,14 +1636,16 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     // A selected facility's range rings and paths, as its selector's status last described them.
     private void drawFacilityOverlays(GuiGraphics graphics, CombatProjection projection) {
         Minecraft minecraft = Minecraft.getInstance();
-        int[] budget = {MAX_ROUTE_SAMPLES * 4};
-        for (UUID id : facilities) {
+        int[] budget = {MAX_ROUTE_SEGMENTS * 4};
+        for (UUID id : facilities()) {
             var status = ClientUnits.facilityStatus(id);
             if (status.isEmpty()) {
                 continue;
             }
-            for (var overlay : status.get().overlays()) {
-                switch (overlay) {
+            var card = status.get();
+            int firstMarker = card.overlays().size() - card.markers().size();
+            for (int i = 0; i < card.overlays().size(); i++) {
+                switch (card.overlays().get(i)) {
                     case Operating.Overlay.Ring ring -> {
                         CombatProjection.Pixel previous = null;
                         for (int step = 0; step <= RING_STEPS; step++) {
@@ -1680,11 +1670,17 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                             previous = pixel;
                         }
                         if (line.endsAtMark()) {
-                            projection.point(line.points().getLast()).ifPresent(at -> {
-                                outline(graphics, new CombatProjection.Rect(at.x() - 5, at.y() - 5, at.x() + 5,
-                                    at.y() + 5), PATH);
-                                outline(graphics, new CombatProjection.Rect(at.x() - 1, at.y() - 1, at.x() + 1,
-                                    at.y() + 1), PATH);
+                            Vec3 end = line.points().getLast();
+                            if (i >= firstMarker && line.points().size() == 1) {
+                                end = ClientCards.marker(card, card.markers().get(i - firstMarker), end);
+                            }
+                            projection.point(end).ifPresent(at -> {
+                                // Moved by the pose, so a marker in motion does not step from one GUI pixel to the next.
+                                graphics.pose().pushPose();
+                                graphics.pose().translate(at.x(), at.y(), 0);
+                                outline(graphics, new CombatProjection.Rect(-5, -5, 5, 5), PATH);
+                                outline(graphics, new CombatProjection.Rect(-1, -1, 1, 1), PATH);
+                                graphics.pose().popPose();
                             });
                         }
                     }
@@ -1737,7 +1733,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 }
             });
         }
-        for (UUID id : facilities) {
+        for (UUID id : facilities()) {
             unit(id).flatMap(unit -> facilityBox(unit, partialTick)).flatMap(box -> box.bounds(projection))
                 .ifPresent(bounds -> corners(graphics, bounds));
         }
@@ -1782,21 +1778,29 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
 
     private void drawVehicleRoutes(GuiGraphics graphics, CombatProjection projection, int mouseX, int mouseY) {
         var minecraft = Minecraft.getInstance();
-        int[] budget = {MAX_ROUTE_SAMPLES};
+        int[] budget = {MAX_ROUTE_SEGMENTS};
         for (UUID id : vehicles) {
             var unit = unit(id);
             if (unit.isEmpty()) {
                 continue;
             }
             var route = unit.get().status().route();
-            boolean reviewing = active() && Screen.hasControlDown();
+            // Shift queues places, and closes a loop at one already on the route, visited or not.
+            boolean reviewing = active() && (Screen.hasControlDown() || Screen.hasShiftDown());
             if (route.current() < 0 && !reviewing) {
                 continue;
             }
-            CombatProjection.Pixel previous = WorldSpaces.world(minecraft.level, unit.get().position())
+            CombatProjection.Pixel hull = WorldSpaces.world(minecraft.level, unit.get().position())
                 .flatMap(projection::point).orElse(null);
+            CombatProjection.Pixel previous = null;
+            int first = Math.max(0, route.current());
+            if (reviewing) {
+                first = 0;
+            } else if (route.cycleStart() >= 0) {
+                first = Math.min(first, route.cycleStart());
+            }
             int closing = reviewing ? nearWaypoint(mouseX, mouseY, route.points(), route.cycleStart() < 0) : -1;
-            for (int index = reviewing ? 0 : Math.max(0, route.current()); index < route.points().size(); index++) {
+            for (int index = first; index < route.points().size(); index++) {
                 var pixel = WorldSpaces.world(minecraft.level, route.points().get(index))
                     .flatMap(at -> projection.point(at.add(0, .12, 0)));
                 if (pixel.isEmpty()) {
@@ -1807,6 +1811,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 if (previous != null) {
                     segment(graphics, previous.x(), previous.y(), at.x(), at.y(), SELECTED, budget);
                 }
+                if (hull != null && index == route.current()) {
+                    segment(graphics, hull.x(), hull.y(), at.x(), at.y(), SELECTED, budget);
+                }
                 outline(graphics, new CombatProjection.Rect(at.x() - 6, at.y() - 6, at.x() + 6, at.y() + 6),
                     closing == index ? DRAFT : SELECTED);
                 graphics.drawString(minecraft.font, Integer.toString(index + 1), (int) at.x() + 6,
@@ -1814,13 +1821,22 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 previous = at;
             }
             if (previous != null && route.cycleStart() >= 0) {
-                var first = WorldSpaces.world(minecraft.level, route.points().get(route.cycleStart()))
-                    .flatMap(projection::point);
-                if (first.isPresent()) {
-                    segment(graphics, previous.x(), previous.y(), first.get().x(), first.get().y(), SELECTED, budget);
+                var start = WorldSpaces.world(minecraft.level, route.points().get(route.cycleStart()))
+                    .flatMap(at -> projection.point(at.add(0, .12, 0)));
+                if (start.isPresent()) {
+                    segment(graphics, previous.x(), previous.y(), start.get().x(), start.get().y(), SELECTED, budget);
                 }
             }
         }
+    }
+
+    /** The earlier place on a hull's route under the pointer, where queueing closes the loop. */
+    private Optional<WorldPos> closing(UUID vehicle, double x, double y) {
+        return unit(vehicle).map(unit -> unit.status().route()).flatMap(route -> {
+            int index = nearWaypoint(x, y, route.points(), route.cycleStart() < 0);
+            return index >= 0 && index < route.points().size() - 1 ? Optional.of(route.points().get(index))
+                : Optional.empty();
+        });
     }
 
     private void drawRoute(
@@ -1838,7 +1854,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         int currentStop = matchingCommand && state.stop() >= 0 ? Mth.clamp(state.stop(), 0, route.size() - 1) : 0;
         int firstStop = reviewing ? 0 : currentStop;
-        int[] sampleBudget = {MAX_ROUTE_SAMPLES};
+        int[] segmentBudget = {MAX_ROUTE_SEGMENTS};
         int screenWidth = minecraft.getWindow().getGuiScaledWidth();
         int screenHeight = minecraft.getWindow().getGuiScaledHeight();
         CombatProjection.Pixel squadCenter = selectedCenter(projection, partialTick).orElse(null);
@@ -1862,7 +1878,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                         target.x(),
                         target.y(),
                         SELECTED,
-                        sampleBudget));
+                        segmentBudget));
         }
         int ghost = 0x638FEAC3;
         for (int index = firstStop; index < route.size(); index++) {
@@ -1876,7 +1892,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             boolean oldSegment = reviewing && (complete || index < currentStop);
             int pathColor = oldSegment ? ghost : SELECTED;
             if (previous != null) {
-                segment(graphics, previous.x(), previous.y(), at.x(), at.y(), pathColor, sampleBudget);
+                segment(graphics, previous.x(), previous.y(), at.x(), at.y(), pathColor, segmentBudget);
             }
             if (at.x() >= -7 && at.x() <= screenWidth + 7 && at.y() >= -7 && at.y() <= screenHeight + 7) {
                 int radius = 6;
@@ -1907,7 +1923,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                         first.x(),
                         first.y(),
                         reviewing && complete ? ghost : SELECTED,
-                        sampleBudget));
+                        segmentBudget));
             for (int index = cycleStart + 1; index <= currentStop && index < route.size(); index++) {
                 int nextIndex = index;
                 WorldSpaces.world(minecraft.level, route.get(nextIndex - 1))
@@ -1925,7 +1941,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                                     to.x(),
                                     to.y(),
                                     SELECTED,
-                                    sampleBudget)));
+                                    segmentBudget)));
             }
         }
     }
@@ -1973,27 +1989,20 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     private static void segment(
-        GuiGraphics graphics, double x1, double y1, double x2, double y2, int color, int[] sampleBudget) {
-        int width = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        int height = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        double[] clipped = clipSegment(x1, y1, x2, y2, width, height);
-        if (clipped == null || sampleBudget[0] <= 0) {
+        GuiGraphics graphics, double x1, double y1, double x2, double y2, int color, int[] segmentBudget) {
+        if (segmentBudget[0] <= 0) {
             return;
         }
-        x1 = clipped[0];
-        y1 = clipped[1];
-        x2 = clipped[2];
-        y2 = clipped[3];
-        int steps = Math.min(64, Math.max(1, (int) Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 3)));
-        steps = Math.min(steps, sampleBudget[0]);
-        for (int step = 0; step <= steps && sampleBudget[0] > 0; step++, sampleBudget[0]--) {
-            double t = step / (double) steps;
-            int x = (int) Mth.lerp(t, x1, x2), y = (int) Mth.lerp(t, y1, y2);
-            graphics.fill(x, y, x + 2, y + 2, ModeOverlays.color(CombatContent.MODE, color));
+        double[] clipped = clipSegment(x1, y1, x2, y2, graphics.guiWidth(), graphics.guiHeight());
+        if (clipped == null) {
+            return;
         }
+        segmentBudget[0]--;
+        OverlayShapes.line(graphics, clipped[0], clipped[1], clipped[2], clipped[3], 2,
+            ModeOverlays.color(CombatContent.MODE, color));
     }
 
-    /** Liang-Barsky clip: invisible off-screen legs consume no pixel budget. */
+    /** Liang-Barsky clip: invisible off-screen legs consume no segment budget. */
     private static double[] clipSegment(double x1, double y1, double x2, double y2, int width, int height) {
         double dx = x2 - x1, dy = y2 - y1;
         double[] t = {0.0, 1.0};
@@ -2054,20 +2063,11 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         var state = CombatPackets.state();
         Component command = Component.translatable("folkways.rts.command." + state.command());
         Component phase = Component.translatable("folkways.rts.phase." + state.phase());
-        Component summary;
         if ("none".equals(state.result())) {
-            summary = Component.translatable("folkways.rts.status", command, phase);
-        } else {
-            Component result = Component.translatable("folkways.rts.result." + state.result());
-            summary = Component.translatable("folkways.rts.status_result", command, phase, result);
+            return Component.translatable("folkways.rts.status", command, phase);
         }
-        if (state.waiting() > 0
-            && ("waiting_for_member".equals(state.phase())
-            || "reforming".equals(state.phase())
-            || "failed_waiting".equals(state.phase()))) {
-            return Component.translatable("folkways.rts.status_waiting", summary, state.waiting());
-        }
-        return summary;
+        Component result = Component.translatable("folkways.rts.result." + state.result());
+        return Component.translatable("folkways.rts.status_result", command, phase, result);
     }
 
     @Override
@@ -2130,7 +2130,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         clearRoute();
         selected.clear();
         vehicles.clear();
-        facilities.clear();
         shortcuts.clear();
         residents.clear();
         cards.reset();

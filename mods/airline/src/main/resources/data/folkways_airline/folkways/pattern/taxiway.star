@@ -5,27 +5,27 @@ knobs = [count("width", 3, 63, default = 9, icon = "minecraft:gray_concrete"),
     flag("centerline", default = True, icon = "minecraft:yellow_concrete")]
 lang = {
     "en_us": {
-        "title": "Taxi area",
+        "title": "Taxiway",
         "centerline": "Optional yellow guide line",
-        "width": "Grade width (odd; max wingspan = width − 2)",
+        "width": "Taxiway width",
         "error.taxiway.path": "Use level path segments, at most 512 blocks in total"
     },
     "zh_cn": {
-        "title": "滑行区域",
+        "title": "滑行道",
         "centerline": "黄色引导线（可选）",
-        "width": "分级铺面宽度（奇数；准入翼展＝宽度－2）",
+        "width": "滑行道宽度",
         "error.taxiway.path": "请使用同高路径，总长不超过 512 格"
     },
     "zh_hk": {
-        "title": "滑行區域",
+        "title": "滑行道",
         "centerline": "黃色引導線（可選）",
-        "width": "分級鋪面寬度（奇數；准入翼展＝寬度－2）",
+        "width": "滑行道闊度",
         "error.taxiway.path": "請使用同高路徑，總長不超過 512 格"
     },
     "zh_tw": {
-        "title": "滑行區域",
+        "title": "滑行道",
         "centerline": "黃色引導線（可選）",
-        "width": "分級鋪面寬度（奇數；准入翼展＝寬度－2）",
+        "width": "滑行道寬度",
         "error.taxiway.path": "請使用同高路徑，總長不超過 512 格"
     }
 }

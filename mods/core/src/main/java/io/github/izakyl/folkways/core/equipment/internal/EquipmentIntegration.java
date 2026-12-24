@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.equipment.api.EquipmentKits;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.Registering;
@@ -31,6 +32,8 @@ public final class EquipmentIntegration {
         KitProviders.worn(EquipmentKits::worn);
         EquipmentSuppliers.register(ResourceLocation.fromNamespaceAndPath("folkways_core", "personal_equipment"),
             new PersonalEquipmentPreview());
+        ResidentSettings.onEquipment((colony, resident) -> colony.service(EquipmentProfiles.ID, ProfileLedger.class)
+            .ifPresent(ledger -> ledger.changed(resident)));
         bus.addListener(Declaring.class, event -> {
             Equipment.register(EquipmentProfiles.ID, CarriedKit::armor);
             PackKeeps.add(CarriedKit::keeps);

@@ -128,7 +128,7 @@ for (const stage of twins()) test(stage.title("container card Maintain order rep
     }
     expect(await cardRows(client, ORDERS_HERE)).toHaveLength(1);
     await pressCard(server, client, FILTER);
-    await filterSearch(server, client, "*minecraft:dirt");
+    await filterSearch(server, client, "&minecraft:dirt");
     await waitForElement(client, { id: "folkways.selector.result.minecraft.dirt" });
     await clickElement(client, { id: "folkways.selector.result.minecraft.dirt" });
     await finishPicker(server, client, "confirm");
@@ -241,7 +241,7 @@ async function exerciseFilterPicker(server: any, client: any, playerName: string
   await pressCard(server, client, FILTER);
   await waitForElement(client, { id: "folkways.selector.close" });
   for (const item of ["cobblestone", "dirt"]) {
-    await filterSearch(server, client, `*minecraft:${item}`);
+    await filterSearch(server, client, `&minecraft:${item}`);
     await waitForElement(client, { id: result(item) });
     await clickElement(client, { id: result(item) });
     expect(await selectedFilterRules(client)).toContain(`minecraft:${item}`);
@@ -253,14 +253,14 @@ async function exerciseFilterPicker(server: any, client: any, playerName: string
   // Reopen to prove the common picker keeps a multi-selection; cancel a staged removal.
   await pressCard(server, client, FILTER);
   await waitForElement(client, { id: "folkways.selector.close" });
-  await filterSearch(server, client, "*minecraft:cobblestone");
+  await filterSearch(server, client, "&minecraft:cobblestone");
   await waitForElement(client, { id: result("cobblestone") });
   expect(await selectedFilterRules(client)).toEqual(["minecraft:cobblestone", "minecraft:dirt"]);
   await clickElement(client, { id: result("cobblestone") });
   await finishPicker(server, client, "close");
   await pressCard(server, client, FILTER);
   await waitForElement(client, { id: "folkways.selector.close" });
-  await filterSearch(server, client, "*minecraft:cobblestone");
+  await filterSearch(server, client, "&minecraft:cobblestone");
   await waitForElement(client, { id: result("cobblestone") });
   expect(await selectedFilterRules(client), "cancel must keep the previous multi-selection")
     .toEqual(["minecraft:cobblestone", "minecraft:dirt"]);

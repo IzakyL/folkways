@@ -65,6 +65,13 @@ public final class Phases {
         }
     }
 
+    // Goes on here with a node already under way elsewhere, whose own end is told there alone.
+    public void takenOver(Node node, ServerLevel level) {
+        Entry entry = new Entry(node, level);
+        entry.state = NodeState.WORKING;
+        byNode.put(node.id(), entry);
+    }
+
     public void restart(UUID id) {
         Entry entry = byNode.get(id);
         entry.state = NodeState.PENDING;

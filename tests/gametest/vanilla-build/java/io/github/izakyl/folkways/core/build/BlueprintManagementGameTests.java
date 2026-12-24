@@ -29,6 +29,22 @@ public final class BlueprintManagementGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void localNamespacePackIsReadOnly(GameTestHelper helper) throws IOException {
+        UUID player = UUID.randomUUID();
+        ResourceLocation id = ResourceLocation.parse("local:blueprint/pack_hut");
+        CompoundTag file = BlueprintShelf.owned(new CompoundTag(), player);
+        helper.assertTrue(BlueprintShelf.fromPack("pack_hut"), "pack template loaded in local namespace");
+        refused(helper, id, file, player, UUID.randomUUID(), BlueprintShelf.Action.SHARE, "", "not_owner");
+        try {
+            BuildPackets.saveCapture("pack_hut", file, Optional.empty());
+            helper.fail("capture must not shadow the pack template");
+        } catch (BlueprintShelf.Refusal refusal) {
+            helper.assertTrue(refusal.key.equals("folkways.blueprints.name_taken"), refusal.key);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void ownersManageAndShare(GameTestHelper helper) throws IOException {
         UUID owner = UUID.randomUUID();
         UUID member = UUID.randomUUID();

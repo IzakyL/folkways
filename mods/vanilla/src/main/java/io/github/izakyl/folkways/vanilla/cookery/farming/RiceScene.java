@@ -25,7 +25,7 @@ public final class RiceScene {
     private RiceScene() { }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("cookery_rice", "Rice: from a flooded plot to a bowl");
+        scene.title("cookery_rice", "Rice farming and cooking");
         PonderScenery.openWorld(scene, util, 9);
         PonderScenery.ground(scene, util, 9, Blocks.DIRT);
         scene.world().setBlocks(util.select().fromTo(2, 0, 2, 4, 0, 3),
@@ -42,13 +42,13 @@ public final class RiceScene {
         scene.world().showSection(util.select().fromTo(0, 0, 0, 8, 4, 8), Direction.DOWN);
         var paddy = util.select().fromTo(2, 0, 2, 4, 3, 3);
         scene.overlay().showOutline(PonderPalette.GREEN, paddy, paddy, 100);
-        scene.overlay().showText(90).text("Mark out a farm on flooded dirt and supply a hoe. Residents till under the water, then sow. Keep water in the crop's block and two clear blocks above.")
+        scene.overlay().showText(90).text("Supply a hoe for flooded dirt farms. Keep crop blocks waterlogged with two clear blocks above.")
             .pointAt(util.vector().topOf(3, 0, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
 
         var farmer = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(3, 0, 4), 180);
         farmer.hold(scene, new ItemStack(ModItems.WILD_RICE_SEED.get()));
-        scene.overlay().showText(90).text("One wild rice seed plants a whole three-block rice plant. Residents prefer wild seeds but can plant edible rice instead.")
+        scene.overlay().showText(90).text("One seed grows a three-block rice plant. Wild seeds are preferred over edible rice.")
             .pointAt(util.vector().topOf(3, 1, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(45);
         rice(scene, util, 0);
@@ -59,7 +59,7 @@ public final class RiceScene {
         rice(scene, util, 7);
         scene.idle(25);
 
-        scene.overlay().showText(90).text("A ripe plant is harvested once. The bottom part gives the panicles and seeds; the top two give nothing extra.")
+        scene.overlay().showText(90).text("Each ripe plant yields once; only the bottom drops panicles and seeds.")
             .pointAt(util.vector().topOf(3, 2, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(35);
         for (int x = 2; x <= 4; x++) {
@@ -71,14 +71,14 @@ public final class RiceScene {
 
         farmer.hold(scene, new ItemStack(ModItems.WILD_RICE_SEED.get()));
         rice(scene, util, 0);
-        scene.overlay().showText(90).text("Harvesting leaves the water for replanting. Wild seeds and rice share one seed reserve, with wild seeds kept first.")
+        scene.overlay().showText(90).text("Harvesting preserves water. Wild seeds and rice share one reserve, wild seeds first.")
             .pointAt(util.vector().topOf(3, 1, 2)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
 
         farmer.walkTo(scene, util.vector().topOf(4, 0, 4));
         farmer.lookAt(scene, util.vector().centerOf(4, 1, 6));
         farmer.hold(scene, new ItemStack(ModItems.RICE_PANICLE.get()));
-        scene.overlay().showText(90).text("Take in a reachable millstone. A rice order sends a resident to grind: one panicle gives three rice.")
+        scene.overlay().showText(90).text("Order rice with an accessible millstone: one panicle yields three rice.")
             .pointAt(util.vector().topOf(4, 1, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(45);
         farmer.hold(scene, new ItemStack(ModItems.RICE_SEED.get(), 3));
@@ -88,7 +88,7 @@ public final class RiceScene {
         farmer.walkTo(scene, util.vector().topOf(6, 0, 6));
         farmer.lookAt(scene, util.vector().centerOf(7, 2, 6));
         farmer.hold(scene, new ItemStack(Items.BOWL, 3));
-        scene.overlay().showText(100).text("Order the finished rice meal. Residents link the paddy, millstone and heated stockpot. Supply bowls and a lid; without them the batch waits.")
+        scene.overlay().showText(100).text("Order the finished meal; the colony links all stations. Missing bowls or lid stall cooking.")
             .pointAt(util.vector().topOf(7, 2, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(55);
         farmer.hold(scene, new ItemStack(ModItems.COOKED_RICE.get(), 3));

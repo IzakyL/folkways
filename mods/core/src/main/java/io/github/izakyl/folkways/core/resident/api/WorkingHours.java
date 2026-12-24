@@ -4,6 +4,8 @@ import java.util.Locale;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.GameRules;
 
 /** A half-open interval in Minecraft day ticks. Two reserved pairs represent schedules without endpoints. */
 public record WorkingHours(int start, int end) {
@@ -41,6 +43,15 @@ public record WorkingHours(int start, int end) {
         return Math.floorMod(tick - start, DAY) < duration();
     }
 
+    /** Whether time passes here. Where it stands still a shift would never change, so nobody is ever off duty. */
+    public static boolean clocked(ServerLevel level) {
+        return !level.dimensionType().hasFixedTime() && level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT);
+    }
+
+    public boolean onDuty(boolean clocked, long dayTime) {
+        return !clocked || !fixed() || contains(dayTime);
+    }
+
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.putInt("start", start);
@@ -62,6 +73,11 @@ public record WorkingHours(int start, int end) {
 
     private static String time(int tick) {
         return String.format(Locale.ROOT, "%02d:%02d", clock(tick) / 1000, clock(tick) % 1000 * 60 / 1000);
+    }
+
+    /** The hours without their length, for a cell of a table. */
+    public Component brief() {
+        return fixed() ? Component.literal(time(start) + "–" + time(end)) : words();
     }
 
     /** The hours as a player reads them. */

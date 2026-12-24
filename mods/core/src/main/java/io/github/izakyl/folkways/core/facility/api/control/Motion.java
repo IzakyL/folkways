@@ -5,8 +5,11 @@ import java.util.Optional;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 
-/** Live, read-only feedback from a native actuator. */
-public non-sealed interface Motion extends Control {
+/**
+ * Live, read-only feedback from a native actuator: a sensor a facility reads, never a control it operates. Found by
+ * {@code Controls.motion}.
+ */
+public non-sealed interface Motion extends Fitting {
 
     double position();
 

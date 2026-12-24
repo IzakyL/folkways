@@ -1,9 +1,10 @@
 package io.github.izakyl.folkways.vanilla.facility;
 
 import io.github.izakyl.folkways.core.colony.api.Claimed;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.item.api.Containers;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
+import io.github.izakyl.folkways.core.facility.api.Crew;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.FacilityDefinition;
@@ -20,8 +21,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -73,6 +76,73 @@ public final class PostGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
     public static void sequenceRequestsAnOnDemandPost(GameTestHelper helper) {
         sequence(helper, "on_demand");
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void leaveReleasesStaffedPost(GameTestHelper helper) {
+        var fixture = new FacilityGateFixture(helper);
+        var labor = startLabor(helper, fixture);
+        helper.onEachTick(labor::tick);
+        var service = install(helper, fixture, definition(fixture, "standing"));
+        long[] left = {-1};
+        helper.startSequence().thenWaitUntil(() -> assertStaffed(helper, fixture, service))
+            .thenExecute(() -> {
+                var crew = crew(service);
+                helper.assertValueEqual(crew.posts(fixture.level), 1, "the facility has one post");
+                helper.assertTrue(crew.leave(fixture.level).isEmpty(), "leave accepted");
+                left[0] = fixture.level.getGameTime();
+            })
+            .thenWaitUntil(() -> helper.assertTrue(fixture.level.getGameTime() - left[0] >= 60,
+                "the post stays let go"))
+            .thenExecute(() -> {
+                helper.assertTrue(!staffed(fixture, service) && !fixture.body.mob().isPassenger(),
+                    "the resident got up from the post");
+                helper.assertValueEqual(crew(service).staffed(fixture.level), 0, "no post is staffed");
+                helper.assertTrue(crew(service).board(fixture.level).isEmpty(), "board accepted");
+            })
+            .thenWaitUntil(() -> assertStaffed(helper, fixture, service))
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 600)
+    public static void idlePostIsReleasedWhenChecked(GameTestHelper helper) {
+        idleRelease(helper, true);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 600)
+    public static void idlePostIsKeptWhenUnchecked(GameTestHelper helper) {
+        idleRelease(helper, false);
+    }
+
+    private static void idleRelease(GameTestHelper helper, boolean release) {
+        var fixture = new FacilityGateFixture(helper);
+        var labor = startLabor(helper, fixture);
+        helper.onEachTick(labor::tick);
+        var service = install(helper, fixture, definition(fixture, "standing"));
+        long[] staffedAt = {-1};
+        boolean[] released = {false};
+        helper.onEachTick(() -> released[0] |= staffedAt[0] >= 0 && !staffed(fixture, service));
+        helper.startSequence().thenWaitUntil(() -> assertStaffed(helper, fixture, service))
+            .thenExecute(() -> {
+                crew(service).releaseIdle(release);
+                staffedAt[0] = fixture.level.getGameTime();
+                helper.assertTrue(crew(service).idle(fixture.level), "nothing runs or waits at the facility");
+            })
+            .thenWaitUntil(() -> helper.assertTrue(
+                fixture.level.getGameTime() - staffedAt[0] >= Crew.IDLE_TICKS + 40, "waiting past the idle time"))
+            .thenExecute(() -> {
+                helper.assertValueEqual(released[0], release, "the idle post is let go only when checked");
+                helper.assertValueEqual(crew(service).releaseIdle(), release, "the setting is kept");
+                if (release) {
+                    helper.assertTrue(!staffed(fixture, service), "the released post waits for a run or a call");
+                }
+            }).thenSucceed();
+    }
+
+    private static Crew crew(DefinedFacilities service) {
+        FacilityDefinition facility = service.facilities().stream().filter(one -> one.name().equals(NAME))
+            .findFirst().orElseThrow();
+        return service.crew(facility.id()).orElseThrow();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
@@ -193,7 +263,7 @@ public final class PostGameTests {
         var stock = Containers.at(fixture.level, stockAt).orElseThrow();
         stock.setItem(0, new ItemStack(Items.IRON_INGOT));
         fixture.colony.stores(DefinedFacilities.ID, fixture.level.dimension(), List.of(fixture.door.at(stockAt)));
-        WorkDefaults.set(fixture.colony, PersonBody.ID, Vocations.HAULING, true, 1);
+        Levels.first(fixture.colony, Vocations.HAULING);
         long[] submitted = {-1};
         var run = helper.startSequence().thenWaitUntil(() -> assertStaffed(helper, fixture, service))
             .thenExecute(() -> {
@@ -345,7 +415,9 @@ public final class PostGameTests {
         data.put("routines", Map.of("run", timed("lever")));
         data.put("triggers", Map.of("run", Map.of("kind", "manual", "routine", "run")));
         if (staffing != null) {
-            data.put("posts", Map.of("watch", Map.of("stance", Map.of("footing", List.of(-1, 0, 0)),
+            fixture.level.setBlockAndUpdate(lever.west(), BuiltInRegistries.BLOCK
+                .get(ResourceLocation.parse("create:white_seat")).defaultBlockState());
+            data.put("posts", Map.of("watch", Map.of("stance", Map.of("seat_block", List.of(-1, 0, 0)),
                 "staffing", staffing)));
         }
         return data;

@@ -83,9 +83,6 @@ final class StaffingCard {
             boolean on = allowed.contains(profile.id());
             List<Line> details = new ArrayList<>();
             details.add(Line.text(Component.translatable(KEY + (on ? "profile_allowed" : "profile_barred"))));
-            if (!profile.engage()) {
-                details.add(Line.text(Component.translatable(KEY + "profile_watch")));
-            }
             rows.add(Card.Row.of(new ItemStack(Items.IRON_CHESTPLATE), Line.text(Component.literal(profile.name())),
                     details)
                 .with(new Card.Act.Run(ALLOW, Map.of(PROFILE, new Value.Text(profile.id().toString()),

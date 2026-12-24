@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import com.google.gson.JsonObject;
+import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.plan.api.Refinement;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
@@ -76,9 +77,14 @@ public interface Routine {
         return false;
     }
 
-    /** Executes a checked call on the server thread when all its writes can be done remotely. */
+    /** Executes a checked call on the server thread when the control supplies its own operator. */
     default Optional<Outcome> direct(ServerLevel level, FacilityDefinition facility, Call call) {
         return Optional.empty();
+    }
+
+    /** Whether the facility has reached the {@code target} of a run that is over. */
+    default Signal.Travel travel(ServerLevel level, FacilityDefinition facility, Map<String, Value> arguments) {
+        return Signal.Travel.ARRIVED;
     }
 
     /** A failure reported by a routine or one of its nodes. */

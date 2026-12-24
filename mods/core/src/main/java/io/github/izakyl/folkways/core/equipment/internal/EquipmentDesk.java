@@ -9,9 +9,6 @@ import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
 import io.github.izakyl.folkways.core.equipment.api.GearSlot;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
-import io.github.izakyl.folkways.core.card.api.notice.Notice;
-import io.github.izakyl.folkways.core.card.api.notice.Sentence;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
@@ -47,7 +44,6 @@ import net.minecraft.world.item.JukeboxSong;
  */
 final class EquipmentDesk {
     static final String KEY = "folkways.equipment.";
-    static final int RESIDENT_PAGE = 8;
 
     /** An entry's state for the assigned residents, worst first; the colour marks its slot. */
     enum State {
@@ -70,7 +66,6 @@ final class EquipmentDesk {
     private UUID context;
     private UUID selected;
     private Component message = Component.empty();
-    private int residentOffset;
     private EquipmentPreview preview;
     private UUID previewProfile;
     private InventorySnapshot.Version previewInventory;
@@ -81,6 +76,7 @@ final class EquipmentDesk {
     private Map<UUID, Component> faults = Map.of();
     private Set<UUID> beyond = Set.of();
     private long weaponChoicesAt = Long.MIN_VALUE;
+    private UUID received;
 
     EquipmentDesk(UUID context) {
         this.context = context;
@@ -99,6 +95,9 @@ final class EquipmentDesk {
     }
 
     boolean apply(ServerPlayer player, CompoundTag request) {
+        if (request.hasUUID("requestId")) {
+            received = request.getUUID("requestId");
+        }
         if (!player.getServer().isSameThread() || colony(player).isEmpty()) {
             message = text("rejected");
             return false;
@@ -111,8 +110,6 @@ final class EquipmentDesk {
             switch (action) {
                 case "create" -> selected = profiles.create(request.getString("name")).id();
                 case "select" -> selected = profiles.get(request.getUUID("profile")).orElseThrow().id();
-                case "page" -> residentOffset = Math.clamp(request.getInt("offset"), 0, 100000);
-                case "assign_resident" -> assign(colony, profiles, request);
                 default -> change(player, profiles, current(profiles, request), request);
             }
             if (message == null) {
@@ -140,36 +137,10 @@ final class EquipmentDesk {
         return profile;
     }
 
-    private void assign(Colony colony, EquipmentProfiles profiles, CompoundTag request) {
-        UUID id = request.getUUID("resident");
-        if (colony.claimOf(id).isEmpty() || colony.residents().stream().noneMatch(each -> each.id().equals(id))) {
-            throw new IllegalArgumentException("resident outside colony");
-        }
-        Optional<UUID> expected = request.hasUUID("expected") ? Optional.of(request.getUUID("expected"))
-            : Optional.empty();
-        if (!profiles.assigned(id).map(EquipmentProfile::id).equals(expected)) {
-            throw new IllegalArgumentException("stale assignment");
-        }
-        Optional<UUID> target = Optional.empty();
-        if (request.hasUUID("profile")) {
-            target = Optional.of(current(profiles, request).id());
-        }
-        profiles.assign(List.of(id), target);
-        preview = null;
-    }
-
     private void change(ServerPlayer player, EquipmentProfiles profiles, EquipmentProfile profile,
                         CompoundTag request) {
         switch (request.getString("action")) {
             case "riding" -> profiles.replace(profile.riding(request.getBoolean("riding")));
-            case "engage" -> {
-                byte value = request.getByte("engage");
-                if (!request.contains("engage", Tag.TAG_BYTE) || value < 0 || value > 1) {
-                    throw new IllegalArgumentException("invalid combat response");
-                }
-                profiles.replace(profile.engage(request.getBoolean("engage")));
-            }
-            case "shift" -> profiles.replace(profile.shift(WorkingHours.read(request.getCompound("shift"))));
             case "rename" -> profiles.replace(profile.renamed(request.getString("name")));
             case "duplicate" -> selected = profiles.duplicate(profile.id()).id();
             case "delete" -> {
@@ -266,6 +237,9 @@ final class EquipmentDesk {
 
     Tag reading(Player player) {
         CompoundTag tag = new CompoundTag();
+        if (received != null) {
+            tag.putUUID("received", received);
+        }
         HolderLookup.Provider registries = player.registryAccess();
         tag.put("message", Pages.text(registries, message));
         if (!(player instanceof ServerPlayer server) || colony(player).isEmpty()) {
@@ -294,7 +268,6 @@ final class EquipmentDesk {
         if (chosen.isPresent()) {
             read(server, colony, profiles, chosen.get(), tag);
         }
-        residents(server, colony, profiles, tag);
         tag.put("message", Pages.text(registries, message));
         return tag;
     }
@@ -324,9 +297,6 @@ final class EquipmentDesk {
         tag.putLong("revision", profiles.revision(profile.id()));
         tag.putString("name", profile.name());
         tag.putBoolean("riding", profile.riding());
-        tag.putBoolean("engage", profile.engage());
-        tag.put("shift", profile.shift().save());
-        tag.put("colonyHours", EquipmentSuppliers.colonyHours(colony).save());
         long now = server.serverLevel().getGameTime();
         if (preview == null || !profile.id().equals(previewProfile)
             || profiles.revision(profile.id()) != previewRevision
@@ -522,38 +492,5 @@ final class EquipmentDesk {
             case HELD -> text("status.ready");
         };
         return said;
-    }
-
-    private void residents(ServerPlayer server, Colony colony, EquipmentProfiles profiles, CompoundTag tag) {
-        HolderLookup.Provider registries = server.registryAccess();
-        var residents = colony.residents();
-        residentOffset = Math.clamp(residentOffset, 0, Math.max(0, residents.size() - 1) / RESIDENT_PAGE
-            * RESIDENT_PAGE);
-        tag.putInt("residentCount", residents.size());
-        tag.putInt("residentOffset", residentOffset);
-        ListTag rows = new ListTag();
-        for (var resident : residents.subList(residentOffset,
-                Math.min(residents.size(), residentOffset + RESIDENT_PAGE))) {
-            CompoundTag row = new CompoundTag();
-            row.putUUID("id", resident.id());
-            Sentence job = Sentence.of(Sentence.word(new Notice(KEY + "unloaded", List.of())));
-            Component name = Component.literal(resident.id().toString().substring(0, 8));
-            for (var level : server.getServer().getAllLevels()) {
-                var loaded = Optional.ofNullable(level.getEntity(resident.id())).flatMap(Bodies::of);
-                if (loaded.isPresent()) {
-                    name = loaded.get().mob().getDisplayName();
-                    job = loaded.get().doing().map(Sentence::of).orElseGet(() -> Sentence.of(
-                        Sentence.word(new Notice("folkways.resident.unassigned", List.of()))));
-                    break;
-                }
-            }
-            row.put("name", Pages.text(registries, name));
-            row.put("job", job.save());
-            profiles.assigned(resident.id()).ifPresent(assigned -> row.putUUID("assigned", assigned.id()));
-            row.put("assignment", Pages.text(registries, profiles.assigned(resident.id())
-                .<Component>map(assigned -> Component.literal(assigned.name())).orElseGet(() -> text("none"))));
-            rows.add(row);
-        }
-        tag.put("residents", rows);
     }
 }

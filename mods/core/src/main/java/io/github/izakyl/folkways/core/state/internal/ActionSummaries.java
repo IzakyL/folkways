@@ -2,13 +2,16 @@ package io.github.izakyl.folkways.core.state.internal;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
-import io.github.izakyl.folkways.core.facility.api.Operating;
+import io.github.izakyl.folkways.core.facility.api.GroupTree;
+import io.github.izakyl.folkways.core.facility.api.ResidentGroups;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.front.engine.colony.Residents;
 import io.github.izakyl.folkways.core.front.engine.operation.SettingChanges;
+import io.github.izakyl.folkways.core.front.engine.operation.WorkLevel;
+import io.github.izakyl.folkways.core.resident.api.WorkRule;
 import io.github.izakyl.folkways.core.state.api.StateContext;
 import io.github.izakyl.folkways.core.state.api.StateRegistry;
 import io.github.izakyl.folkways.core.state.api.ToolReply;
@@ -81,7 +84,10 @@ public final class ActionSummaries {
             case "erase_zone_or_path" -> holding(context, UUID.fromString(args.get("id").getAsString()));
             case "set_setting" -> args.has("zone_or_path")
                     ? holding(context, UUID.fromString(args.get("zone_or_path").getAsString())) : settings();
-            case "set_work_default", "set_script", "delete_script" -> settings();
+            case "set_operators", "set_resident_setting", "set_facility_label", "set_group", "delete_group" ->
+                    preview.component("summary").getSiblings().getFirst();
+            case "set_work_default" -> LevelStatePaths.title(context, ActionTools.sharedLevel(args), false);
+            case "set_script", "delete_script" -> settings();
             case "create_zone", "create_path" -> path == null ? kind(args) : stagedName(path);
             case "request_survey" -> path == null ? preview.component("summary") : stagedName(path);
             case "commission_build" -> path != null ? stagedName(path)
@@ -100,7 +106,8 @@ public final class ActionSummaries {
     }
 
     private static Component facility(StateContext context, String id) {
-        return FacilityTools.find(context, id).map(Operating::title).orElseGet(() -> Component.literal(id));
+        return FacilityTools.find(context, id).map(operating -> operating.shownTitle(context.colony()))
+                .orElseGet(() -> Component.literal(id));
     }
 
     private static Component settings() {
@@ -139,8 +146,8 @@ public final class ActionSummaries {
         return summary;
     }
 
-    static Component parameter(Operating operating, String key, JsonElement value) {
-        return Component.translatable("folkways.assistant.preview.setting", key, operating.title(), value.toString());
+    static Component parameter(Component title, String key, JsonElement value) {
+        return Component.translatable("folkways.assistant.preview.setting", key, title, value.toString());
     }
 
     private static Component setting(StateContext context, JsonObject args) {
@@ -155,43 +162,37 @@ public final class ActionSummaries {
                 target, ToolText.valueWords(ActionTools.value(schema, args.get("effective_value"))));
     }
 
-    private static Component work(StateContext context, JsonObject args, boolean defaults) {
+    private static Component work(StateContext context, JsonObject args, boolean shared) {
+        var colony = context.colony();
         var vocation = Vocations.of(ResourceLocation.parse(args.get("vocation").getAsString())).orElseThrow();
-        boolean allowed;
-        int keenness;
-        Component who;
-        if (defaults) {
-            ResourceLocation kind = ResourceLocation.parse(args.get("resident_kind").getAsString());
-            var rule = WorkDefaults.of(context.colony(), kind).of(vocation.id());
-            allowed = rule.allowed();
-            keenness = rule.priority().number();
-            who = named("resident.kind", args, "resident_kind");
-        } else {
-            var body = Residents.of(context.colony(), context.server(),
-                    UUID.fromString(args.get("resident_id").getAsString())).orElseThrow();
-            var trade = body.licences().trade(vocation).orElseThrow();
-            allowed = body.licences().allows(trade);
-            keenness = body.licences().keennessOf(trade).number();
-            who = body.mob().getName();
-        }
-        boolean wasAllowed = allowed;
-        int wasKeenness = keenness;
-        if (args.has("allowed")) {
-            allowed = args.get("allowed").getAsBoolean();
-        }
-        if (args.has("keenness")) {
-            keenness = args.get("keenness").getAsInt();
-        }
+        UUID scope = shared ? ActionTools.sharedLevel(args) : UUID.fromString(args.get("resident_id").getAsString());
+        WorkLevel level = WorkLevel.of(colony, context.server(), scope).orElseThrow();
+        WorkRule own = level.own(vocation);
+        WorkRule rule = ActionTools.changedRule(own, args);
+        WorkRule above = scope.equals(GroupTree.COLONY) ? WorkRule.FOLLOW : ResidentSettings.read(colony)
+                .work(ResidentGroups.read(colony).above(scope), vocation.id());
+        WorkRule held = rule.over(above);
+        boolean wasAllowed = level.allowed(vocation);
+        boolean allowed = rule.allowed().equals(own.allowed()) ? wasAllowed
+                : held.allowed().orElse(vocation.defaultAllowed());
+        int wasKeenness = level.priority(vocation).number();
+        int keenness = held.priority().orElse(vocation.defaultPriority()).number();
+        Component who = LevelStatePaths.title(context, scope, false);
         Component vocationName = named("vocation", args, "vocation");
-        if (allowed == wasAllowed && keenness == wasKeenness) {
-            return Component.translatable(
-                    defaults ? "folkways.assistant.preview.work_default" : "folkways.assistant.preview.work",
-                    who, vocationName, ToolText.valueWords(new ColonySettings.Value.Flag(allowed)), keenness);
+        var words = allowed == wasAllowed && keenness == wasKeenness
+                ? Component.translatable("folkways.assistant.preview.work", who, vocationName,
+                        ToolText.valueWords(new ColonySettings.Value.Flag(allowed)), keenness)
+                : Component.translatable("folkways.assistant.preview.work_change", who, vocationName,
+                        ToolText.valueWords(new ColonySettings.Value.Flag(wasAllowed)), wasKeenness,
+                        ToolText.valueWords(new ColonySettings.Value.Flag(allowed)), keenness);
+        String follows = scope.equals(GroupTree.COLONY) ? "default_" : "follow_";
+        if (own.allowed().isPresent() && rule.allowed().isEmpty()) {
+            words.append("\n").append(Component.translatable("folkways.assistant.preview." + follows + "allowed"));
         }
-        return Component.translatable(
-                defaults ? "folkways.assistant.preview.work_default_change" : "folkways.assistant.preview.work_change",
-                who, vocationName, ToolText.valueWords(new ColonySettings.Value.Flag(wasAllowed)), wasKeenness,
-                ToolText.valueWords(new ColonySettings.Value.Flag(allowed)), keenness);
+        if (own.priority().isPresent() && rule.priority().isEmpty()) {
+            words.append("\n").append(Component.translatable("folkways.assistant.preview." + follows + "keenness"));
+        }
+        return words;
     }
 
     private static Component resident(StateContext context, JsonObject args) {

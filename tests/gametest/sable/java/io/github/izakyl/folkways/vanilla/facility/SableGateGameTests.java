@@ -64,7 +64,8 @@ public final class SableGateGameTests {
     public static void residentCrossesAnOpenFacilityGateAboardSable(GameTestHelper helper) {
         var level = helper.getLevel();
         // Sable's physics uses float positions. GameTest templates can spawn millions of blocks from the origin.
-        BlockPos door = new BlockPos(40, 100, 40);
+        // Keep this fixture separate from the shipyard decks (x = 40 through 200) in the same batch.
+        BlockPos door = new BlockPos(232, 100, 40);
         int chunkX = door.getX() >> 4;
         int chunkZ = door.getZ() >> 4;
         if (level.setChunkForced(chunkX, chunkZ, true)) {

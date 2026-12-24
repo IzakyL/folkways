@@ -2,7 +2,14 @@ package io.github.izakyl.folkways.vanilla.create.rail.domain;
 
 import com.simibubi.create.content.trains.entity.CarriageContraption;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
+import com.simibubi.create.content.trains.entity.Train;
+import com.simibubi.create.content.trains.graph.TrackGraph;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.Visibility;
+import io.github.izakyl.folkways.core.facility.api.control.Control;
+import io.github.izakyl.folkways.core.facility.api.control.Signal;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.shell.create.rail.RailDrive;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.inventory.internal.Stands;
 import io.github.izakyl.folkways.core.plan.api.Grown;
@@ -105,10 +112,14 @@ public final class ConductorPlanningGameTests {
         carriage.setPos(driver.position());
         var seat = new SeatRef(carriage.getUUID(), 0);
         TransitNetwork before = TransitNetworks.get();
+        String[] standingAt = {null};
+        boolean[] idle = {false};
         TransitNetwork network = Proxies.of(TransitNetwork.class, (proxy, method, args) -> switch (method.getName()) {
             case "conductorSeats" -> List.of(seat);
             case "occupant" -> ContraptionSeats.occupant(carriage, seat.seatIndex());
             case "seatPosition" -> Optional.of(at);
+            case "currentStation" -> Optional.ofNullable(standingAt[0]);
+            case "idle" -> idle[0];
             default -> throw new AssertionError("unexpected transit call: " + method.getName());
         });
         try {
@@ -118,6 +129,20 @@ public final class ConductorPlanningGameTests {
             helper.assertTrue(driver.getVehicle() == carriage && carriage.checkConductors().getFirst(),
                 "Create must recognize the resident already in the controls seat");
 
+            var drive = new RailDrive(carriage, new Train(train, colony.id(), new TrackGraph(), List.of(), List.of(), false, 0));
+            var parts = drive.parts(List.of(carriage));
+            var trainBody = parts.facility();
+            helper.assertTrue(parts.visibility() == Visibility.HIDDEN && trainBody.card().elements().isEmpty()
+                && trainBody.routines().isEmpty() && trainBody.switches().isEmpty(),
+                "a loaded train supplies no operations until a facility defines them");
+            helper.assertTrue(trainBody.controls().get("destination").entity().filter(carriage.getUUID()::equals).isPresent()
+                && parts.seats().contains(new Stances.Seat(carriage.getUUID(), 0)),
+                "the carriage and its driver's seat remain available to a facility");
+            helper.assertTrue(drive.cost() instanceof Control.Cost.Instant && !drive.direct()
+                && drive.stance(level).orElseThrow().equals(new Stances.Seat(carriage.getUUID(), 0)),
+                "the destination is a conductor's order from the cab");
+            helper.assertTrue(drive.write(level, null, new Value.Text("Depot")) == Signal.Write.REFUSED,
+                "an unattended train cannot be dispatched");
             TransitNetworks.install(network);
             helper.assertTrue(ConductorSeats.occupiedCabs(level.getServer(), network, train, UUID.randomUUID()).isEmpty(),
                 "a foreign colony must not adopt the seated resident");
@@ -145,6 +170,12 @@ public final class ConductorPlanningGameTests {
             helper.assertTrue(conduct.readiness(level).isReady() && ((io.github.izakyl.folkways.core.work.api.Workload.Continuous) conduct.spec().workload())
                     .holds(level, worker) && conduct.mountedWork(),
                 "the restored driver can conduct while remaining in the seat");
+            helper.assertTrue(conduct.manned() && !conduct.mayLeave(level), "between stations the driver stays");
+            standingAt[0] = "Depot";
+            helper.assertTrue(conduct.mayLeave(level), "at a station the driver may go");
+            standingAt[0] = null;
+            idle[0] = true;
+            helper.assertTrue(conduct.mayLeave(level), "a train standing with nowhere to go needs no driver");
         } finally {
             colony.raze();
             TransitNetworks.install(before);

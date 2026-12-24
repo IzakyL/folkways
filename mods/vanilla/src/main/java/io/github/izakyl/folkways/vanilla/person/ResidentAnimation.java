@@ -89,6 +89,9 @@ final class ResidentAnimation {
         if (seated(resident)) {
             return model.seatedAnimation().orElse(model.idleAnimation());
         }
+        if (resident.isPassenger()) {
+            return model.idleAnimation();
+        }
         // Remote entities may move by interpolation while their local velocity is zero. Vanilla
         // still updates the stride from displacement, so do not let GeckoLib keep them in idle.
         float stride = resident.walkAnimation.speed();

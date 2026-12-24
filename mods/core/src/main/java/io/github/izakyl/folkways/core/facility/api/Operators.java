@@ -1,204 +1,185 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.base.persist.Reader;
+import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Independent, colony-local whitelists. An empty list imposes no restriction.
- * Only authoritative deletions prune IDs; a list emptied by deletion becomes unrestricted.
- * Temporarily absent facilities retain assignments, and dangling IDs are harmless because absent facilities submit no work.
+ * Who may work where, from both sides: the residents each facility takes and the facilities each resident may use.
+ * Work must pass both. Either side is set on a member or on one of its groups, and the residents' side for the whole
+ * colony too; the nearest level that sets it holds whole, and where none does, everything is open.
  */
-public record Operators(Map<UUID, Set<UUID>> facilities, Map<UUID, Set<UUID>> residents) {
+public record Operators(Map<UUID, Access> facilities, Map<UUID, Access> residents,
+                        ResidentGroups residentTree, FacilityGroups facilityTree) {
 
-    private static final ResourceLocation ID =
+    public static final ResourceLocation ID =
         ResourceLocation.fromNamespaceAndPath("folkways_core", "operators");
 
     private static final Map<Colony, Cached> CACHE = new WeakHashMap<>();
-    private static final Operators EMPTY = new Operators(Map.of(), Map.of());
+    private static final Operators EMPTY =
+        new Operators(Map.of(), Map.of(), ResidentGroups.EMPTY, FacilityGroups.EMPTY);
 
-    private record Cached(long revision, Operators operators) {
+    private record Cached(long revision, long facilityRevision, long residentRevision, Operators operators) {
     }
 
     public Operators {
-        facilities = immutable(facilities);
-        residents = immutable(residents);
-    }
-
-    private static Map<UUID, Set<UUID>> immutable(Map<UUID, Set<UUID>> lists) {
-        Map<UUID, Set<UUID>> copy = new HashMap<>();
-        lists.forEach((id, selected) -> {
-            if (!selected.isEmpty()) {
-                copy.put(id, Set.copyOf(selected));
-            }
-        });
-        return Map.copyOf(copy);
+        facilities = Map.copyOf(facilities);
+        residents = Map.copyOf(residents);
+        // Without a list nothing depends on the groups, so regrouping need not replan anyone.
+        if (facilities.isEmpty() && residents.isEmpty()) {
+            residentTree = ResidentGroups.EMPTY;
+            facilityTree = FacilityGroups.EMPTY;
+        }
     }
 
     public record Permissions(Operators operators, UUID resident) {
         public static final Permissions OPEN = new Permissions(EMPTY, new UUID(0, 0));
 
         public boolean allows(UUID facility) {
-            Set<UUID> selected = operators.residents.getOrDefault(resident, Set.of());
-            Set<UUID> assigned = operators.facilities.get(facility);
-            return (selected.isEmpty() || selected.contains(facility))
-                && (assigned == null || assigned.contains(resident));
+            return operators.admits(facility, resident) && operators.permits(resident, facility);
         }
+    }
+
+    /** Whether the facility's own side takes the resident. */
+    public boolean admits(UUID facility, UUID resident) {
+        return facilities.isEmpty() || access(facility, true).value().includes(resident, residentTree);
+    }
+
+    /** Whether the resident's own side reaches the facility. */
+    public boolean permits(UUID resident, UUID facility) {
+        return residents.isEmpty() || access(resident, false).value().includes(facility, facilityTree);
     }
 
     public Permissions permissions(UUID resident) {
         return new Permissions(this, resident);
     }
 
+    /** What this level sets itself, if anything. */
+    public Optional<Access> own(UUID scope, boolean facilitySide) {
+        return Optional.ofNullable((facilitySide ? facilities : residents).get(scope));
+    }
+
+    /** What holds at this level, and which level sets it: the colony where none does. */
+    public Inherited<Access> access(UUID scope, boolean facilitySide) {
+        return (facilitySide ? facilityTree : residentTree).nearest(scope, facilitySide ? facilities::get : residents::get)
+            .orElseGet(() -> new Inherited<>(Access.OPEN, GroupTree.COLONY));
+    }
+
     public static synchronized Operators read(Colony colony) {
         long revision = colony.keptRevision(ID);
+        // Survey compares these snapshots to decide when a worker needs replanning.
+        long facilityRevision = colony.keptRevision(FacilityGroups.ID);
+        long residentRevision = colony.keptRevision(ResidentGroups.ID);
         Cached cached = CACHE.get(colony);
-        if (cached != null && cached.revision == revision) {
+        if (cached != null && cached.revision == revision && cached.facilityRevision == facilityRevision
+                && cached.residentRevision == residentRevision) {
             return cached.operators;
         }
         CompoundTag saved = colony.kept(ID);
-        Operators operators = saved.isEmpty() ? EMPTY : new Operators(read(saved.getCompound("facilities")),
-            read(saved.getCompound("residents")));
-        CACHE.put(colony, new Cached(revision, operators));
+        Operators operators = saved.isEmpty() ? EMPTY : new Operators(load(saved, "facilities"),
+            load(saved, "residents"), ResidentGroups.read(colony), FacilityGroups.read(colony));
+        CACHE.put(colony, new Cached(revision, facilityRevision, residentRevision, operators));
         return operators;
     }
 
-    public static boolean setFacility(Colony colony, UUID facility, Set<UUID> residents) {
-        Operators current = read(colony);
-        Set<UUID> previous = current.facilities.getOrDefault(facility, Set.of());
-        if (((!current.facilities.containsKey(facility) || !previous.containsAll(residents))
-                && !assignable(colony, facility))
-                || residents.stream().anyMatch(id -> !previous.contains(id) && !resident(colony, id))) {
+    /** Whether a level exists to be set: a group of that side, a member of the colony, or for residents the colony. */
+    public static boolean settable(Colony colony, UUID scope, boolean facilitySide) {
+        return !facilitySide && scope.equals(GroupTree.COLONY) || tree(colony, facilitySide).groups().containsKey(scope)
+            || assignable(colony, scope, facilitySide);
+    }
+
+    /** Whether the list may be set there; entries already on it may have gone since. */
+    public static boolean accepts(Colony colony, UUID scope, boolean facilitySide, Access access) {
+        Access before = read(colony).own(scope, facilitySide).orElse(Access.NONE);
+        GroupTree listed = tree(colony, !facilitySide);
+        return settable(colony, scope, facilitySide)
+            && access.members().stream().allMatch(id -> before.members().contains(id)
+                || assignable(colony, id, !facilitySide))
+            && access.groups().stream().allMatch(id -> before.groups().contains(id) || listed.groups().containsKey(id));
+    }
+
+    /** Sets a level's own list; an empty one follows the level above again. */
+    public static boolean set(Colony colony, UUID scope, boolean facilitySide, Optional<Access> access) {
+        if (access.isPresent() ? !accepts(colony, scope, facilitySide, access.get())
+                : !settable(colony, scope, facilitySide)) {
             return false;
         }
-        write(colony, new Operators(with(current.facilities, facility, residents), current.residents));
+        Operators current = read(colony);
+        Map<UUID, Access> next = new HashMap<>(facilitySide ? current.facilities : current.residents);
+        access.ifPresentOrElse(chosen -> next.put(scope, chosen), () -> next.remove(scope));
+        write(colony, facilitySide ? next : current.facilities, facilitySide ? current.residents : next);
         return true;
     }
 
-    public static boolean setResident(Colony colony, UUID resident, Set<UUID> facilities) {
-        Operators current = read(colony);
-        Set<UUID> previous = current.residents.getOrDefault(resident, Set.of());
-        if (!resident(colony, resident)
-                || facilities.stream().anyMatch(id -> !previous.contains(id) && !assignable(colony, id))) {
-            return false;
-        }
-        write(colony, new Operators(current.facilities, with(current.residents, resident, facilities)));
-        return true;
+    /** Lists one entry or takes it off. A level that followed another starts from what held there. */
+    public static boolean toggle(Colony colony, UUID scope, boolean facilitySide, UUID entry, boolean group, boolean on) {
+        return set(colony, scope, facilitySide,
+            Optional.of(read(colony).access(scope, facilitySide).value().with(entry, group, on)));
     }
 
-    private static boolean assignable(Colony colony, UUID facility) {
-        return Operations.find(colony, facility).filter(Operating::operatorAssignment).isPresent();
-    }
-
-    private static boolean resident(Colony colony, UUID id) {
-        return colony.residents().stream().anyMatch(one -> one.id().equals(id));
-    }
-
-    public static boolean toggle(Colony colony, UUID facility, UUID resident, boolean facilitySide, boolean on) {
-        Operators current = read(colony);
-        UUID key = facilitySide ? facility : resident;
-        UUID member = facilitySide ? resident : facility;
-        Set<UUID> selected = new HashSet<>((facilitySide ? current.facilities : current.residents)
-            .getOrDefault(key, Set.of()));
-        if (on) {
-            selected.add(member);
-        } else {
-            selected.remove(member);
-        }
-        return facilitySide ? setFacility(colony, facility, selected) : setResident(colony, resident, selected);
+    static void removeGroup(Colony colony, UUID group) {
+        remove(colony, group);
     }
 
     public static void removeFacility(Colony colony, UUID facility) {
-        Operators current = read(colony);
-        write(colony, new Operators(with(current.facilities, facility, Set.of()), without(current.residents, facility)));
+        remove(colony, facility);
+        FacilityGroups.removeFacility(colony, facility);
     }
 
     public static void removeResident(Colony colony, UUID resident) {
+        remove(colony, resident);
+        ResidentGroups.removeResident(colony, resident);
+    }
+
+    // Takes a deleted member or group off every list, and its own lists away.
+    private static void remove(Colony colony, UUID gone) {
         Operators current = read(colony);
-        write(colony, new Operators(without(current.facilities, resident), with(current.residents, resident, Set.of())));
+        write(colony, without(current.facilities, gone), without(current.residents, gone));
     }
 
-    private static void write(Colony colony, Operators operators) {
-        if (!read(colony).equals(operators)) {
-            colony.keep(ID, operators.save());
-        }
-    }
-
-    private static Map<UUID, Set<UUID>> without(Map<UUID, Set<UUID>> map, UUID member) {
-        Map<UUID, Set<UUID>> next = new HashMap<>(map);
-        map.forEach((key, values) -> {
-            if (values.contains(member)) {
-                Set<UUID> remaining = new HashSet<>(values);
-                remaining.remove(member);
-                next.put(key, remaining);
-            }
-        });
+    private static Map<UUID, Access> without(Map<UUID, Access> lists, UUID gone) {
+        Map<UUID, Access> next = new HashMap<>(lists);
+        next.remove(gone);
+        next.replaceAll((scope, access) -> access.without(gone));
         return next;
     }
 
-    private static Map<UUID, Set<UUID>> with(Map<UUID, Set<UUID>> map, UUID key, Set<UUID> values) {
-        Map<UUID, Set<UUID>> next = new HashMap<>(map);
-        if (values.isEmpty()) {
-            next.remove(key);
-        } else {
-            next.put(key, Set.copyOf(values));
-        }
-        return next;
+    private static GroupTree tree(Colony colony, boolean facilities) {
+        return facilities ? FacilityGroups.read(colony) : ResidentGroups.read(colony);
     }
 
-    private static Map<UUID, Set<UUID>> read(CompoundTag tag) {
-        Map<UUID, Set<UUID>> map = new HashMap<>();
-        for (String key : tag.getAllKeys()) {
-            UUID id = uuid(key);
-            if (id == null) {
-                continue;
-            }
-            Set<UUID> kept = new HashSet<>();
-            for (String entry : tag.getCompound(key).getAllKeys()) {
-                UUID member = uuid(entry);
-                if (member != null) {
-                    kept.add(member);
-                }
-            }
-            if (!kept.isEmpty()) {
-                map.put(id, Set.copyOf(kept));
-            }
-        }
-        return Map.copyOf(map);
+    private static boolean assignable(Colony colony, UUID member, boolean facilities) {
+        return facilities ? FacilityGroups.assignable(colony, member) : ResidentGroups.assignable(colony, member);
     }
 
-    private static UUID uuid(String key) {
-        try {
-            return UUID.fromString(key);
-        } catch (IllegalArgumentException invalid) {
-            return null;
+    private static void write(Colony colony, Map<UUID, Access> facilities, Map<UUID, Access> residents) {
+        Operators current = read(colony);
+        if (!current.facilities.equals(facilities) || !current.residents.equals(residents)) {
+            colony.keep(ID, Writer.of().children("facilities", facilities.entrySet(), Operators::save)
+                .children("residents", residents.entrySet(), Operators::save).tag());
         }
     }
 
-    private CompoundTag save() {
-        CompoundTag tag = new CompoundTag();
-        if (!facilities.isEmpty()) {
-            tag.put("facilities", save(facilities));
-        }
-        if (!residents.isEmpty()) {
-            tag.put("residents", save(residents));
-        }
-        return tag;
+    private static CompoundTag save(Map.Entry<UUID, Access> list) {
+        Access access = list.getValue();
+        return Writer.of().uuid("id", list.getKey()).flag("limited", access.limited())
+            .uuids("members", access.members()).uuids("groups", access.groups()).tag();
     }
 
-    private static CompoundTag save(Map<UUID, Set<UUID>> map) {
-        CompoundTag tag = new CompoundTag();
-        map.forEach((key, values) -> {
-            CompoundTag list = new CompoundTag();
-            values.forEach(value -> list.putBoolean(value.toString(), true));
-            tag.put(key.toString(), list);
-        });
-        return tag;
+    private static Map<UUID, Access> load(CompoundTag saved, String side) {
+        Map<UUID, Access> lists = new HashMap<>();
+        for (Reader list : Reader.of(saved).children(side)) {
+            list.uuid("id").ifPresent(id -> lists.put(id, new Access(list.flag("limited").orElse(true),
+                new HashSet<>(list.uuids("members")), new HashSet<>(list.uuids("groups")))));
+        }
+        return lists;
     }
 }

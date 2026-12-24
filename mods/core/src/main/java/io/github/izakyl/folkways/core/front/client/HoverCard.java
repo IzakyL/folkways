@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
+import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Signs;
 import io.github.izakyl.folkways.core.front.client.ColonyLookCard.Row;
 import io.github.izakyl.folkways.core.front.engine.net.LookLines;
@@ -14,9 +15,7 @@ import net.minecraft.world.phys.EntityHitResult;
 
 /** The card of whatever of the colony's the mouse is over, drawn beside the pointer in the view from above. */
 final class HoverCard {
-    private static final int PADDING = 4;
     private static final int OFFSET = 12;
-    private static final int BED = 0xC0000000;
 
     private HoverCard() {
     }
@@ -27,9 +26,17 @@ final class HoverCard {
             return;
         }
         LookCardLayout.Laid laid = LookCardLayout.of(minecraft.font, rows);
-        int x = Mth.clamp(mouseX + OFFSET, PADDING, Math.max(PADDING, graphics.guiWidth() - laid.width() - PADDING));
-        int y = Mth.clamp(mouseY + OFFSET, PADDING, Math.max(PADDING, graphics.guiHeight() - laid.height() - PADDING));
-        graphics.fill(x - PADDING, y - PADDING, x + laid.width() + PADDING, y + laid.height() + PADDING, BED);
+        int x = Mth.clamp(mouseX + OFFSET, Plates.PAD_X,
+            Math.max(Plates.PAD_X, graphics.guiWidth() - laid.width() - Plates.PAD_X));
+        int y = Mth.clamp(mouseY + OFFSET, Plates.PAD_Y,
+            Math.max(Plates.PAD_Y, graphics.guiHeight() - laid.height() - Plates.PAD_Y));
+        draw(graphics, minecraft, laid, x, y);
+    }
+
+    /** Draws a laid card at (x, y) on the plate, reaching its padding beyond it, as a card's menu stands on it. */
+    static void draw(GuiGraphics graphics, Minecraft minecraft, LookCardLayout.Laid laid, int x, int y) {
+        Plates.fill(graphics, x - Plates.PAD_X, y - Plates.PAD_Y, x + laid.width() + Plates.PAD_X,
+            y + laid.height() + Plates.PAD_Y);
         for (LookCardLayout.Piece piece : laid.pieces()) {
             switch (piece) {
                 case LookCardLayout.Piece.Fill fill ->

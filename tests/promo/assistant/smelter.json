@@ -148,7 +148,7 @@
           },
           {
             "role": "tool",
-            "content": "{\"prints\":[{\"values\":[\"## 引擎概念\\n\\n用这些概念理解工具的返回结果。向玩家解释时用玩法中的说法，不要直接使用这些术语。\\n\\n**纳入与设施。** 殖民地只认得它纳入的东西：用殖民书登记的方块、画出的区域和路径、网络、载具以及玩家定义的设施。\\n殖民地操作的一切都是设施，在 `facilities/<id>` 下读取。设施的范围独占其中所有方块和实体；\\n农业、建造和损害管制等自动工作会跳过这些方块。\\n\\n**需求与计划。** 工作只因需求而产生：订单、库存目标、区域设置、设施规程或居民自身的需要。\\n计划系统定期把需求变成由节点组成的图，节点就是取货、搬运、制作、操作或建造等工作步骤。\\n节点需要货物、站位（工作时站的地方）、通路（到达那里的路线）和人手（有许可、有装备、有空的居民）。\\n计划类读取描述的是上一次计划，而不是实时世界：与世界比较前先看 `capture_tick` 和 `age_ticks`。\\n\\n**结果。** `trace()` 给每个节点一个结果。`assigned`：已有居民接手。`waiting`：暂时无人可接，附未分派代码。\\n`stalled`：在等另一个节点，沿 `root` 找到真正卡住的节点。`refused`：短缺代码说明货物无法供应。\\n`cooling`：最近失败过，已尝试 `failures` 次，到 …"
+            "content": "{\"prints\":[{\"values\":[\"## 引擎概念\\n\\n用这些概念理解工具的返回结果。向玩家解释时用玩法中的说法，不要直接使用这些术语。\\n\\n**纳入与设施。** 聚落只认得它纳入的东西：用聚落之书登记的方块、画出的区域和路径、网络、载具以及玩家定义的设施。\\n聚落操作的一切都是设施，在 `facilities/<id>` 下读取。设施的范围独占其中所有方块和实体；\\n农业、建造和损害管制等自动工作会跳过这些方块。\\n\\n**需求与计划。** 工作只因需求而产生：订单、库存目标、区域设置、设施规程或居民自身的需要。\\n计划系统定期把需求变成由节点组成的图，节点就是取货、搬运、制作、操作或建造等工作步骤。\\n节点需要货物、站位（工作时站的地方）、通路（到达那里的路线）和人手（有许可、有装备、有空的居民）。\\n计划类读取描述的是上一次计划，而不是实时世界：与世界比较前先看 `capture_tick` 和 `age_ticks`。\\n\\n**结果。** `trace()` 给每个节点一个结果。`assigned`：已有居民接手。`waiting`：暂时无人可接，附未分派代码。\\n`stalled`：在等另一个节点，沿 `root` 找到真正卡住的节点。`refused`：短缺代码说明货物无法供应。\\n`cooling`：最近失败过，已尝试 `failures` 次，到 …"
           }
         ]
       },
@@ -352,7 +352,7 @@
           },
           {
             "role": "tool",
-            "content": "{\"prints\":[{\"values\":[{\"topic\":\"recipes\",\"patterns\":\"patterns()\",\"truncated\":true,\"entries\":[{\"id\":\"create:smelting/bread\",\"station\":{\"id\":\"minecraft:furnace\",\"name\":\"熔炉\",\"delegation\":\"folkways_vanilla:station\",\"placement\":\"放置方块后，用殖民书登记。\",\"blocks\":[\"minecraft:furnace\"],\"vocations\":[\"folkways_vanilla:crafting\"],\"recipe_types\":[\"minecraft:smelting\"],\"recipe_query\":\"minecraft:furnace\",\"conditions\":[\"在殖民地容器中提供允许使用的熔炉燃料。\"]},\"inputs\":[{\"query\":\"create:dough\",\"count\":1,\"alternatives\":[{\"item\":\"create:dough\",\"name\":\"面团\"}]}],\"outputs\":[{\"query\":\"minecraft:bread{exact:1b,values:{\\\"minecraft:attribute_mo…"
+            "content": "{\"prints\":[{\"values\":[{\"topic\":\"recipes\",\"patterns\":\"patterns()\",\"truncated\":true,\"entries\":[{\"id\":\"create:smelting/bread\",\"station\":{\"id\":\"minecraft:furnace\",\"name\":\"熔炉\",\"delegation\":\"folkways_vanilla:station\",\"placement\":\"放置方块后，用聚落之书登记。\",\"blocks\":[\"minecraft:furnace\"],\"vocations\":[\"folkways_vanilla:crafting\"],\"recipe_types\":[\"minecraft:smelting\"],\"recipe_query\":\"minecraft:furnace\",\"conditions\":[\"在聚落容器中提供允许使用的熔炉燃料。\"]},\"inputs\":[{\"query\":\"create:dough\",\"count\":1,\"alternatives\":[{\"item\":\"create:dough\",\"name\":\"面团\"}]}],\"outputs\":[{\"query\":\"minecraft:bread{exact:1b,values:{\\\"minecraft:attribute_mo…"
           }
         ]
       },
@@ -469,7 +469,7 @@
           },
           {
             "role": "tool",
-            "content": "{\"prints\":[{\"values\":[\"guide:colonies-and-members — 殖民地与成员\\nguide:work-and-storage — 工作与容器\\nguide:searching — 搜索\\nguide:pastures — 牧场\\nguide:trades-levels-and-perks — 工种、等级与特长\\nguide:combat-equipment — 战斗配装\\nguide:rations-and-food-lists — 随身口粮与食物名单\\nguide:dining-areas — 用餐区\\nguide:housing-and-mood — 住房与心情\\nguide:recreation-and-visiting-animals — 娱乐与来访动物\\nguide:composting — 堆肥\\nguide:beekeeping — 养蜂\\nguide:buildings — 建筑\\nguide:groundwork-gathering-wild-food — 采集野生食物\\nguide:groundwork-fallen-logs — 倒木\\nguide:overhead-modes — 俯瞰视角\\nguide:damage-control — 损害管制\\nguide:control-hubs — Control hubs\\n…"
+            "content": "{\"prints\":[{\"values\":[\"guide:colonies-and-members — 聚落与成员\\nguide:work-and-storage — 工作与容器\\nguide:searching — 搜索\\nguide:pastures — 牧场\\nguide:trades-levels-and-perks — 工种、等级与特长\\nguide:combat-equipment — 战斗配装\\nguide:rations-and-food-lists — 随身口粮与食物名单\\nguide:dining-areas — 用餐区\\nguide:housing-and-mood — 住房与心情\\nguide:recreation-and-visiting-animals — 娱乐与来访动物\\nguide:composting — 堆肥\\nguide:beekeeping — 养蜂\\nguide:buildings — 建筑\\nguide:groundwork-gathering-wild-food — 采集野生食物\\nguide:groundwork-fallen-logs — 倒木\\nguide:overhead-modes — 俯瞰视角\\nguide:damage-control — 损害管制\\nguide:control-hubs — Control hubs\\n…"
           }
         ]
       },

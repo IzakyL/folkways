@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.core.combat.api.Loadouts;
 import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
 import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.Lease;
+import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
@@ -21,6 +22,7 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
@@ -264,9 +266,17 @@ public final class SentryGameTests {
             fixture.move(target, new BlockPos(11, 1, 2));
         }).thenWaitUntil(() -> helper.assertTrue(target.getHealth() < target.getMaxHealth(),
             "the real runner fires a carried bow at the hostile entering circular sight"))
-            .thenExecute(() -> helper.assertTrue(
-                fixture.sentry.getX() < helper.absolutePos(new BlockPos(4, 1, 2)).getX(),
-                "the sentry fires from its post rather than pursuing"))
+            .thenExecute(() -> {
+                helper.assertTrue(fixture.sentry.getX() < helper.absolutePos(new BlockPos(4, 1, 2)).getX(),
+                    "the sentry fires from its post rather than pursuing");
+                var post = fixture.posts.posts(helper.getLevel()).getFirst();
+                helper.assertTrue(Posts.of(fixture.colony).orElseThrow().occupant(helper.getLevel(), post)
+                    .filter(worker -> worker.body() == fixture.sentry).isPresent(), "the sentry holds the zone's post");
+                var zone = fixture.posts.zone(helper.getLevel(), fixture.zone).orElseThrow();
+                helper.assertTrue(List.of("watching", "fighting").contains(
+                    fixture.posts.status(helper.getLevel(), fixture.sentry.getUUID(), zone)),
+                    "the sentry stands its zone as duty work");
+            })
             .thenSucceed();
     }
 
@@ -274,10 +284,9 @@ public final class SentryGameTests {
     public static void aNonCombatantSentryReportsWithoutFiring(GameTestHelper helper) {
         Fixture fixture = new Fixture(helper);
         fixture.assign();
-        var profiles = EquipmentProfiles.of(fixture.colony);
-        profiles.replace(profiles.assigned(fixture.sentry.id()).orElseThrow().engage(false));
+        Levels.engage(fixture.colony, fixture.sentry.id(), false);
         Zombie target = fixture.zombie(new BlockPos(11, 1, 2));
-        var urge = fixture.posts.urges(worker(fixture.sentry, List.of()), fixture.colony.view(fixture.level)).getFirst();
+        var urge = fixture.posts.appointments(worker(fixture.sentry, List.of()), fixture.colony.view(fixture.level)).getFirst();
         helper.assertTrue(urge.weight() < Urge.DIRE, "watch duty yields to flight");
         Node node = fixture.node();
         fixture.tick(node);
@@ -292,27 +301,25 @@ public final class SentryGameTests {
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
     public static void weaponStationRequiresAnEngagingOperator(GameTestHelper helper) {
         Fixture fixture = new Fixture(helper);
-        var profiles = EquipmentProfiles.of(fixture.colony);
-        var bow = profiles.assigned(fixture.sentry.id()).orElseThrow();
-        profiles.replace(bow.engage(false));
+        var bow = EquipmentProfiles.of(fixture.colony).assigned(fixture.sentry.id()).orElseThrow();
+        Levels.engage(fixture.colony, fixture.sentry.id(), false);
         TestStation station = fixture.station();
         var staffing = PatrolStaffing.of(fixture.colony);
         helper.assertTrue(staffing.positions(fixture.zone).getFirst().member().isEmpty(),
             "a fleeing resident cannot take a station");
         helper.assertValueEqual(staffing.positions(fixture.zone).getFirst().status(), "engage_required",
-            "the vacancy explains the required profile");
-        helper.assertValueEqual(staffing.shortageFor(bow.id()), 0, "a fleeing profile cannot fill this shortage");
+            "the vacancy explains the required reaction");
 
-        profiles.replace(bow);
-        helper.assertValueEqual(staffing.shortageFor(bow.id()), 1, "an engaging profile can fill the station");
+        Levels.engage(fixture.colony, fixture.sentry.id(), true);
+        helper.assertValueEqual(staffing.shortageFor(bow.id()), 1, "any armed profile can fill the station");
         staffing.tick(fixture.level.getServer());
         fixture.tick(fixture.node());
         ResidentEntity replacement = fixture.resident(new BlockPos(5, 1, 2));
         arm(fixture.colony, replacement, "Melee", ItemSpec.of(Items.IRON_SWORD));
-        profiles.replace(bow.engage(false));
+        Levels.engage(fixture.colony, fixture.sentry.id(), false);
         var zone = fixture.posts.zone(fixture.level, fixture.zone).orElseThrow();
         helper.assertValueEqual(fixture.posts.status(fixture.level, fixture.sentry.id(), zone), "engage_required",
-            "a changed profile immediately disqualifies the operator");
+            "a changed reaction immediately disqualifies the operator");
         staffing.tick(fixture.level.getServer());
         fixture.posts.tick(fixture.level.getServer());
         helper.assertValueEqual(station.releases, 1, "the former operator releases the lease");
@@ -911,7 +918,7 @@ public final class SentryGameTests {
         }
 
         private Node node() {
-            Node node = posts.urges(worker(sentry, List.of()), colony.view(level))
+            Node node = posts.appointments(worker(sentry, List.of()), colony.view(level))
                 .getFirst().take().get();
             sessions.add(() -> node.ended(level, Ending.DONE));
             return node;

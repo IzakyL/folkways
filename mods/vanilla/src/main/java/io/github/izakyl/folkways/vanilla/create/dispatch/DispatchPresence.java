@@ -75,8 +75,6 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
     private static final String TAG_MAIL = "mail";
     private static final String TAG_CHAINS = "chains";
 
-    private static final ResourceLocation DISPATCHING =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "vocation/dispatching");
     private static final ResourceLocation PORT = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "delegation/port");
     private static final ResourceLocation PARCEL =
         ResourceLocation.fromNamespaceAndPath("create", "cardboard_package_12x12");
@@ -930,7 +928,7 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         Optional<ResourceLocation> item = Doings.item(request.goods());
         if (item.isPresent()) {
             return Optional.of(Line.told(Sentence.of(
-                Sentence.glyph(DISPATCHING, new Notice("folkways.vocation.folkways_vanilla.dispatching", List.of())),
+                Sentence.word(new Notice("folkways.vocation.folkways_vanilla.dispatching", List.of())),
                 Sentence.ware(item.get(), request.count()), Sentence.YIELDS).then(bound(request.port()))));
         }
         return Doings.about(request.goods()).map(goods -> Line.of(DispatchNotice.SENDING,

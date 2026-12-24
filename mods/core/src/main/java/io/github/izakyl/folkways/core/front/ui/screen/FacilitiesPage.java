@@ -1,69 +1,128 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import io.github.izakyl.folkways.core.card.client.CardLines;
+import io.github.izakyl.folkways.core.card.client.GroupList;
+import io.github.izakyl.folkways.core.card.net.GroupScope;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
+import io.github.izakyl.folkways.core.front.api.ui.Tick;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Every facility the colony has, whoever holds it, as a tree that folds like the lessons: a group for each way the
- * colony comes to have one that is drawn or kept (zones, routes, what its services keep, what players defined), with a
- * folder for each kind with more than one inside it; blocks taken in stand at the top as folders of their own kind
- * (beds, storage) between the routes and what is kept, since a kind already says what a block is. Troubled ones come
- * first everywhere, and a filter keeps only those. A press on a row opens the facility's card beside the book, its
- * map shows the place from above.
+ * Every facility the colony has, whoever holds it, as a tree of the groups the player made, with those in no group
+ * after them in a folder for each kind. Troubled ones come first in every folder, and a filter keeps only those. A
+ * line is dragged by the dots before it: facilities and whole groups go into the group they are let go over, or out of
+ * any over the ungrouped ({@link GroupDrag}). A press on a row opens the facility's card beside the book, its map
+ * shows the place from above.
  */
 final class FacilitiesPage implements Draw {
+    private static final String TOKEN = "folkways.book.facilities.";
+    private static final ResourceLocation LOOSE = ResourceLocation.withDefaultNamespace("chest");
 
-    private final BookFacilities.Reader reader = new BookFacilities.Reader();
+    private final BookFacilities.Reader reader = new BookFacilities.Reader(true);
     private BookFacilities.Listing listing = BookFacilities.Listing.NONE;
     private boolean troubleOnly;
+    private String query = "";
+    // The draft the marks on the page were drawn from.
+    private long drafted;
 
+    private final GroupDrag drag = new GroupDrag(TOKEN, GroupScope.FACILITY, "folkways.groups.", new GroupDrag.Page() {
+        @Override
+        public UUID colony() {
+            return listing.colony();
+        }
+
+        @Override
+        public GroupList groups() {
+            return listing.groups();
+        }
+
+        @Override
+        public Map<UUID, Optional<UUID>> members() {
+            Map<UUID, Optional<UUID>> members = new LinkedHashMap<>();
+            listing.entries().forEach(entry -> members.put(entry.id(), entry.in()));
+            return members;
+        }
+
+        @Override
+        public ScrollerView scroller() {
+            return scroller;
+        }
+
+        @Override
+        public void show() {
+            FacilitiesPage.this.show();
+        }
+    });
+
+    private ScrollerView scroller;
     private UIElement table;
+    private Label groupless;
     private Label empty;
     private Label unmatched;
     private Label more;
 
     @Override
     public UIElement build(Player player) {
-        Toggle trouble = ScreenControls.tick();
-        trouble.setOnToggleChanged(on -> {
-            troubleOnly = on;
+        TextField search = new TextField();
+        search.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
+        search.textFieldStyle(style -> style.placeholder(
+            Rows.placeholder(Component.translatable("folkways.picker.search"))));
+        search.setTextResponder(text -> {
+            query = text.trim();
             show();
         });
-        Tokens.name(trouble, "folkways.book.facilities.problems");
-        Label troubleName = Rows.value(Component.translatable("folkways.book.facilities.problems"));
-        troubleName.layout(layout -> layout.flexShrink(0));
-        UIElement filters = Rows.strip().addChildren(Rows.spacer(), troubleName, trouble);
+        Tokens.name(search, TOKEN + "search");
+        Toggle trouble = Tick.named(TOKEN + "problems", Component.translatable("folkways.book.facilities.problems"),
+            on -> {
+                troubleOnly = on;
+                show();
+            });
 
         table = Rows.table();
-        Tokens.name(table, "folkways.book.facilities.list");
-        empty = Rows.note(Component.translatable("folkways.book.facilities.empty"));
-        Tokens.name(empty, "folkways.book.facilities.empty");
-        unmatched = Rows.note(Component.translatable("folkways.book.facilities.unmatched"));
-        more = Rows.note(Component.empty());
-        empty.setDisplay(false);
-        unmatched.setDisplay(false);
-        more.setDisplay(false);
-        ScrollerView scroller = Rows.fills(Rows.box());
-        scroller.addScrollViewChild(Rows.page().addChildren(empty, unmatched, table, more));
-        UIElement page = Rows.page().addChildren(filters, scroller);
+        Tokens.name(table, TOKEN + "list");
+        empty = note("folkways.book.facilities.empty");
+        Tokens.name(empty, TOKEN + "empty");
+        unmatched = note("folkways.book.facilities.unmatched");
+        groupless = note("folkways.groups.empty");
+        more = note("folkways.book.facilities.more");
+        scroller = Rows.fills(Rows.box());
+        scroller.addScrollViewChild(Rows.page().addChildren(empty, unmatched, groupless, table, more));
+        UIElement finding = Rows.strip().addChildren(search, trouble);
+        finding.layout(layout -> layout.flexShrink(0));
+        UIElement grouping = Rows.strip().addChildren(Rows.spacer(), drag.chosen(), drag.unpick(), drag.make());
+        grouping.layout(layout -> layout.flexShrink(0));
+        UIElement page = Rows.page().addChildren(finding, grouping, drag.refused(), scroller);
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
+        page.addEventListener(UIEvents.TICK, event -> {
+            drag.tick();
+            if (draft().map(BookDraft::version).orElse(0L) != drafted) {
+                show();
+            }
+        });
         page.addSyncValue(DataBindingBuilder.tagS2C(() -> reader.tag(player))
             .onSyncReceived(tag -> {
                 listing = BookFacilities.parse(player.registryAccess(), tag);
@@ -77,82 +136,166 @@ final class FacilitiesPage implements Draw {
         return false;
     }
 
+    private static Label note(String words) {
+        Label note = Rows.note(Component.translatable(words));
+        note.setDisplay(false);
+        return note;
+    }
+
+    // ---------------------------------------------------------------- the tree
+
+    private Optional<BookDraft> draft() {
+        return BookDraft.of(scroller);
+    }
+
+    private boolean changed(UUID scope, String... keys) {
+        return draft().filter(draft -> draft.changed(scope, keys)).isPresent();
+    }
+
     private void show() {
-        // The listing comes troubled first, and each kind keeps that order.
-        Map<BookFacilities.Group, Map<ResourceLocation, List<BookFacilities.Entry>>> grouped =
-            new EnumMap<>(BookFacilities.Group.class);
-        for (BookFacilities.Entry entry : listing.entries()) {
-            if (!troubleOnly || entry.trouble()) {
-                grouped.computeIfAbsent(entry.group(), ignored -> new LinkedHashMap<>())
-                    .computeIfAbsent(entry.kind(), ignored -> new ArrayList<>()).add(entry);
-            }
+        if (!drag.begin()) {
+            return;
         }
+        drafted = draft().map(BookDraft::version).orElse(0L);
+        GroupList groups = listing.groups();
+        Predicate<FacilityQuery.Entry> asked = FacilityQuery.parse(query);
+        List<BookFacilities.Entry> wanted = listing.entries().stream()
+            .filter(entry -> (!troubleOnly || entry.trouble()) && asked.test(new FacilityQuery.Entry(
+                entry.title().getString(), entry.kindName().getString(), FacilityQuery.around(groups, entry.in()),
+                entry.line().map(CardLines::words).map(Component::getString).orElse(""), entry.trouble()))).toList();
         table.clearAllChildren();
-        grouped.forEach((group, kinds) -> {
-            if (group == BookFacilities.Group.BLOCKS) {
-                ordered(kinds).forEach(entries -> table.addChildren(kind(entries, 0)));
-            } else {
-                table.addChildren(group(group, kinds));
-            }
-        });
+        for (GroupList.Group group : groups.under(Optional.empty())) {
+            group(group, 0, wanted, asked).ifPresent(table::addChildren);
+        }
+        loose(wanted.stream().filter(entry -> entry.in().flatMap(groups::find).isEmpty()).toList());
+        groupless.setDisplay(groups.groups().isEmpty() && !listing.entries().isEmpty() && !filtered());
         empty.setDisplay(listing.entries().isEmpty());
-        unmatched.setDisplay(!listing.entries().isEmpty() && grouped.isEmpty());
+        unmatched.setDisplay(!listing.entries().isEmpty() && table.getChildren().isEmpty());
         more.setDisplay(listing.more() > 0);
         more.setText(Component.translatable("folkways.book.facilities.more", listing.more()));
     }
 
-    // A group's head over its kinds, those in trouble first, then by name. A kind of one, or a group of a single
-    // kind, lists its rows without a folder of their own.
-    private UIElement group(BookFacilities.Group group, Map<ResourceLocation, List<BookFacilities.Entry>> kinds) {
-        List<List<BookFacilities.Entry>> ordered = ordered(kinds);
-        UIElement children = Rows.table();
-        for (List<BookFacilities.Entry> entries : ordered) {
-            if (group == BookFacilities.Group.DISTRICTS || entries.size() == 1 || ordered.size() == 1) {
-                entries.forEach(entry -> children.addChildren(row(entry, 1)));
-            } else {
-                children.addChildren(kind(entries, 1));
-            }
-        }
-        Button head = LessonsPage.branch("folkways.book.facilities.group." + group.key(), group.title(),
-            Optional.of(group.icon()), 0, true, children);
-        counted(head, kinds.values().stream().flatMap(List::stream).toList());
-        return Rows.table().addChildren(head, children);
+    private boolean filtered() {
+        return troubleOnly || !query.isEmpty();
     }
 
-    // A kind's folder at a depth, over its rows one deeper.
+    // A group over the groups in it and then its own facilities. A filter leaves out those with nothing to show.
+    private Optional<UIElement> group(GroupList.Group group, int depth, List<BookFacilities.Entry> wanted,
+            Predicate<FacilityQuery.Entry> asked) {
+        GroupList groups = listing.groups();
+        List<BookFacilities.Entry> inside = wanted.stream()
+            .filter(entry -> entry.in().filter(in -> groups.within(in, group.id())).isPresent()).toList();
+        boolean named = !troubleOnly && asked.test(new FacilityQuery.Entry("", "",
+            FacilityQuery.around(groups, Optional.of(group.id())), ""));
+        UIElement block = Rows.table();
+        GroupDrag.Zone zone = GroupDrag.Zone.of(block, Optional.of(group.id()));
+        drag.zone(zone);
+        UIElement children = Rows.table();
+        for (GroupList.Group inner : groups.under(Optional.of(group.id()))) {
+            group(inner, depth + 1, wanted, asked).ifPresent(children::addChildren);
+        }
+        if (inside.isEmpty() && children.getChildren().isEmpty() && filtered() && !named) {
+            drag.forget(zone);
+            return Optional.empty();
+        }
+        inside.stream().filter(entry -> entry.in().equals(Optional.of(group.id())))
+            .forEach(entry -> children.addChildren(row(entry, depth + 1)));
+        String token = TOKEN + "groups.group." + group.id();
+        boolean open = filtered() || LessonsPage.opened(token, true);
+        children.setDisplay(open);
+        List<UIElement> said = new ArrayList<>();
+        if (group.shut()) {
+            said.add(BookFacilities.shut(TOKEN + "groups.shut." + group.id(), true));
+        }
+        if (changed(group.id(), "name", "access")) {
+            said.add(BookDraft.mark());
+        }
+        UIElement head = drag.head(group, token, open, filtered(), children::setDisplay, tally(inside), said,
+            Component.literal(groups.path(group.id())),
+            Component.translatable("folkways.book.facilities.count", inside.size()));
+        return Optional.of(block.addChildren(line(depth, drag.grip(group), head, drag.gear(group)), children));
+    }
+
+    // What is in no group, a folder for each kind with more than one. With no groups at all it is the whole page;
+    // otherwise it stays even when empty, for things to be dragged out to.
+    private void loose(List<BookFacilities.Entry> entries) {
+        boolean grouped = !listing.groups().groups().isEmpty();
+        if (entries.isEmpty() && (!grouped || filtered())) {
+            return;
+        }
+        Map<ResourceLocation, List<BookFacilities.Entry>> kinds = new LinkedHashMap<>();
+        entries.forEach(entry -> kinds.computeIfAbsent(entry.kind(), ignored -> new ArrayList<>()).add(entry));
+        UIElement children = grouped ? Rows.table() : table;
+        int depth = grouped ? 1 : 0;
+        kinds.values().stream()
+            .sorted(Comparator.comparing((List<BookFacilities.Entry> kind) -> !kind.getFirst().trouble())
+                .thenComparing(kind -> kind.getFirst().kindName().getString()))
+            .forEach(kind -> children.addChildren(kind.size() == 1 ? row(kind.getFirst(), depth) : kind(kind, depth)));
+        if (grouped) {
+            Button head = LessonsPage.branch(TOKEN + "groups.none", Component.translatable("folkways.groups.none"),
+                Optional.of(LOOSE), 0, true, filtered(), children);
+            counted(head, entries);
+            UIElement block = Rows.table().addChildren(line(0, GroupDrag.blank(), head), children);
+            drag.zone(GroupDrag.Zone.of(block, Optional.empty()));
+            table.addChildren(block);
+        }
+    }
+
+    // A kind's folder, over its rows one deeper; its dots take every one it shows.
     private UIElement kind(List<BookFacilities.Entry> entries, int depth) {
         BookFacilities.Entry first = entries.getFirst();
         UIElement rows = Rows.table();
         entries.forEach(entry -> rows.addChildren(row(entry, depth + 1)));
-        Button head = LessonsPage.branch("folkways.book.facilities.kind." + Tokens.of(first.kind()),
-            first.kindName(), Optional.of(first.icon()), depth, true, rows);
+        String token = "kind." + Tokens.of(first.kind());
+        Button head = LessonsPage.branch(TOKEN + token, first.kindName(), Optional.of(first.kindIcon()), 0, true,
+            filtered(), rows);
         counted(head, entries);
-        return Rows.table().addChildren(head, rows);
+        Set<UUID> all = entries.stream().filter(BookFacilities.Entry::grouped).map(BookFacilities.Entry::id)
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+        UIElement grip = all.isEmpty() ? GroupDrag.blank()
+            : drag.grip(token, Component.empty().append(first.kindName()).append(" ×" + all.size()),
+                new GroupDrag.Load(all, Optional.empty()));
+        return Rows.table().addChildren(line(depth, grip, head), rows);
     }
 
-    private static List<List<BookFacilities.Entry>> ordered(Map<ResourceLocation, List<BookFacilities.Entry>> kinds) {
-        return kinds.values().stream()
-            .sorted(Comparator.comparing((List<BookFacilities.Entry> entries) -> !entries.getFirst().trouble())
-                .thenComparing(entries -> entries.getFirst().kindName().getString()))
-            .toList();
+    private UIElement row(BookFacilities.Entry entry, int depth) {
+        UIElement row = BookFacilities.row(listing.colony(), entry, changed(entry.id(), "group", "access"));
+        if (!entry.grouped()) {
+            return line(depth, GroupDrag.blank(), row);
+        }
+        UIElement line = line(depth, drag.grip(entry.id(), entry.title()), row);
+        if (drag.picked(entry.id())) {
+            line.style(style -> style.background(GroupDrag.PICKED));
+        }
+        return line;
+    }
+
+    // The dots go in with the level they move, before the line they belong to.
+    private static UIElement line(int depth, UIElement grip, UIElement main, UIElement... after) {
+        main.layout(layout -> layout.width(0).flexGrow(1).flexShrink(1).minWidth(0));
+        UIElement line = Rows.strip().addChildren(grip, main).addChildren(after);
+        line.layout(layout -> layout.gapAll(2).paddingLeft(depth * LessonsPage.INDENT));
+        return line;
     }
 
     // How many a head holds, at its end: the troubled ones in red before the whole count.
     private static void counted(Button head, List<BookFacilities.Entry> entries) {
-        long troubled = entries.stream().filter(BookFacilities.Entry::trouble).count();
-        Component count = troubled == 0 ? Component.literal(String.valueOf(entries.size()))
-            : Component.empty().append(Component.literal(String.valueOf(troubled))
-                .withColor(BookFacilities.TROUBLE & 0xFFFFFF)).append(" / " + entries.size());
-        Label label = Rows.worn(count);
-        label.layout(layout -> layout.flexShrink(0).marginRight(Rows.GAP));
-        label.textStyle(style -> style.textColor(Rows.QUIET));
-        head.addChildren(label);
+        head.addChildren(count(tally(entries)));
         head.style(style -> style.tooltips(Component.translatable("folkways.book.facilities.count", entries.size())));
     }
 
-    private UIElement row(BookFacilities.Entry entry, int depth) {
-        UIElement row = BookFacilities.row(listing.colony(), entry);
-        row.layout(layout -> layout.paddingLeft(depth * LessonsPage.INDENT));
-        return row;
+    private static Component tally(List<BookFacilities.Entry> entries) {
+        long troubled = entries.stream().filter(BookFacilities.Entry::trouble).count();
+        return troubled == 0 ? Component.literal(String.valueOf(entries.size()))
+            : Component.empty().append(Component.literal(String.valueOf(troubled))
+                .withColor(BookFacilities.TROUBLE & 0xFFFFFF)).append(" / " + entries.size());
+    }
+
+    /** How many a head holds, quiet at its end. */
+    static Label count(Component words) {
+        Label label = Rows.worn(words);
+        label.layout(layout -> layout.flexShrink(0).marginRight(Rows.GAP));
+        label.textStyle(style -> style.textColor(Rows.QUIET));
+        return label;
     }
 }

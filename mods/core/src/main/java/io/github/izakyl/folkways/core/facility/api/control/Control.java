@@ -4,7 +4,6 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Optional;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -17,7 +16,7 @@ import net.minecraft.world.entity.Mob;
  * <p>Controls are resolved afresh from the world by {@code Controls} whenever they are needed and are not kept
  * between ticks. Everything they promise holds only on the server thread.
  */
-public sealed interface Control permits Signal, Port, Motion {
+public sealed interface Control extends Fitting permits Signal, Port {
 
     /** Any workable footing beside the anchor, told in the anchor's realm, which may be a moving structure. */
     static Optional<Stances> reach(ServerLevel level, WorldPos anchor) {
@@ -28,30 +27,6 @@ public sealed interface Control permits Signal, Port, Motion {
         // Footings are found in the level and told in the anchor's realm.
         return Stances.of(anchor.realm(), Reach.workableCells(level, block).stream()
             .map(cell -> cell.subtract(block).offset(anchor.cell())).toList());
-    }
-
-    /** The block, or the cell an entity was seen in, that this control belongs to. */
-    WorldPos anchor();
-
-    /**
-     * Which control of the block this is, for blocks that have several. Stable while
-     * the block stays: it names the control in facility data.
-     */
-    String part();
-
-    /** The moving entity carrying this control, if any. */
-    default Optional<UUID> entityId() {
-        return Optional.empty();
-    }
-
-    /** Additional native readings keyed by their suffix. */
-    default java.util.Map<String, Reading> readings() {
-        return java.util.Map.of();
-    }
-
-    /** How a facility names this control. */
-    default ControlRef ref() {
-        return new ControlRef(anchor(), part());
     }
 
     /**
@@ -68,8 +43,9 @@ public sealed interface Control permits Signal, Port, Motion {
     }
 
     /** Whether residents may write to it now. Overrides must also honor any reported unavailability. */
+    @Override
     default boolean valid(ServerLevel level) {
-        return anchor().in(level) && level.isLoaded(anchor().block(level)) && unavailable(level).isEmpty();
+        return Fitting.super.valid(level) && unavailable(level).isEmpty();
     }
 
     /**
@@ -78,6 +54,14 @@ public sealed interface Control permits Signal, Port, Motion {
      */
     default Optional<Stances> stance(ServerLevel level) {
         return reach(level, anchor());
+    }
+
+    /**
+     * Whether a resident may operate this control directly, from its {@link #stance}. A control without a direct
+     * stance is operated only by the occupant of a duty post that covers it, and a post covers it only by naming it.
+     */
+    default boolean direct() {
+        return true;
     }
 
     /** Whether this body may write the control at all; asked on arrival, before it sits in a seat stance. */
@@ -109,11 +93,6 @@ public sealed interface Control permits Signal, Port, Motion {
     sealed interface Cost {
 
         Instant INSTANT = new Instant();
-        Remote REMOTE = new Remote();
-
-        /** The native control can execute a write without an on-site writer. */
-        record Remote() implements Cost {
-        }
 
         record Instant() implements Cost {
         }

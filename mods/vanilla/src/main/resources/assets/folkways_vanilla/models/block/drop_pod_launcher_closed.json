@@ -1,0 +1,1889 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/iron_block",
+    "drop_pod_launcher_base": "folkways_vanilla:block/drop_pod_launcher_base",
+    "drop_pod_launcher_rim": "folkways_vanilla:block/drop_pod_launcher_rim",
+    "drop_pod_launcher_grille": "folkways_vanilla:block/drop_pod_launcher_grille",
+    "drop_pod_launcher_rail": "folkways_vanilla:block/drop_pod_launcher_rail",
+    "drop_pod_leaf": "folkways_vanilla:block/drop_pod_leaf"
+  },
+  "elements": [
+    {
+      "from": [
+        -1,
+        -5,
+        -5
+      ],
+      "to": [
+        17,
+        0,
+        -3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        -1,
+        -5,
+        19
+      ],
+      "to": [
+        17,
+        0,
+        21
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        -5,
+        -5,
+        -1
+      ],
+      "to": [
+        -3,
+        0,
+        17
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        19,
+        -5,
+        -1
+      ],
+      "to": [
+        21,
+        0,
+        17
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        -5.82842712474619,
+        -4.99,
+        -3.0
+      ],
+      "to": [
+        -0.17157287525381015,
+        0,
+        -1.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            5
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            5
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            4.99
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            4.99
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          -3.0,
+          8,
+          -3.0
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        -5.82842712474619,
+        -4.99,
+        17.0
+      ],
+      "to": [
+        -0.17157287525381015,
+        0,
+        19.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            5
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            5
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            4.99
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            4.99
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          -3.0,
+          8,
+          19.0
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    },
+    {
+      "from": [
+        16.17157287525381,
+        -4.99,
+        -3.0
+      ],
+      "to": [
+        21.82842712474619,
+        0,
+        -1.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            5
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            5
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            4.99
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            4.99
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          19.0,
+          8,
+          -3.0
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    },
+    {
+      "from": [
+        16.17157287525381,
+        -4.99,
+        17.0
+      ],
+      "to": [
+        21.82842712474619,
+        0,
+        19.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            5
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            5
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            4.99
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            4.99
+          ],
+          "texture": "#drop_pod_launcher_base"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          19.0,
+          8,
+          19.0
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        -1,
+        0,
+        -5
+      ],
+      "to": [
+        17,
+        16,
+        -3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        -1,
+        0,
+        19
+      ],
+      "to": [
+        17,
+        16,
+        21
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        -5,
+        0,
+        -1
+      ],
+      "to": [
+        -3,
+        16,
+        17
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        19,
+        0,
+        -1
+      ],
+      "to": [
+        21,
+        16,
+        17
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        -5.82842712474619,
+        0,
+        -3.0
+      ],
+      "to": [
+        -0.17157287525381015,
+        16,
+        -1.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            16,
+            11,
+            0
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "south": {
+          "uv": [
+            5,
+            16,
+            11,
+            0
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          -3.0,
+          8,
+          -3.0
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        -5.82842712474619,
+        0,
+        17.0
+      ],
+      "to": [
+        -0.17157287525381015,
+        16,
+        19.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            16,
+            11,
+            0
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "south": {
+          "uv": [
+            5,
+            16,
+            11,
+            0
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          -3.0,
+          8,
+          19.0
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    },
+    {
+      "from": [
+        16.17157287525381,
+        0,
+        -3.0
+      ],
+      "to": [
+        21.82842712474619,
+        16,
+        -1.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            16,
+            11,
+            0
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "south": {
+          "uv": [
+            5,
+            16,
+            11,
+            0
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          19.0,
+          8,
+          -3.0
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    },
+    {
+      "from": [
+        16.17157287525381,
+        0,
+        17.0
+      ],
+      "to": [
+        21.82842712474619,
+        16,
+        19.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            16,
+            11,
+            0
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "south": {
+          "uv": [
+            5,
+            16,
+            11,
+            0
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          19.0,
+          8,
+          19.0
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        -1,
+        16,
+        -5
+      ],
+      "to": [
+        17,
+        31.98,
+        -3
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "south": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "west": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "east": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        -1,
+        16,
+        19
+      ],
+      "to": [
+        17,
+        31.98,
+        21
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "south": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "west": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "east": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        -5,
+        16,
+        -1
+      ],
+      "to": [
+        -3,
+        31.98,
+        17
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "south": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "west": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "east": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        19,
+        16,
+        -1
+      ],
+      "to": [
+        21,
+        31.98,
+        17
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "south": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "west": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "east": {
+          "uv": [
+            0,
+            16,
+            16,
+            0
+          ],
+          "texture": "#drop_pod_launcher_grille"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      }
+    },
+    {
+      "from": [
+        -5.82842712474619,
+        16,
+        -3.0
+      ],
+      "to": [
+        -0.17157287525381015,
+        31.97,
+        -1.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            15.98
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            15.98
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            15.969999999999999
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            15.969999999999999
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          -3.0,
+          8,
+          -3.0
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        -5.82842712474619,
+        16,
+        17.0
+      ],
+      "to": [
+        -0.17157287525381015,
+        31.97,
+        19.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            15.98
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            15.98
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            15.969999999999999
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            15.969999999999999
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.65685424949238,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          -3.0,
+          8,
+          19.0
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    },
+    {
+      "from": [
+        16.17157287525381,
+        16,
+        -3.0
+      ],
+      "to": [
+        21.82842712474619,
+        31.97,
+        -1.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            15.98
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            15.98
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            15.969999999999999
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            15.969999999999999
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          19.0,
+          8,
+          -3.0
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    },
+    {
+      "from": [
+        16.17157287525381,
+        16,
+        17.0
+      ],
+      "to": [
+        21.82842712474619,
+        31.97,
+        19.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            15.98
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            15.98
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            15.969999999999999
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.0,
+            15.969999999999999
+          ],
+          "texture": "#drop_pod_launcher_rail"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_rim"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.656854249492383,
+            2.0
+          ],
+          "texture": "#drop_pod_launcher_base"
+        }
+      },
+      "rotation": {
+        "origin": [
+          19.0,
+          8,
+          19.0
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        -3,
+        -5,
+        -3
+      ],
+      "to": [
+        8,
+        -3,
+        19
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            11,
+            2
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            11,
+            2
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            11,
+            16
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            11,
+            16
+          ],
+          "texture": "#drop_pod_leaf"
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        -5,
+        -3
+      ],
+      "to": [
+        19,
+        -3,
+        19
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            11,
+            2
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            11,
+            2
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            11,
+            16
+          ],
+          "texture": "#drop_pod_leaf"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            11,
+            16
+          ],
+          "texture": "#drop_pod_leaf"
+        }
+      }
+    }
+  ]
+}

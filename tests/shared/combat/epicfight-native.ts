@@ -88,11 +88,25 @@ for(var entity:mc.level.entitiesForRendering())if(entity.getUUID().toString().eq
  var draw=ResidentRenderEvidence.last(body).orElse(null);if(draw!=null){out.put("draws",draw.sequence());out.put("tick",draw.gameTick());out.put("mesh",draw.mesh().toString());out.put("texture",draw.texture().toString());out.put("sourceRenderer",draw.sourceRenderer());out.put("entryScale",draw.entryScale());}break;
 }return out;` }) });
 
-export const STOP_AUTONOMY = defineTask<Scene, boolean>({ name: "folkways.epicfight.acceptance.withdraw-real-staffing", side: "server", source: javaTask({ imports: IMPORTS, body: `
-var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var colony=Colonies.of(level.getServer(),UUID.fromString(a.string("colony"))).orElseThrow();
-if(!a.string("duty").isEmpty())PatrolStaffing.of(colony).configure(level,UUID.fromString(a.string("duty")),Set.of(),0);
-// Move the actual NoAI hostile beyond the finite patrol footprint; do not close or fabricate an attack.
-var target=level.getEntity(UUID.fromString(a.string("monster")));if(target!=null)target.moveTo(a.integer("x")+18.5,a.integer("y"),a.integer("z")+18.5);return true;` }) });
+export const WITHDRAW_PATROL = defineTask<Scene, boolean>({ name: "folkways.epicfight.acceptance.withdraw-real-staffing", side: "server", source: javaTask({ imports: IMPORTS, body: `
+var a = Args.of(ctx);
+var level = ((MinecraftServer)ctx.server()).overworld();
+var colony = Colonies.of(level.getServer(), UUID.fromString(a.string("colony"))).orElseThrow();
+PatrolStaffing.of(colony).configure(level, UUID.fromString(a.string("duty")), Set.of(), 0);
+// Require a fresh approach before the next hit, keeping the enemy within the resident's sight.
+var target = level.getEntity(UUID.fromString(a.string("monster")));
+target.moveTo(a.integer("x") + 12.5, a.integer("y"), a.integer("z") + 6.5);
+return true;` }) });
+
+export const STOP_AUTONOMY = defineTask<Scene, boolean>({ name: "folkways.epicfight.acceptance.disable-engagement", side: "server", source: javaTask({
+  imports: [...IMPORTS, "io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles"], body: `
+var a = Args.of(ctx);
+var server = (MinecraftServer)ctx.server();
+var colony = Colonies.of(server, UUID.fromString(a.string("colony"))).orElseThrow();
+var profiles = EquipmentProfiles.of(colony);
+var profile = profiles.assigned(UUID.fromString(a.string("resident"))).orElseThrow();
+profiles.replace(profile.engage(false));
+return true;` }) });
 
 export const CLEANUP = defineTask<Scene, boolean>({ name: "folkways.epicfight.acceptance.cleanup", side: "server", source: javaTask({ imports: IMPORTS, body: `
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var body=level.getEntity(UUID.fromString(a.string("resident")));if(body instanceof ResidentEntity resident){resident.stopCombat();resident.discard();}

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.warfare;
 
+import java.util.Set;
 import com.atsuishio.superbwarfare.block.AircraftCatapultBlock;
 import com.atsuishio.superbwarfare.block.CatapultControllerBlock;
 import com.atsuishio.superbwarfare.init.ModBlocks;
@@ -185,5 +186,34 @@ public final class WarfareFacilityGameTests {
             services.recent(name).filter(result -> result.ending().equals("done")).isPresent(),
             "the manual firing run completes: " + services.recent(name)))
             .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", batch = "warfare", template = "warfare_range",
+        timeoutTicks = 1000)
+    public static void aWeaponStationComesWithAimAndFire(GameTestHelper helper) {
+        var scene = new WarfareGameTests.Scene(helper, true);
+        var turret = scene.station(ModEntities.MK_42.get(), 6, 10);
+        turret.setItem(0, new ItemStack(ModItems.LARGE_SHELL_HE.get(), 2));
+        var services = DefinedFacilities.of(scene.colony).orElseThrow();
+        helper.assertTrue(services.facility(turret.getUUID()).isEmpty(), "a gun nobody took up is no facility");
+        scene.postStation();
+        BlockPos point = scene.at(44, 1, 16).block(scene.level);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(
+            services.facility(turret.getUUID()).isPresent(), "waiting for the weapon station")).thenExecute(() -> {
+            var facility = services.facility(turret.getUUID()).orElseThrow();
+            helper.assertValueEqual(facility.routines().keySet(), Set.of("aim", "fire"), "the gun's operations");
+            var problems = services.run(facility.name(), "aim",
+                Map.of("target", Value.of(point.getX(), point.getY(), point.getZ())));
+            helper.assertTrue(problems.isEmpty(), "aiming is accepted: " + problems);
+        }).thenWaitUntil(() -> {
+            Vec3 bearing = Vec3.atCenterOf(point).subtract(turret.position()).multiply(1, 0, 1).normalize();
+            Vec3 aim = turret.getShootVec("Main", 1).multiply(1, 0, 1).normalize();
+            helper.assertTrue(aim.dot(bearing) > .999, "the barrel turns to the picked point: " + aim + " " + bearing
+                + " " + services.recent("warfare_" + turret.getUUID()) + " " + scene.debug());
+        }).thenExecute(() -> {
+            var problems = services.run(services.facility(turret.getUUID()).orElseThrow().name(), "fire", Map.of());
+            helper.assertTrue(problems.isEmpty(), "firing is accepted: " + problems);
+        }).thenWaitUntil(() -> helper.assertTrue(scene.shots.get() == 1, "waiting for the shot: "
+            + services.recent("warfare_" + turret.getUUID()) + " " + scene.debug())).thenSucceed();
     }
 }

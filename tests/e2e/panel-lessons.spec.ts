@@ -15,9 +15,11 @@ import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { ensureOut, tracePath } from "../shared/harness/out-paths";
 import { seededServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
+import { READ_PONDER } from "../shared/capture/ponder";
 import { newRunId } from "../shared/harness/run-id";
 
 const PONDER_KEYBIND = "key.ponder.ponder";
+const SEARCH = "folkways.book.facilities.search";
 
 // A tab plays the lesson its page names, or else the folder its plugin enrolled under the page's own id.
 const LESSONS = [
@@ -119,6 +121,27 @@ test("fixed colony book tabs and the Lessons tree open their Ponder scenes", asy
     expect(opened,
       `Lessons page: clicking ${SHELF.scene} in the production category did not open a lesson (got ${opened}).`)
       .toMatch(/LessonScreen/);
+
+    // Held over a search box the key plays the lesson on searching; while the box is typed into it is a letter.
+    await screen.dismiss(client);
+    await tick.sprint(server, 5);
+    await openColonyPanelViaBook(server, client, playerName, standBlock);
+    await clickElement(client, { id: "folkways.tab.facilities" }, { scrollIntoView: true });
+    await frames(client, 2);
+    await clickElement(client, { id: SEARCH });
+    await input.key(client, { keybind: PONDER_KEYBIND, action: "press" });
+    await realWait(1_500);
+    await input.key(client, { keybind: PONDER_KEYBIND, action: "release" });
+    expect(screenName(await safeScreen(client)), "typing into the search plays no lesson").not.toMatch(/LessonScreen/);
+    await clickElement(client, { id: "folkways.tab.overview" }, { scrollIntoView: true });
+    await clickElement(client, { id: "folkways.tab.facilities" }, { scrollIntoView: true });
+    await hoverElement(client, { id: SEARCH });
+    await input.key(client, { keybind: PONDER_KEYBIND, action: "press" });
+    await realWait(2_500);
+    await input.key(client, { keybind: PONDER_KEYBIND, action: "release" });
+    await frames(client, 2);
+    expect(screenName(await safeScreen(client)), "held over the search the ponder key opens a lesson").toMatch(/LessonScreen/);
+    expect((await client.run(READ_PONDER, { seek: -1 })).id).toBe("folkways_core:book_search");
   } catch (error) {
     pair?.failing(error);
     throw error;

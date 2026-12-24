@@ -93,7 +93,7 @@ test("vocation tool editors isolate lists and persist empty", async ({}, testInf
     expect(await state(true)).toMatchObject({ building: true, buildingRules: 0, farming: false });
     await openTools("farming");
     await waitForElement(client, { id: "folkways.selector.rule_drop.0" });
-    await typeIntoElement(client, { id: "folkways.selector.search" }, "minecraft:diamond_hoe");
+    await typeIntoElement(client, { id: "folkways.selector.search" }, "&minecraft:diamond_hoe");
     await clickElement(client, { id: "folkways.selector.result.minecraft.diamond_hoe" }, { scrollIntoView: true });
     await clickElement(client, { id: "folkways.selector.confirm" });
     await expect.poll(state).toMatchObject({ buildingRules: 0, farming: true, farmingRules: 2, crafting: false });

@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.person;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.izakyl.folkways.vanilla.droppod.DropPodEntity;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLooks;
 import net.minecraft.client.model.HumanoidModel;
@@ -57,7 +58,14 @@ public final class ResidentRenderer extends LivingEntityRenderer<ResidentEntity,
 
     @Override
     public Vec3 getRenderOffset(ResidentEntity resident, float partialTick) {
-        return backendFor(resident).getRenderOffset(resident, partialTick);
+        Vec3 offset = backendFor(resident).getRenderOffset(resident, partialTick);
+        if (!(resident.getVehicle() instanceof DropPodEntity pod)) return offset;
+        // The piston animation and the free-falling cabin both lead the passenger's network updates.
+        // Use the render dispatcher's old positions so both models share one interpolated origin.
+        Vec3 cabin = pod.movingCabin(partialTick).orElseGet(() ->
+            new Vec3(pod.xOld, pod.yOld, pod.zOld).lerp(pod.position(), partialTick));
+        Vec3 origin = new Vec3(resident.xOld, resident.yOld, resident.zOld).lerp(resident.position(), partialTick);
+        return offset.add(cabin.add(0, pod.cabinFloor(partialTick), 0).subtract(origin));
     }
 
     @Override

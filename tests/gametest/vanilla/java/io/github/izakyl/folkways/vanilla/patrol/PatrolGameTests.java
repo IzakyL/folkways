@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -12,6 +11,7 @@ import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
@@ -430,7 +430,7 @@ public final class PatrolGameTests {
             var attack = patrol.urges(worker, view).getFirst().take().get();
             helper.assertTrue(attack.readiness(level).isReady(), "an engagement can use a shared report");
             var profiles = EquipmentProfiles.of(colony);
-            profiles.replace(profiles.assigned(resident.id()).orElseThrow().engage(false));
+            Levels.engage(colony, resident.id(), false);
             helper.assertFalse(attack.readiness(level).isReady(), "changing reaction cancels the strike");
             helper.assertTrue(patrol.urges(worker, view).isEmpty(), "the sword cannot override flight");
             profiles.assign(List.of(resident.id()), Optional.empty());

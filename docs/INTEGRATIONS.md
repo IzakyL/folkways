@@ -12,9 +12,12 @@ server and every client.
 | Mod | Folkways jar | Adds |
 |---|---|---|
 | [Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | Schematic building, trains, elevators, rail laying, ordering through package networks, fan stream readings for facilities |
-| Create Simulated 1.3.2+ (also bundled with Create Aeronautics), with Create | Core | Control hubs: an Anonymous Typewriter linking Control Terminals to one resident seat |
+| Create Simulated 1.3.2+ (also bundled with Create Aeronautics), with Create | Core | Control hubs: an Anonymous Typewriter linking Control Terminals and facility stations to one resident seat |
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
+| Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
+| [Lootr](https://modrinth.com/mod/lootr) 1.21.1-1.11.38.127 | Core | Lootr containers stay out of colony storage because their contents belong to individual players; **Loot area** collects the ordering player's personal loot |
+| [When Dungeons Arise](https://modrinth.com/mod/when-dungeons-arise) 1.21.1-2.1.68 | — | **Loot area** works on spawners and Lootr containers in bandit villages. |
 | [Sable](https://modrinth.com/mod/sable) | Core | Residents live and work aboard sub-levels such as Create Aeronautics ships |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | Walkers as facilities that residents drive to a picked spot |
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline (required) | Airport patterns, surveys, towers and moving landing facilities |
@@ -44,7 +47,7 @@ server and every client.
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core, *client only* | Drag items into Folkways filters |
 | [Just Enough Characters](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) [4.5,6) | Core, *client only* | Pinyin search |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core, *client only* | Colony Book aims along its crosshair |
-| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core, *client only* | Distant map in the view from above |
+| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.16) | Core, *client only* | Distant map in the view from above |
 | [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core, *client only* | Its overlays hide in the View from above |
 | [Iris](https://modrinth.com/mod/iris) | Core, *client only* | Zone and path overlays cast no shader shadows |
 
@@ -52,16 +55,16 @@ server and every client.
 
 Integrations with a verified version range turn on when their mod is installed at a verified version; an installed
 version outside the range is disabled, with a warning in the log. `config/folkways_core-integrations.toml` has a
-switch for each of them, named by mod id: `create`, `createbigcannons`, `createfirefightingadd`, `simulated`, `modulargolems`, `epicfight`, `chiselsandbits`, `kaleidoscope_cookery`, `kaleidoscope_tavern`, `kaleidoscope_orchard`, `astikorcartsredux`, `tacz`, `superbwarfare`, `jecharacters` and `let_it_walk`. Set one to `false` and restart to disable
+switch for each of them, named by mod id: `create`, `createbigcannons`, `createfirefightingadd`, `simulated`, `modulargolems`, `epicfight`, `chiselsandbits`, `kaleidoscope_cookery`, `kaleidoscope_tavern`, `kaleidoscope_orchard`, `astikorcartsredux`, `lootr`, `tacz`, `superbwarfare`, `jecharacters` and `let_it_walk`. Set one to `false` and restart to disable
 that integration.
 
 Sophisticated Storage and Backpacks also need Sophisticated Core 1.5.33+; Functional Storage needs
 Titanium 4.0.52+. AE2, Refined Storage and Tom’s Simple Storage are supported up to, but not including,
 their next major version; the other storage mods have no upper bound.
 
-Sneak and scroll to turn the Colony Book to a gesture: taking in registers or releases what you left-click,
-marking out frames a box and drawing draws a line; right-click a finished shape to choose the area or route it
-becomes. Where a **lesson** is mentioned, find it in the colony panel's **Lessons** tab.
+Sneak and scroll to switch Colony Book gestures. Left-click an object to take it in or release it.
+To select an area, left-click two opposite corners. To draw a path, left-click each point in turn.
+Right-click when finished to choose what the area or route is for. Where a **lesson** is mentioned, find it in the colony panel's **Lessons** tab.
 
 ## Building and transport
 
@@ -70,14 +73,16 @@ becomes. Where a **lesson** is mentioned, find it in the colony panel's **Lesson
 Residents keep out of moving contraptions. With Create installed:
 
 - **Schematics.** Place a schematic with Create's tools while holding the Colony Book in the other hand, then
-  choose **Hand Off**. Builders work through it like any other build order, even in creative, and **Auto damage
-  control** can look after the result.
+  choose **Hand Off**. Builders work through it like any other build order, even in creative, and **Auto repair**
+  can look after the result.
 - **Trains.** With the book in the off hand, use a Train Schedule on the driver's seat of a train without one.
   Residents with the **Drive** trade run it and others ride as passengers. It needs at least two named stations and
-  only time-based waits; use an empty hand on the seat to take it back.
+  only time-based waits. Use an empty hand on the seat to take the schedule back.
+  For additional operations, ask the AI agent to define a facility around the train. For example, a facility can
+  send a destination to the driver or have a resident load a dropped item within three blocks of a cargo port.
 - **Elevators.** Left-click a powered Create elevator's pulley with **Take in** picked. Residents walk in, ride
   and walk out; landings must be clear and walkable.
-- **Rail laying.** Draw a line with **Pattern** picked and choose **Railway**, or paint a **Railway** district.
+- **Rail laying.** Draw a path with **Pattern** picked and choose **Railway**, or paint a **Railway** district.
   Residents grade the route, tunnel, bridge and lay connected Create track; runs must be straight or 45° diagonal,
   with gentle grades and bends of 90° or less.
 - **Ordering through a package network.** With **Take in** picked, left-click a Stock Ticker or stock link to take
@@ -86,9 +91,13 @@ Residents keep out of moving contraptions. With Create installed:
 - **Cranks and valve handles.** A resident can turn a Hand Crank or Valve Handle a set number of times, so a
   facility can open a door or swing a bearing it drives.
 - **Control hubs.** Needs Create Simulated, which Create Aeronautics bundles. Craft an **Anonymous Typewriter** from
-  a **Linked Typewriter** (and back), right-click empty-frequency Redstone Link receivers with it to convert them to
-  **Control Terminals**, place it and put a Create seat against its marked face. A facility can then call a resident
-  to that seat to operate the terminals. Breaking the typewriter restores the receivers.
+  a **Linked Typewriter** (and back). Right-click empty-frequency Redstone Link receivers with it to convert them
+  to **Control Terminals**. Right-click a facility station with a button or world-point control to link it,
+  and repeat to unlink it. Place the typewriter and put a Create seat against its marked face. A facility can
+  call a resident to that seat to operate the terminals. The seated resident can also operate linked stations,
+  including launch tubes, without interrupting a flight. If the seat is empty, station orders send a resident
+  to the station itself. Breaking the typewriter restores the receivers.
+  Scripts set the full list of terminal and station cells in the same structure through `blocks/<realm>/<x>,<y>,<z>/links`.
 - **Fan streams.** A facility built around an encased fan can read what its stream does at a depot or belt.
 
 Lessons: Rail, Dispatch, Elevators and Handing a Create schematic to the colony.
@@ -101,10 +110,37 @@ hydrant cabinet, or borrow an extinguisher and refill it with water from the zon
 ### Create Big Cannons
 
 Supports CBC 5.11.7 with Create 6.0.7 through 6.0.x and Ritchie’s Projectile Library 2.1.2. Residents work a Cannon
-Mount, autocannon or drop mortar as a player does by hand, once the colony assistant has made it a facility. Attach
+Mount, autocannon or drop mortar as a player does by hand, once the AI agent has made it a facility. Attach
 a Hand Crank to each axis a resident needs to aim. Residents load within CBC's own safety limits; breeches and the
 Cannon Loader are worked through the player's own levers and gearshifts, or loaded at the muzzle. Colony fire control
 avoids colony entities and blocks.
+
+### Drop pods
+
+With Create, Vanilla adds the **Launch Tube**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
+Only a Create **Mechanical Piston** or **Sticky Mechanical Piston** can push a pod into the tube.
+A nearby container cannot load it. Each tube has its own `fire` control and predicted landing point.
+Ask the AI agent to define a facility that shows the landing point and lets you order a resident to fire.
+
+A facility can bind several tubes and fire them individually or together. Redstone can also trigger a tube.
+Members who ride in separate Crew Pods stay in the same squad. Each member holds at their own landing site
+as soon as they leave the pod.
+
+On impact, a Supply Pod sinks into the ground and rises back up as a temporary store for the launch tube's colony. Residents can collect supplies
+there until the pod expires. Breaking the pod or letting it expire drops the remaining items.
+
+Residents stand in the Crew Pod. On impact, the pod sinks into the ground, its roof slides open and a platform lifts the resident to the surface. From a hovering ship, pods descend at three blocks per tick, matching the default Liberate speed.
+Vanilla optionally supports Create: Liberate 26.2.607-fix1 for the **Emplacement Pod**.
+
+### Shipboard machinery
+
+Build the mechanism and ask the AI agent to define a facility around its controls. A resident needs a way to
+reach the controls, even for an automatic trigger. For example, put a stone button on top of a downward-facing
+dispenser loaded with TNT and leave the space below clear. A resident presses the button to drop one primed TNT.
+For a powered Create rope pulley, wire levers to the clutch and gearshift so residents can stop and reverse it.
+The mechanism determines where the basket stops. For guns, see [Create Big Cannons](#create-big-cannons).
+You can also link the button to the Anonymous Typewriter so the pilot can press it while flying.
+Residents on high ground can spot enemies farther away and report them to colony fire control.
 
 ### Sable
 
@@ -112,10 +148,24 @@ Residents walk onto and off ships and other sub-levels and keep working aboard w
 travel with the ship. Residents can hop between safe footholds within four blocks to cross between structures or to
 the shore.
 
+For a Create Aeronautics airship, tell the AI agent how you want residents to fly it. For example, ask for a
+facility that lets you pick a destination on the ground while keeping the current altitude. The facility defines
+which orders appear in **Control**. Registering a barrel aboard or linking a typewriter creates no flight menu.
+
+Link a separate receiver to the Anonymous Typewriter for each drive. Place one directly on each hot air burner
+(one burner per balloon) and one on the clutch of each powered, running propeller. A resident operates the drives
+from the typewriter seat. Leaving the seat cuts the signals.
+
+For automatic control, the ship needs about 10% spare lift, balanced thrust in both directions along both
+horizontal axes and the ability to turn both ways. The controller supports up to 64 drives. Lift decreases with
+altitude. Let the balloons fill before casting off and secure the ship before releasing control. You handle
+moorings and obstacle clearance. If the mass changes, the controller checks whether the drives can still balance
+the ship. Automatic control ends if this check fails, a drive loses power or the ship unloads.
+
 ### Let it Walk!
 
 Supports Let it Walk! 0.1.5 through 0.1.x on Sable 2.0.6 and Create 6.0.10. Residents stand, walk and sit on a
-walker's deck while it walks. Once the colony assistant has made a walker a facility, select it in **Control** mode
+walker's deck while it walks. Once the AI agent has made a walker a facility, select it in **Control** mode
 and right-click the ground; a resident at the Pilot Controls drives it there. The crew must already be aboard.
 Jumping, flight and the Remote Controller are left to players.
 
@@ -129,14 +179,17 @@ order; bookings are not saved.
 
 ### AstikorCarts Redux
 
-Draw a line and choose **Cart line**. Each point is a station, up to 16; pick the cart type and **Out and back** or
+Draw a path and choose **Cart line**. Each point is a station, up to 16; pick the cart type and **Out and back** or
 **Loop**. The colony makes or takes a cart and sets it at the first station. Hauling residents pull hand carts; supply
 carts need a tamed adult horse from a pasture. The cart stops at every station to load and unload colony deliveries.
+A resident who goes to eat, sleep or off duty leaves the hand cart and its goods standing there; whoever takes it up
+next finishes the lap.
 Routes need wide gateways and room at corners; jumps, drops and climbs are refused, and carts do not ride trains or
 elevators.
 
-Colony carts also appear as facilities whose card moves the puller, and a plow can be raised, lowered and stocked by a
-facility.
+If a facility offers a destination order, the animal pulling the cart takes it directly. A horse can go
+alone or with a resident riding it. The cart refuses the order if it has no puller or a player is driving.
+Loading works like [loading a train carriage](#create). A facility can also raise, lower and stock a plow.
 
 Lesson: Cart lines: stations and laps.
 
@@ -150,9 +203,16 @@ Upgrading from the older Folkways × Chisels & Bits jar: see the note under [Mod
 
 ## Storage and carried equipment
 
+### Lootr
+
+With **Loot area**, the squad opens Lootr chests, trapped chests, barrels and shulker boxes for the player who
+gave the order. Lootr marks the container as opened for that player when a member reaches it. The squad takes
+only what fits in its packs, leaving the block and other players’ copies intact. The player must stay online.
+Minecarts are outside the search, and personal containers cannot be registered as colony stores.
+
 ### Stores from storage mods
 
-Register a supported container with the Colony Book like any chest. Residents obey the mod's own locks, filters and
+Take in a supported container with the Colony Book like any chest. Residents obey the mod's own locks, filters and
 slot limits. An upgrade or mode that processes, converts, generates or voids items makes the container unusable; its
 outline and store page show why, and nothing is deleted. Modpacks can admit or refuse other containers with block
 tags ([Data packs](DATAPACKS.md#tags)).
@@ -168,13 +228,13 @@ their own. Residents may send goods through the network when that saves walking.
   **Colony goods**, to order anything the colony can make **Once** or **Keep in stock**, and **Colony orders**, to
   follow or cancel those requests.
 - **Colossal Chests:** a complete chest is one store.
-- **Mekanism QIO:** register a QIO Dashboard; it and its drives must be in one dimension. QIO crafting is not used.
+- **Mekanism QIO:** take in a QIO Dashboard; it and its drives must be in one dimension. QIO crafting is not used.
 
 ### Applied Energistics 2 and Refined Storage 2
 
-Register ME terminals, crafting terminals or ME chests (AE2), or Grids and item Storage Monitors (RS2); every device on
+Take in ME terminals, crafting terminals or ME chests (AE2), or Grids and item Storage Monitors (RS2); every device on
 one network shares one pool of colony stock, and residents can order network autocrafting there. Enable the
-**Network service** vocation (off by default) to let the network use colony Workshop recipes: residents collect the
+**Network crafting** trade (off by default) to let the network use colony Workshop recipes: residents collect the
 inputs, process them and return the products. A device's facility card, under **Facilities**, governs storing,
 taking, crafting orders and the **Item filter**, and under **Whole network** how many crafting CPUs colony orders may
 use.
@@ -195,7 +255,7 @@ stores and return surplus.
 
 ### Kaleidoscope Cookery
 
-Register appliances as **Kitchen stations** and keep the **Kitchen** page in view. Order the finished dish you want;
+Take in appliances as **Kitchen stations** and keep the **Kitchen** page in view. Order the finished dish you want;
 residents with the **Craft** trade plan every step in between. Residents also farm flooded rice plots and share kitchen
 tools. Heat sources must be lit and sheltered, and stir-fries burn if left too long. Residents serve dishes on native dining tables, shared by every chair around adjacent tables.
 
@@ -204,7 +264,7 @@ Lessons: twelve lessons in the **Kitchen** folder.
 ### Kaleidoscope Tavern
 
 Requires Kaleidoscope Cookery. Residents raise pergolas on grape plots, then press, ferment and
-bottle wine. Register bar counters inside a dining area and choose **Bar drinks**; residents
+bottle wine. Take in bar counters inside a dining area and choose **Bar drinks**; residents
 stock them and diners drink there. Barrels need a way onto their top, and the colony needs
 buckets and empty bottles in store.
 
@@ -224,8 +284,8 @@ gives bigger harvests.
 
 With **Take in** picked, left-click a golem you own to admit it, then click again to release it.
 Golems take trades by kind. Metal golems haul, build and patrol. Dog golems haul and patrol.
-Humanoid golems can also craft, drive trains and dispatch. Golems never eat or sleep, and their
-skills do not grow. They patch themselves up with repair items from their pack.
+Humanoid golems can also craft, drive trains and dispatch. Golems never eat or sleep but keep
+working hours like other residents, and their skills do not grow. They patch themselves up with repair items from their pack.
 
 Lesson: Golems: put your Modular Golems to work.
 
@@ -240,12 +300,20 @@ avoids colony entities and blocks.
   range in `folkways_core-tacz-server.toml`.
 - **Superb Warfare** (only the verified 0.8.9.2 line): Glock 17, MP5, AK-47, M4, M870 and SVD, plus the MK-42, BL-132,
   MLE-1934, FH-77BW, mortar and HPJ-11 emplacements. Point at an emplacement and choose **Independent weapon
-  station**, or place it inside a sentry post; the operator keeps it supplied with carried shells.
+  station**, or place it inside a sentry post; the operator keeps it supplied with carried shells. An independent
+  weapon station has its own card with **Aim** and **Fire**.
 
-Colony-owned Superb Warfare vehicles are facilities. Enable **Vehicle crew** for residents who may board; the
-**Vehicle profile** page sets each vehicle type's required seats, crew equipment and supplies. In **Control** mode a
-vehicle's command card fits its airframe (**Move**, **Attack**, **Stop**, **Loiter**, **Land**), and aircraft take off
-and land at colony airports. **Release ownership** on the command card gives a vehicle up.
+Enable **Vehicle crew** for residents who may crew a Superb Warfare vehicle. The **Vehicle profile** page sets
+each vehicle type's required seats, crew equipment and supplies. Driver and armed seats are crew posts by default.
+Other seats take passengers who need no trade. **Board** fills empty crew posts and **Release ownership** gives
+up the vehicle.
+
+A crewed vehicle comes with a card. Ground vehicles and helicopters offer **Move**, **Attack** and **Stop**, fixed-wing
+aircraft **Loiter**; aircraft also land and change altitude, and vehicles that have them offer boost and decoys.
+Right-click runs the default command; hold Shift to queue places, and pick an
+earlier one again to patrol the loop. **Land** lets you pick an airport when there are
+several. Several selected vehicles show the commands they share. Aircraft use colony
+airports for takeoff and landing. Ask the AI agent for a facility of your own when you want other operations.
 
 ### Epic Fight
 
@@ -268,6 +336,7 @@ motions.
 - **JEI / EMI:** drag items from the recipe viewer into Folkways filter and picker slots.
 - **Just Enough Characters:** pinyin search in item and folder pickers, Workforce and Storage.
   If the integration is disabled or incompatible, literal text search still works.
+  Pinyin works with [picker syntax](DATAPACKS.md#config-files) and with name searches on the Workforce and Facilities pages, such as `name:zhang`.
 - **Shoulder Surfing Reloaded:** the Colony Book aims along its third-person crosshair.
 - **AppleSkin:** its overlays are hidden with the health and food bars in the View from above.
 - **Iris:** with a shader pack, Folkways zone and path overlays do not cast shadows.
@@ -275,42 +344,45 @@ motions.
 ### Diorama
 
 Scroll out in the view from above to flatten the perspective and then fade into Diorama’s map.
-Continue zooming and panning the map, or scroll back in to return to the terrain. Without Diorama,
-the view stops at the edge of the rendered terrain. The zoom bar at the right edge shows which stretch the view is in
+Continue zooming and panning the map, or scroll back in to return to the terrain. Trains, contraptions and Sable
+ships show on the map where they are. Without Diorama, the view stops at the edge of the rendered terrain. The zoom bar
+at the right edge shows which stretch the view is in
 (**3D**, **Tabletop**, **Map**) and can be dragged or clicked instead of scrolling. The integration uses Diorama’s
 experimental MapView API.
 
-## Colony assistant
+## AI agent
 
-With Folkways Assistant installed on both client and server, use the assistant icon on a colony screen,
-or bind **Open colony assistant** in Controls. Under **Settings**, start from a provider preset (such as OpenAI,
+Folkways Assistant provides an AI agent powered by a large language model (LLM).
+With the mod installed on both client and server, click the agent icon on a colony screen,
+or bind **Open AI agent** in Controls. Under **Settings**, start from a provider preset (such as OpenAI,
 Anthropic, Google Gemini, DeepSeek or a local model server) or Custom, edit the protocol, base URL and model, and set
 an API key if the endpoint needs one. Then ask things like "Why is Anna idle?" or "What is the colony short of?"
 
 - **Privacy.** The agent runs on your client and sends your questions and the colony data it reads to the provider
-  you configured. Credentials stay on the client, in `config/jpi-mini/`; assistant settings are in
+  you configured. Credentials stay on the client, in `config/jpi-mini/`; agent settings are in
   `config/folkways-assistant.json`.
-- **Changes.** The assistant presents changes group by group in a review window with **Locate**, **Confirm** and
-  **Reject**, and marks each pending change in the world until you decide. **Auto-approve: General settings** can
+- **Changes.** The agent presents changes group by group in the **Review changes** window with **Locate**,
+  **Confirm** and **Reject**, and marks each pending change in the world until you decide. **Auto-approve: General settings** can
   approve ordinary settings changes; facility definitions, facility parameters and colony scripts always need your
   confirmation. In creative, a build can also be finished at once.
-- **Images.** The assistant photographs nearby views to check its drafts; turn off **Model supports image input** in
+- **Images.** The agent photographs nearby views to check its drafts; turn off **Model supports images** in
   **Settings** for a text-only model.
 - **History.** Conversations are saved on this client per world or server and per player. Open **History** to resume
-  one, or ask the assistant to look up earlier sessions.
-- **Player-built facilities.** Ask the assistant to designate a machine, such as an iron gate worked by a lever or a
+  one, or ask the agent to look up earlier conversations.
+- **Player-built facilities.** Ask the agent to designate a machine, such as an iron gate worked by a lever or a
   door raised by a valve handle. It works out which control does what without moving the machine, marking what it
   reads in the world. A facility's card, from **Facilities** or **Control**, runs its routines, shows readings and
   changes parameters. Machines that turn goods into others can become workshops for orders, custom lifts and ferries
   can carry residents, and residents walk through such a gate while it is open. Saved facilities work for every
-  member, with or without the assistant.
-- **Vehicles.** Loaded colony vehicles, such as crewed Superb Warfare vehicles, hitched carts and Create trains, are
-  facilities the assistant can send to a destination.
+  member, with or without the agent.
+- **Vehicles.** Ask the agent to bind a facility to a loaded colony vehicle, such as a Superb Warfare vehicle,
+  a hitched cart or a Create train. Specify which operations to put on the card. For example, you can ask for
+  a cart that accepts loading orders only.
 
 ## Resident talk
 
 Folkways Talk shows residents' everyday conversations and remarks about their mood as speech bubbles, drawn from
 what actually happened to them. Dialogue comes from templates by default. To have a language model write it, enable
-it in the Talk settings and pick a **Conversation profile** (shared with the assistant, or added under **Manage AI
+it in the Talk settings and pick a **Conversation profile** (shared with the agent, or added under **Manage AI
 profiles**). The client then sends visible speakers' state and nearby recent colony events to that provider. The
 model is instructed not to invent concrete details.

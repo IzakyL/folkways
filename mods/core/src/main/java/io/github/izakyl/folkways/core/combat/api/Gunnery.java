@@ -83,7 +83,7 @@ public final class Gunnery {
 
         public Trajectories.Launch launch(Ballistics.Model model, double yaw, double pitch) {
             Vec3 direction = direction(yaw, pitch);
-            return new Trajectories.Launch(pivot.add(direction.scale(muzzle)), world(direction), model);
+            return new Trajectories.Launch(pivot.add(direction.scale(muzzle)), bearing(direction), model);
         }
     }
 
@@ -157,7 +157,8 @@ public final class Gunnery {
         return new Flight(path, false);
     }
 
-    static Ballistics.Aim world(Vec3 direction) {
+    /** The world yaw and pitch of a direction. */
+    public static Ballistics.Aim bearing(Vec3 direction) {
         return new Ballistics.Aim(Math.toDegrees(Math.atan2(-direction.x, direction.z)),
             Mth.clamp(Math.toDegrees(Math.atan2(direction.y, direction.horizontalDistance())), -90, 90));
     }

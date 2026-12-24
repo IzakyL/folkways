@@ -4,7 +4,6 @@ import com.simibubi.create.content.contraptions.gantry.GantryCarriageBlock;
 import com.simibubi.create.content.kinetics.base.DirectionalAxisKineticBlock;
 import com.simibubi.create.content.kinetics.gantry.GantryShaftBlock;
 import io.github.izakyl.folkways.core.facility.api.Controls;
-import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import net.minecraft.core.BlockPos;
@@ -52,7 +51,8 @@ public final class ActuatorFixture {
     }
 
     public static Motion sensor(ServerLevel level, BlockPos at) {
-        return (Motion) Controls.resolve(level, new ControlRef(WorldPos.of(level, at), "motion")).orElseThrow();
+        return Controls.motion(level, WorldPos.of(level, at)).stream()
+            .filter(sensor -> sensor.part().equals("motion")).findFirst().orElseThrow();
     }
 
     static BlockState create(String id) {

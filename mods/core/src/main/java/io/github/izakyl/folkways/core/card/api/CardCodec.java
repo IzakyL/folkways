@@ -95,6 +95,7 @@ public final class CardCodec {
                     b.writeBoolean(target.defaultCommand());
                     values(b, target.enabledWhen());
                     values(b, target.arguments());
+                    b.writeBoolean(target.throughLiquids());
                 }
                 case Card.Element.Choice choice -> {
                     b.writeByte(4);
@@ -176,7 +177,8 @@ public final class CardCodec {
                 case 1 -> new Card.Element.Toggle(b.readUtf(TEXT), b.readOptional(in -> in.readResourceLocation()));
                 case 2 -> new Card.Element.Readout(b.readUtf(TEXT), b.readEnum(Card.Style.class), label(b));
                 case 3 -> new Card.Element.Target(b.readUtf(TEXT), b.readEnum(Card.Pick.class),
-                    b.readOptional(in -> in.readResourceLocation()), label(b), b.readBoolean(), values(b), values(b));
+                    b.readOptional(in -> in.readResourceLocation()), label(b), b.readBoolean(), values(b), values(b),
+                    b.readBoolean());
                 case 4 -> {
                     String param = b.readUtf(TEXT);
                     var options = strings(b);

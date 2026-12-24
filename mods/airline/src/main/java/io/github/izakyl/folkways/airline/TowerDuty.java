@@ -84,27 +84,29 @@ final class TowerDuty {
             .orElseGet(() -> List.of(describe(level, tower)));
     }
 
+    /**
+     * Follows the colony that owns the tower so its registry entry and coverage refresh. The duty itself comes only
+     * from the {@link Posts.Source} registered by {@code AirportColony}: Posts offers it while the post resolves and
+     * withdraws it once the tower is removed, unloaded or leaves the colony.
+     */
     static void reconcile(AirportTower tower, ServerLevel level) {
         BlockPos pos = tower.getBlockPos();
         var colony = colony(level, pos);
         if (!colony.map(Colony::id).equals(Optional.ofNullable(tower.dutyColony))) {
-            withdraw(tower, level);
             tower.dutyColony = colony.map(Colony::id).orElse(null);
             AirportRegistry.of(level).changed(pos);
             Airports.request(level, pos);
         }
-        tower.dutyWork = colony.flatMap(owner -> post(level, pos, owner.id())
-            .flatMap(place -> Posts.of(owner).map(posts -> posts.offer(level, place)))).orElse(null);
     }
 
-    static void withdraw(AirportTower tower, ServerLevel level) {
-        UUID owner = tower.dutyColony;
-        tower.dutyWork = null;
+    static void detach(AirportTower tower) {
         tower.dutyColony = null;
-        if (owner != null) {
-            Colonies.of(level.getServer(), owner).flatMap(Posts::of)
-                .ifPresent(posts -> posts.withdraw(key(level, tower.getBlockPos(), owner)));
-        }
+    }
+
+    /** The duty Posts currently offers for the tower's seat, if any. */
+    static Optional<UUID> duty(ServerLevel level, BlockPos tower) {
+        return colony(level, tower).flatMap(owner -> Posts.of(owner)
+            .flatMap(posts -> posts.offered(key(level, tower, owner.id()))));
     }
 
     private record TowerSeat(BlockPos tower, BlockPos seat, UUID owner) implements Post.Station {

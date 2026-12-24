@@ -1,15 +1,15 @@
-# 助手工具
+# AI 智能体工具
 
 ## 内联建造图样
 <!-- guide:pattern -->
 
-路径点和区域角取建筑所站的地面格，也就是用聚落之书点击的那一格。
+路径点和区域角点都取自建筑下方的地面，也就是用聚落之书点击的方块。
 建筑内容从 Y+1 开始，地基和地形整平也可以在标记 Y 或其下方施工。
 各图样的取点说明见 `patterns()` 返回的 `anchors` 字段。
 使用 `patterns(id="namespace:pattern")` 查看该图样的参数默认值、选项和约束。
 `draft()` 的 `anchors` 返回解析后的世界坐标。
 
-用 `print(help("pattern"))` 查看绘图词汇和示例。将定义了 `draw(site)` 的 Starlark 程序传给
+用 `print(help("pattern"))` 查看绘图指令和示例。将定义了 `draw(site)` 的 Starlark 程序传给
 `draft(source=..., dimension=..., at=...)`，即可查看方块数量、范围和材料。根据诊断位置修改程序后，
 将相同的源码和标记传给 `set("builds/site", {"source": ..., "dimension": ..., "at": ...})`，请玩家确认。两个工具都接受 `pattern` 或
 `source`，二选一。内联图样可以加载已安装的图样库。确认后，服务器会将程序与订单一起保存。
@@ -24,8 +24,8 @@
 
 用这些概念理解工具的返回结果。向玩家解释时用玩法中的说法，不要直接使用这些术语。
 
-**纳入与设施。** 殖民地只认得它纳入的东西：用殖民书登记的方块、画出的区域和路径、网络、载具以及玩家定义的设施。
-殖民地操作的一切都是设施，在 `facilities/<id>` 下读取。设施的范围独占其中所有方块和实体；
+**纳入与设施。** 聚落管理的设施包括用聚落之书纳入的方块、框选的区域、绘制的路径，以及网络、载具和玩家自定义的设施。
+用 `facilities/<id>` 查看设施详情。设施独占其范围内的所有方块和实体。
 农业、建造和损害管制等自动工作会跳过这些方块。
 
 **需求与计划。** 工作只因需求而产生：订单、库存目标、区域设置、设施规程或居民自身的需要。
@@ -45,15 +45,15 @@ transit（正运往仓库的货物）、space（仓库中的空位）、cargo（
 工作保留已预订的货物，之后继续；快照读取会在 `suspended` 下列出它及原因。
 
 **设施的组成。** 操作位是可以执行操作的位置：信号设定一个值（拉杆、齿轮、角度），端口传输物品、流体或能量。
-读数是设施报告的值，参数是它的设置。规程是一串操作，会变成计划中的工作，由居民像其他工作一样执行；
-远程操作位不需要居民。触发启动规程：手动（卡片按钮和 `run`）、定时、条件、常驻和按需（计划拉动的工坊）。
-投影告诉殖民地其他部分这个设施意味着什么：居民可通过的大门、运货的物流路线、禁行区、提供配方的工坊和受保护的方格。
+读数是设施报告的值，参数是它的设置。规程是一串由居民执行的操作。
+动物也能直接听令，例如拉车的马可以直接接到目的地指令。触发启动规程：手动（卡片按钮和 `run`）、定时、条件、常驻和按需（计划拉动的工坊）。
+投影告诉聚落其他部分这个设施意味着什么：居民可通过的大门、运货的物流路线、禁行区、提供配方的工坊和受保护的方格。
 
 **设施运行。** `recent` 记录上一次运行的规程、结束方式和原因；`runs/<id>` 记录正在运行的脚本。
 卡片按钮变灰的原因：规程正在运行（`running`）、读数与 `enabled_when` 不符（`state`），
 或读不到读数（`unknown`，通常因为设施未加载）。脚本故障会暂停条件触发，需要重新开启。
 
-**火控。** 居民目击和设施探针会把敌对实体上报给殖民地。火控把目标分配给触发使用
+**火控。** 居民目击和设施探针会把敌对实体上报给聚落。火控把目标分配给触发使用
 `folkways_core:fire_control` 的设施；RTS 的攻击命令会把目标标记五秒。
 
 **未知不等于零。** 未加载的区块、未打开的战利品、不支持的仓储，以及来自旧快照的网络数据都是未知。不要说它们是空的。
@@ -63,7 +63,7 @@ transit（正运往仓库的货物）、space（仓库中的空位）、cargo（
 
 工作没有进行时，按以下顺序读取，找到原因即可停止：
 
-1. `get("colony/problems")`：殖民地已能解释的停滞。
+1. `get("colony/problems")`：聚落已能解释的停滞。
 2. `trace(vocation=..., site=...)`：相关工作的结果和代码。
 3. `plan_node(id)`：节点的依赖、诊断和冷却；停滞的节点要读它的 `root`。
 4. 代码指向的检查（见下文）。
@@ -84,7 +84,7 @@ transit（正运往仓库的货物）、space（仓库中的空位）、cargo（
 表示计划无法供应节点所需的货物；`items` 列出缺少的物品。
 
 - `NO_SOURCE`：没有可达的库存，也没有办法制作。读 `reachable(item)`，查看来源和 `invisible` 下列出的原因。
-- `NO_ROOM`：产物没有地方放。检查已登记的仓库是否有空位并允许放入该物品。
+- `NO_ROOM`：产物没有地方放。检查已纳入的仓库是否有空位并允许放入该物品。
 - `NO_WAY`：物资存在但到不了。检查 `plan_inputs(kind="ways")` 和沿途地形。
 - `NO_HAND`：没有既有许可又有装备的居民能制作。检查工作许可、工具和 `plan_inputs(kind="workshops")`。
 - `TURNED`：某个操作以自己的原因拒绝了工作。查看现场、设施的 `recent`，以及 `plan_events` 中的失败记录。
@@ -95,7 +95,7 @@ transit（正运往仓库的货物）、space（仓库中的空位）、cargo（
 表示工作已存在，但暂时无法交给任何人。
 
 - `NO_FREE_HAND`：合适的居民都在忙。负载高时属正常；对比工作优先级设置。
-- `NO_LICENCE`：没有居民有该工作许可。检查 `residents/<id>/work/<vocation>`。结构性。
+- `NO_LICENCE`：没有居民有该工作许可。检查 `residents/<id>` 中 `trades` 的 `allowed`。结构性。
 - `NOT_ASSIGNED`：设施或居民的操作人员名单不允许该工作。检查双方名单。结构性。
 - `NO_TOOL`：没有居民带着合适的工具。检查仓库中的工具和装备方案。结构性。
 - `NO_WAY`：没有到工作地点的路线。检查沿途地形、门和闸门。
@@ -123,20 +123,20 @@ transit（正运往仓库的货物）、space（仓库中的空位）、cargo（
 ## 更改聚落状态
 <!-- guide: changing-colony-state -->
 
-用 `help("state")` 查询路径和值格式，用 `ls("facilities")` 列出设施。已纳入的设施与殖民地设置都使用
+用 `help("state")` 查询路径和值格式，用 `ls("facilities")` 列出设施。已纳入的设施与聚落设置都使用
 `facilities/<id or name>/parameters/<key>`。`get(path)` 读取值，`set(path, value)` 暂存更改，
-`delete("facilities/<id>")` 释放已纳入的区域或路径。最终的更改由玩家一次确认。
+`delete("facilities/<id>")` 删除已纳入的区域或路径，不拆除方块。最终的更改由玩家一次确认。
 
 ```python
 id = ls("residents")[0]
 set("residents/" + id + "/name", "阿达")
 ```
 
-## 助手客户端数据
+## AI 智能体客户端数据
 <!-- guide: assistant-scratch -->
 
-助手通过 `run` 执行 Starlark 脚本。使用 `print(help("client"))` 查看客户端路径。
-`client/view` 保存玩家提问时的视角和准星目标。`client/marks` 保存同一时刻的殖民地手册标记，包括工具、维度、最后标记的游戏刻，角点或路径点，以及最后标记的格子（`site`）。根据这些标记创建设施时，把该格子传入设施的 `site`，即使它不是首个角点或路径点。
+AI 智能体通过 `run` 执行 Starlark 脚本。使用 `print(help("client"))` 查看客户端路径。
+`client/view` 保存玩家提问时的视角和准星目标。`client/marks` 保存同一时刻的聚落之书标记，包括工具、维度、最后标记的游戏刻，角点或路径点，以及最后标记的格子（`site`）。根据这些标记创建设施时，把该格子传入设施的 `site`，即使它不是首个角点或路径点。
 用 `ls("client/history")` 列出旧会话，
 再通过对应的路径读取会话文本。
 
@@ -160,13 +160,17 @@ set("builds/site", {"pattern": "<pattern id>", "dimension": "minecraft:overworld
 capture(around="changes", views=["north", "southeast", "top"])
 ```
 
-## 助手操作设施
+## AI 智能体操作设施
 <!-- guide: facilities -->
 
 用 Starlark 表达玩家想要的设施行为。标准模块或库规程已经实现了其中一部分时，可按需选用。
 下方的大门示例使用可选的 `write_all` 库规程和读数比较来操作拉杆。
 
-`controls()` 和 `mechanism()` 的 `parts` 字典简述本次结果中的部件 ID。为陌生部件编写例程前，
+船上机械也使用实际操作部件。检查发射器朝向和红石连接后，如果石按钮控制向下投放，将它命名为 `release`，
+用 `{"use": "folkways_core:write_all", "with": {"release": {"pulse": True}}}` 让居民按一次。
+绳索滑轮要先确认哪一个拉杆控制离合器、哪一个控制换挡器。只给实际能读到的状态添加读数。
+
+`controls()` 和 `mechanism()` 的 `parts` 字典简述本次结果中的部件 ID。为不熟悉的部件编写规程前，
 请使用发现的 ID 调用 `help('parts/<part id>')` 阅读完整条目。
 
 探索会建议非空气方块、操作位和实体，移动方块使用所属结构的局部坐标。
@@ -199,8 +203,8 @@ result = {"count": len(found["controls"]), "prefabs": len(found["prefabs"])}
 ```python
 lever = [c for c in get("client/scratch/north_gate_candidates")
          if c["part"] == "lever" and (c["x"], c["y"], c["z"]) == (119, 64, -30)][0]
-set("facilities/north_gate/definition", {
-    "name": "north_gate",
+set("facilities/北门/definition", {
+    "name": "北门",
     "extent": {"elements": [{"space": {"dimension": lever["dimension"]},
                "min": [119, 64, -30], "max": [120, 65, -30]}]},
     "anchor": [lever["x"], lever["y"], lever["z"]],
@@ -239,6 +243,10 @@ set("facilities/north_gate/definition", {
 卡片上的名称都要短：用一两个词说出动作或状态，例如“挖掘”“开门”“已停驻”，不要写成说明用途的句子。
 向玩家介绍卡片用法时也用这些名称。
 
+设施的 `name` 是卡片标题，也显示在设施标记旁。用玩家的语言，按玩家通过它控制的东西命名：只控制一样东西就直接写它，
+例如“火炮”“北门”；同一样东西有多项功能时写“对象 + 功能”，例如“飞艇移动控制”。不要用操作台、座位或零件的名字，
+不要起代号，不要写成句子，也不能含 `/`。同类设施有多个时用方位或编号区分，例如“东侧火炮”“火炮 2”。
+
 为带 `target` 参数的手动规程添加 `{"target": 规程, "pick": "entity|pos"}`。
 点击命令卡槽位，再用左键点击世界中的实体或方块，按 Esc 可取消。`pick` 为 `entity`
 时传入实体 UUID，为 `pos` 时传入方块的世界坐标 `[x, y, z]`，为 `entity|pos` 时两者皆可，
@@ -247,6 +255,8 @@ set("facilities/north_gate/definition", {
 无论哪种 `pick`，选中的值都只以 `args["target"]` 传入，不会用其他名字；规程从这里读取，试运行时也以 `target` 传入。
 选中设施后右键世界，命令卡会使用第一个设置了 `default: True` 且接受光标下目标的元素。
 目标元素支持 `icon`、`label` 和 `enabled_when`，规程运行时禁用。
+点击默认穿过水和岩浆，选中下面的方块。设为 `through_liquids: False` 则停在液面，适合船只等要派到水上的设施，
+此时 `ground` 传入液面上方的位置。
 
 条件触发可写为 `{"kind": "condition", "routine": "close", "enabled": True,
 "when": {"lever": True}, "period": 20, "cooldown": 100, "hysteresis": 2}`。
@@ -262,9 +272,9 @@ set("facilities/north_gate/definition", {
 扫描起点，默认使用锚点。居民目击也会上报。RTS 对敌对实体的攻击命令获准后，会添加持续
 五秒游戏时间的集火标记，火控优先分配此目标，下令的玩家会在目标上方看到标记。
 
-用 `ls("facilities")` 列出设施。读取 `facilities/north_gate/definition` 获取可编辑的定义，
+用 `ls("facilities")` 列出设施。读取 `facilities/北门/definition` 获取可编辑的定义，
 读取该设施下的 `readings`、`recent` 和 `runs` 查看运行信息。删除
-`facilities/north_gate/definition` 会移除设施并恢复被覆盖的预制设施。
+`facilities/北门/definition` 会移除设施并恢复被覆盖的预制设施。
 删除 `facilities/<id>/runs/<run id>` 可暂存对运行中脚本的取消请求。
 
 向 `facilities/<id>/runs/<new name>` 写入 `routine` 可暂存一次手动触发。`args` 是可选的规程参数字典，值可以是嵌套的字典和列表，
@@ -273,8 +283,8 @@ set("facilities/north_gate/definition", {
 下面的脚本也按此顺序执行。
 
 ```python
-set("facilities/north_gate/runs/open", {"routine": "open"})
-set("facilities/north_gate/triggers/night/enabled", False)
+set("facilities/北门/runs/open", {"routine": "open"})
+set("facilities/北门/triggers/night/enabled", False)
 ```
 
 命令卡可以让玩家从几个值中选一个，并调整一个数值。两者都保存在 `parameters` 中，例如
@@ -323,7 +333,8 @@ set("facilities/north_gate/triggers/night/enabled", False)
 用 `controls(area)` 查找升降机的输入和反馈。用
 `probe(control={"x": x, "y": y, "z": z, "part": part}, value=value, at=cabin_pos)`
 试验候选输入值。分别试验两个方向，确认哪个输入能移动轿厢，并记录各站的到站读数和所需时间。
-将测得的值用于 `routines.ride.source`。只有乘客在场时也能写入远程操作位。本地操作位需要安排操作员。
+将测得的值用于 `routines.ride.source`。乘坐升降机的居民可以自行操作轿厢里够得着的控件。
+其他控件要安排别的居民操作。核对读数无需操作员。
 此例假定 `destination` 用来选层，`cabin_at` 报告轿厢实际
 抵达的楼层，且轿厢已在上客点，或机械会在处理请求时先调来轿厢。
 
@@ -369,9 +380,9 @@ def check(args):
 
 ### 设施脚本
 
-设施可以用 `posts` 按名称声明值守岗位。`stance` 指定相对锚点的 `footing` 站位或
-`seat_block` 座位方块，也可用 `seat_entity` 指定座位实体的 UUID，并选填 `seat` 座位编号。
-触及范围内的信号和端口自动纳入覆盖范围，选填的 `controls` 列表可额外指定操作位。
+在 `posts` 中按名称声明设施的值守岗位。用 `stance` 指定座位时，`seat_block` 填座位方块相对锚点的偏移量，
+`seat_entity` 填座位实体的 UUID，二选一。使用实体时还可用 `seat` 指定座位编号。方块或实体须带 `folkways_core:seats` 标签。
+岗位自动涵盖居民伸手可及的信号和端口，也可在 `controls` 列表中指定其他操作位。
 `staffing: "standing"` 表示常驻值守，`staffing: "on_demand"` 表示定时运行需要时才安排值守。
 卡片指示灯可读取 `posts.<name>.staffed`。值守居民使用自己的背包执行 `deliver` 和 `collect`。
 缺少的货物可由普通搬运工作先送到值守居民手中。
@@ -382,8 +393,8 @@ def check(args):
 一个值守岗位可按时执行整个序列。若各步共用站位，也可由一位居民到达后执行。
 
 带 `level` 信号的部件接受 0 到 15 的整数档位。它的反馈是部件实际输出的值，不一定等于写入的档位：
-依赖它之前先在试验中比较两者。自带座位的部件会以按需值守岗位出现在 `controls()` 中；
-对同一个这类岗位的操作位执行定时序列时，居民就座后才开始第 0 刻。
+请先通过试验比较两者。对于自带座位的部件，`controls()` 会列出按需值守的岗位。
+如果定时序列只用到该岗位的操作位，序列会在居民就座后从第 0 刻开始执行。
 
 设施规程可写成 `{"source": "...", "with": {}}`。源码定义
 `step(state, readings, args)`，返回 `(state, actions)`。每次运行从 `None` 开始。
@@ -492,8 +503,8 @@ def step(state, input, args):
                              collect("outlet", args["recipe"]["outputs"])]
     return state, [done]
 """
-set("facilities/workshop/definition", {
-    "name": "workshop",
+set("facilities/工坊/definition", {
+    "name": "工坊",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [100, 64, 20], "max": [102, 64, 20]}]},
     "controls": {
@@ -560,8 +571,8 @@ def step(state, input, args):
 出口等货超时后，计划可以改用别的运输方式。
 
 ```python
-set("facilities/lane/definition", {
-    "name": "lane",
+set("facilities/通道/definition", {
+    "name": "通道",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [80, 64, -10], "max": [96, 66, -10]}]},
     "anchor": [80, 65, -10],
@@ -579,7 +590,7 @@ set("facilities/lane/definition", {
 `latency` 是首组物品的预计到货 tick 数。可选的 `rate` 表示之后每多一组 `count` 件就增加 `ticks` tick。
 省略 `items` 时接受所有物品。两个具名操作位都必须是设施范围内的物品端口。
 省略 `automatic` 或设为 `False` 时，居民先把货搬到入口。请使用专用出口，并把机器的中途缓冲容器留在
-聚落仓储之外。登记为仓储的出口仍按实际存量计入库存。
+聚落仓储之外。纳入为仓库的出口仍按实际存量计入库存。
 
 ### 武器
 
@@ -608,8 +619,8 @@ def readings(readings, args):
 def check(args):
     return shoot_check(args)
 """
-set("facilities/gun/definition", {
-    "name": "gun",
+set("facilities/火炮/definition", {
+    "name": "火炮",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [130, 64, -30], "max": [130, 64, -30]}]},
     "controls": {
@@ -639,8 +650,8 @@ set("facilities/gun/definition", {
 
 ```python
 gun = "<UUID>"
-set("facilities/turret/definition", {
-    "name": "turret",
+set("facilities/炮塔/definition", {
+    "name": "炮塔",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [130, 64, -30], "max": [130, 64, -30]}, {"entity": gun}]},
     "controls": {"aim": {"part": "aim/" + gun, "offset": [0, 0, 0]},
@@ -657,7 +668,7 @@ set("facilities/turret/definition", {
 
 居民坐进炮手座位、瞄准，武器内没有炮弹时往它的弹药容器里放一发，等武器装填完毕后开火。火控从聚落已收到的
 上报中分配 `target`，手动触发也可以传入目标：
-`set("facilities/gun/runs/shoot", {"routine": "shoot", "args": {"target": [145, 64, -30]}})`。
+`set("facilities/火炮/runs/shoot", {"routine": "shoot", "args": {"target": [145, 64, -30]}})`。
 
 `shoot_step` 的参数（除 `target` 外，缺省时都读取同名的设施参数）：
 
@@ -753,16 +764,24 @@ def step(state, readings, args):
 
 ### 移动设施
 
+按玩家要求为机械编写设施规程、手动触发器和 `ui.card.control`，只提供玩家需要的操作。方块、打字机连线、列车和马车都不附带操作卡。
+卓越前线的载具和武器站自带操作卡，只有缺少所需操作时才另建设施。
+自建飞艇先用 `controls(structure=...)` 检查实际部件。发现 `setpoint` 时阅读 `help("parts/setpoint")`，
+根据玩家指定的目标、速度和操作方式编写脚本。只有玩家希望右键直接执行时才设置 `default`。
+列车、马车和载具的 `facilities/<名称>` 提供零件清单。另建命名设施，复用 `extent`、`anchor`、`anchor_space`
+和所需的 `controls`，保留每个部件的 `entity` 和完整 `part`，以便随车移动。
+
 设施可以建在移动结构上。对结构使用 `controls(structure="<UUID>")`：坐标采用结构自己的空间，设施随结构移动。
 部件接受世界坐标的操作位（例如 `destination`）会把结构开到那里；规程 `folkways_core:move_to` 默认把规程的 `target`
-写入 `destination`，运行持续到结构抵达或失败为止。结构提供的驻停或制动部件用 `folkways_core:write_all` 写入。
+写入 `destination`，运行持续到结构抵达或失败为止。对选取位置的 `target`，玩家可以按住 Shift 点选多个地点，
+设施会依次前往；再次选取较早的地点即循环巡逻。结构提供的驻停或制动部件用 `folkways_core:write_all` 写入。
 依赖各操作位之前，先试验弄清它们各自移动什么。
 
 ```python
 found = controls(structure="replace-with-the-structure-uuid")
 drive = [c for c in found["controls"] if c["part"] == "destination"][0]
-set("facilities/vehicle/definition", {
-    "name": "vehicle",
+set("facilities/载具移动控制/definition", {
+    "name": "载具移动控制",
     "extent": found["extent"],
     "anchor": [drive["x"], drive["y"], drive["z"]],
     "controls": {"destination": {"part": "destination", "offset": [0, 0, 0]}},
@@ -777,7 +796,7 @@ set("facilities/vehicle/definition", {
 ## 校准机械
 <!-- guide: calibration -->
 
-`controls()` 和 `mechanism()` 的 `parts` 字典简述本次结果中的部件 ID。为陌生部件编写例程前，
+`controls()` 和 `mechanism()` 的 `parts` 字典简述本次结果中的部件 ID。为不熟悉的部件编写规程前，
 请使用发现的 ID 调用 `help('parts/<part id>')` 阅读完整条目。
 
 玩家自建的机械很少有直接说明用途的操作位：门可能靠转动手轮打开，一个按键可能作用于玩家把它链接到的任何东西。
@@ -846,8 +865,8 @@ result = {"forward": forward["summary"], "backward": backward["summary"]}
 ```
 
 ```python
-set("facilities/machine/definition", {
-    "name": "machine",
+set("facilities/机器/definition", {
+    "name": "机器",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [10, 62, 5], "max": [10, 66, 7]}]},
     "anchor": [10, 64, 5],

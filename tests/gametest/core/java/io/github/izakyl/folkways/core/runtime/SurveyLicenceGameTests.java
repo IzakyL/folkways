@@ -3,12 +3,12 @@ package io.github.izakyl.folkways.core.runtime;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.plan.internal.Crew;
 import io.github.izakyl.folkways.core.plan.internal.DirectTransport;
 import io.github.izakyl.folkways.core.plan.internal.PlanningFixture;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.transport.api.TransportPublication;
 import io.github.izakyl.folkways.core.transport.api.TransportSnapshot;
 import io.github.izakyl.folkways.core.transport.api.TransportTravel;
@@ -96,7 +96,7 @@ public final class SurveyLicenceGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void copiedDefaultsReachThePlannersCrew(GameTestHelper helper) {
+    public static void colonyWorkReachesThePlannersCrew(GameTestHelper helper) {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
         var body = PersonBody.RESIDENT.get().create(level);
@@ -104,14 +104,14 @@ public final class SurveyLicenceGameTests {
         level.addFreshEntity(body);
         Vocation hauling = Vocations.of(Vocations.HAULING).orElseThrow();
         try {
-            WorkDefaults.set(colony, PersonBody.ID, hauling.id(), true, 1);
+            Levels.first(colony, hauling.id());
             colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
             Survey survey = new Survey();
             survey.read(body.id());
             survey.answer(level, ColonyData.find(level.getServer(), colony.id()).orElseThrow(),
                 Map.of(body.id(), body), seen -> { });
             helper.assertTrue(survey.known(NOWHERE, List.of()).hands().getFirst().keennessOf(hauling)
-                .orElseThrow() == Keenness.FIRST, "the planner receives the copied priority through the normal survey");
+                .orElseThrow() == Keenness.FIRST, "the planner receives the colony's priority through the normal survey");
         } finally {
             body.discard();
             colony.raze();

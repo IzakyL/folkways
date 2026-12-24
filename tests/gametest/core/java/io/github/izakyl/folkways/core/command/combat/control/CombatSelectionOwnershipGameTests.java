@@ -33,6 +33,10 @@ import io.github.izakyl.folkways.core.command.combat.group.Deployment;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroup;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
 import io.github.izakyl.folkways.core.command.combat.net.SelectionOrders;
+import io.github.izakyl.folkways.core.command.combat.net.UnitOrders;
+import io.github.izakyl.folkways.core.command.combat.net.UnitRequest;
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
+import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -64,8 +68,34 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("folkways_core")
 @PrefixGameTestTemplate(false)
 public final class CombatSelectionOwnershipGameTests {
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void closingControlPreservesSquadUntilExplicitCardDisband(GameTestHelper helper) {
+        Fixture f = new Fixture(helper);
+        Body a = f.resident(2), b = f.resident(4);
+        List<UUID> members = List.of(a.id(), b.id());
+        f.ownership.select(f.first, members);
+        helper.assertTrue(SelectionOrders.submit(f.first, f.colony.id(), members, List.of(f.at(12)), -1, false),
+            "the squad accepts a move");
+        UnitGroups groups = UnitGroups.of(f.colony);
+        UnitGroup squad = groups.ofResident(a.id()).orElseThrow();
+        f.ownership.clearContext(f.first);
+        helper.assertTrue(groups.group(squad.id()).orElseThrow() == squad && squad.members().equals(Set.copyOf(members)),
+            "closing the control session preserves the squad");
+        var stop = new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1, Optional.empty(), Optional.empty());
+        var disband = new UnitRequest(1, f.colony.id(), squad.id(), UnitRequest.Operation.DISBAND, members,
+            -1, -1, stop, "", WeaponRules.DEFAULT, Optional.empty());
+        f.ownership.select(f.first, List.of(a.id()));
+        helper.assertFalse(UnitOrders.handle(f.first, disband).result().accepted(), "a partial selection cannot disband");
+        f.ownership.select(f.first, members);
+        helper.assertTrue(UnitOrders.handle(f.first, disband).result().accepted(), "the full selection can disband");
+        helper.assertTrue(groups.group(squad.id()).isEmpty() && members.stream().allMatch(id ->
+            groups.ofResident(id).isEmpty() && ResidentCommands.of(f.colony).current(id).isEmpty()),
+            "disband clears both membership and the squad's orders");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 600)
-    public static void completedRtsPointHoldReplansWorkOnlyAfterSelectionAndShortcutRelease(GameTestHelper helper) {
+    public static void completedRtsPointHoldReplansWorkOnlyAfterDisband(GameTestHelper helper) {
         Fixture f = new Fixture(helper);
         Body body = f.resident(2);
         body.pack().insert(new ItemStack(Items.IRON_AXE));
@@ -99,9 +129,10 @@ public final class CombatSelectionOwnershipGameTests {
                 f.ownership.bindGroup(f.first, 0);
                 f.ownership.select(f.first, List.of());
                 helper.assertTrue(
-                    ResidentCommands.of(f.colony).current(body.id()).isEmpty()
-                    && UnitGroups.of(f.colony).ofResident(body.id()).isEmpty(),
-                    "full release removes the RTS membership and actual hold handle");
+                    ResidentCommands.of(f.colony).current(body.id()).isPresent()
+                    && UnitGroups.of(f.colony).ofResident(body.id()).orElseThrow() == group.get(),
+                    "clearing the last shortcut and selection leaves the squad and its hold intact");
+                UnitGroups.of(f.colony).dissolve(group.get());
             })
             .thenWaitUntil(
             () ->
@@ -235,9 +266,9 @@ public final class CombatSelectionOwnershipGameTests {
         f.ownership.bindGroup(f.first, 0);
         f.ownership.select(f.first, List.of());
         helper.assertTrue(
-            ResidentCommands.of(f.colony).current(a.id()).isEmpty()
-            && UnitGroups.of(f.colony).ofResident(a.id()).isEmpty(),
-            "the actual command entry registered its generation so the last reference releases its hold and membership");
+            ResidentCommands.of(f.colony).current(a.id()).isPresent()
+            && UnitGroups.of(f.colony).ofResident(a.id()).orElseThrow().members().equals(Set.copyOf(members)),
+            "clearing selection and shortcuts preserves the accepted move and squad");
         helper.succeed();
     }
 
@@ -437,7 +468,7 @@ public final class CombatSelectionOwnershipGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void shrinkingAResumedSquadStillReleasesOnlyTheRemovedMembers(GameTestHelper helper) {
+    public static void shrinkingSelectionPreservesTheSquadAndItsMission(GameTestHelper helper) {
         Fixture f = new Fixture(helper);
         Body a = f.resident(2), b = f.resident(4), c = f.resident(6);
         List<UUID> abc = List.of(a.id(), b.id(), c.id());
@@ -450,11 +481,11 @@ public final class CombatSelectionOwnershipGameTests {
         f.ownership.suspend(f.first);
         f.ownership.select(f.first, List.of(a.id(), b.id()));
         helper.assertTrue(
-            group.members().equals(Set.of(a.id(), b.id()))
+            group.members().equals(Set.copyOf(abc))
             && group.commandId().filter(generation::equals).isPresent()
             && !f.ownership.owns(f.first, c)
-            && ResidentCommands.of(f.colony).current(c.id()).isEmpty(),
-            "ABC to AB still releases C instead of retaining an independent mission reference");
+            && ResidentCommands.of(f.colony).current(c.id()).isPresent(),
+            "C leaves the input selection but stays in the squad and on its mission");
         helper.assertTrue(
             f.ownership.owns(f.first, a) && f.ownership.owns(f.first, b),
             "the retained members keep their same actual task");
@@ -466,9 +497,9 @@ public final class CombatSelectionOwnershipGameTests {
             "exact-set shortcut toggle still preserves the selection reference");
         f.ownership.select(f.first, List.of());
         helper.assertTrue(
-            ResidentCommands.of(f.colony).current(a.id()).isEmpty()
-            && ResidentCommands.of(f.colony).current(b.id()).isEmpty(),
-            "ordinary explicit deselection keeps the original last-reference release rule");
+            ResidentCommands.of(f.colony).current(a.id()).isPresent()
+            && ResidentCommands.of(f.colony).current(b.id()).isPresent(),
+            "deselection does not end the move");
         helper.succeed();
     }
 
@@ -603,15 +634,16 @@ public final class CombatSelectionOwnershipGameTests {
                     "shortcut toggle preserves selection");
                 f.ownership.select(f.first, List.of());
                 helper.assertTrue(
-                    ResidentCommands.of(f.colony).current(body.id()).isEmpty()
-                    && UnitGroups.of(f.colony).ofResident(body.id()).isEmpty(),
-                    "full release removes the RTS membership and actual hold handle");
+                    ResidentCommands.of(f.colony).current(body.id()).isPresent()
+                    && UnitGroups.of(f.colony).ofResident(body.id()).orElseThrow() == group.get(),
+                    "clearing the last shortcut and selection leaves the squad and its hold intact");
+                UnitGroups.of(f.colony).dissolve(group.get());
             })
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
                     job.working.get(),
-                    "ordinary work resumes only after selection and shortcuts are both clear"))
+                    "ordinary work resumes after disbanding the squad"))
             .thenExecute(
             () -> {
                 helper.assertValueEqual(

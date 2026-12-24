@@ -90,7 +90,12 @@ final class ReviewSubjects {
             case "erase_zone_or_path" -> "facility/" + args.get("id").getAsString();
             case "set_setting" -> args.has("zone_or_path") ? "facility/" + args.get("zone_or_path").getAsString()
                     : "settings";
-            case "set_work_default", "set_script", "delete_script" -> "settings";
+            case "set_script", "delete_script" -> "settings";
+            case "set_work_default" -> level("resident_group", args.get("level").getAsString());
+            case "set_operators", "set_resident_setting" ->
+                    level(args.get("kind").getAsString(), args.get("id").getAsString());
+            case "set_facility_label" -> "facility/" + args.get("id").getAsString();
+            case "set_group", "delete_group" -> args.get("side").getAsString() + "_group/" + args.get("id").getAsString();
             case "commission_build" -> "build/" + buildSite(args);
             case "cancel_build" -> "build/" + args.get("id").getAsString();
             case "create_zone", "create_path", "request_survey" -> intent.path() == null
@@ -99,6 +104,10 @@ final class ReviewSubjects {
                     : intent.path();
             default -> "action/" + intent.action();
         };
+    }
+
+    private static String level(String kind, String id) {
+        return id.equals("colony") ? "colony" : kind + "/" + id;
     }
 
     private static String buildSite(JsonObject args) {

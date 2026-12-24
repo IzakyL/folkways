@@ -16,6 +16,11 @@ public interface RotationPropagatorAccess {
         throw new AssertionError();
     }
 
+    @Invoker("findConnectedNeighbour")
+    static KineticBlockEntity folkways$connected(KineticBlockEntity block, BlockPos pos) {
+        throw new AssertionError();
+    }
+
     @Invoker("getPotentialNeighbourLocations")
     static List<BlockPos> folkways$neighbours(KineticBlockEntity block) {
         throw new AssertionError();

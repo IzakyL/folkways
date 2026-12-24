@@ -38,6 +38,9 @@ final class Chooser {
     private static final String TITLE = "title";
     private static final String CURRENT = "current";
     private static final String SETTLED = "settled";
+    private static final String CHOOSE = "choose";
+    private static final String FOUND = "found";
+    private static final String SLOT = "slot";
 
     private final List<UUID> window = new ArrayList<>();
     private final List<UIElement> slots = new ArrayList<>();
@@ -47,12 +50,18 @@ final class Chooser {
 
     UIElement build(Player player, Runnable back) {
         UIElement table = Rows.table();
+        table.onMessage(CHOOSE, picked -> choose(player, picked.getInt(SLOT)));
+        table.onMessage(FOUND, ignored -> found(player));
         for (int slot = 0; slot < ROW_SLOTS; slot++) {
             int index = slot;
             Label name = Rows.name(Component.empty());
             Button choose = new Button()
                 .setText(Component.translatable("folkways.charter.switch"))
-                .setOnServerClick(event -> choose(player, index));
+                .setOnClick(event -> BookDraft.leaving(table, () -> {
+                    CompoundTag picked = new CompoundTag();
+                    picked.putInt(SLOT, index);
+                    table.sendMessage(CHOOSE, picked);
+                }));
             choose.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
             UIElement row = Rows.row().addChildren(name, choose);
             row.setDisplay(false);
@@ -76,9 +85,9 @@ final class Chooser {
 
         Button found = named("folkways.colony.create", new Button()
             .setText(Component.translatable("folkways.action.new_colony"))
-            .setOnServerClick(event -> found(player)));
-        Button leave = named("folkways.charter.back", new Button()
-            .setText(Component.translatable("folkways.action.back"))
+            .setOnClick(event -> BookDraft.leaving(table, () -> table.sendMessage(FOUND, new CompoundTag()))));
+        Button leave = named("folkways.charter.cancel", new Button()
+            .setText(Component.translatable("folkways.action.cancel"))
             .setOnClick(event -> back.run()));
 
         Label lead = Rows.text(Component.translatable("folkways.colony.create"));

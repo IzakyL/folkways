@@ -33,7 +33,7 @@ public final class ColonyPanelScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("colony_panel", "The Colony Book's pages");
+        scene.title("colony_panel", "Colony book pages");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -72,14 +72,14 @@ public final class ColonyPanelScene {
         scene.idle(55);
         scene.overlay()
             .showText(80)
-            .text("Right-click with the book to open it. Its pages are listed on the left.")
+            .text("Right-click to open the book; the pages are on the left.")
             .pointAt(middle)
             .attachKeyFrame();
         scene.idle(90);
 
         scene.overlay()
             .showText(90)
-            .text("Overview shows what needs attention. Workforce sets each resident's trades.")
+            .text("Overview flags problems; Workforce assigns residents' trades.")
             .pointAt(minerHead)
             .placeNearTarget()
             .attachKeyFrame();
@@ -88,7 +88,7 @@ public final class ColonyPanelScene {
         scene.overlay().showOutline(PonderPalette.GREEN, "stock", chestArea, 100);
         scene.overlay()
             .showText(100)
-            .text("Stock & orders lists what the colony's containers hold. Click Refresh to count again.")
+            .text("Stock & orders counts colony inventory. Refresh to update the count.")
             .pointAt(util.vector().blockSurface(chest, Direction.SOUTH))
             .placeNearTarget()
             .attachKeyFrame();
@@ -97,7 +97,7 @@ public final class ColonyPanelScene {
         scene.overlay().showOutline(PonderPalette.RED, "stock", chestArea, 90);
         scene.overlay()
             .showText(90)
-            .text("Delete colony, under Settings → Advanced, ends the colony for good. You must type a phrase to confirm.")
+            .text("Settings → Advanced → Delete colony is permanent and requires a confirmation phrase.")
             .pointAt(util.vector().blockSurface(chest, Direction.SOUTH))
             .placeNearTarget()
             .attachKeyFrame();
@@ -107,7 +107,7 @@ public final class ColonyPanelScene {
         scene.overlay().showOutline(PonderPalette.GREEN, "beds", beds, 110);
         scene.overlay()
             .showText(110)
-            .text("Facilities lists everything the colony runs, such as stations and beds. Click one to open its card. Colony-wide lists, like fuel and food, are in Settings.")
+            .text("Open cards from Facilities; colony-wide fuel, food and other lists are under Settings.")
             .pointAt(util.vector().topOf(furnace))
             .placeNearTarget()
             .attachKeyFrame();
@@ -118,7 +118,7 @@ public final class ColonyPanelScene {
         scene.idle(10);
         scene.overlay()
             .showText(100)
-            .text("Settings → Trade tools sets which tools each trade may use. A list left alone uses the trade's defaults; an empty list allows none.")
+            .text("Settings → Trade tools: unchanged lists use defaults; empty lists forbid all tools.")
             .pointAt(minerHead)
             .placeNearTarget()
             .attachKeyFrame();
@@ -126,7 +126,7 @@ public final class ColonyPanelScene {
 
         scene.overlay()
             .showText(90)
-            .text("Lessons groups every lesson by topic. Watch one, or click Watch all.")
+            .text("Lessons groups tutorials by topic; choose one or Watch all.")
             .pointAt(cookHead)
             .placeNearTarget()
             .attachKeyFrame();
@@ -134,7 +134,7 @@ public final class ColonyPanelScene {
 
         scene.overlay()
             .showText(100)
-            .text("Hover a page's tab and hold the ponder key to play that page's lesson.")
+            .text("Hover a tab and hold the ponder key for its lesson.")
             .pointAt(middle)
             .attachKeyFrame();
         scene.idle(110);

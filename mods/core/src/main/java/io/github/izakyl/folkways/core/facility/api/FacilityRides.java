@@ -1,15 +1,21 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities.Entry;
 import io.github.izakyl.folkways.core.facility.api.FacilityRidePassage.RideFare;
+import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.travel.api.Hop;
+import io.github.izakyl.folkways.core.work.api.Seating;
+import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.Realm;
+import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -25,6 +31,7 @@ final class FacilityRides {
         final RideFare fare;
         final Hop hop;
         final Mob body;
+        Worker worker;
         long deadline;
         State state = State.WAITING;
 
@@ -53,6 +60,34 @@ final class FacilityRides {
 
     boolean owns(UUID id) {
         return id.equals(run);
+    }
+
+    Optional<Worker> operator(Colony colony, ServerLevel level, ControlRef ref) {
+        var signal = WriteSequence.signal(level, ref).orElse(null);
+        if (signal == null || !signal.direct()) {
+            return Optional.empty();
+        }
+        Stances stance = signal.stance(level).orElse(null);
+        if (stance == null) {
+            return Optional.empty();
+        }
+        for (Ticket ticket : riding) {
+            Mob rider = ticket.body;
+            if (ticket.state != State.RIDING || expired(ticket, level, level.getGameTime())
+                    || !signal.admits(rider) || !(stance instanceof Stances.Seat seat
+                        ? Seating.in(rider, seat) : RideStances.standingIn(rider, stance))) {
+                continue;
+            }
+            if (ticket.worker == null) {
+                continue;
+            }
+            UUID resident = ticket.worker.resident().id();
+            if (colony.residents().stream().anyMatch(one -> one.id().equals(resident))
+                    && Operators.read(colony).permissions(resident).allows(ticket.fare.facility().id())) {
+                return Optional.of(ticket.worker);
+            }
+        }
+        return Optional.empty();
     }
 
     void ended(UUID id, boolean success) {

@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
 import io.github.izakyl.folkways.core.combat.api.WeaponAttack;
 import io.github.izakyl.folkways.core.facility.api.Lease;
 import io.github.izakyl.folkways.core.facility.api.Post;
+import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Seating;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
@@ -25,7 +26,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/** One runner owns the post, its actual weapon and any manned fixed weapon. */
+/** One sentry's watch, in a drawn zone or at a weapon station: its own weapon and any fixed weapon it mans. */
 final class SentryWatch implements Post.Station {
     private final SentryPosts posts;
     private final Colony colony;
@@ -68,9 +69,13 @@ final class SentryWatch implements Post.Station {
         return post;
     }
 
+    void release(Colony colony) {
+        Posts.of(colony).ifPresent(posts -> posts.release(post));
+    }
+
     @Override
     public void describe(NodeSpec.Builder spec) {
-        spec.vocation(PatrolContent.trade()).doing(PatrolContent.PATROLLING)
+        spec.doing(PatrolContent.PATROLLING)
             .effort(new WorkEffort.PerTick(1.0D / 20.0D));
     }
 
@@ -84,6 +89,22 @@ final class SentryWatch implements Post.Station {
 
     Optional<Component> targetName() {
         return Optional.ofNullable(target).filter(Mob::isAlive).map(Mob::getDisplayName);
+    }
+
+    // Drawn zones may overlap, and each sentry has a footing of its own.
+    @Override
+    public Object leaseKey(Post post) {
+        return stationAnchor.isEmpty() ? post.key() : Post.Station.super.leaseKey(post);
+    }
+
+    @Override
+    public boolean atStoppingPoint(ServerLevel level, Post post, Mob body) {
+        return !status.equals("fighting");
+    }
+
+    @Override
+    public void away(Mob body) {
+        leave(body);
     }
 
     @Override

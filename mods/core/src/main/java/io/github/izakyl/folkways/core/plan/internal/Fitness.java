@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 // Whether one resident can do a piece of work alone: the trade and the tools every step of it asks for, whoever it
 // is bound to, and a pack big enough for the most it holds at once. The plan grows work only for someone fit for it,
@@ -14,7 +15,9 @@ import java.util.UUID;
 final class Fitness {
 
     enum Unfit {
+        OFF_DUTY,
         BOUND_ELSEWHERE,
+        NO_WAY,
         NO_LICENCE,
         NOT_ASSIGNED,
         NO_TOOL,
@@ -25,8 +28,13 @@ final class Fitness {
     }
 
     // `bound` is everyone some step is bound to: more than one, and no one is fit. `cells` is the room the work
-    // needs in the pack at once, none when that is not asked.
-    record Work(List<NodeSpec> steps, Set<UUID> bound, long cells) {
+    // needs in the pack at once, none when that is not asked. `putsAway` says every step only gives back what its
+    // own worker carries. `local` tells whose part of the way graph reaches the work.
+    record Work(List<NodeSpec> steps, Set<UUID> bound, long cells, boolean putsAway, Predicate<Crew.Hand> local) {
+
+        Work(List<NodeSpec> steps, Set<UUID> bound, long cells) {
+            this(steps, bound, cells, false, hand -> true);
+        }
 
         Work {
             steps = List.copyOf(steps);
@@ -43,6 +51,13 @@ final class Fitness {
         }
         if (!work.bound().isEmpty() && !work.bound().equals(Set.of(hand.id()))) {
             return Optional.of(Unfit.BOUND_ELSEWHERE);
+        }
+        if (!work.local().test(hand)) {
+            return Optional.of(Unfit.NO_WAY);
+        }
+        if (!hand.onDuty()) {
+            // Clearing its own pack takes no trade: whoever took the goods up can lay them down again.
+            return hand.duty() == Crew.Duty.RETURNING && work.putsAway() ? Optional.empty() : Optional.of(Unfit.OFF_DUTY);
         }
         for (NodeSpec step : work.steps()) {
             if (step.facility().filter(facility -> !hand.operators().allows(facility)).isPresent()) {

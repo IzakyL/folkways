@@ -8,7 +8,6 @@ import io.github.izakyl.folkways.core.facility.api.ContainerFacility;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Grown;
@@ -16,6 +15,7 @@ import io.github.izakyl.folkways.core.plan.api.Produce;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Node;
@@ -89,8 +89,8 @@ public final class StoreWorkstationGameTests {
         Node stale = station.options(wanted, Grown.of(wanted)).getFirst().replacement().nodes().getFirst();
         helper.assertValueEqual(stale.spec().stances().cells(), StandGeometry.footingsOf(level, store).stream()
             .map(Stand::cell).collect(java.util.stream.Collectors.toSet()), "the store's footings are reused");
-        WorkDefaults.set(colony, PersonBody.ID, WaresContent.CRAFTING, true, 1);
-        WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
+        Levels.first(colony, WaresContent.CRAFTING);
+        Levels.first(colony, Vocations.HAULING);
         var body = PersonBody.RESIDENT.get().create(level);
         body.moveTo(helper.absolutePos(new BlockPos(6, 1, 2)).getBottomCenter());
         level.addFreshEntity(body);

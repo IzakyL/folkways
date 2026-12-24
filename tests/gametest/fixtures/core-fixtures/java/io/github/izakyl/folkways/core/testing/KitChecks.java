@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.testing;
 
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.item.api.Containers;
@@ -82,8 +81,8 @@ public final class KitChecks {
         }
         var colony = Colonies.mint(level.getServer());
         var owner = ResourceLocation.fromNamespaceAndPath("folkways_core", "kit_test");
-        WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
-        WorkDefaults.set(colony, PersonBody.ID, WaresContent.CRAFTING, true, 1);
+        Levels.first(colony, Vocations.HAULING);
+        Levels.first(colony, WaresContent.CRAFTING);
         var body = PersonBody.RESIDENT.get().create(level);
         BlockPos start = helper.absolutePos(new BlockPos(2, 1, 2));
         body.moveTo(start.getBottomCenter());

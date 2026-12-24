@@ -10,28 +10,28 @@ knobs = [
 lang = {
     "en_us": {
         "entries": "Taxi entries and parallel taxiway",
-        "taxi_width": "Taxi grade width (odd; max wingspan = width − 2)",
+        "taxi_width": "Taxiway width",
         "title": "Runway",
         "width": "Width",
         "clearance": "Clear approaches (1:20)"
     },
     "zh_cn": {
         "entries": "滑行入口与平行滑行道",
-        "taxi_width": "滑行道分级宽度（奇数；准入翼展＝宽度－2）",
+        "taxi_width": "滑行道宽度",
         "title": "跑道",
         "width": "宽度",
         "clearance": "净空平整（1:20）"
     },
     "zh_hk": {
         "entries": "滑行入口與平行滑行道",
-        "taxi_width": "滑行道分級寬度（奇數；准入翼展＝寬度－2）",
+        "taxi_width": "滑行道闊度",
         "title": "跑道",
-        "width": "寬度",
+        "width": "闊度",
         "clearance": "淨空平整（1:20）"
     },
     "zh_tw": {
         "entries": "滑行入口與平行滑行道",
-        "taxi_width": "滑行道分級寬度（奇數；准入翼展＝寬度－2）",
+        "taxi_width": "滑行道寬度",
         "title": "跑道",
         "width": "寬度",
         "clearance": "淨空平整（1:20）"

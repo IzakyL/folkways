@@ -8,7 +8,7 @@ import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.Routine;
 import io.github.izakyl.folkways.core.facility.api.Routines;
 import io.github.izakyl.folkways.core.facility.api.Trigger;
-import io.github.izakyl.folkways.core.facility.api.control.Control;
+import io.github.izakyl.folkways.core.facility.api.control.Fitting;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.Readings;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
@@ -92,13 +92,13 @@ final class DefinitionValidation {
         if (!facility.anchor().in(level) || (!entityOnly && !facility.extent().contains(facility.anchor()))) {
             issues.add(new Problem("anchor", "outside", ""));
         }
-        Map<String, Control> resolved = new LinkedHashMap<>();
+        Map<String, Fitting> resolved = new LinkedHashMap<>();
         var refs = new HashSet<>();
-        var live = facility.resolve(level);
+        var live = facility.fittings(level);
         facility.controls().forEach((name, placement) -> {
             var ref = facility.ref(name);
             String path = "controls." + name;
-            Control control = live.get(name);
+            Fitting control = live.get(name);
             if (placement.entity().isPresent() && (placement.carrier().isPresent()
                     || !facility.extent().contains(placement.entity().orElseThrow()))) {
                 issues.add(new Problem(path + ".entity", "outside", ""));
@@ -127,12 +127,11 @@ final class DefinitionValidation {
             }
             boolean inside = switch (post.stance()) {
                 case PostDefinition.SeatEntity seat -> facility.extent().contains(seat.entity());
-                case PostDefinition.Footing footing -> postWithin(facility, footing.offset());
                 case PostDefinition.SeatBlock seat -> postWithin(facility, seat.offset());
             };
             if (!inside) {
                 issues.add(new Problem(path + ".stance", "outside", ""));
-            } else if (post.resolve(level, facility, name, Set.of()).isEmpty()) {
+            } else if (!post.tagged(level, facility) || post.resolve(level, facility, name, Set.of()).isEmpty()) {
                 issues.add(new Problem(path + ".stance", "post_stance", ""));
             }
         });
@@ -312,7 +311,7 @@ final class DefinitionValidation {
         return false;
     }
 
-    private static void lanePort(List<Problem> issues, String path, Map<String, Control> controls, String name) {
+    private static void lanePort(List<Problem> issues, String path, Map<String, ? extends Fitting> controls, String name) {
         if (!(controls.get(name) instanceof Port<?> port) || !port.resource().equals(ResourceKind.ITEM)) {
             issues.add(new Problem(path, "port", name));
         }
@@ -343,7 +342,7 @@ final class DefinitionValidation {
     }
 
     private static void ui(List<Problem> issues, String path, List<Card.Element> elements, FacilityDefinition facility,
-                           ServerLevel level, Predicate<String> readings, Map<String, Control> controls) {
+                           ServerLevel level, Predicate<String> readings, Map<String, ? extends Fitting> controls) {
         for (int i = 0; i < elements.size(); i++) {
             String field = path + "[" + i + "]";
             switch (elements.get(i)) {
@@ -427,7 +426,7 @@ final class DefinitionValidation {
     }
 
     private static void choice(List<Problem> issues, String field, Card.Element.Choice choice, FacilityDefinition facility,
-                               Predicate<String> readings, Map<String, Control> controls) {
+                               Predicate<String> readings, Map<String, ? extends Fitting> controls) {
         if (!choice.icons().isEmpty() && choice.icons().size() != choice.options().size()) {
             issues.add(new Problem(field + ".icons", "invalid", ""));
         }
@@ -476,7 +475,7 @@ final class DefinitionValidation {
     }
 
     private static void predicates(List<Problem> issues, String path, Map<String, Value> predicates,
-                                   Predicate<String> readings, Map<String, Control> controls) {
+                                   Predicate<String> readings, Map<String, ? extends Fitting> controls) {
         if (FacilitySamples.predicate(predicates).isPresent()) {
             return;
         }
@@ -500,7 +499,7 @@ final class DefinitionValidation {
             .ifPresent(id -> issues.add(new Problem(path, reason, id.toString())));
     }
 
-    private static void target(List<Problem> issues, String path, Map<String, Control> controls, String name,
+    private static void target(List<Problem> issues, String path, Map<String, ? extends Fitting> controls, String name,
                                Value value, boolean feedback) {
         if (!(controls.get(name) instanceof Signal signal)) {
             issues.add(new Problem(path, "signal", name));

@@ -2,11 +2,12 @@ package io.github.izakyl.folkways.core.front.api.ui;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.front.engine.operation.WorkLevel;
+import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Licences;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.Participations;
 import io.github.izakyl.folkways.core.resident.api.Stake;
-import io.github.izakyl.folkways.core.resident.internal.ResidentLicences;
 import io.github.izakyl.folkways.core.vocation.api.Keenness;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
@@ -88,27 +89,32 @@ public final class PriorityTableGameTests {
     public static void groupEditsSetEveryTakenVocationAlike(GameTestHelper helper) {
         List<Vocation> members = List.of(TAKEN, ALSO_TAKEN, NOT_TAKEN).stream()
             .map(id -> Vocations.of(id).orElseThrow()).toList();
-        Licences licences = new ResidentLicences(PersonBody.ID);
+        Body body = PersonBody.RESIDENT.get().create(helper.getLevel());
+        Licences licences = body.licences();
+        WorkLevel level = WorkLevel.of(body);
         Licences.Trade taken = licences.trade(members.get(0)).orElseThrow();
         Licences.Trade also = licences.trade(members.get(1)).orElseThrow();
         helper.assertTrue(licences.trade(members.get(2)).isEmpty(), "the resident does not take up the third vocation");
 
         licences.allow(taken, false);
-        PriorityTable.toggle(licences, members);
+        PriorityTable.toggled(level, members).forEach(level::set);
         helper.assertTrue(licences.allows(taken) && licences.allows(also), "a mixed group click allows all of them");
-        PriorityTable.toggle(licences, members);
+        PriorityTable.toggled(level, members).forEach(level::set);
         helper.assertTrue(!licences.allows(taken) && !licences.allows(also), "an all-allowed group click forbids all");
         helper.assertTrue(licences.trade(members.get(2)).isEmpty(), "a group edit grants no licence it lacked");
 
         licences.setKeenness(taken, Keenness.SECOND);
         licences.setKeenness(also, Keenness.FOURTH);
-        PriorityTable.rank(licences, members, 1);
+        PriorityTable.ranked(level, members, 1).forEach(level::set);
         helper.assertTrue(licences.keennessOf(taken) == Keenness.THIRD && licences.keennessOf(also) == Keenness.THIRD,
             "the wheel lines mixed priorities up one step from the keener of a tie");
-        PriorityTable.rank(licences, members, -1);
+        PriorityTable.ranked(level, members, -1).forEach(level::set);
         helper.assertTrue(licences.keennessOf(taken) == Keenness.SECOND && licences.keennessOf(also) == Keenness.SECOND,
             "then steps them together");
         helper.assertTrue(!licences.allows(taken) && !licences.allows(also), "ranking leaves allowing alone");
+        PriorityTable.followed(level, members).forEach(level::set);
+        helper.assertTrue(licences.own(taken).follows() && licences.own(also).follows() && licences.allows(taken),
+            "following gives up every rule of the group");
         helper.assertValueEqual(PriorityTable.rankAll(List.of(1, 1, 4), -1), 1, "priorities stop at first");
         helper.assertValueEqual(PriorityTable.rankAll(List.of(4, 4, 1), 1), 4, "and at fourth");
         helper.assertValueEqual(PriorityTable.rankAll(List.of(1, 4, 4), 0), 4, "the commonest priority leads");

@@ -8,7 +8,7 @@ modId = "${mod_id}"
 version = "${version}"
 displayName = "Folkways Assistant"
 displayURL = "https://github.com/IzakyL/folkways"
-description = "An in-game colony assistant for players."
+description = "An AI agent powered by a large language model (LLM) that answers questions and helps manage your colony."
 authors = "IzakyL"
 
 [[mixins]]

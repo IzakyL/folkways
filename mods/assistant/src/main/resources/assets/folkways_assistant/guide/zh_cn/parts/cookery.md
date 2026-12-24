@@ -1,5 +1,5 @@
 ## `input`
-<!-- guide:parts/input -->
+<!-- guide:parts/input requires=kaleidoscope_cookery -->
 
 通过万花筒厨艺设备的输入端口传输配方物品。
 物品栈和正整数数量。砧板通过原生放置互动接收一件匹配配方的物品，要求砧板和结果空间均为空。

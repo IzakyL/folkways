@@ -24,6 +24,7 @@ public final class TwoStep {
 
     public static Button of(Component label, Runnable confirmed) {
         Button press = new Button().setText(label);
+        press.addClass("folkways_danger");
         long[] armedAt = {0L};
         press.style(style -> style.tooltips(Component.translatable(AGAIN + ".tip")
             .withStyle(ChatFormatting.GRAY)));

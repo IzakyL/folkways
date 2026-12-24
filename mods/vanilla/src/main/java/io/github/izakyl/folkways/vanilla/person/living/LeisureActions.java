@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.vanilla.pasture.PastureBounds;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -97,6 +98,7 @@ public final class LeisureActions {
         private final boolean unsafe;
         private final Set<UUID> reservedPets;
         private final Set<WorldPos> reservedPlaces;
+        private final PastureBounds pastures;
 
         Choice(ServerLevel level, Colony colony, ColonyView view, Worker who, UUID resident, long now,
                 boolean unsafe, Set<UUID> reservedPets, Set<WorldPos> reservedPlaces) {
@@ -109,6 +111,7 @@ public final class LeisureActions {
             this.unsafe = unsafe;
             this.reservedPets = reservedPets;
             this.reservedPlaces = reservedPlaces;
+            this.pastures = PastureBounds.of(colony, view);
         }
 
         public ServerLevel level() { return level; }
@@ -131,6 +134,14 @@ public final class LeisureActions {
             return reservedPlaces.contains(WorldPos.of(level, at));
         }
 
+        /**
+         * Whether the straight way from the resident's feet to a cell goes into, out of or through a pasture:
+         * leisure never opens a pen; whoever is outside stays out, and whoever work left inside stays there.
+         */
+        public boolean crossesPasture(BlockPos at) {
+            return pastures.crossed(feet(), at);
+        }
+
         /** A free standable cell beside a block or entity, or null when there is none. */
         public BlockPos beside(BlockPos at) {
             for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -148,7 +159,8 @@ public final class LeisureActions {
             for (int i = 0; i < 12; i++) {
                 BlockPos at = from.offset(level.random.nextInt(span) - radius, level.random.nextInt(3) - 1,
                     level.random.nextInt(span) - radius);
-                if (level.isLoaded(at) && Footing.withFeetAt(level, at) && level.getFluidState(at).isEmpty()) {
+                if (level.isLoaded(at) && Footing.withFeetAt(level, at) && level.getFluidState(at).isEmpty()
+                        && !pastures.crossed(from, at)) {
                     return at;
                 }
             }
@@ -250,7 +262,7 @@ public final class LeisureActions {
                     continue;
                 }
                 BlockPos at = choice.beside(WorldSpaces.at(pet).block(level));
-                if (at == null || choice.placeReserved(at)) {
+                if (at == null || choice.placeReserved(at) || choice.crossesPasture(at)) {
                     continue;
                 }
                 return Optional.of(new Plan("petting", at, 400, 20, pet.getUUID(), choice.now() + 800));

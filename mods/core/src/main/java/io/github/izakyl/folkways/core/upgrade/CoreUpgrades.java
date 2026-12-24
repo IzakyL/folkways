@@ -16,5 +16,9 @@ public final class CoreUpgrades {
         Upgrades.part("core/facilities", new V5_Facilities());
         Upgrades.part("core/comfort_fields", new V7_ComfortFields());
         Upgrades.part("core/profile_duty", new V9_ProfileDuty());
+        Upgrades.part("core/seat_posts", new V10_SeatPosts());
+        Upgrades.part("core/vehicle_seats", new V10_VehicleSeats());
+        Upgrades.part("core/resident_settings", new V11_ResidentSettings());
+        Upgrades.part("core/work_rules", new V11_WorkRules());
     }
 }

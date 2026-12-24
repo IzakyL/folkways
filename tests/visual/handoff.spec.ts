@@ -30,14 +30,14 @@ const CONFIRM = "folkways.blueprint.handoff.confirm";
 
 const LABEL = HANDOFF_LABEL;
 const TITLE = "Have the colony build it";
-const DESCRIPTION_0 = "Hands this schematic to the colony whose book you hold";
-const DESCRIPTION_1 = "Right-Click to place the build order";
-const AIR_HEADING = "Cells the blueprint leaves empty";
-const AIR_KEEP = "Leave what stands there";
-const AIR_EXCAVATE = "Dig out what stands there";
-const CONFIRM_LABEL = "Place the build order";
-const UNREADABLE = "That schematic file will not read";
-const NO_BOOK = "Hold the colony's book in your other hand";
+const DESCRIPTION_0 = "Send this schematic to the colony of the book you're holding";
+const DESCRIPTION_1 = "Right-click to place a build order";
+const AIR_HEADING = "Empty spaces in the blueprint";
+const AIR_KEEP = "Keep existing blocks";
+const AIR_EXCAVATE = "Dig out existing blocks";
+const CONFIRM_LABEL = "Place build order";
+const UNREADABLE = "Couldn't read the schematic file";
+const NO_BOOK = "Hold the colony book in your other hand";
 
 test("the hand-off entry in Create's row of schematic tools", async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);

@@ -51,7 +51,7 @@ final class CardDock implements Dock.Host {
     private static final float FOOTER = 30;
     /** The title bar, the plate's padding about it and the body, and the gap between them. */
     private static final float TITLE_AND_PLATE = 22 + 8 + 4;
-    private static final float COMPACT_TITLE_AND_PLATE = Window.COMPACT_TITLE_HEIGHT + 8 + 2;
+    private static final float COMPACT_TITLE_AND_PLATE = Window.COMPACT_CHROME;
     /** How far above its spot a standing card's bottom edge is, so the spot itself stays in sight. */
     private static final float LIFT = 4;
     /** A standing card's most of the screen's height and width, and the least it is shortened or narrowed to. */
@@ -177,13 +177,16 @@ final class CardDock implements Dock.Host {
         return Optional.ofNullable(content);
     }
 
-    /** The subject in world coordinates, including a moving structure's transform. */
+    /**
+     * The subject in world coordinates, including a moving structure's transform. The inspector of a shape being handed
+     * over has none: the shape is still being worked, so the camera stays where it is.
+     */
     Optional<Vec3> subject() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
             return Optional.empty();
         }
-        return shown().flatMap(Dock.Content::stands).map(spot ->
+        return shown().filter(card -> !card.inspects()).flatMap(Dock.Content::stands).map(spot ->
             Placed.at(minecraft.level, spot.site(), 1.0F).point(spot.at().subtract(Vec3.atLowerCornerOf(spot.site()))));
     }
 
@@ -275,7 +278,11 @@ final class CardDock implements Dock.Host {
         var mc = minecraft.getWindow();
         int width = mc.getGuiScaledWidth();
         int height = mc.getGuiScaledHeight();
-        float wide = Math.min(Math.min(Math.min(Dock.WIDTH, content.width()),
+        float preferred = content.width();
+        if (content.compact()) {
+            preferred = Math.max(preferred, Window.compactTitleWidth(content.title(), content.titleActions().size()) + 8);
+        }
+        float wide = Math.min(Math.min(Math.min(Dock.WIDTH, preferred),
             Math.max(STANDING_NARROWEST, width * STANDING_WIDE)), width - 2 * EDGE);
         float wanted = content.height() + (content.compact() ? COMPACT_TITLE_AND_PLATE : TITLE_AND_PLATE)
             + (content.inBook().isPresent() ? FOOTER : 0);

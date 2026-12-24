@@ -27,10 +27,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -98,16 +107,7 @@ public final class PlayerFacilityGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 700)
     public static void manualAndEnabledScheduleSubmitResidentWork(GameTestHelper helper) {
         var fixture = new FacilityGateFixture(helper);
-        ResidentEntity resident = (ResidentEntity) fixture.body.mob();
-        fixture.colony.hold(PersonBody.ID, Claimed.Entity.of(resident)).orElseThrow();
-        resident.joinColony(fixture.colony.id());
-        fixture.colony.entered(resident);
-        LaborFixture labor = new LaborFixture(fixture.colony, fixture.level);
-        Cleanup.on(helper, () -> {
-            labor.close();
-            fixture.close();
-        });
-        helper.onEachTick(labor::tick);
+        startLabor(helper, fixture);
         DefinedFacilities service = DefinedFacilities.of(fixture.colony).orElseThrow();
         long closeAt = fixture.level.getDayTime() + 250;
         Map<String, Object> data = definition(fixture);
@@ -134,6 +134,53 @@ public final class PlayerFacilityGameTests {
             helper.assertTrue(service.running(NAME).isEmpty() && done(service, "close") && !fixture.open(),
                 "the disabled trigger did not submit work or reopen the gate");
         }).thenSucceed();
+    }
+
+    private static void startLabor(GameTestHelper helper, FacilityGateFixture fixture) {
+        ResidentEntity resident = (ResidentEntity) fixture.body.mob();
+        fixture.colony.hold(PersonBody.ID, Claimed.Entity.of(resident)).orElseThrow();
+        resident.joinColony(fixture.colony.id());
+        fixture.colony.entered(resident);
+        LaborFixture labor = new LaborFixture(fixture.colony, fixture.level);
+        Cleanup.on(helper, () -> {
+            labor.close();
+            fixture.close();
+        });
+        helper.onEachTick(labor::tick);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void residentDropsTntFromVanillaDispenser(GameTestHelper helper) {
+        var fixture = new FacilityGateFixture(helper);
+        startLabor(helper, fixture);
+        var level = fixture.level;
+        BlockPos button = fixture.lever.at().cell();
+        BlockPos dispenser = button.below();
+        level.setBlockAndUpdate(dispenser.below(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(dispenser, Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.DOWN));
+        level.setBlockAndUpdate(button, Blocks.STONE_BUTTON.defaultBlockState().setValue(ButtonBlock.FACE, AttachFace.FLOOR));
+        var inventory = (DispenserBlockEntity) level.getBlockEntity(dispenser);
+        inventory.setItem(0, new ItemStack(Items.TNT, 2));
+
+        var service = DefinedFacilities.of(fixture.colony).orElseThrow();
+        var extent = new FacilityExtent(fixture.door.realm(), dispenser, button);
+        String name = "Drop TNT";
+        var data = Map.<String, Object>of("name", name, "anchor", pos(button),
+            "extent", io.github.izakyl.folkways.core.facility.api.DefinitionCodec.extent(extent),
+            "controls", Map.of("release", Map.of("part", "button", "offset", List.of(0, 0, 0))),
+            "routines", Map.of("drop", Map.of("use", "folkways_core:write_all",
+                "with", Map.of("release", Map.of("pulse", true)))),
+            "triggers", Map.of("drop", Map.of("kind", "manual", "routine", "drop")));
+        var problems = service.apply(service.preview(name, Optional.of(data)));
+        helper.assertTrue(problems.isEmpty(), "dispenser facility installed: " + problems);
+        helper.assertTrue(service.run(name, "drop", Map.of()).isEmpty(), "release order accepted");
+        helper.assertTrue(inventory.getItem(0).getCount() == 2, "the order waits for a resident");
+        helper.succeedWhen(() -> {
+            var dropped = level.getEntitiesOfClass(PrimedTnt.class, new AABB(dispenser.below()).inflate(.5));
+            helper.assertTrue(dropped.size() == 1, "waiting for the dispenser to drop one primed TNT");
+            dropped.forEach(PrimedTnt::discard);
+            helper.assertTrue(inventory.getItem(0).getCount() == 1, "the dispenser spent one TNT");
+        });
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
@@ -176,7 +223,7 @@ public final class PlayerFacilityGameTests {
             var note = Map.of("note", "A note");
             var rows = Map.of("rows", "entries");
             var manual = Map.of("heading", "Operate");
-            var target = Map.of("target", "open", "pick", "pos");
+            var target = Map.of("target", "open", "pick", "pos", "through_liquids", false);
             var button = Map.of("button", "open");
             var toggle = Map.of("toggle", "open");
             var run = Map.of("choice", "action", "options", List.of("on"), "run", "open");

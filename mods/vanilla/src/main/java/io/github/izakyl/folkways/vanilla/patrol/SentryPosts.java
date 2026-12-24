@@ -5,12 +5,12 @@ import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.facility.api.Lease;
+import io.github.izakyl.folkways.core.facility.api.Appointment;
 import io.github.izakyl.folkways.core.facility.api.Post;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.world.api.Stances;
-import io.github.izakyl.folkways.core.work.api.Disposition;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.Footing;
@@ -214,7 +214,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
             return "full";
         }
         DefenseControl control = DefenseControl.of(colony);
-        if (control.current(resident).isPresent() || control.reserved(resident) || control.failedWaiting(resident)) {
+        if (control.current(resident).isPresent() || control.reserved(resident) || control.squadStandby(resident)) {
             return "controlled";
         }
         if (zone.delegation().equals(STATION) && stations(level, zone).isEmpty()) {
@@ -238,7 +238,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
         return assignment(resident).filter(zone -> valid(level, resident, zone)).isPresent();
     }
 
-    public List<Urge> urges(Worker worker, ColonyView view) {
+    public List<Appointment> appointments(Worker worker, ColonyView view) {
         UUID resident = worker.resident().id();
         UUID assigned = assignment(resident).orElse(null);
         // A sentry sets out for its own supplies when the colony's plan sends it, and takes up its post again after.
@@ -247,27 +247,34 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
             return List.of();
         }
         var service = Posts.of(colony).orElseThrow();
-        return place(view.level(), assigned, worker.body()).map(post -> {
+        return place(view.level(), assigned, worker.body()).map(place -> {
             var seen = ThreatMap.of(colony).visible(worker.body());
             SentryWatch running = active.get(resident);
             boolean fighting = PatrolContent.defender(colony, resident)
                 && (running != null && running.status().equals("fighting")
                     || seen.stream().anyMatch(target -> worker.body().distanceTo(target)
                         <= ResidentWeapons.rangedRange(worker, target)));
-            double weight = fighting && worker.body().getHealth() > worker.body().getMaxHealth() * .35 ? 2.5 : 1.5;
-            var intent = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sentry/" + post.key().name());
-            var watch = (SentryWatch) post.station();
-            return List.of(service.urge(post, () -> watch.ready(view.level()), intent, weight, true, Disposition.END));
+            // Needs draw a sentry away from a quiet watch, but not from a fight.
+            double weight = !fighting ? Appointment.LOWEST
+                : worker.body().getHealth() > worker.body().getMaxHealth() * .35 ? 2.5 : 1.5;
+            var intent = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sentry/" + place.name());
+            var watch = place.watch();
+            return List.of(new Appointment(intent, () -> service.duty(place.post(), () -> watch.ready(view.level())),
+                Urge.Priority.ORDINARY, weight, Urge.Hours.WORK));
         }).orElseGet(List::of);
     }
 
     List<Post> posts(ServerLevel level) {
         return colony.residents().stream().flatMap(resident -> assignment(resident.id()).stream()
             .filter(assigned -> valid(level, resident.id(), assigned))
-            .flatMap(assigned -> place(level, assigned, (Mob) level.getEntity(resident.id())).stream())).toList();
+            .flatMap(assigned -> place(level, assigned, (Mob) level.getEntity(resident.id())).stream())
+            .map(Place::post)).toList();
     }
 
-    private Optional<Post> place(ServerLevel level, UUID assigned, Mob body) {
+    private record Place(String name, SentryWatch watch, Post post) {
+    }
+
+    private Optional<Place> place(ServerLevel level, UUID assigned, Mob body) {
         ZoneView zone = zone(level, assigned).orElse(null);
         if (zone == null) {
             return Optional.empty();
@@ -288,19 +295,20 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
         var watch = new SentryWatch(this, colony, body.getUUID(), assigned, level.dimension(), anchor, standing);
         var place = new Post(new PostKey(ID, assigned, name), new WorkSite.AtBlock(at), standing,
             ref -> stations(level, zone).stream().anyMatch(station -> station.ref().equals(ref)
+                || station.controls(level).stream().anyMatch(control -> control.ref().equals(ref))
                 || station.trigger(level).filter(control -> control.ref().equals(ref)).isPresent()
                 || station.magazine(level).filter(control -> control.ref().equals(ref)).isPresent()
                 || station.breech(level).filter(control -> control.ref().equals(ref)).isPresent()),
-            new Post.Demand(Post.Staffing.ON_DEMAND, Urge.Priority.ORDINARY, false), watch);
+            new Post.Demand(Post.Staffing.ON_DEMAND, Urge.Priority.ORDINARY, false), PatrolContent.trade(), watch);
         watch.post(place);
-        return Optional.of(place);
+        return Optional.of(new Place(name, watch, place));
     }
 
     public void tick(MinecraftServer server) {
         for (SentryWatch watch : List.copyOf(active.values())) {
             ServerLevel level = server.getLevel(watch.dimension());
             if (level == null || !watch.stillStaffed(level)) {
-                Posts.of(colony).ifPresent(posts -> posts.release(watch.post()));
+                watch.release(colony);
             }
         }
     }
@@ -314,8 +322,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
     }
 
     public void close() {
-        Posts.of(colony).ifPresent(posts ->
-            List.copyOf(active.values()).forEach(watch -> posts.release(watch.post())));
+        List.copyOf(active.values()).forEach(watch -> watch.release(colony));
     }
 
     @Override

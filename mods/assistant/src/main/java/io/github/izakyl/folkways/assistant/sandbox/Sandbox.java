@@ -1,8 +1,5 @@
 package io.github.izakyl.folkways.assistant.sandbox;
 
-import io.github.izakyl.folkways.core.facility.api.control.Signal;
-import io.github.izakyl.folkways.core.facility.api.control.Value;
-import io.github.izakyl.folkways.core.shell.create.control.Terminal;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import io.github.izakyl.folkways.assistant.AssistantMod;
@@ -102,14 +99,6 @@ public final class Sandbox {
 
     public static boolean is(Level level) {
         return level.dimension().equals(LEVEL);
-    }
-
-    static Signal.Write write(ServerLevel sandbox, BlockPos target, Signal signal, Value value) {
-        if (sandbox.getBlockEntity(target) instanceof Terminal terminal && value instanceof Value.Real level
-            && signal.type().check(value).isEmpty()) {
-            return terminal.probeOutput(sandbox, (int) level.value()) ? Signal.Write.WRITTEN : Signal.Write.REFUSED;
-        }
-        return signal.write(sandbox, null, value);
     }
 
     /** Starts a probe and answers once it has run and the sandbox is empty again. Server thread only. */

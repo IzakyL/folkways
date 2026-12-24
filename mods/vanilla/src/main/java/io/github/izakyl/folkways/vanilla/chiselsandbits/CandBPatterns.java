@@ -32,7 +32,7 @@ public final class CandBPatterns {
         }
         var mod = container.getModInfo();
         var path = mod.getOwningFile().getFile().findResource("chiselsandbits");
-        var location = new PackLocationInfo(PACK_ID, Component.literal("Folkways Chisels & Bits patterns"),
+        var location = new PackLocationInfo(PACK_ID, Component.translatable("folkways_vanilla.pack.chiselsandbits"),
             PackSource.BUILT_IN, Optional.of(new KnownPack("neoforge", PACK_ID, mod.getVersion().toString())));
         Pack pack = Pack.readMetaAndCreate(location,
             BuiltInPackSource.fromName(info -> new PathPackResources(info, path)),

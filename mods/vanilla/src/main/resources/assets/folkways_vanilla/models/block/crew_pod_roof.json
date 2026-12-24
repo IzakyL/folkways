@@ -1,0 +1,522 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/anvil",
+    "drop_pod_collar_12x1_0": "folkways_vanilla:block/drop_pod_collar_12x1_0",
+    "drop_pod_collar_12x12_2": "folkways_vanilla:block/drop_pod_collar_12x12_2"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        31,
+        -2
+      ],
+      "to": [
+        16,
+        32,
+        18
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "south": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "west": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "east": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        }
+      }
+    },
+    {
+      "from": [
+        -2,
+        31,
+        0
+      ],
+      "to": [
+        0,
+        32,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "south": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "west": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "east": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        }
+      }
+    },
+    {
+      "from": [
+        16,
+        31,
+        0
+      ],
+      "to": [
+        18,
+        32,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "south": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "west": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "east": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        }
+      }
+    },
+    {
+      "from": [
+        -2.414213562373095,
+        31,
+        -1.0
+      ],
+      "to": [
+        0.4142135623730949,
+        31.99,
+        0.41421356237309515
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            1.4142135623730951,
+            0.9899999999999984
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            1.4142135623730951,
+            0.9899999999999984
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2.82842712474619,
+            1.4142135623730951
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2.82842712474619,
+            1.4142135623730951
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        }
+      },
+      "rotation": {
+        "origin": [
+          -1.0,
+          8,
+          -1.0
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        -2.414213562373095,
+        31,
+        15.585786437626904
+      ],
+      "to": [
+        0.4142135623730949,
+        31.99,
+        17.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            1.4142135623730958,
+            0.9899999999999984
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            1.4142135623730958,
+            0.9899999999999984
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2.82842712474619,
+            1.4142135623730958
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2.82842712474619,
+            1.4142135623730958
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        }
+      },
+      "rotation": {
+        "origin": [
+          -1.0,
+          8,
+          17.0
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    },
+    {
+      "from": [
+        15.585786437626904,
+        31,
+        -1.0
+      ],
+      "to": [
+        18.414213562373096,
+        31.99,
+        0.41421356237309515
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            1.4142135623730951,
+            0.9899999999999984
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            1.4142135623730951,
+            0.9899999999999984
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2.8284271247461916,
+            1.4142135623730951
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2.8284271247461916,
+            1.4142135623730951
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        }
+      },
+      "rotation": {
+        "origin": [
+          17.0,
+          8,
+          -1.0
+        ],
+        "axis": "y",
+        "angle": -45
+      }
+    },
+    {
+      "from": [
+        15.585786437626904,
+        31,
+        15.585786437626904
+      ],
+      "to": [
+        18.414213562373096,
+        31.99,
+        17.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            11,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            1.4142135623730958,
+            0.9899999999999984
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            1.4142135623730958,
+            0.9899999999999984
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2.8284271247461916,
+            1.4142135623730958
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2.8284271247461916,
+            1.4142135623730958
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        }
+      },
+      "rotation": {
+        "origin": [
+          17.0,
+          8,
+          17.0
+        ],
+        "axis": "y",
+        "angle": 45
+      }
+    }
+  ]
+}

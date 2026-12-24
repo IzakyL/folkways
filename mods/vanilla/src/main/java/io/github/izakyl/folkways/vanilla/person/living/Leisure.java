@@ -118,6 +118,7 @@ final class Leisure {
         return new Activity(id, selected, level);
     }
 
+
     void retain(Set<UUID> residents) {
         for (UUID id : List.copyOf(sessions.keySet())) { if (!residents.contains(id)) { cancel(id); } }
         nextTry.keySet().retainAll(residents);

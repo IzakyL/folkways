@@ -19,6 +19,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.api.ui.Windows;
+import io.github.izakyl.folkways.core.front.engine.operation.SettingsDraft;
 import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -46,15 +48,15 @@ public final class ColonyShell
     private static final Map<Player, ResourceLocation> REQUESTED_PAGE = new WeakHashMap<>();
     private static final Map<Player, UUID> REQUESTED_FOCUS = new WeakHashMap<>();
 
-    private static final int PANEL_WIDTH = 500;
-    private static final int PANEL_HEIGHT = 310;
+    private static final int PANEL_WIDTH = 620;
+    private static final int PANEL_HEIGHT = 330;
 
     private static final int MIN_WIDTH = 320;
     private static final int MIN_HEIGHT = 200;
 
     private static final int NAV_WIDTH = 104;
-    // The narrowest a page is given beside the list of pages; with less room the list folds away (see NavFold).
-    private static final int PAGE_MIN = 360;
+    // Keep 360 units for page content plus a gap on each side, folding navigation at 480 GUI units.
+    private static final int PAGE_MIN = 360 + 2 * Rows.GAP;
 
     private static final int MENU_SIZE = (int) Window.TITLE_HEIGHT - 4;
     private static final int MENU_BAR = Inks.TEXT;
@@ -141,11 +143,9 @@ public final class ColonyShell
                 .gapAll(Rows.GAP).flexShrink(1).minWidth(0))
             .addChildren(menu, heading));
         panel.open();
-        panel.onDismiss(() -> {
-            if (player instanceof ServerPlayer serverPlayer) {
-                serverPlayer.closeContainer();
-            }
-        });
+        BookDraft draft = new BookDraft(desk.root());
+        desk.draft(draft);
+        panel.closing(() -> draft.leave(Desk::leave));
 
         Map<ResourceLocation, UIElement> pages = new LinkedHashMap<>();
         Map<ResourceLocation, UIElement> marks = new LinkedHashMap<>();
@@ -198,7 +198,7 @@ public final class ColonyShell
 
         UIElement chooser = new Chooser().build(player, () -> choosing[0] = false);
         chooser.setDisplay(false);
-        panel.body().addChildren(chooser, workspace);
+        panel.body().addChildren(chooser, workspace, draft.element());
         desk.root().addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.TICK, event -> {
             if (!com.lowdragmc.lowdraglib2.LDLib2.isRemote()) {
                 return;
@@ -233,6 +233,10 @@ public final class ColonyShell
                     show(pages, marks, target);
                 }
             }).build().getSyncValue());
+        root.addSyncValue(DataBindingBuilder.tagS2C(() -> SettingsDraft.status(player, Pages.colonyOf(player)))
+            .onSyncReceived(tag -> draft.show(tag instanceof CompoundTag told ? told : new CompoundTag()))
+            .build()
+            .getSyncValue());
         root.addSyncValue(DataBindingBuilder.componentS2C(() -> heading(player))
             .onSyncReceived(title -> heading.setText(title))
             .build()

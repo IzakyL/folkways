@@ -5,8 +5,6 @@ import io.github.izakyl.folkways.core.card.api.notice.Meter;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.effect.Effects;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
@@ -70,9 +68,6 @@ public final class LivingContent {
     public static final ResourceLocation WHITELIST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "food_whitelist");
     public static final ResourceLocation BLACKLIST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "food_blacklist");
 
-    public static final Schema.Setting.Hours SHIFT = new Schema.Setting.Hours(
-        "shift", "folkways.settings.shift", ResourceLocation.withDefaultNamespace("clock"), WorkingHours.FLEXIBLE);
-
     public static final Schema.Setting FOOD_MODE = new Schema.Setting.Choice(
         "food_mode", "folkways.settings.food_mode", ResourceLocation.withDefaultNamespace("cooked_beef"),
         List.of(WHITELIST, BLACKLIST), WHITELIST);
@@ -101,7 +96,6 @@ public final class LivingContent {
 
     public static void declare(Declaring declaring) {
         io.github.izakyl.folkways.core.front.api.read.Residents.install(ID, new ResidentSnapshots());
-        EquipmentSuppliers.colonyHours(colony -> Fronts.of(colony).settings(ID).hours(SHIFT.key()));
         DiningTables.installKeepout();
         InventoryProviders.register(DiningInventory.ID, new DiningInventory());
         declaring.colony(ID, scope -> {
@@ -199,26 +193,6 @@ public final class LivingContent {
         }
     }
 
-    public static boolean onDuty(Colony colony, ServerLevel level, UUID resident) {
-        return colony.service(ID, LivingPresence.class).map(living -> living.onDuty(level, resident)).orElse(true);
-    }
-
-    public static void setShift(Colony colony, UUID resident, Optional<WorkingHours> shift) {
-        if (shift.filter(WorkingHours.INHERIT::equals).isPresent()) {
-            return;
-        }
-        if (colony.residents().stream().anyMatch(member -> member.id().equals(resident) && looksAfter(member))) {
-            colony.service(ID, LivingPresence.class).ifPresent(living -> living.setShift(resident, shift));
-        }
-    }
-
-    static void setShift(Body body, Optional<WorkingHours> shift) {
-        if (body.mob().level() instanceof ServerLevel level) {
-            body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-                .ifPresent(colony -> setShift(colony, body.id(), shift));
-        }
-    }
-
     public static CompoundTag reading(Body body) {
         if (!looksAfter(body.resident()) || !(body.mob().level() instanceof ServerLevel level)) {
             return new CompoundTag();
@@ -294,7 +268,7 @@ public final class LivingContent {
                 new Delegation(DINING, new Shape.Volume(4096), new Schema(List.of(DINING_FOOD, DINING_SERVINGS, DINING_DRINK)),
                     ResourceLocation.withDefaultNamespace("cake"), () -> DiningTables.anyTable() ? Optional.empty()
                         : Optional.of(Component.translatable("folkways.dining.requires_tables"))).in(Category.LIVING)),
-            new Schema(List.of(SHIFT, FOOD_MODE, FOOD_SAFETY, FOOD))));
+            new Schema(List.of(FOOD_MODE, FOOD_SAFETY, FOOD))));
     }
 
     public static void reconcileBeds(Colony colony, MinecraftServer server) {

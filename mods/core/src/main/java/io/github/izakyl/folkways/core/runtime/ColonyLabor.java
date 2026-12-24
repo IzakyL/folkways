@@ -1,7 +1,9 @@
 package io.github.izakyl.folkways.core.runtime;
 
 import io.github.izakyl.folkways.core.plan.api.RunBoundary;
+import io.github.izakyl.folkways.core.facility.api.Appointment;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -16,6 +18,7 @@ import io.github.izakyl.folkways.core.plan.internal.Asks;
 import io.github.izakyl.folkways.core.plan.internal.Claim;
 import io.github.izakyl.folkways.core.plan.internal.Claims;
 import io.github.izakyl.folkways.core.plan.internal.Cooldowns;
+import io.github.izakyl.folkways.core.plan.internal.Crew;
 import io.github.izakyl.folkways.core.plan.internal.Diagnosis;
 import io.github.izakyl.folkways.core.plan.internal.Gone;
 import io.github.izakyl.folkways.core.plan.internal.Known;
@@ -42,6 +45,10 @@ import io.github.izakyl.folkways.core.work.api.LaborRefusal;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeState;
 import io.github.izakyl.folkways.core.work.api.Placement;
+import io.github.izakyl.folkways.core.work.api.PreemptReason;
+import io.github.izakyl.folkways.core.work.api.Tenure;
+import io.github.izakyl.folkways.core.work.api.Tether;
+import io.github.izakyl.folkways.core.work.api.Tethers;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.WorkProgress;
 import io.github.izakyl.folkways.core.work.api.WorkBatch;
@@ -57,6 +64,7 @@ import io.github.izakyl.folkways.core.work.internal.LaborIncident;
 import io.github.izakyl.folkways.core.work.internal.Phases;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.base.task.ColonyLog;
+import io.github.izakyl.folkways.core.work.internal.TransferNode;
 import io.github.izakyl.folkways.core.card.api.notice.DebugText;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
@@ -69,6 +77,7 @@ import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -94,6 +103,9 @@ public final class ColonyLabor implements WorkListener {
     private static final long DESERTED_TICKS = 1_200L;
 
     private static final int MOST_ROUNDS = 2;
+
+    private static final ResourceLocation FOUND_IN_POST =
+        ResourceLocation.fromNamespaceAndPath("folkways_core", "found_in_post");
 
     private static final long WAYS_ANSWER_TICKS = 20L;
 
@@ -122,6 +134,8 @@ public final class ColonyLabor implements WorkListener {
     final DebugHistory history = new DebugHistory();
     private final Salvage salvage = new Salvage();
     private final Kits kits = new Kits();
+    private final Handovers handovers = new Handovers();
+    private final SquadSupply squadSupply;
     private final Survey survey = new Survey();
     private final Readout readout = new Readout();
     private final Stalls stalls = new Stalls();
@@ -162,6 +176,7 @@ public final class ColonyLabor implements WorkListener {
         pipeline = new Pipeline(inbox, new Planner(new Claims(), new Cooldowns(), colony.colonyId()), new Scheduler(),
             this::planningProblem);
         this.works = colony.works();
+        squadSupply = new SquadSupply(colony, id -> ending(id, Ending.DONE));
         this.dimension = dimension;
         execution = new WorkExecution(works, phases, personal, holdings, this::hands,
             new HoldingActions(level -> Optional.of(ColonyWays.of(colony, level)), (resident, item) -> {
@@ -198,17 +213,27 @@ public final class ColonyLabor implements WorkListener {
 
     @Override
     public void controllerOrder(ServerLevel level, Body body) {
-        runners.assign(body.id()).controllerTakeover(level, body, true);
+        BodyRunner runner = runners.assign(body.id());
+        runner.controllerTakeover(level, body, true);
+        if (runner.posting().filter(post -> !post.appointed()).isPresent()) {
+            runner.leavePost(level, body, PreemptReason.CONTROLLER);
+        }
     }
 
     @Override
     public void submitted(ResourceLocation owner, Grown work) {
-        inbox.raise(new Message.Submitted(owner, work));
+        if (!squadSupply.submitted(owner, work)) {
+            inbox.raise(new Message.Submitted(owner, work));
+        }
     }
 
     @Override
     public void withdrawn(ResourceLocation owner, UUID node) {
-        inbox.raise(new Message.Withdrawn(owner, node));
+        if (squadSupply.remove(node)) {
+            withdrawnGone.add(node);
+        } else {
+            inbox.raise(new Message.Withdrawn(owner, node));
+        }
     }
 
     @Override
@@ -267,6 +292,7 @@ public final class ColonyLabor implements WorkListener {
             withdrawnGone.clear();
             stalls.clear();
             offeredUrges.clear();
+            handovers.clear();
             history.clear();
             works.stalled(dimension, List.of());
         }
@@ -290,6 +316,7 @@ public final class ColonyLabor implements WorkListener {
             phases.observeRefusals(this::failed);
             personal.observeRefusals((id, why) -> { });
             settle(level);
+            squadSupply.reconcile();
             advanceRuns(level);
             Set<UUID> roster = enrolled();
             runners.reconcile(this, roster);
@@ -310,6 +337,7 @@ public final class ColonyLabor implements WorkListener {
             ColonyView view = present.isEmpty() ? null : ColonySnapshot.of(colony, level);
             Set<UUID> reserved = new LinkedHashSet<>();
             Set<UUID> personalOnly = new LinkedHashSet<>();
+            Map<UUID, Crew.Duty> offDuty = new LinkedHashMap<>();
             var equipment = works.service(EquipmentProfiles.ID, EquipmentProfiles.class);
             for (Body body : present.values()) {
                 Optional<EquipmentProfile> profile = equipment.flatMap(profiles -> profiles.assigned(body.id()));
@@ -323,7 +351,13 @@ public final class ColonyLabor implements WorkListener {
                 BodyRunner runner = runners.assign(body.id());
                 runner.check(level, body);
                 boolean controlled = interrupt(level, view, body, runner);
-                if (controlled) {
+                if (runner.posting().isPresent()) {
+                    // The post has the resident, whatever the hour, until it lets them go. Only what is meant for them
+                    // alone, such as their own ammunition, is still laid out for them to fetch.
+                    personalOnly.add(body.id());
+                } else if (Urges.offDuty(offeredUrges.get(body.id()))) {
+                    offDuty.put(body.id(), controlled ? Crew.Duty.OFF : Crew.Duty.RETURNING);
+                } else if (controlled) {
                     reserved.add(body.id());
                 }
                 // Personal needs and commands still execute; an idle reserved body cannot claim a
@@ -337,6 +371,7 @@ public final class ColonyLabor implements WorkListener {
             }
             survey.reserved(reserved);
             survey.personalOnly(personalOnly);
+            survey.offDuty(offDuty);
             answer(level, present);
             for (int round = 0; round < MOST_ROUNDS && !pipeline.weaving() && inbox.any(); round++) {
                 if (survey.waitingForInventory()) {
@@ -351,6 +386,9 @@ public final class ColonyLabor implements WorkListener {
                 pipeline.applyReady(level);
             }
             tellEndings();
+            if (squadSupply.changed()) {
+                diagnose(diagnosis.unassigned());
+            }
             var facilityStalls = DefinedFacilities.of(colony()).map(facilities -> facilities.stalls(dimension)).orElseGet(List::of);
             stalls.changed(level.getGameTime(), facilityStalls).ifPresent(told -> works.stalled(dimension, told));
         }
@@ -467,6 +505,7 @@ public final class ColonyLabor implements WorkListener {
             endings.clear();
             withdrawnGone.clear();
             for (Ended one : ended) {
+                squadSupply.remove(one.node());
                 kits.ended(one.node());
                 salvage.ended(one.node());
                 works.ended(dimension, one.node(), one.how());
@@ -570,13 +609,32 @@ public final class ColonyLabor implements WorkListener {
     private boolean interrupt(ServerLevel level, ColonyView view, Body body, BodyRunner runner) {
         Worker who = hands(body, Placement.NOWHERE);
         history.observe(body);
-        List<Urge> offered = urges.offered(colony, view, body, who);
+        List<Urge> offered = squadSupply.offer(level, body, urges.offered(colony, view, body, who));
         offeredUrges.put(body.id(), offered);
         runner.cancelMissingUrges(level, body, offered);
-        boolean reserved = offered.stream().anyMatch(Urge::reservation);
+        boolean offDuty = Urges.offDuty(offered);
+        boolean reserved = offered.stream()
+            .anyMatch(urge -> urge.reservation() && urge.hours() != Urge.Hours.OFF_DUTY);
+        List<Appointment> appointed = appointments(level, view, body, who, runner, offDuty);
+        runner.posting().ifPresent(post -> attend(level, body, runner, post, appointed, offDuty, reserved));
+        Optional<BodyRunner.Posting> posting = runner.posting();
         if (reserved) {
             runner.controllerTakeover(level, body, false);
+        } else if (offDuty && posting.isEmpty()) {
+            runner.standDown(level, body, node -> node.putsAway()
+                && node.worker().filter(body.id()::equals).isPresent());
         }
+        // Every cycle rather than once: what was drawn along when the world was saved is hitched again later.
+        if (offDuty && posting.isEmpty() && !DefenseControl.of(works).commanded(body.id())) {
+            Tethers.turning(body, Tether.Turn.OFF_DUTY);
+        }
+        boolean handingOver = false;
+        if (offDuty && !reserved && posting.isEmpty()) {
+            handingOver = handovers.continues(works, body, runner, level.getGameTime());
+        } else {
+            handovers.end(body.id());
+        }
+        boolean needsWait = handingOver;
         Optional<Urge> current = runner.ownUrge().flatMap(id -> offered.stream()
             .filter(urge -> urge.id().equals(id)).findFirst());
         if (runner.ownBusiness() && current.isEmpty()) {
@@ -600,6 +658,13 @@ public final class ColonyLabor implements WorkListener {
             }
         }
         Optional<Urge> waiting = pending;
+        Optional<Appointment> held = posting.filter(BodyRunner.Posting::appointed)
+            .flatMap(post -> appointed.stream().filter(one -> one.id().equals(post.id())).findFirst());
+        // The keenest of the posts meant for the resident, when they are free to take one.
+        Optional<Appointment> call = posting.isPresent() || runner.preempting() ? Optional.empty() : appointed.stream()
+            .filter(one -> !urges.cooling(body.id(), one.id(), level.getGameTime()))
+            .filter(one -> current.map(one::outranks).orElse(true))
+            .max(Comparator.comparing(Appointment::priority).thenComparingDouble(Appointment::weight));
         Optional<Urge> keenest =
             urges.keenest(
             body.id(),
@@ -607,11 +672,24 @@ public final class ColonyLabor implements WorkListener {
             level.getGameTime(),
             urge ->
                 (!workReady || urge.priority() != Urge.Priority.IDLE)
+                    && (!needsWait || Urges.pressing(urge))
+                    && (posting.isEmpty() && call.isEmpty() || urge.preempts())
+                    && held.map(post -> post.yieldsTo(urge)).orElse(true)
+                    && call.map(post -> post.yieldsTo(urge)).orElse(true)
                     && !personalRequests.containsValue(new Personal(body.id(), urge.id()))
                     && (!runner.preempting() || urge.urgent() && waiting.map(urge::outranks).orElse(true))
                     && (runner.executing()
                     ? urge.preempts() && current.map(urge::outranks).orElse(true)
                     : runner.preemptsSuspended(urge, offered)));
+        if (keenest.isEmpty() && call.isPresent()) {
+            takePost(level, body, runner, call.get());
+            return reserved;
+        }
+        if (keenest.isPresent() && runner.atPost() && !Urges.pressing(keenest.get())
+                && !posting.orElseThrow().tenure().mayLeave(level)) {
+            posting.get().tenure().leaving(true);
+            return reserved;
+        }
         if (keenest.isEmpty()) {
             if (!runner.preempting()) {
                 runner.resume(level, body);
@@ -649,6 +727,64 @@ public final class ColonyLabor implements WorkListener {
         personalRequests.put(doing.id(), new Personal(body.id(), keenest.get().id()));
         runner.takeover(level, body, keenest.get(), doing);
         return reserved;
+    }
+
+    private List<Appointment> appointments(ServerLevel level, ColonyView view, Body body, Worker who, BodyRunner runner,
+            boolean offDuty) {
+        Posts posts = Posts.of(works).orElse(null);
+        if (posts == null) {
+            return List.of();
+        }
+        List<Appointment> found = new ArrayList<>(posts.appointments(body, who, view));
+        found.removeIf(one -> offDuty && one.hours() == Urge.Hours.WORK);
+        if (runner.posting().isEmpty()) {
+            posts.foundIn(level, body, !offDuty).ifPresent(tenure -> found.add(new Appointment(FOUND_IN_POST,
+                () -> tenure, Urge.Priority.ORDINARY, Appointment.LOWEST, Urge.Hours.ANY)));
+        }
+        return found;
+    }
+
+    // What ends a resident's time at a post apart from their needs: the post itself, the player and the clock.
+    private void attend(ServerLevel level, Body body, BodyRunner runner, BodyRunner.Posting post,
+            List<Appointment> appointed, boolean offDuty, boolean reserved) {
+        Tenure tenure = post.tenure();
+        boolean over = tenure.withdrawn() || (post.appointed()
+            ? appointed.stream().noneMatch(one -> one.id().equals(post.id())) : offDuty);
+        if (!tenure.stands() || reserved && !post.appointed()) {
+            runner.leavePost(level, body, PreemptReason.CONTROLLER);
+        } else if (over && (!runner.atPost() || tenure.mayLeave(level))) {
+            runner.leavePost(level, body, PreemptReason.OTHER);
+        } else {
+            // Asked anew every cycle, so back on duty before they could go they simply stay.
+            tenure.leaving(over);
+        }
+    }
+
+    private void takePost(ServerLevel level, Body body, BodyRunner runner, Appointment appointment) {
+        Tenure tenure;
+        try {
+            tenure = appointment.take().get();
+        } catch (RuntimeException | LinkageError broken) {
+            Labor.LOGGER.error("appointment {} threw asking for its post", appointment.id(), broken);
+            urges.refused(body.id(), appointment.id(), LaborRefusal.WORK_BROKE, level.getGameTime());
+            return;
+        }
+        personal.entered(tenure, level);
+        if (!personal.ready(tenure, level)) {
+            personal.failure(tenure.id()).ifPresent(why ->
+                urgeRefused(body.id(), appointment.id(), why, level.getGameTime()));
+            personal.forget(tenure.id());
+            return;
+        }
+        runner.interruptedWork().ifPresent(interrupted -> LaborIncident.work(colony.colonyId(), level, body,
+            interrupted, "urge-preempts/" + appointment.id(),
+            () -> net.minecraft.network.chat.Component.translatable("folkways.debug.incident.preempted",
+                appointment.id().toString(), LaborIncident.job(tenure), LaborIncident.target(level, tenure),
+                LaborIncident.surroundings(body))));
+        personalRequests.put(tenure.id(), new Personal(body.id(), appointment.id()));
+        // Whoever was found in a post holds it like one the plan brought there.
+        runner.appoint(level, body, new BodyRunner.Posting(tenure, appointment.id(),
+            !appointment.id().equals(FOUND_IN_POST)));
     }
 
     public List<io.github.izakyl.folkways.core.work.api.ReservedInput> reservedInputs() {
@@ -767,8 +903,7 @@ public final class ColonyLabor implements WorkListener {
         shortfalls = woven.shortfalls();
         refused = woven.refused();
         stalls.planned(woven.stalls(), level.getGameTime());
-        diagnosis = new Diagnosis(shortfalls, diagnosis.unassigned(), refused);
-        planView.diagnosed(diagnosis);
+        diagnose(diagnosis.unassigned());
         survey.asked(new Asks(weaveAsks.survey(), weaveAsks.looks(), weaveAsks.hands() || scheduleHands,
             weaveAsks.handsOf(), weaveAsks.wakeAt()));
         wakeAt = weaveAsks.wakeAt();
@@ -824,9 +959,8 @@ public final class ColonyLabor implements WorkListener {
         });
         runners.follow(tours);
         schedule = new Schedule(tours, laid.unassigned());
-        diagnosis = new Diagnosis(shortfalls, laid.unassigned(), refused);
         planView.laid(schedule, laid.tick());
-        planView.diagnosed(diagnosis);
+        diagnose(laid.unassigned());
         if (laid.hands() != scheduleHands) {
             scheduleHands = laid.hands();
             survey.asked(new Asks(weaveAsks.survey(), Set.of(), weaveAsks.hands() || scheduleHands, Set.of(),
@@ -836,6 +970,11 @@ public final class ColonyLabor implements WorkListener {
         for (UUID resident : laid.stow()) {
             inbox.raise(new Message.PackBusy(resident));
         }
+    }
+
+    private void diagnose(List<Unassigned> unassigned) {
+        diagnosis = new Diagnosis(squadSupply.including(shortfalls), unassigned, refused);
+        planView.diagnosed(diagnosis);
     }
 
     private static UUID about(Message message) {
@@ -1253,6 +1392,11 @@ public final class ColonyLabor implements WorkListener {
         switch (event) {
             case Event.Started(UUID node, UUID resident) -> started(node, resident);
             case Event.Failed(UUID node, RefusalKind why) -> failed(node, why);
+            case Event.Manned(UUID node) -> {
+                phases.handedOver(node);
+                phases.finished(node);
+                finished(node);
+            }
             case Event.Cancelled(Node node) -> inbox.raise(new Message.Withdrawn(node.spec().owner(), node.id()));
             case Event.Released(UUID node) -> released(node);
             case Event.Forgotten(UUID node) -> forgetPersonal(node);
@@ -1541,6 +1685,7 @@ public final class ColonyLabor implements WorkListener {
         equipmentRead.remove(resident);
         urges.gone(resident);
         offeredUrges.remove(resident);
+        handovers.end(resident);
         history.gone(resident);
         survey.forget(resident);
         kits.left(resident, inbox::raise);

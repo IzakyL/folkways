@@ -49,6 +49,8 @@ final class LineState {
     Optional<UUID> horse = Optional.empty();
     int lapNumber = -1;
     Grown lap;
+    // Tells apart the work of a lap from what is asked in its place once the cart was left halfway.
+    int hitches;
     final Set<UUID> open = new LinkedHashSet<>();
     // Bookings change on the weave thread while the server reads and handles the goods.
     final Map<UUID, Consignment> aboard = new ConcurrentHashMap<>();

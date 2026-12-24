@@ -266,13 +266,10 @@ public final class UnitGroupGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 900)
-    public static void anUnreachableAdjustedTransitSlotFallsBackOnceToTheReachableFinalLine(GameTestHelper helper) {
+    public static void deploymentGoesStraightToTheFinalLinePastASealedPit(GameTestHelper helper) {
         Scene scene = new Scene(helper);
         List<Body> people = scene.people(4);
-        // The last projected column cell has safe standing room two blocks down, sealed under a low
-        // roof.
-        // The requested final line at x=18 remains unobstructed and is reachable around this
-        // single-cell pit.
+        // A sealed pit lies on the centerline. No member should be sent there to stage the move.
         for (int x = 11; x <= 13; x++) {
             for (int z = 9; z <= 11; z++) {
                 for (int y = -2; y <= 0; y++) {
@@ -287,25 +284,11 @@ public final class UnitGroupGameTests {
         UnitGroup group = scene.groups.stopSelection(people);
         group.move(scene.line(18));
         helper.assertTrue(
-            group.phase() == UnitGroup.Phase.COLUMN, "the initially safe adjusted column is tried sequentially");
+            group.destinations().values().containsAll(scene.line(18).line(people.size())),
+            "everyone receives their final destination immediately");
         helper.startSequence()
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.LINE,
-                    "failure of the optional lowered transit slot must issue the already validated final line once; phase="
-                    + group.phase()))
-            .thenExecute(
-            () ->
-                helper.assertTrue(
-                    group.destinations().values().stream()
-                    .allMatch(at -> at.cell().getY() == scene.at(18, 1, 10).cell().getY()),
-                    "the inaccessible staging height is abandoned rather than retried"))
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.HOLDING,
-                    "all four residents physically reach the original final line after the bounded fallback"))
+            .thenWaitUntil(() -> helper.assertTrue(
+                group.phase() == UnitGroup.Phase.HOLDING, "all four residents reach the final line"))
             .thenExecute(
             () -> {
                 scene.assertLine(helper, group, people);
@@ -321,38 +304,25 @@ public final class UnitGroupGameTests {
         UnitGroup group = scene.groups.stopSelection(people);
         List<Deployment> route = List.of(scene.line(8), scene.line(18), scene.line(4));
         group.patrol(route);
-        var sequence = helper.startSequence();
-        for (int stop : new int[] {0, 1, 2, 0}) {
-            sequence.thenWaitUntil(
-                () ->
-                    helper.assertTrue(
-                        group.patrolStop() == stop && group.phase() == UnitGroup.Phase.HOLDING,
-                        "the entire patrol physically assembles at stop "
-                        + stop
-                        + "; phase="
-                        + group.phase()))
-                .thenExecute(
-                () -> {
-                    scene.assertLine(helper, group, people);
-                    helper.assertTrue(
-                        group.destinations().values().containsAll(route.get(stop).line(people.size())),
-                        "every member uses the current route formation");
-                    helper.assertTrue(
-                        people.stream()
-                        .allMatch(
-                        body ->
-                            scene.commands
-                                .current(body.id())
-                                .filter(
-                                order ->
-                                    order.mode()
-                                        == ResidentCommands.Mode
-                                        .GUARD)
-                                .isPresent()),
-                        "patrol uses interruptible guard orders in the same runner");
-                });
-        }
-        sequence.thenExecute(group::release)
+        int[] visits = new int[people.size()];
+        helper.onEachTick(() -> {
+            for (int i = 0; i < people.size(); i++) {
+                if (visits[i] > route.size()) continue;
+                var stop = route.get(visits[i] % route.size());
+                var slot = stop.line(people.size()).get(i);
+                Body body = people.get(i);
+                if (slot.equals(group.destinations().get(body.id())) && scene.holding(group, body)) {
+                    visits[i]++;
+                }
+            }
+        });
+        helper.startSequence()
+            .thenWaitUntil(() -> {
+                for (int i = 0; i < people.size(); i++) {
+                    helper.assertValueEqual(visits[i], 4, "guard " + i + " visits all three stops and loops");
+                }
+            })
+            .thenExecute(group::release)
             .thenIdle(30)
             .thenExecute(
             () -> {
@@ -364,6 +334,32 @@ public final class UnitGroupGameTests {
                     "release leaves no member under group control");
             })
             .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 550)
+    public static void aPatrolAdvancesWhileTheFirstMemberIsTrapped(GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        List<Body> people = scene.people(2);
+        Body trapped = people.getFirst();
+        Body free = people.getLast();
+        for (int y = 1; y <= 3; y++) {
+            for (var side : BlockPos.betweenClosed(1, y, 6, 3, y, 8)) {
+                if (side.getX() != 2 || side.getZ() != 7) helper.setBlock(side, Blocks.STONE);
+            }
+        }
+        UnitGroup group = scene.groups.stopSelection(people);
+        group.patrol(List.of(scene.line(8), scene.line(18)));
+        var sequence = helper.startSequence();
+        for (int x : new int[] {8, 18, 8}) {
+            sequence.thenWaitUntil(() -> helper.assertTrue(
+                scene.at(x, 1, 13).equals(group.destinations().get(free.id())) && scene.holding(group, free),
+                "the free guard reaches its stop at x=" + x + " without waiting for the trapped guard"));
+        }
+        sequence.thenExecute(() -> {
+            helper.assertTrue(group.members().contains(trapped.id()), "a path failure preserves membership");
+            helper.assertTrue(Reach.standingAt(trapped.mob().position(), scene.at(2, 1, 7).block(scene.level)),
+                "the first member stayed behind the wall throughout the patrol");
+        }).thenSucceed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 750)
@@ -459,7 +455,7 @@ public final class UnitGroupGameTests {
         Body individual = people.getFirst();
         AtomicReference<ResidentCommands.Order> retreat = new AtomicReference<>();
         helper.startSequence()
-            .thenWaitUntil(() -> helper.assertTrue(group.phase() == UnitGroup.Phase.HOLDING, "patrol assembles"))
+            .thenWaitUntil(() -> helper.assertTrue(scene.holding(group, individual), "the first guard reaches its slot"))
             .thenExecute(() -> retreat.set(scene.commands.retreat(individual, scene.at(2, 1, 3))))
             .thenWaitUntil(
             () -> {
@@ -470,8 +466,8 @@ public final class UnitGroupGameTests {
                     retreat.get().status() == ResidentCommands.Status.HOLDING,
                     "the individual walks to and holds its retreat point");
                 helper.assertTrue(
-                    group.patrolStop() == 1 && group.phase() == UnitGroup.Phase.HOLDING,
-                    "the remaining patrol reforms and continues its route");
+                    scene.holdingAtX(group, people.getLast(), 18),
+                    "the remaining guard continues its route");
             })
             .thenExecute(
             () -> {
@@ -494,12 +490,12 @@ public final class UnitGroupGameTests {
         Body dying = people.get(1);
         CompoundTag saved = new CompoundTag();
         AtomicReference<Body> returned = new AtomicReference<>();
-        AtomicReference<Integer> rejoinedAt = new AtomicReference<>();
+        Body survivor = people.getLast();
         helper.startSequence()
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.HOLDING, "the initial patrol assembles"))
+                    scene.holdingAtX(group, away, 8), "the first guard reaches its slot"))
             .thenExecute(
             () -> {
                 away.mob().save(saved);
@@ -513,8 +509,8 @@ public final class UnitGroupGameTests {
                 helper.assertTrue(
                     group.missing().equals(Set.of(away.id())), "unloaded membership remains missing");
                 helper.assertTrue(
-                    group.destinations().size() == 1 && group.phase() == UnitGroup.Phase.HOLDING,
-                    "the surviving loaded resident reforms without waiting for missing members");
+                    group.destinations().size() == 1 && scene.holdingAtX(group, survivor, 18),
+                    "the surviving guard visits the next stop without waiting for missing members");
             })
             .thenExecute(
             () -> {
@@ -523,25 +519,15 @@ public final class UnitGroupGameTests {
                 scene.bodies.add(body);
                 scene.level.addFreshEntity(body.mob());
             })
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    group.destinations().size() == 2
-                    && group.missing().isEmpty()
-                    && group.phase() == UnitGroup.Phase.HOLDING,
-                    "a reloaded member receives a new guard slot in the active route"))
-            .thenExecute(
-            () -> {
-                scene.assertLine(helper, group, List.of(returned.get(), people.get(2)));
-                rejoinedAt.set(group.patrolStop());
-            })
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
-                    group.patrolStop() != rejoinedAt.get()
-                    && group.phase() == UnitGroup.Phase.HOLDING,
-                    "surviving members continue to the next patrol stop after reforming"))
-            .thenExecute(() -> scene.assertLine(helper, group, List.of(returned.get(), people.get(2))))
+            .thenWaitUntil(() -> helper.assertTrue(
+                group.destinations().size() == 2 && group.missing().isEmpty(),
+                "a reloaded member receives a new guard slot in the active route"))
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingAtX(group, returned.get(), 18),
+                "the reloaded guard reaches the far stop"))
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingAtX(group, returned.get(), 8),
+                "the reloaded guard continues its own patrol"))
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingAtX(group, survivor, 8),
+                "the other guard continues patrolling after the reload"))
             .thenSucceed();
     }
 
@@ -557,8 +543,7 @@ public final class UnitGroupGameTests {
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.HOLDING,
-                    "the initial patrol has active guard handles"))
+                    scene.holding(group, previous), "the first resident has an active guard handle"))
             .thenExecute(
             () -> {
                 ResidentCommands.Order old = scene.commands.current(previous.id()).orElseThrow();
@@ -584,10 +569,8 @@ public final class UnitGroupGameTests {
                     2,
                     "same-tick reload is not mistaken for an individual release or detachment");
                 helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.HOLDING
-                    && group.missing().isEmpty()
-                    && group.destinations().size() == 2,
-                    "both members physically reform after a same-tick entity replacement");
+                    group.missing().isEmpty() && group.destinations().size() == 2,
+                    "both members keep their destinations after a same-tick entity replacement");
                 helper.assertTrue(
                     scene.commands
                     .current(returned.get().id())
@@ -598,7 +581,10 @@ public final class UnitGroupGameTests {
                     .isPresent(),
                     "the replacement entity owns a fresh guard order");
             })
-            .thenExecute(() -> scene.assertLine(helper, group, List.of(returned.get(), people.get(1))))
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingAtX(group, returned.get(), 18),
+                "the replacement reaches the next patrol stop"))
+            .thenWaitUntil(() -> helper.assertTrue(scene.holdingAtX(group, people.getLast(), 18),
+                "the other guard reaches the next patrol stop"))
             .thenSucceed();
     }
 
@@ -762,7 +748,7 @@ public final class UnitGroupGameTests {
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.FAILED,
+                    group.phase() == UnitGroup.Phase.IDLE && group.endReason() == UnitGroup.EndReason.FAILED,
                     "an unreachable formation reports a bounded failure; phase=" + group.phase()))
             .thenExecute(
             () -> {
@@ -831,6 +817,20 @@ public final class UnitGroupGameTests {
                 people.add(body);
             }
             return List.copyOf(people);
+        }
+
+        boolean holdingAtX(UnitGroup group, Body body, int x) {
+            var destination = group.destinations().get(body.id());
+            return destination != null && destination.cell().getX() == at(x, 1, 0).cell().getX()
+                && holding(group, body);
+        }
+
+        boolean holding(UnitGroup group, Body body) {
+            var destination = group.destinations().get(body.id());
+            return destination != null && Reach.standingAt(body.mob().position(), destination.block(level))
+                && commands.current(body.id()).filter(order -> order.boundTo(body)
+                    && order.mode() == ResidentCommands.Mode.GUARD
+                    && order.status() == ResidentCommands.Status.HOLDING).isPresent();
         }
 
         void assertLine(GameTestHelper helper, UnitGroup group, List<Body> people) {

@@ -532,7 +532,7 @@ async function stageMaids(run: VisualRun, server: any, client: any, player: stri
       await sleepMs(1_400);
       await click(client, "folkways.looks.close");
       await settle(server, client, 8);
-      await click(client, "folkways.resident.back");
+      await click(client, "folkways.window.close.resident");
       await settle(server, client, 5);
       await screen.dismiss(client);
       await standAt(server, client, player, feet, aim, 50);

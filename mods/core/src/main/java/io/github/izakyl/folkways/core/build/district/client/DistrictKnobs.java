@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.ui.ItemPicker;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
+import io.github.izakyl.folkways.core.front.api.ui.Tick;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import java.util.ArrayList;
@@ -88,13 +89,12 @@ final class DistrictKnobs {
     }
 
     private static UIElement flag(Schema.Setting.Flag flag, KnobValues values, Runnable changed) {
-        Toggle box = new Toggle().noText();
+        Toggle box = Tick.bare();
         box.setOn(values.flag(flag.key()), false);
         box.setOnToggleChanged(on -> {
             values.set(flag.key(), on);
             changed.run();
         });
-        box.layout(layout -> layout.flexShrink(0));
         return box;
     }
 

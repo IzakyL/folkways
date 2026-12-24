@@ -36,7 +36,7 @@ public final class CreateHandoffScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("create_handoff", "Handing a Create schematic to the colony");
+        scene.title("create_handoff", "Handing off a Create schematic");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -55,7 +55,7 @@ public final class CreateHandoffScene {
         scene.overlay().showControls(util.vector().topOf(MIDDLE, 2, MIDDLE), Pointing.DOWN, 80)
             .withItem(schematic);
         scene.overlay().showText(90)
-            .text("With Create installed, a schematic placed with Create's tools can go to the colony instead of a schematicannon.")
+            .text("The colony can build a placed Create schematic instead of the schematicannon.")
             .pointAt(util.vector().topOf(MIDDLE, 2, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();
@@ -64,7 +64,7 @@ public final class CreateHandoffScene {
         scene.overlay().showControls(util.vector().topOf(HIGH, 2, LOW), Pointing.DOWN, 80)
             .withItem(book);
         scene.overlay().showText(80)
-            .text("Hold the schematic, with the Colony Book in your other hand.")
+            .text("Hold the schematic with the colony book in your off hand.")
             .pointAt(util.vector().topOf(HIGH, 2, LOW))
             .placeNearTarget()
             .attachKeyFrame();
@@ -74,7 +74,7 @@ public final class CreateHandoffScene {
             .rightClick()
             .withItem(schematic);
         scene.overlay().showText(90)
-            .text("The schematic's tools now include Hand Off. Pick it and right-click.")
+            .text("Select Hand Off from the schematic tools and right-click.")
             .pointAt(util.vector().topOf(MIDDLE, 2, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();
@@ -82,14 +82,14 @@ public final class CreateHandoffScene {
 
         scene.overlay().showOutline(PonderPalette.RED, empty, empty, 100);
         scene.overlay().showText(100)
-            .text("A window asks what to do with cells the schematic leaves empty: Leave what stands there, or Dig out what stands there.")
+            .text("Choose whether to keep or excavate blocks in the schematic's empty cells.")
             .pointAt(util.vector().topOf(boulder))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(110);
 
         scene.overlay().showText(90)
-            .text("Click Place the build order. It goes where the schematic stands, rotated and mirrored as you set it.")
+            .text("Place the build order; it keeps the schematic's position, rotation and mirror settings.")
             .pointAt(util.vector().topOf(MIDDLE, 2, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();
@@ -122,7 +122,7 @@ public final class CreateHandoffScene {
 
         scene.overlay().showOutline(PonderPalette.GREEN, site, site, 90);
         scene.overlay().showText(90)
-            .text("From there it is a normal build order: residents build it, and it is listed under Facilities. It is never placed instantly, even in creative.")
+            .text("Residents build the order under Facilities. Even creative mode doesn't place it instantly.")
             .pointAt(util.vector().topOf(MIDDLE, 2, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();

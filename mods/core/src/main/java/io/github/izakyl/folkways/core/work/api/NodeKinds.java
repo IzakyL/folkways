@@ -11,7 +11,18 @@ import net.minecraft.server.level.ServerLevel;
 /** Registered types of work that may be created through the state tree. */
 public final class NodeKinds {
 
-    public record Kind(ResourceLocation id, boolean direct, Factory factory) {
+    public record Kind(ResourceLocation id, boolean direct, Factory factory, Wanted wanted) {
+    }
+
+    /**
+     * Whether declared work of a kind still needs doing, read from the world. It is asked again and again: work that
+     * ended in any way while still wanted is asked for again, and work under way that is not wanted any more is
+     * withdrawn. What is to happen when one attempt ends belongs in {@link Node#ended}.
+     */
+    @FunctionalInterface
+    public interface Wanted {
+
+        boolean test(ServerLevel level, WorldPos at, JsonObject parameters);
     }
 
     @FunctionalInterface

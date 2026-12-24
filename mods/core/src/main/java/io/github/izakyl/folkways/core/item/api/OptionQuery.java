@@ -3,71 +3,149 @@ package io.github.izakyl.folkways.core.item.api;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
-import java.util.Set;
 import java.util.function.BiPredicate;
-import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import org.jetbrains.annotations.Nullable;
 
-// The words a search asks for, independent of what is being searched. The caller supplies the names that exist,
-// so a whole id, source or tag means just that one rather than everything containing its words.
-public final class OptionQuery {
+// The viewer's language is for typing only. ItemQuery reads the fixed language of saved rules.
+public record OptionQuery(Syntax syntax, List<List<Term>> alternatives) {
+    public enum Syntax {
+        // JEI splits alternatives even inside quotes. EMI allows a pipe inside a phrase or regular expression.
+        JEI("-?\"[^\"|]*\"?|[^\\s|]+|\\|"),
+        EMI("-?[@#$]?(?:/(?:\\\\.|[^\\\\/])++/|\"[^\"]*\"|[^\\s|]+)|\\|"),
+        REI("-?[@$#*]?-?\"[^\"|]*\"?|[^\\s|]+|\\|"),
+        AE2("[^\\s|]+|\\|");
 
-    public record Known(Set<String> mods, Set<String> items, Set<String> tags, Set<String> tagPaths) {
+        private final Pattern tokens;
+
+        Syntax(String tokens) {
+            this.tokens = Pattern.compile(tokens);
+        }
+
+        private Field field(char prefix) {
+            return switch (prefix) {
+                case '@' -> Field.MOD;
+                case '#' -> this == REI ? Field.TOOLTIP : Field.TAG;
+                case '$' -> this == REI ? Field.TAG : Field.TOOLTIP;
+                case '&' -> this == JEI ? Field.ID : Field.NAME;
+                case '%' -> this == JEI ? Field.TAB : Field.NAME;
+                case '*' -> this == REI || this == AE2 ? Field.ID : Field.NAME;
+                default -> Field.NAME;
+            };
+        }
+
+        @Nullable
+        private Term term(String token) {
+            boolean excluded = this != AE2 && token.startsWith("-");
+            String word = excluded ? token.substring(1) : token;
+            if (this == JEI || this == REI) {
+                word = word.replace("\"", "");
+            }
+            if (word.isEmpty()) {
+                return null;
+            }
+            Field field = field(word.charAt(0));
+            if (field != Field.NAME) {
+                word = word.substring(1);
+                if (this == REI && word.startsWith("-")) {
+                    excluded = true;
+                    word = word.substring(1);
+                }
+            }
+            if (this == EMI && word.length() > 2 && word.startsWith("/") && word.endsWith("/")) {
+                return Term.pattern(field, word.substring(1, word.length() - 1), excluded,
+                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            }
+            if (this == EMI && word.startsWith("\"")) {
+                word = word.substring(1);
+                if (word.endsWith("\"")) {
+                    word = word.substring(0, word.length() - 1);
+                }
+            }
+            return word.isEmpty() ? null : new Term(field, word.toLowerCase(Locale.ROOT), excluded, null);
+        }
     }
 
-    private final String text;
-    private final List<List<Term>> alternatives;
-
-    private OptionQuery(String text, List<List<Term>> alternatives) {
-        this.text = text;
-        this.alternatives = alternatives;
+    public enum Field {
+        NAME, MOD, TAG, TOOLTIP, ID, TAB
     }
 
-    public static Optional<OptionQuery> parse(String typed) {
-        String text = typed == null ? "" : String.join(" ", typed.trim().split("\\s+"));
+    public record Term(Field field, String value, boolean excluded, @Nullable Pattern regex) {
+        private static final Pattern INVALID = Pattern.compile("(?!)");
+
+        private static Term pattern(Field field, String value, boolean excluded, int flags) {
+            try {
+                return new Term(field, value, excluded, Pattern.compile(value, flags));
+            } catch (PatternSyntaxException invalid) {
+                // Keep it a regex so even a malformed pattern cannot be added as a rule.
+                return new Term(field, value, false, INVALID);
+            }
+        }
+
+        private boolean finds(String text) {
+            return regex == null ? text.toLowerCase(Locale.ROOT).contains(value) : regex.matcher(text).find();
+        }
+    }
+
+    public static OptionQuery parse(String typed, Syntax syntax) {
+        String text = typed.trim();
+        if (syntax == Syntax.REI && text.startsWith("r/") && text.endsWith("/") && text.length() >= 3) {
+            Term regex = Term.pattern(Field.NAME, text.substring(2, text.length() - 1), false, 0);
+            return new OptionQuery(syntax, List.of(List.of(regex)));
+        }
         List<List<Term>> alternatives = new ArrayList<>();
-        for (String part : text.split("\\|")) {
-            List<Term> terms = new ArrayList<>();
-            for (String word : part.trim().split("\\s+")) {
-                Term term = Term.of(word.toLowerCase(Locale.ROOT));
+        List<Term> terms = new ArrayList<>();
+        Matcher tokens = syntax.tokens.matcher(text);
+        while (tokens.find()) {
+            String token = tokens.group();
+            if (token.equals("|")) {
+                if (!terms.isEmpty()) {
+                    alternatives.add(List.copyOf(terms));
+                    terms.clear();
+                }
+            } else if (syntax != Syntax.EMI || !token.equals("&")) {
+                Term term = syntax.term(token);
                 if (term != null) {
                     terms.add(term);
                 }
             }
-            if (!terms.isEmpty()) {
-                alternatives.add(List.copyOf(terms));
-            }
         }
-        return alternatives.isEmpty() ? Optional.empty()
-            : Optional.of(new OptionQuery(text, List.copyOf(alternatives)));
+        if (!terms.isEmpty()) {
+            alternatives.add(List.copyOf(terms));
+        }
+        return new OptionQuery(syntax, List.copyOf(alternatives));
     }
 
-    public String text() {
-        return text;
-    }
-
-    public Optional<String> lone() {
-        if (alternatives.size() != 1 || alternatives.getFirst().size() != 1) {
-            return Optional.empty();
-        }
-        Term only = alternatives.getFirst().getFirst();
-        if (only instanceof Tag tag && tag.words().glob() == null) {
-            return Optional.of("#" + tag.words().text());
-        }
-        if (only instanceof Bare bare && bare.words().glob() == null) {
-            return Optional.of(bare.words().text());
-        }
-        return Optional.empty();
-    }
-
-    public boolean matches(Known world, String id, String source, List<String> tags, @Nullable String name,
-            BiPredicate<String, String> nameMatcher) {
+    public boolean matches(String id, String source, String modName, List<String> tags, String name,
+            BiPredicate<String, String> nameMatcher, Supplier<List<String>> tooltip, Supplier<List<String>> tabs) {
+        String identifier = syntax == Syntax.REI ? id.substring(id.indexOf(':') + 1) : id;
         for (List<Term> terms : alternatives) {
             boolean all = true;
             for (Term term : terms) {
-                if (!term.test(world, id, source, tags, name, nameMatcher)) {
+                boolean found = switch (term.field()) {
+                    case NAME -> {
+                        if (syntax == Syntax.REI && term.regex() != null) {
+                            yield term.regex().matcher(name).matches();
+                        }
+                        boolean named = term.regex() == null ? nameMatcher.test(name, term.value()) : term.finds(name);
+                        yield named || syntax == Syntax.REI && term.finds(identifier)
+                            || syntax != Syntax.AE2 && tooltip.get().stream().anyMatch(term::finds);
+                    }
+                    case MOD -> term.finds(source) || term.finds(modName);
+                    case TAG -> tags.stream().anyMatch(term::finds);
+                    case TOOLTIP -> switch (syntax) {
+                        case AE2 -> term.finds(name.replace(" ", ""))
+                            || tooltip.get().stream().anyMatch(line -> term.finds(line.replace(" ", "")));
+                        case REI -> term.finds(name) || tooltip.get().stream().anyMatch(term::finds);
+                        default -> tooltip.get().stream().anyMatch(term::finds);
+                    };
+                    case ID -> term.finds(identifier);
+                    case TAB -> tabs.get().stream().anyMatch(term::finds);
+                };
+                if (found == term.excluded()) {
                     all = false;
                     break;
                 }
@@ -76,103 +154,6 @@ public final class OptionQuery {
                 return true;
             }
         }
-        return false;
-    }
-
-    private static String path(String id) {
-        return id.substring(id.indexOf(':') + 1);
-    }
-
-    private sealed interface Term {
-
-        boolean test(Known world, String id, String source, List<String> tags, @Nullable String name,
-            BiPredicate<String, String> nameMatcher);
-
-        @Nullable
-        static Term of(String word) {
-            if (word.isEmpty()) {
-                return null;
-            }
-            char sign = word.charAt(0);
-            String rest = word.substring(1);
-            if ((sign == '@' || sign == '#') && rest.isEmpty()) {
-                return null;
-            }
-            return switch (sign) {
-                case '@' -> new Mod(Words.of(rest));
-                case '#' -> new Tag(Words.of(rest));
-                default -> new Bare(Words.of(word));
-            };
-        }
-    }
-
-    private record Mod(Words words) implements Term {
-        @Override
-        public boolean test(Known world, String id, String source, List<String> tags, @Nullable String name,
-                BiPredicate<String, String> nameMatcher) {
-            return words.find(source, world.mods()::contains);
-        }
-    }
-
-    private record Tag(Words words) implements Term {
-        @Override
-        public boolean test(Known world, String id, String source, List<String> tags, @Nullable String name,
-                BiPredicate<String, String> nameMatcher) {
-            boolean whole = words.text().contains(":");
-            Predicate<String> named = whole ? world.tags()::contains : world.tagPaths()::contains;
-            return tags.stream().anyMatch(tag -> words.find(whole ? tag : path(tag), named));
-        }
-    }
-
-    private record Bare(Words words) implements Term {
-        @Override
-        public boolean test(Known world, String id, String source, List<String> tags, @Nullable String name,
-                BiPredicate<String, String> nameMatcher) {
-            if (words.glob() != null) {
-                return words.glob().matcher(words.text().contains(":") ? id : path(id)).matches();
-            }
-            // A whole id is that item alone; a bare word without a namespace may be part of a name.
-            if (world.items().contains(words.text())) {
-                return id.equals(words.text());
-            }
-            return path(id).contains(words.text()) || words.text().contains(":") && id
-                .contains(words.text()) || name != null && nameMatcher.test(name, words.text());
-        }
-    }
-
-    // A word looked for in a name: matched whole when it is one of the names there are, or as a pattern when it
-    // has stars in it, and found anywhere in the name otherwise.
-    private record Words(String text, @Nullable Pattern glob) {
-
-        static Words of(String text) {
-            return new Words(text, text.indexOf('*') >= 0 || text.indexOf('?') >= 0 ? globOf(text) : null);
-        }
-
-        boolean find(String in, Predicate<String> isName) {
-            if (glob != null) {
-                return glob.matcher(in).matches();
-            }
-            return isName.test(text) ? in.equals(text) : in.contains(text);
-        }
-
-        private static Pattern globOf(String text) {
-            StringBuilder regex = new StringBuilder();
-            StringBuilder plain = new StringBuilder();
-            for (char letter : text.toCharArray()) {
-                if (letter == '*' || letter == '?') {
-                    if (!plain.isEmpty()) {
-                        regex.append(Pattern.quote(plain.toString()));
-                        plain.setLength(0);
-                    }
-                    regex.append(letter == '*' ? ".*" : ".");
-                } else {
-                    plain.append(letter);
-                }
-            }
-            if (!plain.isEmpty()) {
-                regex.append(Pattern.quote(plain.toString()));
-            }
-            return Pattern.compile(regex.toString());
-        }
+        return alternatives.isEmpty();
     }
 }

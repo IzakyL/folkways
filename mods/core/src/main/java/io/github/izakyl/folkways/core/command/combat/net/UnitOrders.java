@@ -4,15 +4,14 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Combatant;
 import io.github.izakyl.folkways.core.combat.api.Commands;
 import io.github.izakyl.folkways.core.combat.api.LandingSites;
-import io.github.izakyl.folkways.core.combat.api.Targets;
 import io.github.izakyl.folkways.core.combat.api.VehicleProfiles;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
-import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
+import io.github.izakyl.folkways.core.command.api.CrewSelection;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -20,11 +19,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import net.minecraft.core.BlockPos;
+import java.util.Set;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 
 /** Authentication and all-or-reject validation precede integration mutations. */
 public final class UnitOrders {
@@ -66,11 +64,38 @@ public final class UnitOrders {
         if (request.operation() == UnitRequest.Operation.FACILITY_RUN
             || request.operation() == UnitRequest.Operation.FACILITY_TOGGLE
             || request.operation() == UnitRequest.Operation.FACILITY_TARGET
+            || request.operation() == UnitRequest.Operation.FACILITY_QUEUE
             || request.operation() == UnitRequest.Operation.FACILITY_PARAMETER
             || request.operation() == UnitRequest.Operation.FACILITY_CHOICE) {
             return FacilityOrders.apply(player, colony, request);
         }
+        if (crewed(request) && player.serverLevel().getEntity(request.unit()) == null
+                && FacilityOrders.selectable(player, colony, request.unit())) {
+            return FacilityOrders.crew(player, colony, request);
+        }
         var group = UnitGroups.of(colony).group(request.unit());
+        if (request.operation() == UnitRequest.Operation.DISBAND) {
+            var selected = SelectionOrders.route(player, colony.id(), request.residents());
+            if (selected.isEmpty() || !selected.get().id().equals(request.unit())
+                    || !selected.get().members().equals(Set.copyOf(request.residents()))) {
+                return Vehicles.Result.refused("unauthorized");
+            }
+            UnitGroups.of(colony).dissolve(selected.get());
+            return Vehicles.Result.success();
+        }
+        if (request.operation() == UnitRequest.Operation.LOOT) {
+            var corners = request.order().points();
+            if (request.residents().isEmpty()
+                    || request.order().target().isPresent() || corners.size() != 2
+                    || corners.stream().anyMatch(point -> !FacilityOrders.loaded(player.serverLevel(), point))) {
+                return Vehicles.Result.refused("unavailable");
+            }
+            var people = SelectionOrders.selectedGround(player, colony, request.residents());
+            var squad = UnitGroups.of(colony).lootSelection(people, corners.getFirst().cell(),
+                corners.getLast().cell(), player.getUUID());
+            CombatSelectionOwnership.of(colony).trackGroup(player, squad);
+            return Vehicles.Result.success();
+        }
         if (request.operation() == UnitRequest.Operation.RULE && group.isPresent()) {
             var squad = group.orElseThrow();
             if (squad.members().stream().anyMatch(id -> !CombatSelectionOwnership.of(colony).available(player, id))) {
@@ -102,9 +127,8 @@ public final class UnitOrders {
         }).toList();
         return switch (request.operation()) {
             case BOARD -> provider.boardAvailable(unit, colony, selected);
-            case ASSIGN -> selected.size() == 1 ? provider.board(unit, selected.getFirst(), request.seat())
-                : Vehicles.Result.refused("no_crew");
             case LEAVE -> provider.leave(unit, request.seat());
+            case UNLOAD -> provider.unload(unit, colony);
             case RELEASE_OWNERSHIP -> provider.owner(unit).filter(colony.id()::equals).isPresent()
                 ? provider.releaseOwnership(unit) : Vehicles.Result.refused("unauthorized");
             case RELEASE_IDLE -> {
@@ -115,45 +139,6 @@ public final class UnitOrders {
                 }
                 yield Vehicles.Result.success();
             }
-            case ALTITUDE -> {
-                if (!provider.capabilities(unit).flying() || request.index() < 0
-                    || request.index() >= Vehicles.Altitude.values().length) {
-                    yield Vehicles.Result.refused("unsupported");
-                }
-                Vehicles.altitude(unit, Vehicles.Altitude.values()[request.index()]);
-                yield Vehicles.Result.success();
-            }
-            case ORDER, APPEND, CYCLE -> {
-                if (request.operation() == UnitRequest.Operation.APPEND && request.order().points().size() != 1) {
-                    yield Vehicles.Result.refused("destination");
-                }
-                if (request.operation() == UnitRequest.Operation.CYCLE && request.index() < 0) {
-                    yield Vehicles.Result.refused("destination");
-                }
-                // Commands reach anywhere the unit and its destination are loaded, however far from the player.
-                if (request.order().points().stream().anyMatch(point -> !point.sameRealm(WorldSpaces.at(unit))
-                    || WorldSpaces.world(player.level(), point)
-                        .filter(pos -> player.level().hasChunkAt(BlockPos.containing(pos))).isEmpty())) {
-                    yield Vehicles.Result.refused("destination");
-                }
-                Entity target = request.order().target().map(player.serverLevel()::getEntity).orElse(null);
-                LivingEntity operator = unit.getPassengers().stream().filter(LivingEntity.class::isInstance)
-                    .map(LivingEntity.class::cast).findFirst().orElse(null);
-                if (request.order().target().isPresent()) {
-                    if (target == null || operator == null
-                        || !Targets.explicitlyAttackable(target, operator, player)) {
-                        yield Vehicles.Result.refused("target");
-                    }
-                }
-                var result = UnitGroups.of(colony).commandVehicle(player, unit, request.order(),
-                    request.operation() == UnitRequest.Operation.APPEND,
-                    request.operation() == UnitRequest.Operation.CYCLE ? request.index() : -1);
-                if (result.accepted() && target != null && request.order().action() == Vehicles.Action.ATTACK) {
-                    FocusMark.attack(player, colony, target, operator);
-                }
-                yield result;
-            }
-            case WEAPON -> provider.selectWeapon(unit, request.seat(), request.index());
             case RULE -> {
                 if (provider.seats(unit).stream().noneMatch(seat -> seat.weapons().stream()
                     .anyMatch(weapon -> request.weapon().equals(seat.index() + "/" + weapon)))) {
@@ -166,9 +151,18 @@ public final class UnitOrders {
                 yield Vehicles.Result.success();
             }
             case ROSTER -> Vehicles.Result.success();
-            case PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET,
-                FACILITY_PARAMETER, FACILITY_CHOICE ->
+            case DISBAND, LOOT, PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET,
+                FACILITY_QUEUE, FACILITY_PARAMETER, FACILITY_CHOICE ->
                 Vehicles.Result.refused("unavailable");
+        };
+    }
+
+    /** Calling a crew, letting it go and its release when idle reach a facility's crew as they reach a hull's. */
+    private static boolean crewed(UnitRequest request) {
+        return switch (request.operation()) {
+            case BOARD -> request.residents().isEmpty();
+            case LEAVE, RELEASE_IDLE -> true;
+            default -> false;
         };
     }
 
@@ -203,12 +197,14 @@ public final class UnitOrders {
         }
         residents.stream().map(resident -> UnitGroups.of(colony).ofResident(resident.id()))
             .flatMap(Optional::stream).distinct()
-            .filter(group -> group.members().stream().anyMatch(id -> residents.stream()
-                .anyMatch(resident -> resident.id().equals(id) && resident.vehicle().isEmpty())))
             .forEach(group -> {
+                var ground = group.groundMembers();
+                if (ground.isEmpty()) return;
                 var people = group.members().stream().map(id -> player.serverLevel().getEntity(id))
                     .filter(Objects::nonNull).flatMap(entity -> Bodies.of(entity).stream()).toList();
-                var position = people.isEmpty() ? WorldSpaces.at(player) : WorldSpaces.at(people.getFirst().mob());
+                var position = people.stream().filter(body -> ground.contains(body.id())).findFirst()
+                    .map(body -> WorldSpaces.at(body.mob()))
+                    .orElseGet(() -> people.isEmpty() ? WorldSpaces.at(player) : WorldSpaces.at(people.getFirst().mob()));
                 var weapons = new LinkedHashMap<String, Component>();
                 people.forEach(body -> weapons.putAll(Combatant.get()
                     .weapons(body)));
@@ -233,12 +229,10 @@ public final class UnitOrders {
             var provider = Vehicles.of(entity).orElseThrow();
             units.add(new UnitSnapshot.Unit(entity.getUUID(), UnitSnapshot.Kind.VEHICLE, entity.getDisplayName(),
                 WorldSpaces.at(entity), provider.owner(entity), List.of(), provider.seats(entity),
-                provider.capabilities(entity), provider.status(entity), provider.weapons(entity),
+                provider.capabilities(entity), FacilityOrders.routed(colony, entity, provider.status(entity)), provider.weapons(entity),
                 vehicleRules(provider, entity), provider.readiness(entity, colony),
                 entity.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE), Vehicles.altitude(entity),
-                DefinedFacilities.of(colony).flatMap(facilities -> facilities.facility(entity.getUUID()).map(facility ->
-                    new UnitSnapshot.FacilityUnit(facility.extent(), facility.card(), facilities.triggerStates(facility.name()),
-                        Map.of())))));
+                FacilityOrders.hull(colony, entity.getUUID()), !CrewSelection.aboard(colony, entity.getUUID()).isEmpty()));
         }
         units.addAll(FacilityOrders.units(player, colony));
         return new UnitSnapshot(colony.id(), units.stream().limit(512).toList(),

@@ -195,7 +195,7 @@ public final class FacilityTools {
         for (Operating operating : facilities) {
             String path = path(operating);
             String name = operating instanceof ColonyScopes.Scope scope ? scope.scope().toString()
-                    : operating.title().getString();
+                    : operating.shownTitle(context.colony()).getString();
             String alias = "facilities/" + StateRegistry.segment(name);
             String previous = aliases.putIfAbsent(alias, path);
             if (previous != null && !previous.equals(path)) {
@@ -205,6 +205,7 @@ public final class FacilityTools {
             entry.addProperty("id", operating.id().toString());
             entry.addProperty("kind", operating.kind().toString());
             entry.addProperty("name", name);
+            operating.shownIcon(context.colony()).ifPresent(icon -> entry.addProperty("icon", icon.toString()));
             context.colony().claim(operating.id()).ifPresent(holding -> {
                 entry.addProperty("kind", holding.owner().toString());
                 holding.site().ifPresent(site -> entry.add("site", ToolText.position(site, server)));
@@ -219,7 +220,7 @@ public final class FacilityTools {
                 }
             });
             values.put(path, entry);
-            values.put(path + "/operators", StateTools.ids(operating.operators(context.colony())));
+            AccessStatePaths.captureFacility(context, operating, path, values);
             operating.parameters().forEach((key, value) ->
                     values.put(path + "/parameters/" + StateRegistry.segment(key),
                             JSON.toJsonTree(DefinitionCodec.value(value))));
@@ -231,7 +232,13 @@ public final class FacilityTools {
             values.put(path + "/recent", JsonNull.INSTANCE);
             if (operating.facility() instanceof FacilityDefinition definition && service.isPresent()) {
                 var defined = service.get();
-                if (!defined.runtime(definition.name())) {
+                if (defined.runtime(definition.name())) {
+                    // The parts can be referenced in an independent facility, even after the vehicle moves.
+                    var data = definition.data();
+                    for (String key : List.of("extent", "anchor", "anchor_space", "controls")) {
+                        entry.add(key, JSON.toJsonTree(data.get(key)));
+                    }
+                } else {
                     values.put(path + "/definition", JSON.toJsonTree(definition.data()));
                 }
                 defined.activeRuns(definition.name()).forEach((id, routine) ->
@@ -300,7 +307,7 @@ public final class FacilityTools {
         if (element.isPresent() && !element.get().accepts(value)) {
             throw new OperationRegistry.Refused("invalid_setting_value");
         }
-        Component summary = ActionSummaries.parameter(operating, key, input);
+        Component summary = ActionSummaries.parameter(operating.shownTitle(context.colony()), key, input);
         String fingerprint = operating.id() + "/" + JSON.toJson(before == null ? null : DefinitionCodec.value(before));
         return new OperationRegistry.Plan(summary, args, fingerprint, () -> {
             requireValid(operating.setParameter(key, value));

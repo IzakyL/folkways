@@ -35,10 +35,19 @@ public final class StateFootprintTest {
 
     @Test
     public void everyWritablePatternDeclaresItsFootprint() {
-        assertEquals(Set.of("blocks/*/*", "buildings/*", "buildings/*/actions/*", "buildings/*/name", "residents/*/name", "residents/*/work/*", "residents/*/facilities", "work_defaults/*/*", "scripts/*",
-                "surveys/*", "builds/*", "nodes/*", "fields/*", "districts/*/paint/*", "facilities/*", "facilities/*/parameters/*", "facilities/*/definition", "facilities/*/operators",
-                "facilities/*/triggers/*", "facilities/*/triggers/*/enabled", "facilities/*/triggers/*/retries",
-                "facilities/*/triggers/*/backoff", "facilities/*/routines/*", "facilities/*/runs/*"),
+        assertEquals(Set.of(
+                "blocks/*/*", "blocks/*/*/links", "buildings/*", "buildings/*/actions/*", "buildings/*/name", "builds/*",
+                "colony/engage", "colony/equipment", "colony/facilities", "colony/hours",
+                "colony/work/*", "districts/*/paint/*", "facilities/*", "facilities/*/definition",
+                "facilities/*/label", "facilities/*/operators", "facilities/*/parameters/*",
+                "facilities/*/routines/*", "facilities/*/runs/*", "facilities/*/triggers/*",
+                "facilities/*/triggers/*/backoff", "facilities/*/triggers/*/enabled",
+                "facilities/*/triggers/*/retries", "facility_groups/*", "facility_groups/*/operators",
+                "fields/*", "nodes/*", "resident_groups/*", "resident_groups/*/engage",
+                "resident_groups/*/equipment", "resident_groups/*/facilities", "resident_groups/*/hours",
+                "resident_groups/*/work/*", "residents/*/engage", "residents/*/equipment",
+                "residents/*/facilities", "residents/*/hours", "residents/*/name", "residents/*/work/*",
+                "scripts/*", "surveys/*"),
                 registry().writablePatterns());
         assertThrows(IllegalArgumentException.class, () -> new StateRegistry(new OperationRegistry())
                 .register("test", keys -> { }, (keys, value) -> null, null, null));
@@ -66,7 +75,7 @@ public final class StateFootprintTest {
         assertEquals(Scope.Affected.GLOBAL, states.affected(context, "residents/"
                 + UUID.randomUUID() + "/name", JsonNull.INSTANCE));
         assertEquals(Scope.Affected.GLOBAL,
-                states.affected(context, "work_defaults/folkways_core:test/folkways_core:test", JsonNull.INSTANCE));
+                states.affected(context, "colony/work/folkways_core:test", JsonNull.INSTANCE));
     }
 
     @Test

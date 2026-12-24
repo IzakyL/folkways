@@ -9,6 +9,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.FlexWrap;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.jpi.ai.ProviderRegistry;
@@ -193,8 +194,9 @@ final class AssistantPreferences {
                     fill();
                 }
             });
+            delete.getChildren().getFirst().style(style -> style.background(AssistantPanel.texture("delete")
+                    .setColor(Inks.BAD)));
             Tokens.name(delete, "folkways.assistant.delete." + entry.id());
-            delete.style(style -> style.tooltips(Component.translatable("folkways.assistant.delete_entry")));
             entryList.addChildren(Rows.row().addChildren(select, delete));
         }
     }

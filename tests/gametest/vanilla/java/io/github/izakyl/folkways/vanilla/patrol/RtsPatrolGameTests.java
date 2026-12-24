@@ -56,7 +56,7 @@ public final class RtsPatrolGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void failedWaitingCannotResumeAnOldPatrolDutyButCanDefendItself(GameTestHelper helper) {
+    public static void idleSquadAfterFailedStopCannotResumeAnOldPatrolDutyButCanDefendItself(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Colony colony = Colonies.mint(level.getServer());
         Body guard = PersonBody.RESIDENT.get().create(level);
@@ -81,7 +81,7 @@ public final class RtsPatrolGameTests {
             UnitGroup group = groups.stopSelection(List.of(guard));
             helper.assertValueEqual(
                 group.phase(),
-                UnitGroup.Phase.FAILED_WAITING,
+                UnitGroup.Phase.IDLE,
                 "a stop without any safe local footing still cancels movement and waits");
             for (int x = 0; x <= 11; x++) {
                 for (int z = 0; z <= 11; z++) {
@@ -98,7 +98,7 @@ public final class RtsPatrolGameTests {
             guard.mob().setLastHurtByMob(zombie);
             helper.assertFalse(
                 patrol.urges(armed, colony.view(level)).isEmpty(),
-                "failed waiting still permits bounded defence against a real recent attacker");
+                "an idle squad still permits bounded defence against a real recent attacker");
         } finally {
             guard.mob().discard();
             zombie.discard();
@@ -137,7 +137,7 @@ public final class RtsPatrolGameTests {
             guard.pack().insert(new ItemStack(Items.IRON_SWORD));
             InventoryObservations.publish(colony, level);
             Worker armed = worker(guard, guard.pack());
-            helper.assertTrue(posts.urges(armed, colony.view(level)).isEmpty(), "direct control suspends post duty");
+            helper.assertTrue(posts.appointments(armed, colony.view(level)).isEmpty(), "direct control suspends post duty");
             helper.assertFalse(colony.service(PatrolContent.ID, PatrolPresence.class).orElseThrow()
                 .urges(armed, colony.view(level)).isEmpty(),
                 "the existing manual guard still acquires an in-leash hostile despite its saved post assignment");

@@ -43,12 +43,12 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * What the colony holds under the book's delegations, as facilities: a zone, a path, a block or a point. Each is set
- * through its delegation's settings, shows what the kinds registered for its delegation make of it, and can be let go
+ * through its delegation's settings, shows what the kinds registered for its delegation make of it, and can be deleted
  * from its card.
  */
 public final class HeldFacilities {
-    /** The routine every held thing offers: letting it go. */
-    public static final String RELEASE = "release";
+    /** The routine every held thing offers: the colony holds it no more. Its blocks stay. */
+    public static final String DELETE = "delete";
 
     private HeldFacilities() {
     }
@@ -246,8 +246,8 @@ public final class HeldFacilities {
             elements.add(new Card.Element.Lines());
             elements.addAll(SchemaCards.elements(delegation.schema()));
             kinds().forEach(kind -> elements.addAll(kind.elements()));
-            elements.add(new Card.Element.Button(RELEASE, Optional.empty(), Map.of(),
-                Optional.of(new Card.Label("folkways.selection.release", true)), true));
+            elements.add(new Card.Element.Button(DELETE, Optional.empty(), Map.of(),
+                Optional.of(new Card.Label("folkways.selection.delete", true)), true));
             return new Card(elements, List.of(), List.of(), Card.Places.ON_TOP);
         }
 
@@ -317,7 +317,7 @@ public final class HeldFacilities {
 
         @Override
         public List<DefinedFacilities.Problem> run(ServerPlayer by, String routine, Map<String, Value> arguments) {
-            if (routine.equals(RELEASE) && holding.what().singleCell().isPresent()) {
+            if (routine.equals(DELETE) && holding.what().singleCell().isPresent()) {
                 colony.release(holding.id(), ClaimRelease.LET_GO);
                 return List.of();
             }
@@ -328,7 +328,7 @@ public final class HeldFacilities {
                     return done.get();
                 }
             }
-            if (routine.equals(RELEASE)) {
+            if (routine.equals(DELETE)) {
                 return ColonyFront.of(colony).erase(holding.id()) ? List.of()
                     : List.of(new DefinedFacilities.Problem("routine", "refused", routine));
             }

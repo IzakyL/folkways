@@ -27,7 +27,7 @@ lang = {
         "error.material": "请为%s选择材料",
     },
     "zh_hk": {
-        "title": "木顶石井",
+        "title": "木頂石井",
         "roof": "瓦面", "beam": "樑柱", "base": "基座",
         "error.well.size": "請標記至少 7 × 7 格的區域",
         "error.material": "請為%s選擇材料",

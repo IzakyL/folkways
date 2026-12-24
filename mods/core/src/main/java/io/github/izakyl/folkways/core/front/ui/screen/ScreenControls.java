@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.core.front.ui.screen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
 import io.github.izakyl.folkways.core.front.api.ui.Cues;
@@ -17,7 +16,6 @@ final class ScreenControls {
 
     private static final int DIGIT = 6;
     private static final int NUMBER_PADDING = 10;
-
 
     private ScreenControls() {
     }
@@ -40,12 +38,6 @@ final class ScreenControls {
     private static int widthFor(int max) {
         int digits = Math.max(2, Integer.toString(Math.max(1, max)).length());
         return Math.min(NUMBER_WIDTH, digits * DIGIT + NUMBER_PADDING);
-    }
-
-    static Toggle tick() {
-        Toggle box = new Toggle().noText();
-        box.layout(layout -> layout.flexShrink(0));
-        return box;
     }
 
     // What a number may be set between, said quietly beside its field.

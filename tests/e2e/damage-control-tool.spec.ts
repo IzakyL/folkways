@@ -123,7 +123,7 @@ return level.removeBlock(pos, false);
 const DAMAGE_CONTROL = "kind:folkways_vanilla:damage_control";
 const CARD_WINDOW = "folkways.window.folkways_dock";
 const RECORD = "folkways.card.button.record";
-const RELEASE = "folkways.card.button.release";
+const DELETE = "folkways.card.button.delete";
 const flag = (key: string) => `folkways.card.flag.${key}`;
 
 test("damage control is drawn from the defense tools from above, set up on its card and marked in the world", async ({}, testInfo) => {
@@ -265,8 +265,8 @@ test("damage control is drawn from the defense tools from above, set up on its c
     expect(after.marks.length, "the marks stay whatever the book has picked").toBeGreaterThan(0);
     await input.click(client, { x: 4, y: centre.y }, { button: "right" });
     await input.click(client, await client.run(PIXEL_TASK, PIXEL.of(area.min, area.max)));
-    await waitForElement(client, { id: RELEASE });
-    await clickElement(client, { id: RELEASE });
+    await waitForElement(client, { id: DELETE });
+    await clickElement(client, { id: DELETE });
     await expect.poll(async () => { await tick.sprint(server, 3); return (await server.run(SERVER, undefined)).areas; }).toBe(0);
     await tap(86);
     expect((await client.run(PROBE, undefined)).saved).toEqual(before.saved);

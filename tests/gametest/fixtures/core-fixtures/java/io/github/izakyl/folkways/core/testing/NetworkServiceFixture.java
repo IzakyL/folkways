@@ -10,7 +10,6 @@ import io.github.izakyl.folkways.core.plan.api.Intent;
 import io.github.izakyl.folkways.core.plan.api.Produce;
 import io.github.izakyl.folkways.core.plan.api.Refinement;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
-import io.github.izakyl.folkways.core.resident.api.WorkPriorities;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Amount;
@@ -111,10 +110,10 @@ public final class NetworkServiceFixture {
         person.joinColony(colony.id());
         colony.entered(person);
         person.pack().setItem(0, new ItemStack(Items.COOKED_BEEF, 32));
-        helper.assertTrue(!WorkPriorities.defaults(Vocations.NETWORK_SERVICE).allowed()
+        helper.assertTrue(!Vocations.required(Vocations.NETWORK_SERVICE).defaultAllowed()
                 && !person.licences().allows(person.licences().trade(
                     Vocations.required(Vocations.NETWORK_SERVICE)).orElseThrow()),
-            "network service defaults off for both colony work settings and existing resident licences");
+            "network service is off until the colony or the resident allows it");
         labor = new LaborFixture(colony, level);
         Cleanup.on(helper, () -> {
             closed = true;

@@ -43,7 +43,7 @@ public final class HouseholdScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("household", "Household: beds, sleep and meals");
+        scene.title("household", "Food and rest");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -74,7 +74,7 @@ public final class HouseholdScene {
         scene.overlay().showOutline(PonderPalette.GREEN, "blue", blueBed, 90);
         scene.overlay()
             .showText(90)
-            .text("Take in beds with the book. Residents claim free beds on their own.")
+            .text("Residents automatically claim available beds taken in by the colony.")
             .pointAt(util.vector().topOf(redFoot))
             .placeNearTarget()
             .attachKeyFrame();
@@ -114,7 +114,7 @@ public final class HouseholdScene {
         scene.overlay().showOutline(PonderPalette.OUTPUT, "chest", util.select().position(chest), 90);
         scene.overlay()
             .showText(100)
-            .text("Each resident carries three days of food and eats when hungry. Choose allowed food under Settings → Food and daily needs.")
+            .text("Residents carry three days of food. Set allowed foods in Settings → Food and daily needs.")
             .pointAt(util.vector().topOf(chest))
             .placeNearTarget()
             .attachKeyFrame();
@@ -124,7 +124,7 @@ public final class HouseholdScene {
         scene.overlay().showOutline(PonderPalette.RED, "chest", util.select().position(chest), 80);
         scene.overlay()
             .showText(80)
-            .text("With no allowed food in storage, packs stay empty, and a starving resident loses health.")
+            .text("Without allowed food in stores, packs stay empty and starving residents lose health.")
             .pointAt(util.vector().topOf(chest))
             .placeNearTarget()
             .attachKeyFrame();
@@ -140,7 +140,7 @@ public final class HouseholdScene {
 
         scene.overlay().showOutline(PonderPalette.BLUE, "red", redBed, 100);
         scene.overlay().showText(100)
-            .text("Hold the book to see a card over each bed: who sleeps there, the room grade and how to improve it.")
+            .text("Hold the book to see each bed's owner, room grade and improvement tips.")
             .pointAt(util.vector().topOf(redFoot)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
     }

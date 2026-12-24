@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.assistant.tool;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
+import io.github.izakyl.folkways.core.resident.api.WorkRule;
 import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionTools;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
@@ -12,7 +13,8 @@ import io.github.izakyl.folkways.core.build.district.DistrictKinds;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
 import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
+import io.github.izakyl.folkways.core.facility.api.GroupTree;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.front.api.Shape;
@@ -28,7 +30,6 @@ import io.github.izakyl.folkways.core.testing.Purity;
 import io.github.izakyl.folkways.core.vocation.api.Keenness;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -184,12 +185,17 @@ public final class ActionGameTests {
             ResidentChanges.rename(body, "Before");
             apply(helper, registry, fixture, "rename_resident", queries.get("rename_resident"));
             helper.assertTrue(name.equals(body.getCustomName()), "rename matches workforce operation");
-            WorkDefaults.set(fixture.colony, PersonBody.ID, trade.id(), true, 4);
-            var defaultRule = WorkDefaults.of(fixture.colony, PersonBody.ID).of(trade.id());
-            WorkDefaults.set(fixture.colony, PersonBody.ID, trade.id(), true, 1);
             apply(helper, registry, fixture, "set_work_default", queries.get("set_work_default"));
-            helper.assertTrue(defaultRule.equals(WorkDefaults.of(fixture.colony, PersonBody.ID).of(trade.id())),
-                    "defaults match the defaults page operation");
+            var colonyRule = ResidentSettings.read(fixture.colony).own(GroupTree.COLONY).work().get(trade.id());
+            helper.assertTrue(colonyRule.equals(WorkRule.FOLLOW.rank(Keenness.FOURTH)), "the colony sets the priority");
+            JsonObject follow = new JsonObject();
+            follow.addProperty("resident_id", body.getUUID().toString());
+            follow.addProperty("vocation", vocation);
+            follow.addProperty("follow_keenness", true);
+            apply(helper, registry, fixture, "set_work", follow);
+            helper.assertTrue(body.licences().own(body.licences().trade(trade).orElseThrow()).priority().isEmpty()
+                    && body.licences().keennessOf(body.licences().trade(trade).orElseThrow()) == Keenness.FOURTH,
+                    "a resident that follows takes the colony's priority");
             var compost = ResourceLocation.parse("folkways_vanilla:composting");
             SettingChanges.set(fixture.colony, compost, Optional.empty(), "enabled", new ColonySettings.Value.Flag(false));
             var settings = ColonyFront.of(fixture.colony).settings(compost);
@@ -346,7 +352,7 @@ public final class ActionGameTests {
         queries.put("set_work", work);
         JsonObject defaults = work.deepCopy();
         defaults.remove("resident_id");
-        defaults.addProperty("resident_kind", PersonBody.ID.toString());
+        defaults.addProperty("level", "colony");
         queries.put("set_work_default", defaults);
         JsonObject rename = new JsonObject();
         rename.addProperty("resident_id", fixture.person.getUUID().toString());

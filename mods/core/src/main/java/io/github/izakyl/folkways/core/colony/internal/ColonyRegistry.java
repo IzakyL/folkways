@@ -40,7 +40,7 @@ public final class ColonyRegistry extends SavedData {
     private static final Logger LOGGER = LoggerFactory.getLogger("folkways-persist");
 
     private static final Map<MinecraftServer, ColonyRegistry> LOADED = new IdentityHashMap<>();
-    private static final ColonyRegistry UNLOADED = sealed("Registry is not initialized.");
+    private static final ColonyRegistry UNLOADED = sealed(Component.translatable("folkways.colony.save.uninitialized"));
 
     private final Optional<Component> refusal;
 
@@ -56,10 +56,8 @@ public final class ColonyRegistry extends SavedData {
         this.refusal = refusal;
     }
 
-    private static ColonyRegistry sealed(String cause) {
-        return new ColonyRegistry(Optional.of(Component.literal(
-            "Folkways colony save is unreadable or unsupported. " + cause
-                + " This world cannot be played with this build. Use a new world. Colony data was not changed.")));
+    private static ColonyRegistry sealed(Component cause) {
+        return new ColonyRegistry(Optional.of(Component.translatable("folkways.colony.save.unreadable", cause)));
     }
 
     @Override
@@ -96,7 +94,7 @@ public final class ColonyRegistry extends SavedData {
                 // Minecraft logs disk/decompression failures before our load callback can run.
                 LOGGER.error("Existing colony file {} could not be read by Minecraft; sealing the registry. "
                     + "See the preceding saved-data error for the cause.", file);
-                registry = sealed("Minecraft could not read the existing colony file.");
+                registry = sealed(Component.translatable("folkways.colony.save.file_unreadable"));
             } else {
                 registry = new ColonyRegistry();
             }
@@ -126,9 +124,7 @@ public final class ColonyRegistry extends SavedData {
     private static ColonyRegistry startupFailed(MinecraftServer server, RuntimeException exception) {
         LOGGER.error("A Folkways colony service failed to start; sealing the registry. "
             + "The colony file was not changed. Resolve the cause below, then reopen the world.", exception);
-        ColonyRegistry registry = new ColonyRegistry(Optional.of(Component.literal(
-            "A Folkways colony service failed to start. The colony file was not changed. "
-                + "The server log has the cause. The world can be reopened once the failure is resolved.")));
+        ColonyRegistry registry = new ColonyRegistry(Optional.of(Component.translatable("folkways.colony.save.startup_failed")));
         server.overworld().getDataStorage().set(DATA_NAME, registry);
         for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
             registry.rejectPlayer(player);
@@ -226,7 +222,7 @@ public final class ColonyRegistry extends SavedData {
         } catch (RuntimeException exception) {
             LOGGER.error("Folkways colony save is unreadable or unsupported; sealing the registry. "
                 + "Nothing will be written over folkways_colonies.dat.", exception);
-            return sealed(exception.getMessage());
+            return sealed(Component.translatable("folkways.colony.save.details_in_log"));
         }
     }
 

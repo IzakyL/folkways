@@ -7,7 +7,6 @@ import io.github.izakyl.folkways.core.colony.api.ClaimProtection;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -37,6 +36,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 // Everything a colony holds, by shape and by whom it is held for. A held block carries the colony on its block
@@ -114,8 +114,10 @@ public final class Claims implements ColonyChangeSource {
                 }
             }
             case Claimed.Entity entity -> joining.ifPresent(body -> {
-                WorkDefaultApplication.apply(ColonyData.find(server, colony)
-                    .map(data -> data.keeps().kept(WorkDefaults.ID)).orElseGet(CompoundTag::new), body);
+                // A newcomer follows the colony's settings until the player gives it its own.
+                if (body.kind().workDefaults()) {
+                    body.licences().follow();
+                }
                 body.joinColony(colony);
                 if (!body.mob().isRemoved()) {
                     present.add(body.id());
@@ -437,6 +439,16 @@ public final class Claims implements ColonyChangeSource {
     void on(MinecraftServer server) {
         this.server = server;
         held.values().forEach(this::watch);
+    }
+
+    // A ship may load after its colony, and its cells have no address to watch until it does.
+    void structureLoaded(ServerLevel level, ChunkPos chunk) {
+        for (Claim claim : held.values()) {
+            claim.what().singleCell().filter(cell -> cell.realm() instanceof Realm.Frame)
+                .flatMap(cell -> WorldSpaces.resolve(server, cell))
+                .filter(where -> where.level() == level && new ChunkPos(where.cell()).equals(chunk))
+                .ifPresent(where -> watch(claim));
+        }
     }
 
     private void watch(Claim claim) {

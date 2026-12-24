@@ -44,7 +44,7 @@ public final class ResidentsScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("residents", "Residents: who comes, what they do, how they look");
+        scene.title("residents", "Residents and trades");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -85,7 +85,7 @@ public final class ResidentsScene {
         scene.overlay().showOutline(PonderPalette.OUTPUT, "chest", util.select().position(chest), 90);
         scene.overlay()
             .showText(80)
-            .text("In Survival, a newcomer needs a registered free bed and stored food for everyone plus one.")
+            .text("In Survival, newcomers need a registered free bed and food stocked for everyone plus one.")
             .pointAt(util.vector().topOf(bedFoot))
             .placeNearTarget()
             .attachKeyFrame();
@@ -97,7 +97,7 @@ public final class ResidentsScene {
 
         scene.overlay()
             .showText(100)
-            .text("Someone must also be waiting. Newcomers gather over time, more slowly as the colony grows. Click Let one in on Workforce to admit the next.")
+            .text("Waiting newcomers arrive more slowly in larger colonies. Choose Overview → Admit one.")
             .pointAt(spawnA.add(0.0, 1.5, 0.0))
             .placeNearTarget()
             .attachKeyFrame();
@@ -111,7 +111,7 @@ public final class ResidentsScene {
         scene.overlay().showOutline(PonderPalette.OUTPUT, "pen", pen, 150);
         scene.overlay()
             .showText(110)
-            .text("On Workforce, each resident has a cell per trade. Click to allow or forbid it; scroll to set its priority, 1 to 4. You rank trades, not tasks.")
+            .text("In Workforce, click a resident's trade cell to toggle it; scroll to rank trades, not tasks, from 1–4.")
             .pointAt(util.vector().topOf(4, 0, 4).add(0.0, 1.5, 0.0))
             .attachKeyFrame();
         scene.idle(20);
@@ -127,7 +127,7 @@ public final class ResidentsScene {
 
         scene.overlay()
             .showText(100)
-            .text("Working earns experience. Each level draws a perk for that trade; levels 3, 6 and 10 also draw a shared perk. The resident's window lists trades, levels and perks.")
+            .text("Work earns XP. Each level rolls a trade perk; 3, 6 and 10 also roll shared perks. Check the resident window.")
             .pointAt(util.vector().topOf(harvested))
             .placeNearTarget()
             .attachKeyFrame();
@@ -135,7 +135,7 @@ public final class ResidentsScene {
 
         scene.overlay()
             .showText(100)
-            .text("Newcomers get a name and look from the colony's Name pool and Look pool, which you edit from Workforce. A resident's own window can change both.")
+            .text("Newcomers draw from Overview's Name pool and Look pool; edit either in the resident window.")
             .pointAt(residentB.at().add(0.0, 1.8, 0.0))
             .placeNearTarget()
             .attachKeyFrame();
@@ -155,7 +155,7 @@ public final class ResidentsScene {
         residentA.walkTo(scene, util.vector().topOf(3, 0, 4));
         scene.overlay()
             .showText(90)
-            .text("Hit by a mob or player, or set on fire, a resident drops what they are doing and runs.")
+            .text("Residents flee work when hit by mobs or players, or set ablaze.")
             .pointAt(residentA.at().add(0.0, 1.5, 0.0))
             .placeNearTarget()
             .attachKeyFrame();
@@ -164,7 +164,7 @@ public final class ResidentsScene {
         residentA.turnTo(scene, FACING_SOUTH);
         scene.overlay()
             .showText(90)
-            .text("When a resident dies, every colony member is told.")
+            .text("All colony members are notified when a resident dies.")
             .pointAt(residentA.at().add(0.0, 1.5, 0.0))
             .placeNearTarget()
             .attachKeyFrame();

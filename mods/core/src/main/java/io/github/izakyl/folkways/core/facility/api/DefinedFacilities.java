@@ -10,7 +10,7 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyContext;
 import io.github.izakyl.folkways.core.facility.api.FacilityConditions.ConditionState;
 import io.github.izakyl.folkways.core.facility.api.FacilityConditions.Evaluation;
-import io.github.izakyl.folkways.core.facility.api.control.Control;
+import io.github.izakyl.folkways.core.facility.api.control.Fitting;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -161,6 +161,10 @@ public final class DefinedFacilities {
         final FacilitySamples samples = new FacilitySamples();
         Result recent;
         CompoundTag workshopRun;
+        FacilityCrews.Call call = FacilityCrews.Call.NONE;
+        boolean releaseIdle;
+        int idleTicks;
+        FacilityRoutes.Route route;
         private Runnable unregister = () -> { };
 
         private void unpublish() {
@@ -177,6 +181,8 @@ public final class DefinedFacilities {
 
     private final Posts posts;
     private final PostRuns postRuns;
+    private final FacilityCrews crews;
+    private final FacilityRoutes routes = new FacilityRoutes(this);
 
     public Posts posts() {
         return posts;
@@ -197,6 +203,7 @@ public final class DefinedFacilities {
         server = scope.server();
         posts = new Posts(colony);
         postRuns = new PostRuns(colony, posts);
+        crews = new FacilityCrews(this, posts);
         conditions = new FacilityConditions(this, colony, server);
         scripts = new FacilityScriptRuns(this, colony, server);
         DefinedFacilityStorage.load(colony, facilities);
@@ -255,10 +262,25 @@ public final class DefinedFacilities {
         return facilities.get(fare.facility().name()).rides.queue(fare, hop, body, level.getGameTime());
     }
 
+    // Runtime definitions own their cells without installing a persistent facility's projections.
+    static Optional<UUID> runtimeOwner(ServerLevel level, Facility facility) {
+        if (!(facility instanceof FacilityDefinition definition)) return Optional.empty();
+        return all(level.getServer()).filter(service -> {
+            var entry = service.runtimeEntries.get(definition.name());
+            return entry != null && entry.facility.id().equals(definition.id());
+        }).map(service -> service.colony.id()).findFirst();
+    }
+
     static Stream<FacilityDefinition> forOwnership(ServerLevel level) {
-        return all(level.getServer()).flatMap(service ->
-            Stream.concat(service.facilities.values().stream(), service.runtimeEntries.values().stream()))
-            .map(entry -> entry.facility).filter(facility -> facility.site().in(level))
+        // An authored facility takes precedence over a loaded vehicle's inventory of parts.
+        var services = all(level.getServer()).toList();
+        return Stream.concat(
+            owners(level, services.stream().flatMap(service -> service.facilities.values().stream())),
+            owners(level, services.stream().flatMap(service -> service.runtimeEntries.values().stream())));
+    }
+
+    private static Stream<FacilityDefinition> owners(ServerLevel level, Stream<Entry> entries) {
+        return entries.map(entry -> entry.facility).filter(facility -> facility.site().in(level))
             .sorted(Comparator.comparing(FacilityDefinition::id));
     }
 
@@ -325,6 +347,18 @@ public final class DefinedFacilities {
         return Map.copyOf(triggers);
     }
 
+    /** Whether a player-defined facility still binds this control, including while its script is idle. */
+    public boolean binds(ControlRef ref) {
+        for (Entry entry : facilities.values()) {
+            var facility = entry.facility;
+            if (facility.anchor().sameRealm(ref.at()) && facility.controls().entrySet().stream()
+                    .anyMatch(part -> part.getValue().part().equals(ref.part()) && facility.ref(part.getKey()).equals(ref))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Every facility of the colony, by name. */
     public List<FacilityDefinition> facilities() {
         return list().stream().map(name -> entry(name).facility).toList();
@@ -336,8 +370,29 @@ public final class DefinedFacilities {
             .findFirst();
     }
 
+    public Component shownTitle(FacilityDefinition facility) {
+        return new DefinedOperating(this, facility).shownTitle(colony);
+    }
+
     public Optional<RuntimeFacilities.RuntimeFacility> runtime(UUID id) {
         return runtime.values().stream().filter(definition -> definition.facility().id().equals(id)).findFirst();
+    }
+
+    /** The crew of the facility with this internal id: its posts, called and let go as one. */
+    public Optional<Crew> crew(UUID id) {
+        return Stream.concat(facilities.values().stream(), runtimeEntries.values().stream())
+            .filter(entry -> entry.facility.id().equals(id)).findFirst().map(this::crewOf);
+    }
+
+    private Crew crewOf(Entry entry) {
+        return crews.of(entry, runtimeEntries.get(entry.facility.name()) == entry
+            ? Optional.ofNullable(runtime.get(entry.facility.name())) : Optional.empty());
+    }
+
+    void saveIfOwned(Entry entry) {
+        if (facilities.get(entry.facility.name()) == entry) {
+            save();
+        }
     }
 
     public boolean runtime(String name) {
@@ -359,7 +414,7 @@ public final class DefinedFacilities {
                 if (request.stalled != null) {
                     String routine = entry.facility.switches().get(key).trigger().routine();
                     stalls.add(new Stall(site, new Routine.Failure(request.stalled, false), Optional.empty(),
-                        ID, Optional.of(entry.facility.name() + " / " + routine)));
+                        ID, Optional.of(shownTitle(entry.facility).getString() + " / " + routine)));
                 }
             });
         }
@@ -508,12 +563,12 @@ public final class DefinedFacilities {
             if (!permitted.test(pos) || !pos.in(level) || !level.isLoaded(pos.block(level))) {
                 continue;
             }
-            Map<String, Control> controls = new LinkedHashMap<>();
-            Controls.at(level, pos).forEach(control -> controls.putIfAbsent(control.part(), control));
+            Map<String, Fitting> controls = new LinkedHashMap<>();
+            Controls.fittings(level, pos).forEach(control -> controls.putIfAbsent(control.part(), control));
             if (!controls.isEmpty() || !level.getBlockState(pos.block(level)).isAir()) {
                 suggested.add(new FacilityExtent.Block(WorldPos.of(level, pos.block(level))));
             }
-            for (Control control : controls.values()) {
+            for (Fitting control : controls.values()) {
                 Candidate candidate = switch (control) {
                     case Signal signal -> new Candidate(signal.ref(), new Rig.Signalled(signal.type()),
                         signal.feedback().flatMap(reading -> reading.read(level)), signal.entityId());
@@ -539,7 +594,9 @@ public final class DefinedFacilities {
     }
 
     private List<Overlap> overlaps(FacilityExtent extent, Entry except) {
-        return all(server).flatMap(service -> service.facilities.values().stream()
+        // A colony may bind its own loaded vehicles, but not another colony's.
+        return all(server).flatMap(service -> Stream.concat(service.facilities.values().stream(),
+                service == this ? Stream.empty() : service.runtimeEntries.values().stream())
             .filter(entry -> entry != except && extent.overlaps(entry.facility.extent()))
             .map(entry -> new Overlap(service.colony.id(), entry.facility.name(), entry.facility.extent())))
             .sorted(Comparator.comparing(Overlap::name).thenComparing(Overlap::colony)).toList();
@@ -656,6 +713,8 @@ public final class DefinedFacilities {
             } else {
                 if (previous != null) {
                     next.recent = previous.recent;
+                    next.call = previous.call;
+                    next.releaseIdle = previous.releaseIdle;
                     next.days.putAll(previous.days);
                     next.days.keySet().retainAll(next.facility.switches().keySet());
                     next.facility.switches().forEach((name, current) -> {
@@ -723,6 +782,55 @@ public final class DefinedFacilities {
     }
 
     public List<Problem> run(String name, String routine, Map<String, Value> arguments) {
+        return run(name, routine, arguments, false);
+    }
+
+    /** Sends the facility to a picked position once it is done with the ones ordered before; at once when idle. */
+    public List<Problem> queue(String name, String routine, Map<String, Value> arguments) {
+        return run(name, routine, arguments, true);
+    }
+
+    /** Whether a position ordered of this routine now is taken into the facility's route while an earlier one runs. */
+    boolean routed(String name, String routine, boolean queued) {
+        Entry entry = entry(name);
+        return entry != null && FacilityRoutes.open(entry, routine, queued);
+    }
+
+    /**
+     * The places a facility was sent to, in order, in its level's storage coordinates: which one it is on its way to,
+     * and which one it returns to after the last, or -1 when it ends there.
+     */
+    public record Route(List<BlockPos> points, int current, int cycleStart) {
+        public static final Route EMPTY = new Route(List.of(), -1, -1);
+
+        public Route {
+            points = List.copyOf(points);
+        }
+
+        /** The places still to come, in the order they are visited; a loop comes back round to the current one. */
+        public List<BlockPos> ahead() {
+            if (points.isEmpty()) {
+                return List.of();
+            }
+            List<BlockPos> ahead = new ArrayList<>(points.subList(current, points.size()));
+            if (cycleStart >= 0) {
+                if (cycleStart <= current) {
+                    ahead.addAll(points.subList(cycleStart, current + 1));
+                } else {
+                    ahead.add(points.get(cycleStart));
+                }
+            }
+            return ahead;
+        }
+    }
+
+    public Route route(UUID facility) {
+        return Stream.concat(facilities.values().stream(), runtimeEntries.values().stream())
+            .filter(entry -> entry.facility.id().equals(facility)).findFirst().map(FacilityRoutes::points)
+            .orElse(Route.EMPTY);
+    }
+
+    private List<Problem> run(String name, String routine, Map<String, Value> arguments, boolean queued) {
         Entry entry = entry(name);
         if (entry == null) {
             return List.of(new Problem("name", "missing", name));
@@ -733,7 +841,9 @@ public final class DefinedFacilities {
         if (trigger.isEmpty()) {
             return List.of(new Problem("routine", "manual", routine));
         }
-        if (busy(entry, routine, arguments, null)) {
+        boolean waits = busy(entry, routine, arguments, null);
+        if (waits && !(FacilityRoutes.open(entry, routine, queued)
+                && Value.blockPosition(arguments.get("target")).isPresent())) {
             return List.of(new Problem("routine", "script_running", routine));
         }
         ServerLevel level = loaded(entry.facility);
@@ -743,8 +853,11 @@ public final class DefinedFacilities {
         if (entry.facility.invalidReason(level).isPresent()) {
             return List.of(new Problem("routine", "unknown", routine));
         }
-        entry.requests.keySet().removeIf(key -> entry.facility.switches().get(key).trigger().routine().equals(routine));
-        return begin(entry, trigger.get().getKey(), arguments);
+        if (!waits) {
+            entry.requests.keySet().removeIf(key ->
+                entry.facility.switches().get(key).trigger().routine().equals(routine));
+        }
+        return routes.run(entry, trigger.get().getKey(), routine, arguments, queued);
     }
 
     public List<Problem> previewRun(String name, String routine, Map<String, Value> arguments) {
@@ -764,7 +877,7 @@ public final class DefinedFacilities {
         return previewRun(facility, routine, arguments);
     }
 
-    private List<Problem> previewRun(FacilityDefinition facility, String routine, Map<String, Value> arguments) {
+    List<Problem> previewRun(FacilityDefinition facility, String routine, Map<String, Value> arguments) {
         var problem = manual(facility, routine);
         if (problem.isPresent()) {
             return List.of(problem.get());
@@ -871,7 +984,7 @@ public final class DefinedFacilities {
                     finished(entry, key, "done");
                     return List.of();
                 }
-                id = Routines.submitTracked(colony, level, facility, run,
+                id = Routines.submitTracked(colony, level, facility, run, null,
                     (batch, ending) -> server.execute(() -> ended(entry, key, batch, ending)));
             }
             entry.runs.put(id, routine);
@@ -900,7 +1013,7 @@ public final class DefinedFacilities {
                     rideResult(entry, routine, failure);
                     return;
                 }
-                id = Routines.submitTracked(colony, level, entry.facility, run, (batch, ending) ->
+                id = Routines.submitTracked(colony, level, entry.facility, run, rides, (batch, ending) ->
                     server.tell(new net.minecraft.server.TickTask(server.getTickCount(),
                         () -> rideEnded(entry, routine, batch, ending))));
             }
@@ -915,7 +1028,7 @@ public final class DefinedFacilities {
     private Optional<Outcome> direct(FacilityDefinition facility, ServerLevel level, Run run) {
         Routine operation = Routines.of(run.routine()).orElseThrow();
         return operation instanceof Deposit deposit
-            ? deposit.direct(level, facility, run.call(), posts) : operation.direct(level, facility, run.call());
+            ? deposit.atPost(level, facility, run.call(), posts) : operation.direct(level, facility, run.call());
     }
 
     private void rideEnded(Entry entry, String routine, UUID id, Ending ending) {
@@ -957,7 +1070,10 @@ public final class DefinedFacilities {
         if (ending instanceof Ending.Failed failure) {
             var why = failure.why();
             boolean retryable = why instanceof Routine.Failure reported ? reported.retryable()
-                : why != FacilityRefusal.GONE && why != FacilityRefusal.INVALID;
+                : why != FacilityRefusal.GONE && why != FacilityRefusal.INVALID
+                    // What the control refuses once it refuses again, and the player's next press would wait for it.
+                    && !(why == FacilityRefusal.REFUSED
+                        && entry.facility.switches().get(key).trigger() instanceof Trigger.Manual);
             failed(entry, key, request, new Routine.Failure(why.translationKey(), retryable));
             return;
         }
@@ -972,6 +1088,7 @@ public final class DefinedFacilities {
 
     void finished(Entry entry, String key, String ending) {
         entry.requests.remove(key);
+        FacilityRoutes.finished(entry, key, ending.equals("done"));
         String routine = entry.facility.switches().get(key).trigger().routine();
         entry.recent = new Result(routine, server.overworld().getGameTime(), ending, Optional.empty());
         if (!runtime(entry.facility.name())) {
@@ -983,6 +1100,10 @@ public final class DefinedFacilities {
         Trigger trigger = entry.facility.switches().get(key).trigger();
         long now = server.overworld().getGameTime();
         request.failed(trigger.retry(), now, failure);
+        // Only an authored facility's request is tried again.
+        if (request.stalled != null || runtime(entry.facility.name())) {
+            FacilityRoutes.finished(entry, key, false);
+        }
         entry.recent = new Result(trigger.routine(), now, request.stalled == null ? "failed" : "stalled",
             Optional.of(failure.translationKey()));
         if (!runtime(entry.facility.name())) {
@@ -1026,9 +1147,16 @@ public final class DefinedFacilities {
         });
         List<ServerLevel> worlds = new ArrayList<>();
         server.getAllLevels().forEach(worlds::add);
-        posts.refresh(worlds, declared);
+        List<Entry> entries = Stream.concat(facilities.values().stream(), runtimeEntries.values().stream()).toList();
+        Set<io.github.izakyl.folkways.core.facility.api.control.PostKey> called = new HashSet<>();
+        Set<io.github.izakyl.folkways.core.facility.api.control.PostKey> dismissed = new HashSet<>();
+        crews.calls(entries, called, dismissed);
+        posts.refresh(worlds, declared, called, dismissed);
         postRuns.tick();
         tickFacilities();
+        entries.forEach(entry -> Optional.ofNullable(loaded(entry.facility)).ifPresent(level ->
+            routes.tick(entry, level)));
+        crews.release(entries, this::crewOf);
         if (profile != null) {
             profile.tick(server.getTickCount(), System.nanoTime() - started);
         }

@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.facility.api.CardPlaces;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.facility.api.Facility;
+import io.github.izakyl.folkways.core.facility.api.FacilityGroups;
 import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
@@ -44,6 +45,7 @@ import io.github.izakyl.folkways.core.front.engine.colony.MemberToggle;
 import io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts;
 import io.github.izakyl.folkways.core.front.engine.item.ColonyBookItem;
 import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
+import io.github.izakyl.folkways.core.front.ui.screen.PageKinds;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
@@ -185,7 +187,7 @@ public final class FolkwaysUiNetworkEvents {
         }
     }
 
-    // What the colony holds where the book was used opens on its card, a block before the ground it stands in;
+    // A resident opens on its window. What else the colony holds where the book was used opens on its card, a block before the ground it stands in;
     // anywhere else, the colony's panel.
     private static void useBook(UseBookPacket packet, ServerPlayer player) {
         Optional<ColonyAuthority> authority = ColonyAuthority.forColony(player, packet.colonyId());
@@ -195,6 +197,11 @@ public final class FolkwaysUiNetworkEvents {
         }
         Colony colony = authority.get().colony();
         ServerLevel level = player.serverLevel();
+        Optional<Body> resident = resident(packet.entity(), level, colony);
+        if (resident.isPresent()) {
+            ColonyShell.open(player, PageKinds.CITIZENS.id(), Optional.of(resident.get().id()));
+            return;
+        }
         Optional<UUID> held = packet.block().filter(level::isLoaded)
             .flatMap(at -> HeldFacilities.at(level, colony, at))
             .or(() -> packet.holding().flatMap(id -> HeldFacilities.find(colony, id)))
@@ -214,24 +221,26 @@ public final class FolkwaysUiNetworkEvents {
         PacketDistributor.sendToPlayer(player, picked);
     }
 
+    private static Optional<Body> resident(Optional<Integer> entity, ServerLevel level, Colony colony) {
+        return entity.map(level::getEntity).filter(one -> one.isAlive() && !one.isRemoved()).flatMap(Bodies::of)
+            .filter(body -> colony.residents().stream().anyMatch(member -> member.id().equals(body.id())));
+    }
+
     private static PickedPacket pickAt(PickAtPacket packet, ServerLevel level, Colony colony) {
-        var entity = packet.entity().map(level::getEntity).orElse(null);
-        if (entity != null && entity.isAlive() && !entity.isRemoved()) {
-            var resident = Bodies.of(entity).filter(body ->
-                colony.residents().stream().anyMatch(member -> member.id().equals(body.id())));
-            if (resident.isPresent()) {
-                Body body = resident.get();
-                return new PickedPacket(packet.request(), colony.id(), PickedPacket.Kind.RESIDENT,
-                    Optional.of(body.id()), entity.getId(), entity.getDisplayName(),
-                    ColonyOverviews.looks(level, colony, body).lines());
-            }
+        var resident = resident(packet.entity(), level, colony);
+        if (resident.isPresent()) {
+            Body body = resident.get();
+            return new PickedPacket(packet.request(), colony.id(), PickedPacket.Kind.RESIDENT,
+                Optional.of(body.id()), body.mob().getId(), body.mob().getDisplayName(),
+                ColonyOverviews.looks(level, colony, body).lines());
         }
         Optional<UUID> facility = packet.block().filter(level::isLoaded)
             .flatMap(block -> Facilities.at(level, colony, WorldPos.of(level, block)).stream().findFirst())
             .map(Facility::id)
             .or(() -> packet.holding().flatMap(id -> HeldFacilities.find(colony, id)).map(HeldFacilities.Held::id));
         if (facility.isPresent()) {
-            Component title = Operations.find(colony, facility.get()).map(Operating::title).orElse(Component.empty());
+            Component title = Operations.find(colony, facility.get())
+                .map(operating -> operating.shownTitle(colony)).orElse(Component.empty());
             return new PickedPacket(packet.request(), colony.id(), PickedPacket.Kind.FACILITY, facility,
                 -1, title, List.of());
         }
@@ -354,7 +363,8 @@ public final class FolkwaysUiNetworkEvents {
         // A facility's card is anchored at its site, independent of the outline used for picking.
         for (var operating : Operations.shown(colony)) {
             var facility = operating.facility();
-            if (!facility.site().in(level) || !level.isLoaded(facility.site().block(level))) {
+            var site = CardPlaces.site(level, facility);
+            if (!site.in(level) || !level.isLoaded(site.block(level))) {
                 continue;
             }
             List<Line> build;
@@ -362,20 +372,26 @@ public final class FolkwaysUiNetworkEvents {
             if (operating instanceof HeldFacilities.Held held
                     && (held.holding().what() instanceof Claimed.Area || held.holding().what() instanceof Claimed.Line)) {
                 build = held.lines(level, Map.of());
-                if (!build.isEmpty() || !control.isEmpty()) {
-                    notes.add(new Placards.Note(held.id(), facility.site().block(level),
+                var name = Optional.ofNullable(FacilityGroups.read(colony).labels().get(held.id()))
+                    .flatMap(FacilityGroups.Label::name);
+                if (name.isPresent() || !build.isEmpty() || !control.isEmpty()) {
+                    notes.add(new Placards.Note(held.id(), site.block(level),
                         CardPlaces.at(level, facility, Card.Side.BUILD, Card.Face.INFO),
-                        CardPlaces.at(level, facility, Card.Side.CONTROL, Card.Face.INFO), build, control, false));
+                        CardPlaces.at(level, facility, Card.Side.CONTROL, Card.Face.INFO), build, control, false, name));
                 }
             } else {
                 Optional<Component> reason = facility.invalidReason(level);
-                build = overviewLines(operating, CardInfo.lines(level, operating, Card.Side.BUILD), reason);
-                control = overviewLines(operating, control, Optional.empty());
+                build = overviewLines(colony, operating, CardInfo.lines(level, operating, Card.Side.BUILD), reason);
+                control = overviewLines(colony, operating, control, Optional.empty());
+                // A facility worked from above is marked there even when its control side tells nothing: by its name.
+                if (control.isEmpty() && !operating.card().elements(Card.Side.CONTROL, Card.Face.CONTROL).isEmpty()) {
+                    control = List.of(Line.text(operating.shownTitle(colony)));
+                }
                 if (!build.isEmpty() || !control.isEmpty()) {
-                    notes.add(new Placards.Note(operating.id(), facility.site().block(level),
+                    notes.add(new Placards.Note(operating.id(), site.block(level),
                         CardPlaces.at(level, facility, Card.Side.BUILD, Card.Face.INFO),
                         CardPlaces.at(level, facility, Card.Side.CONTROL, Card.Face.INFO), build, control,
-                        reason.isPresent()));
+                        reason.isPresent(), Optional.empty()));
                 }
             }
         }
@@ -389,12 +405,13 @@ public final class FolkwaysUiNetworkEvents {
             sources.stream().flatMap(source -> source.previewRecipes(view).stream()).limit(512).toList());
     }
 
-    private static List<Line> overviewLines(Operating operating, List<Line> info, Optional<Component> reason) {
+    private static List<Line> overviewLines(Colony colony, Operating operating, List<Line> info,
+                                            Optional<Component> reason) {
         if (info.isEmpty() && reason.isEmpty()) {
             return List.of();
         }
         List<Line> lines = new ArrayList<>();
-        lines.add(Line.text(operating.title()));
+        lines.add(Line.text(operating.shownTitle(colony)));
         int limit = Placards.MAX_LINES - 1 - (reason.isPresent() ? 1 : 0);
         lines.addAll(info.subList(0, Math.min(info.size(), limit)));
         reason.ifPresent(why -> lines.add(Line.text(why)));

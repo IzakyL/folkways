@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 
 /**
  * Sends `target` to the named drive signal, defaulting to the `destination` control. A continuous drive reports arrival
- * through its feedback. A remote signal can be written immediately.
+ * through its feedback. A drive with its own puller takes the order directly.
  */
 public final class MoveTo implements Routine {
 
@@ -46,12 +46,23 @@ public final class MoveTo implements Routine {
     }
 
     @Override
+    public boolean runsAtPosts() {
+        return true;
+    }
+
+    @Override
     public Optional<Refinement.Change> expand(Call call) {
         if (check(call).isPresent()) {
             return Optional.empty();
         }
         Rig.Part drive = drive(call).orElseThrow();
         Value target = call.arguments().get("target");
+        var type = ((Rig.Signalled) drive.kind()).type();
+        if (drive.cost() instanceof Control.Cost.Instant
+                && (target instanceof Value.Pulse || target instanceof Value.Vector || type instanceof SignalType.Data)) {
+            var press = new SignalWrite(call.id(), call.owner(), drive, type, target, List.of(), true);
+            return Optional.of(Refinement.Change.of(Grown.of(press)));
+        }
         if (!(drive.cost() instanceof Control.Cost.UntilRead)) {
             return Optional.of(Refinement.Change.of(Grown.of(Routines.write(call.id(), call.owner(), drive, target))));
         }
@@ -59,7 +70,6 @@ public final class MoveTo implements Routine {
         if (!drive.shows(target)) {
             nodes.add(Routines.write(call.owner(), drive, target));
         }
-        SignalType type = ((Rig.Signalled) drive.kind()).type();
         Node done = Routines.await(call.id(), call.owner(), call.site(),
             List.of(new Routines.Expect(drive.ref(), type, target)), PATIENCE);
         List<Before> links = nodes.stream().map(write -> new Before(write.id(), done.id())).toList();
@@ -85,7 +95,7 @@ public final class MoveTo implements Routine {
         if (target == null) {
             return Optional.of("move_to needs a target");
         }
-        if (drive.get().cost() instanceof Control.Cost.Remote) {
+        if (type instanceof SignalType.Data) {
             return Optional.empty(); // The native signal validated the target in snapshot.
         }
         return type.check(target).map(wrong -> "target: " + wrong);
@@ -100,7 +110,7 @@ public final class MoveTo implements Routine {
     public Call snapshot(ServerLevel level, Call call) {
         Value target = call.arguments().get("target");
         if (target != null) {
-            remote(level, call).flatMap(signal -> signal.check(target)).ifPresent(reason -> {
+            signal(level, call).flatMap(signal -> signal.check(target)).ifPresent(reason -> {
                 throw new IllegalArgumentException("target: " + reason);
             });
         }
@@ -109,16 +119,23 @@ public final class MoveTo implements Routine {
 
     @Override
     public Optional<Outcome> direct(ServerLevel level, FacilityDefinition facility, Call call) {
-        if (drive(call).filter(part -> part.cost() instanceof Control.Cost.Remote).isEmpty()) {
-            return Optional.empty();
-        }
-        boolean written = remote(level, call).filter(signal -> signal.valid(level)
-            && signal.write(level, null, call.arguments().get("target")) == Signal.Write.WRITTEN).isPresent();
-        return Optional.of(written ? Outcome.done() : Outcome.failed(FacilityRefusal.INVALID));
+        return signal(level, call).flatMap(drive -> drive.puller().map(puller -> {
+            if (Lease.held(drive).isPresent()) {
+                return Outcome.failed(FacilityRefusal.BUSY);
+            }
+            return drive.valid(level) && drive.write(level, puller, call.arguments().get("target")) == Signal.Write.WRITTEN
+                ? Outcome.done() : Outcome.failed(FacilityRefusal.REFUSED);
+        }));
     }
 
-    private static Optional<Signal> remote(ServerLevel level, Call call) {
-        return drive(call).filter(part -> part.cost() instanceof Control.Cost.Remote)
+    @Override
+    public Signal.Travel travel(ServerLevel level, FacilityDefinition facility, Map<String, Value> arguments) {
+        return facility.resolve(level).get(driveName(arguments)) instanceof Signal drive
+            ? drive.travel(level, arguments.get("target")) : Signal.Travel.DROPPED;
+    }
+
+    private static Optional<Signal> signal(ServerLevel level, Call call) {
+        return drive(call)
             .flatMap(part -> Controls.resolve(level, part.ref()))
             .filter(Signal.class::isInstance).map(Signal.class::cast);
     }

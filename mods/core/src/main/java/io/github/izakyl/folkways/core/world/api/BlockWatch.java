@@ -448,12 +448,17 @@ public final class BlockWatch {
     }
 
     private static LevelChunk sectionChunk(ServerLevel level, long key) {
-        // getChunkNow can return a cached miss even while the full chunk is being published.
-        var cache = (ChunkLookup) level.getChunkSource();
-        var holder = cache.folkways$visibleChunk(ChunkPos.asLong(SectionPos.x(key), SectionPos.z(key)));
-        if (holder == null) {
-            return null;
-        }
+        // Prefer the holder during chunk publication, when getChunkNow can still return a cached miss.
+        // Sable exposes loaded plot chunks through getChunkNow without completing the vanilla FULL future.
+        int x = SectionPos.x(key);
+        int z = SectionPos.z(key);
+        var source = level.getChunkSource();
+        var holder = ((ChunkLookup) source).folkways$visibleChunk(ChunkPos.asLong(x, z));
+        LevelChunk chunk = holder == null ? null : full(holder);
+        return chunk != null ? chunk : source.getChunkNow(x, z);
+    }
+
+    private static LevelChunk full(ChunkHolder holder) {
         if (holder.currentlyLoading != null) {
             return holder.currentlyLoading;
         }
@@ -591,6 +596,12 @@ public final class BlockWatch {
             }
         });
         NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, event -> WORLDS.remove(event.getLevel()));
+        NeoForge.EVENT_BUS.addListener(ChunkEvent.Load.class, event -> {
+            if (event.getLevel() instanceof ServerLevel level && event.getChunk() instanceof LevelChunk chunk
+                    && replaced(level, chunk)) {
+                loaded(level, chunk);
+            }
+        });
         NeoForge.EVENT_BUS.addListener(ChunkEvent.Unload.class, event -> {
             if (event.getChunk() instanceof LevelChunk chunk) {
                 unloaded(chunk);
@@ -628,6 +639,21 @@ public final class BlockWatch {
                 }
             }
         }
+    }
+
+    // Sable reads a stored plot's sections in after its chunk's post-load hook, dropping those the watches held.
+    private static boolean replaced(ServerLevel level, LevelChunk chunk) {
+        World world = WORLDS.get(level);
+        if (world != null) {
+            for (int i = 0; i < chunk.getSections().length; i++) {
+                Section section = world.sections.get(SectionPos.asLong(chunk.getPos().x,
+                    chunk.getSectionYFromSectionIndex(i), chunk.getPos().z));
+                if (section != null && section.attached != chunk.getSection(i)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static void unloaded(LevelChunk chunk) {

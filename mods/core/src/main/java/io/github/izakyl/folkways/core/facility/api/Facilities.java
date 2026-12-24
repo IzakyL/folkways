@@ -1,8 +1,10 @@
 package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.colony.api.Visibility;
+import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.plan.api.Grown;
+import io.github.izakyl.folkways.core.colony.api.Asking;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
@@ -155,7 +157,7 @@ public final class Facilities {
             .filter(operating -> operating.effectiveVisibility() == Visibility.SHOWN).findFirst()
             .or(() -> covering(level, colony, at.at(at.cell().below())).stream()
                 .filter(operating -> operating.effectiveVisibility() == Visibility.SHOWN).findFirst())
-            .map(operating -> new ColonyTopics.Place(operating.id(), operating.title()));
+            .map(operating -> new ColonyTopics.Place(operating.id(), operating.shownTitle(colony)));
     }
 
     public static List<Operating> covering(ServerLevel level, Colony colony, WorldPos pos) {
@@ -169,7 +171,8 @@ public final class Facilities {
 
     public static Optional<UUID> colonyAt(ServerLevel level, WorldPos pos) {
         return ownerOf(level, pos).flatMap(facility -> LOADED.keySet().stream()
-            .filter(key -> key.level() == level && key.facility().equals(facility.id())).map(Key::colony).findFirst());
+            .filter(key -> key.level() == level && key.facility().equals(facility.id())).map(Key::colony).findFirst()
+            .or(() -> DefinedFacilities.runtimeOwner(level, facility)));
     }
 
     public static Optional<Facility> ownerOf(ServerLevel level, WorldPos pos) {
@@ -390,6 +393,9 @@ public final class Facilities {
         }
     }
 
+    // How often, in ticks, a facility looks at whether the work declared for it is still wanted.
+    private static final int ASK_PERIOD = 10;
+
     private static final class Installed {
 
         private final Optional<ProcessingWorkshop> processing;
@@ -412,6 +418,7 @@ public final class Facilities {
         private BlockWatch.Handle watch;
         private boolean dirty = true;
         private final Map<FacilityDeclarations.Entry, Node> nodes = new LinkedHashMap<>();
+        private final Map<ResourceLocation, Asking> asking = new LinkedHashMap<>();
         private List<FacilityDeclarations.Entry> declarations = List.of();
         private List<Contribution> declared = List.of();
 
@@ -433,8 +440,35 @@ public final class Facilities {
             return facility.site().in(level) && level.isLoaded(facility.site().block(level));
         }
 
+        // Asks for the declared work still wanted, as any other source of work does, and withdraws the rest.
+        private void ask() {
+            ServerLevel level = key.level();
+            nodes.keySet().retainAll(declarations);
+            Map<ResourceLocation, List<Grown>> wanted = new LinkedHashMap<>();
+            asking.keySet().forEach(owner -> wanted.put(owner, new ArrayList<>()));
+            for (var entry : declarations) {
+                if (entry.isNode() && entry.wanted(level)) {
+                    Node node = nodes.computeIfAbsent(entry, declared -> declared.node(level));
+                    wanted.computeIfAbsent(node.spec().owner(), unused -> new ArrayList<>())
+                        .add(Grown.of(node).atFacility(facility.id()));
+                }
+            }
+            wanted.forEach((owner, work) -> asking.computeIfAbsent(owner, unused -> new Asking(colony, owner, this::ended))
+                .offer(Map.of(level.dimension(), work)));
+        }
+
+        // Work wanted once more after it was done is new work.
+        private void ended(UUID id, Ending how) {
+            if (how instanceof Ending.Done) {
+                nodes.values().removeIf(node -> node.id().equals(id));
+            }
+        }
+
         private void refresh() {
             ServerLevel level = key.level();
+            if (level.getGameTime() % ASK_PERIOD == 0 && declarations.stream().anyMatch(FacilityDeclarations.Entry::isNode)) {
+                ask();
+            }
             FacilityExtent nextExtent = watch == null || dirty || facility.dynamicExtent()
                 ? facility.extent(level) : extent;
             if (watch == null || !extent.equals(nextExtent)) {
@@ -503,20 +537,7 @@ public final class Facilities {
             dirty = false;
             readings = now;
             workshop = nextWorkshop;
-            nodes.entrySet().removeIf(entry -> {
-                if (declarations.contains(entry.getKey())) {
-                    return false;
-                }
-                colony.withdraw(entry.getValue().spec().owner(), entry.getValue().id());
-                return true;
-            });
-            for (var entry : declarations) {
-                if (entry.isNode() && !nodes.containsKey(entry)) {
-                    Node node = entry.node(level);
-                    colony.submit(node.spec().owner(), level.dimension(), Grown.of(node).atFacility(facility.id()), (ended, how) -> { });
-                    nodes.put(entry, node);
-                }
-            }
+            ask();
             publishLanes();
         }
 
@@ -583,9 +604,8 @@ public final class Facilities {
         }
 
         private void clear() {
-            nodes.values().forEach(node -> colony.withdraw(node.spec().owner(), node.id()));
-            nodes.clear();
             declarations = List.of();
+            ask();
             declared = List.of();
             update(List.of());
             publishLanes();

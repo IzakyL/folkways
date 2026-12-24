@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.create.control;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.world.api.BlockLinks;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -43,6 +44,10 @@ public final class ControlHub {
 
     public static void install(IEventBus bus) {
         HubPosts.install();
+        if (net.neoforged.fml.ModList.get().isLoaded("aeronautics") && net.neoforged.fml.ModList.get().isLoaded("sable")) {
+            HelmServo.install();
+        }
+        BlockLinks.install(new TypewriterLinks());
         ITEMS.register("anonymous_typewriter",
             () -> new TypewriterItem(TYPEWRITER.get(), new Item.Properties().stacksTo(1)));
         COMPONENTS.register(bus);

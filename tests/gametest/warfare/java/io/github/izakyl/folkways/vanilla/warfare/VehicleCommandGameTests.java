@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.warfare;
 
+import io.github.izakyl.folkways.core.card.api.Card;
 import com.atsuishio.superbwarfare.api.event.ShootEvent;
 import com.atsuishio.superbwarfare.block.AircraftCatapultBlock;
 import com.atsuishio.superbwarfare.block.CatapultControllerBlock;
@@ -21,6 +22,8 @@ import io.github.izakyl.folkways.airline.Airport;
 import io.github.izakyl.folkways.airline.AirportRegistry;
 import io.github.izakyl.folkways.airline.Airports;
 import io.github.izakyl.folkways.airline.GroundGraph;
+import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.facility.api.Post;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
@@ -48,6 +51,7 @@ import io.github.izakyl.folkways.core.command.combat.net.UnitReply;
 import io.github.izakyl.folkways.core.command.combat.net.UnitRequest;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.runtime.VehicleFacilityFixture;
 import io.github.izakyl.folkways.core.shell.warfare.DirectVehicleMotion;
 import io.github.izakyl.folkways.core.shell.warfare.FrameCatapultMotion;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleBoarding;
@@ -90,7 +94,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -346,11 +349,15 @@ public final class VehicleCommandGameTests {
         helper.assertValueEqual(Vehicles.altitude(f.vehicle), Vehicles.Altitude.HIGH, "altitude remains persisted");
         helper.assertTrue(VehicleController.drive(f.vehicle, f.vehicle.getEngineInfo()), "restored aircraft drives");
         helper.assertTrue(f.vehicle.getDeltaMovement().horizontalDistance() > 0, "flight does not freeze");
+        var seat = f.station(f.body, 0);
+        helper.assertFalse(seat.atStoppingPoint(f.level, seat.post(f.level), f.body), "nobody steps down in flight");
         restored.cancel();
+        helper.assertFalse(seat.atStoppingPoint(f.level, seat.post(f.level), f.body), "nor before the landing");
         f.vehicle.moveTo(f.start);
         f.vehicle.setOnGround(false);
         f.vehicle.setDeltaMovement(Vec3.ZERO);
         helper.assertTrue(VehicleController.atRest(f.vehicle), "pavement support replaces the ground flag");
+        helper.assertTrue(seat.atStoppingPoint(f.level, seat.post(f.level), f.body), "landed, the crew may go");
         helper.assertTrue(WarfareVehicles.provider().leave(f.vehicle, -1).accepted(), "crew can leave supported hull");
         helper.succeed();
     }
@@ -494,7 +501,7 @@ public final class VehicleCommandGameTests {
             faster.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.5);
             helper.assertTrue(WarfareVehicles.provider().boardAvailable(f.vehicle, f.colony, List.of()).accepted(),
                 "automatic boarding is accepted");
-            helper.assertTrue(VehicleSeats.assigned(f.vehicle, 0).filter(faster.getUUID()::equals).isPresent(),
+            helper.assertTrue(WarfareCrew.pickAt(f.vehicle, 0).filter(faster.getUUID()::equals).isPresent(),
                 "longer path with faster ETA wins the driver seat: " + WarfareVehicles.provider().seats(f.vehicle)
                     + " slow=" + f.body.getAttributeValue(Attributes.MOVEMENT_SPEED)
                     + " fast=" + faster.getAttributeValue(Attributes.MOVEMENT_SPEED));
@@ -553,7 +560,7 @@ public final class VehicleCommandGameTests {
                 helper.assertTrue(((Workload.Continuous) retry.spec().workload()).holds(f.level, TestWorker.of(probe)),
                     "a refused native mount keeps the boarding holding running");
                 helper.assertFalse(probe.isPassenger(), "the waiting holding respects native remount cooldown");
-                VehicleSeats.release(f.vehicle, 0);
+                WarfareCrew.unpick(probe.getUUID(), f.vehicle, 0);
             } finally {
                 probe.stopRiding();
                 probe.discard();
@@ -676,22 +683,6 @@ public final class VehicleCommandGameTests {
             + " seats=" + WarfareVehicles.provider().seats(scene.vehicle);
     }
 
-    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands")
-    public static void manualAssignmentAndSeatSwap(GameTestHelper helper) {
-        Scene f = new Scene(helper, "lav_150", 96, 64);
-        f.bindDriver();
-        ResidentEntity second = f.person(f.start.add(0, 0, 6));
-        helper.assertTrue(WarfareVehicles.provider().board(f.vehicle, second, 1).accepted(), "assign second seat");
-        helper.assertTrue(second.startRiding(f.vehicle), "second resident mounts");
-        helper.assertTrue(f.vehicle.getSeatIndex(second) == 1 || f.vehicle.changeSeat(second, 1), "native seat one");
-        helper.assertTrue(WarfareVehicles.provider().board(f.vehicle, f.body, 1).accepted(), "swap occupied seats");
-        helper.assertValueEqual(f.vehicle.getSeatIndex(second), 0, "old occupant becomes driver");
-        helper.assertValueEqual(f.vehicle.getSeatIndex(f.body), 1, "driver moves to selected seat");
-        helper.assertTrue(VehicleSeats.holds(f.vehicle, second) && VehicleSeats.holds(f.vehicle, f.body),
-            "both leases follow the swapped native seats");
-        helper.succeed();
-    }
-
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
         timeoutTicks = 500)
     public static void leavingResumesOriginalWork(GameTestHelper helper) {
@@ -711,7 +702,7 @@ public final class VehicleCommandGameTests {
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(f.tick() > 110, "wait for release");
-            helper.assertTrue(!f.body.isPassenger() && !f.body.getPersistentData().contains(VehicleSeats.SEAT),
+            helper.assertTrue(!f.body.isPassenger() && !WarfareCrew.picked(f.body.getUUID()),
                 "seat and control reservation are released");
             helper.assertTrue(f.body.getPersistentData().getInt(WORK + "/ticks") > before[0],
                 "the original labour source resumes without losing its job");
@@ -727,6 +718,53 @@ public final class VehicleCommandGameTests {
         helper.assertTrue(WarfareVehicles.provider().seats(f.vehicle).getFirst().occupant()
             .filter(f.body.getUUID()::equals).isPresent(), "vehicle roster exposes its resident");
         helper.succeed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 900)
+    public static void facilityDestinationCallsADriver(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 128, 64);
+        f.body.stopRiding();
+        f.body.moveTo(f.start.add(-7, 0, 0));
+        VehicleSeats.own(f.vehicle, f.colony.id());
+        var facilities = DefinedFacilities.of(f.colony).orElseThrow();
+        var goal = BlockPos.containing(f.start.add(35, 0, 0));
+        helper.startSequence()
+            .thenIdle(5)
+            .thenExecute(() -> {
+                VehicleFacilityFixture.driver(helper, facilities, f.vehicle.getUUID());
+                var problems = facilities.run("driver", "deliver", Map.of("target", Value.of(goal.getX(), goal.getY(), goal.getZ())));
+                helper.assertTrue(problems.isEmpty(), "the facility accepts the destination " + problems);
+                helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points().isEmpty(),
+                    "the hull has no destination before boarding");
+            })
+            .thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .contains(WorldSpaces.at(f.level, goal)), "the driver gives the order " + f.labor.diagnosis()))
+            .thenExecute(() -> helper.assertTrue(f.vehicle.getNthEntity(0) == f.body, "the resident drives from seat zero"))
+            .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 900)
+    public static void facilityDestinationUsesTheDriverOrderedAboard(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 128, 64);
+        VehicleSeats.own(f.vehicle, f.colony.id());
+        f.bindDriver();
+        var facilities = DefinedFacilities.of(f.colony).orElseThrow();
+        var goal = BlockPos.containing(f.start.add(35, 0, 0));
+        helper.startSequence()
+            .thenIdle(40)
+            .thenExecute(() -> {
+                helper.assertTrue(f.vehicle.getNthEntity(0) == f.body && WarfareCrew.picks(f.body.getUUID(), f.vehicle, 0),
+                    "the boarding order still holds the driver's seat");
+                VehicleFacilityFixture.driver(helper, facilities, f.vehicle.getUUID());
+                var problems = facilities.run("driver", "deliver", Map.of("target", Value.of(goal.getX(), goal.getY(), goal.getZ())));
+                helper.assertTrue(problems.isEmpty(), "the facility accepts the destination " + problems);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .contains(WorldSpaces.at(f.level, goal)), "the seated driver gives the order " + f.labor.diagnosis()))
+            .thenExecute(() -> helper.assertTrue(f.vehicle.getNthEntity(0) == f.body, "the same resident keeps driving"))
+            .thenSucceed();
     }
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
@@ -1160,22 +1198,19 @@ public final class VehicleCommandGameTests {
         });
     }
 
-    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands")
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 400)
     public static void aircraftAltitudePersists(GameTestHelper helper) {
         Scene f = new Scene(helper, "ah_6", 96, 64);
-        Scene ground = new Scene(helper, "lav_150", 96, 64);
         f.bindDriver();
-        ground.bindDriver();
-        helper.runAfterDelay(2, () -> {
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("altitude_high"),
+            "waiting for the helicopter's card: " + card(f))).thenExecute(() -> {
             helper.assertValueEqual(Vehicles.altitude(f.vehicle), Vehicles.Altitude.CRUISE, "new aircraft cruise");
-            var player = commander(f);
-            var reply = UnitOrders.handle(player, new UnitRequest(1, f.colony.id(), f.vehicle.getUUID(),
-                UnitRequest.Operation.ALTITUDE, List.of(), -1, Vehicles.Altitude.HIGH.ordinal(),
-                new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1, Optional.empty(), Optional.empty()), "",
-                WeaponRules.DEFAULT, Optional.empty()));
-            helper.assertTrue(reply.result().accepted(), "altitude request accepted");
-            helper.assertValueEqual(Vehicles.altitude(f.vehicle), Vehicles.Altitude.HIGH, "server stores the band");
-            var decoded = roundTrip(f, reply.snapshot().orElseThrow()).units().stream()
+            var reply = press(f, "altitude_high");
+            helper.assertTrue(reply.accepted(), "altitude button accepted: " + reply);
+        }).thenWaitUntil(() -> helper.assertValueEqual(Vehicles.altitude(f.vehicle), Vehicles.Altitude.HIGH,
+            "the driver sets the band")).thenExecute(() -> {
+            var decoded = roundTrip(f, UnitOrders.snapshot(f.commander(), f.colony)).units().stream()
                 .filter(unit -> unit.id().equals(f.vehicle.getUUID())).findFirst().orElseThrow();
             helper.assertValueEqual(decoded.altitude(), Vehicles.Altitude.HIGH, "snapshot carries the band");
             helper.assertValueEqual(decoded.capabilities().airframe(), Vehicles.Airframe.HELICOPTER,
@@ -1185,13 +1220,208 @@ public final class VehicleCommandGameTests {
             var restored = (VehicleEntity) f.vehicle.getType().create(f.level);
             restored.load(saved);
             helper.assertValueEqual(Vehicles.altitude(restored), Vehicles.Altitude.HIGH, "band survives a reload");
-            helper.assertFalse(UnitOrders.handle(commander(ground), new UnitRequest(2, ground.colony.id(),
-                ground.vehicle.getUUID(),
-                UnitRequest.Operation.ALTITUDE, List.of(), -1, Vehicles.Altitude.LOW.ordinal(),
-                new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1, Optional.empty(), Optional.empty()), "",
-                WeaponRules.DEFAULT, Optional.empty())).result().accepted(), "ground vehicles have no altitude");
-            helper.succeed();
-        });
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 200)
+    public static void hullCardsFollowTheAirframe(GameTestHelper helper) {
+        Scene ground = new Scene(helper, "lav_150", 96, 64);
+        Scene heli = new Scene(helper, "ah_6", 96, 64);
+        Scene jet = new Scene(helper, "a_10a", 96, 64);
+        for (Scene f : List.of(ground, heli, jet)) {
+            f.bindDriver();
+        }
+        helper.startSequence().thenWaitUntil(() -> {
+            for (Scene f : List.of(ground, heli, jet)) {
+                helper.assertFalse(card(f).isEmpty(), "waiting for the card of " + f.vehicle.getType());
+            }
+        }).thenExecute(() -> {
+            var altitudes = List.of("altitude_low", "altitude_cruise", "altitude_high");
+            helper.assertTrue(card(ground).containsAll(List.of("move", "attack", "stop")), "ground: " + card(ground));
+            helper.assertTrue(card(ground).stream().noneMatch(name -> name.equals("land") || name.equals("loiter")
+                || altitudes.contains(name)), "ground vehicles do not fly: " + card(ground));
+            helper.assertTrue(card(heli).containsAll(List.of("move", "attack", "stop", "land"))
+                && card(heli).containsAll(altitudes) && !card(heli).contains("loiter"), "helicopter: " + card(heli));
+            helper.assertTrue(card(jet).containsAll(List.of("loiter", "land")) && card(jet).containsAll(altitudes),
+                "fixed wing: " + card(jet));
+            helper.assertTrue(card(jet).stream().noneMatch(List.of("move", "attack", "stop")::contains),
+                "fixed wing circles instead of stopping over a point: " + card(jet));
+            var units = UnitOrders.snapshot(commander(ground), ground.colony).units().stream()
+                .filter(unit -> unit.id().equals(ground.vehicle.getUUID())).toList();
+            helper.assertTrue(units.size() == 1 && units.getFirst().kind() == UnitSnapshot.Kind.VEHICLE,
+                "the hull is one unit with its facility's card: " + units);
+        }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 1200)
+    public static void hullTakesQueuedPlacesInOrder(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        WorldPos first = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(16, 0, 0)));
+        WorldPos second = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(30, 0, 0)));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("move"), "waiting for the card"))
+            .thenExecute(() -> {
+                var result = queue(f, "move", first);
+                helper.assertTrue(result.accepted(), "a queued place starts an idle hull: " + result);
+                result = queue(f, "move", second);
+                helper.assertTrue(result.accepted(), "the next place is queued: " + result);
+                helper.assertValueEqual(route(f), List.of(first.cell(), second.cell()), "the route");
+            }).thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .equals(List.of(first)), "the hull is only sent to the first place"))
+            .thenWaitUntil(() -> {
+                helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points().equals(List.of(second)),
+                    "the hull goes on to the second place");
+                helper.assertTrue(f.vehicle.position().distanceTo(first.cell().getBottomCenter()) < 8,
+                    "it left for the second place from the first");
+            }).thenWaitUntil(() -> helper.assertTrue(route(f).isEmpty()
+                && f.vehicle.position().distanceTo(second.cell().getBottomCenter()) < 5, "the hull ends its route"))
+            .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 2400)
+    public static void queueingAnEarlierPlacePatrolsTheLoop(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        WorldPos first = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(14, 0, 0)));
+        WorldPos second = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(32, 0, 0)));
+        List<WorldPos> visited = new ArrayList<>();
+        helper.onEachTick(() -> WarfareVehicles.provider().status(f.vehicle).route().points().stream().findFirst()
+            .filter(point -> visited.isEmpty() || !visited.getLast().equals(point)).ifPresent(visited::add));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("move"), "waiting for the card"))
+            .thenExecute(() -> {
+                helper.assertTrue(queue(f, "move", first).accepted(), "the first place");
+                helper.assertFalse(queue(f, "move", first).accepted(), "one place is no loop");
+                helper.assertTrue(queue(f, "move", second).accepted(), "the second place");
+            }).thenWaitUntil(() -> helper.assertTrue(visited.equals(List.of(first, second)), "past the first place"))
+            .thenExecute(() -> {
+                var result = queue(f, "move", first);
+                helper.assertTrue(result.accepted(), "a visited place closes the loop: " + result);
+                helper.assertValueEqual(DefinedFacilities.of(f.colony).orElseThrow().route(f.vehicle.getUUID())
+                    .cycleStart(), 0, "where the loop closes");
+                helper.assertFalse(queue(f, "move", second).accepted(), "a closed loop takes no more places");
+            }).thenWaitUntil(() -> helper.assertTrue(visited.equals(List.of(first, second, first, second)),
+                "the hull goes round again: " + visited))
+            .thenExecute(() -> helper.assertTrue(press(f, "stop").accepted(), "the stop is accepted"))
+            .thenWaitUntil(() -> helper.assertTrue(route(f).isEmpty(), "the stop ends the patrol"))
+            .thenIdle(40)
+            .thenExecute(() -> helper.assertValueEqual(visited.size(), 4, "places after the stop"))
+            .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 600)
+    public static void anOrderOnTheHullDropsQueuedPlaces(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        WorldPos far = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(30, 0, 0)));
+        WorldPos near = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(20, 0, 8)));
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("move"), "waiting for the card"))
+            .thenExecute(() -> helper.assertTrue(pick(f, "move", Optional.empty(), List.of(far)).accepted()
+                && queue(f, "move", near).accepted(), "a route of two places"))
+            .thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .equals(List.of(far)), "the hull is on its way"))
+            .thenIdle(5)
+            .thenExecute(() -> {
+                helper.assertTrue(pick(f, "move", Optional.empty(), List.of(near)).accepted(), "a new destination");
+                helper.assertValueEqual(route(f), List.of(near.cell()), "a plain order replaces the route");
+                helper.assertTrue(queue(f, "move", far).accepted(), "a place behind it");
+            }).thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .equals(List.of(near)), "the hull turns to the new destination"))
+            .thenIdle(5)
+            .thenExecute(() -> helper.assertTrue(press(f, "stop").accepted(), "the stop is accepted"))
+            .thenWaitUntil(() -> helper.assertTrue(route(f).isEmpty(), "the stop drops the route"))
+            .thenIdle(20)
+            .thenExecute(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points().isEmpty(),
+                "the hull does not set off again"))
+            .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 900)
+    public static void authoredDestinationsQueue(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 128, 64);
+        VehicleSeats.own(f.vehicle, f.colony.id());
+        f.bindDriver();
+        var facilities = DefinedFacilities.of(f.colony).orElseThrow();
+        var first = BlockPos.containing(f.start.add(16, 0, 0));
+        var second = BlockPos.containing(f.start.add(28, 0, 0));
+        helper.startSequence().thenIdle(40).thenExecute(() -> {
+            VehicleFacilityFixture.driver(helper, facilities, f.vehicle.getUUID());
+            for (BlockPos goal : List.of(first, second)) {
+                var problems = facilities.queue("driver", "deliver",
+                    Map.of("target", Value.of(goal.getX(), goal.getY(), goal.getZ())));
+                helper.assertTrue(problems.isEmpty(), "the destination is queued: " + problems);
+            }
+        }).thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+            .equals(List.of(WorldSpaces.at(f.level, first))), "the driver heads for the first place"))
+            .thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .equals(List.of(WorldSpaces.at(f.level, second))), "the driver goes on to the second place"))
+            .thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 600)
+    public static void landingOffersTheAirports(GameTestHelper helper) {
+        Scene f = new Scene(helper, "ah_6", 160, 96);
+        var home = new LandingSites.Airport("choice-home-" + f.vehicle.getUUID(), "Home", Optional.empty());
+        var away = new LandingSites.Airport("choice-away-" + f.vehicle.getUUID(), "Away", Optional.empty());
+        var pads = List.of(
+            new LandingSites.Site(home.id() + "/pad", "Home pad", LandingSites.Kind.HELIPAD,
+                WorldSpaces.at(f.vehicle), 0, 32, 32, List.of(), home),
+            new LandingSites.Site(away.id() + "/pad", "Away pad", LandingSites.Kind.HELIPAD,
+                WorldSpaces.at(f.level, BlockPos.containing(f.start.add(40, 0, 0))), 0, 32, 32, List.of(), away));
+        var available = new AtomicBoolean(true);
+        LandingSites.register(level -> available.get() && level == f.level ? pads : List.of());
+        Cleanup.on(helper, () -> available.set(false));
+        f.bindDriver();
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(elements(f).stream().anyMatch(element ->
+                element instanceof Card.Element.Choice choice && choice.options().contains(away.id())),
+                "the card offers the airports"))
+            .thenExecute(() -> {
+                var choice = (Card.Element.Choice) elements(f).get(card(f).indexOf("land"));
+                helper.assertValueEqual(choice.options().getFirst(), "home", "the home airport comes first");
+                var result = choose(f, "land", choice.options().indexOf(away.id()));
+                helper.assertTrue(result.accepted(), "the airport is accepted: " + result);
+            }).thenWaitUntil(() -> {
+                var order = VehicleController.of(f.vehicle).currentOrder();
+                helper.assertTrue(order.action() == Vehicles.Action.LAND
+                    && order.airport().filter(away.id()::equals).isPresent(), "the pilot lands there: " + order);
+            }).thenSucceed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 600)
+    public static void hullCardMovesStopsAndAttacks(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        f.ammo();
+        WorldPos goal = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(30, 0, 0)));
+        Zombie[] enemy = new Zombie[1];
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(card(f).contains("move"), "waiting for the card"))
+            .thenExecute(() -> {
+                var result = pick(f, "move", Optional.empty(), List.of(goal));
+                helper.assertTrue(result.accepted(), "the move is accepted: " + result);
+            }).thenWaitUntil(() -> helper.assertTrue(f.vehicle.position().x > f.start.x + 2,
+                "the hull drives toward the picked point"))
+            .thenExecute(() -> {
+                var result = press(f, "stop");
+                helper.assertTrue(result.accepted(), "the stop is accepted: " + result);
+            }).thenWaitUntil(() -> helper.assertTrue(
+                WarfareVehicles.provider().status(f.vehicle).route().points().isEmpty(), "the route is dropped"))
+            .thenExecute(() -> {
+                var friend = f.person(f.start.add(0, 0, 8));
+                helper.assertFalse(pick(f, "attack", Optional.of(friend.getUUID()), List.of()).accepted(),
+                    "a resident of the colony is no target");
+                enemy[0] = f.target();
+                var result = pick(f, "attack", Optional.of(enemy[0].getUUID()), List.of());
+                helper.assertTrue(result.accepted(), "the attack is accepted: " + result);
+            }).thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).target()
+                .toString().contains(enemy[0].getUUID().toString()), "the crew engages the picked target: "
+                    + WarfareVehicles.provider().status(f.vehicle)))
+            .thenSucceed();
     }
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
@@ -2244,14 +2474,32 @@ public final class VehicleCommandGameTests {
         f.bindDriver();
         ResidentEntity first = f.person(f.start.add(0, 0, 8));
         ResidentEntity second = f.person(f.start.add(0, 0, 10));
+        // Passengers need no crew vocation.
+        first.licences().allow(first.licences().trade(Vocations.required(WarfareCrew.CREW)).orElseThrow(), false);
         var group = UnitGroups.of(f.colony).stopSelection(List.of(first, second));
         UUID id = group.id();
+        var formation = group.formation();
         helper.assertTrue(WarfareVehicles.provider().boardAvailable(f.vehicle, f.colony, List.of(first, second)).accepted(),
-            "whole squad assigned passenger seats");
+            "whole squad embarks into berths");
+        helper.assertTrue(group.aboard().filter(f.vehicle.getUUID()::equals).isPresent(), "the squad is aboard as a squad");
+        var kept = f.colony.kept(ResourceLocation.fromNamespaceAndPath("folkways_core", "unit_groups"))
+            .getList("groups", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        helper.assertTrue(kept.stream().map(CompoundTag.class::cast).anyMatch(row -> row.getUUID("id").equals(id)
+            && row.hasUUID("aboard") && row.getUUID("aboard").equals(f.vehicle.getUUID())),
+            "the aboard relation is persisted with the squad");
         boolean[] left = {false};
         helper.onEachTick(() -> {
             if (!left[0] && first.getVehicle() == f.vehicle && second.getVehicle() == f.vehicle) {
-                helper.assertTrue(WarfareVehicles.provider().leave(f.vehicle, -2).accepted(), "passengers disembark");
+                var seats = WarfareVehicles.provider().seats(f.vehicle);
+                helper.assertTrue(seats.get(f.vehicle.getSeatIndex(first)).role() == Vehicles.Role.PASSENGER
+                    && seats.get(f.vehicle.getSeatIndex(second)).role() == Vehicles.Role.PASSENGER,
+                    "the squad sits in berths, never crew seats");
+                helper.assertTrue(WarfareVehicles.provider().unload(f.vehicle, f.colony).accepted(), "squad unloads");
+                var commands = ResidentCommands.of(f.colony);
+                for (var rider : List.of(first, second)) {
+                    helper.assertTrue(commands.current(rider.id()).orElseThrow().destination().equals(WorldSpaces.at(rider)),
+                        "each rider holds at their own dismount position");
+                }
                 left[0] = true;
             }
         });
@@ -2263,11 +2511,64 @@ public final class VehicleCommandGameTests {
                     + " route=" + f.labor.route(first).stream().map(node -> node.spec().toString()).toList());
             }
             helper.assertTrue(left[0] && first.getVehicle() == null && second.getVehicle() == null, "both disembarked");
-            helper.assertTrue(UnitGroups.of(f.colony).ofResident(first.id()).orElseThrow().id().equals(id)
+            var squad = UnitGroups.of(f.colony).ofResident(first.id()).orElseThrow();
+            helper.assertTrue(squad.id().equals(id)
                 && UnitGroups.of(f.colony).ofResident(second.id()).orElseThrow().id().equals(id),
                 "original squad identity and members survive transport");
+            helper.assertTrue(squad.aboard().isEmpty() && squad.formation().equals(formation),
+                "the squad keeps its formation setting after disembarking");
+            helper.assertTrue(first.distanceTo(f.vehicle) < 8 && second.distanceTo(f.vehicle) < 8,
+                "the squad gets down beside the hull");
             helper.assertTrue(f.body.getVehicle() == f.vehicle, "driver remains aboard");
         });
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 400)
+    public static void passengerWithoutCrewVocationRidesABerth(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        ResidentEntity rider = f.person(f.start.add(0, 0, 8));
+        rider.licences().allow(rider.licences().trade(Vocations.required(WarfareCrew.CREW)).orElseThrow(), false);
+        helper.assertTrue(WarfareVehicles.provider().seats(f.vehicle).get(1).role() == Vehicles.Role.PASSENGER,
+            "seat one is a berth");
+        helper.assertFalse(WarfareCrew.crewAllowed(rider), "the rider is not crew");
+        helper.assertTrue(WarfareVehicles.provider().board(f.vehicle, rider, 1).accepted(),
+            "a berth admits a resident without the crew vocation");
+        helper.succeedWhen(() -> helper.assertTrue(rider.getVehicle() == f.vehicle
+            && f.vehicle.getSeatIndex(rider) == 1, "the rider walks to the hull and sits in its berth"));
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands")
+    public static void crewPostsComeOnlyFromProfileSeats(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64, false);
+        f.bindDriver();
+        helper.assertTrue(f.body.getVehicle() == f.vehicle || f.body.startRiding(f.vehicle, true), "driver rides");
+        helper.assertTrue(f.vehicle.getSeatIndex(f.body) == 0 || f.vehicle.changeSeat(f.body, 0), "driver seat");
+        // A reload forgets the order; the seated driver is found again by its post.
+        WarfareCrew.unpick(f.body.getUUID(), f.vehicle, 0);
+        VehicleProfile base = WarfareCrew.profile(f.vehicle, f.colony);
+        helper.assertTrue(postSeats(f).equals(Set.of(0)), "by default only the driver seat is a post: " + postSeats(f));
+        var profiles = new VehicleProfiles(f.colony, f.level.registryAccess());
+        VehicleProfile crewed = new VehicleProfile(UUID.randomUUID(), "Two crew", base.type(), Set.of(0, 2),
+            Optional.empty(), List.of(), 0, Map.of());
+        profiles.replace(crewed);
+        profiles.bind(f.vehicle, crewed.id(), crewed.type());
+        helper.assertTrue(postSeats(f).equals(Set.of(0, 2)), "the profile's seats are the posts: " + postSeats(f));
+        var seats = WarfareVehicles.provider().seats(f.vehicle);
+        helper.assertTrue(seats.get(1).role() == Vehicles.Role.PASSENGER && seats.get(2).role() != Vehicles.Role.PASSENGER,
+            "every other seat is a berth");
+        helper.assertTrue(WarfareCrew.posts(f.level, f.colony).stream().allMatch(post -> post.requirement().isPresent()),
+            "crew posts need the crew vocation");
+        WarfareVehicles.provider().leave(f.vehicle, -1);
+        helper.assertTrue(postSeats(f).isEmpty(), "an unmanned hull asks for no crew");
+        helper.succeed();
+    }
+
+    private static Set<Integer> postSeats(Scene f) {
+        return WarfareCrew.posts(f.level, f.colony).stream()
+            .filter(post -> post.key().owner().equals(f.vehicle.getUUID()))
+            .map(post -> Integer.parseInt(post.key().name())).collect(java.util.stream.Collectors.toSet());
     }
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
@@ -2306,7 +2607,7 @@ public final class VehicleCommandGameTests {
                 helper.assertTrue(f.labor.route(hauler).stream()
                     .filter(node -> node.spec().owner().equals(owner) && !node.spec().needs().isEmpty()).count() <= 1,
                     "one supply service publishes one receipt for the stock deficit");
-                helper.assertTrue(hauler.getPersistentData().getCompound(VehicleSeats.SEAT).isEmpty(),
+                helper.assertFalse(WarfareCrew.picked(hauler.getUUID()),
                     "the supply hauler has no boarding duty");
                 helper.assertFalse(hauler.isPassenger(), "the supply hauler works on foot");
                 helper.assertTrue(f.body.getVehicle() == f.vehicle, "the driver retains the mounted duty during supply");
@@ -2361,7 +2662,7 @@ public final class VehicleCommandGameTests {
             "accepted STOP resets idle delay"));
         helper.runAfterDelay(405, () -> {
             helper.assertTrue(enabled.vehicle.getPassengers().isEmpty(), "enabled vehicle releases crew");
-            helper.assertTrue(VehicleSeats.assigned(enabled.vehicle, 0).isEmpty(), "seat assignment released");
+            helper.assertTrue(WarfareCrew.pickAt(enabled.vehicle, 0).isEmpty(), "seat order released");
             helper.assertTrue(disabled.body.getVehicle() == disabled.vehicle, "disabled vehicle keeps crew");
             helper.assertTrue(VehicleSeats.owner(enabled.vehicle).filter(enabled.colony.id()::equals).isPresent(),
                 "idle release preserves colony ownership");
@@ -2482,7 +2783,7 @@ public final class VehicleCommandGameTests {
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
         timeoutTicks = 900)
-    public static void vehicleServerGroupsAppendAndPatrol(GameTestHelper helper) {
+    public static void vehicleServerGroupsAndPatrol(GameTestHelper helper) {
         Scene f = new Scene(helper, "lav_150", 96, 64);
         f.bindDriver();
         var player = commander(f);
@@ -2496,19 +2797,8 @@ public final class VehicleCommandGameTests {
             "authoritative shortcut restores vehicle");
         WorldPos first = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(18, 0, 0)));
         WorldPos second = WorldSpaces.at(f.level, BlockPos.containing(f.start.add(36, 0, 0)));
-        var stop = new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1, Optional.empty(), Optional.empty());
-        BiFunction<UnitRequest.Operation,
-            List<WorldPos>, UnitReply> send = (operation, points) ->
-                UnitOrders.handle(player,
-                    new UnitRequest(1, f.colony.id(), f.vehicle.getUUID(),
-                        operation, List.of(), -1, 0, points.isEmpty() ? stop : new Vehicles.Order(Vehicles.Action.MOVE,
-                            points, -1, Optional.empty(), Optional.empty()), "", WeaponRules.DEFAULT, Optional.empty()));
-        helper.assertTrue(send.apply(UnitRequest.Operation.APPEND,
-            List.of(first)).result().accepted(), "first waypoint receipt accepted");
-        helper.assertTrue(send.apply(UnitRequest.Operation.APPEND,
-            List.of(second)).result().accepted(), "append receipt accepted");
-        helper.assertTrue(send.apply(UnitRequest.Operation.CYCLE,
-            List.of()).result().accepted(), "close patrol receipt accepted");
+        helper.assertTrue(WarfareVehicles.provider().order(f.vehicle, new Vehicles.Order(Vehicles.Action.PATROL,
+            List.of(first, second), 0, Optional.empty(), Optional.empty())).accepted(), "patrol accepted");
         helper.onEachTick(() -> ownership.heartbeat(player));
         AtomicBoolean reachedSecond = new AtomicBoolean();
         helper.succeedWhen(() -> {
@@ -2529,22 +2819,20 @@ public final class VehicleCommandGameTests {
         wreck.bindDriver();
         wreck.vehicle.setWreck(true);
         WarfareVehicles.tick(new EntityTickEvent.Pre(wreck.vehicle));
-        helper.assertFalse(wreck.body.getPersistentData().contains(VehicleSeats.SEAT), "wreck releases crew work");
+        helper.assertFalse(WarfareCrew.picked(wreck.body.getUUID()), "wreck releases crew work");
         helper.assertTrue(VehicleSeats.owner(wreck.vehicle).isEmpty(), "wreck loses ownership");
         Scene removed = new Scene(helper, "lav_150", 96, 64, false);
         removed.bindDriver();
         removed.vehicle.discard();
-        helper.assertFalse(removed.body.getPersistentData().contains(VehicleSeats.SEAT), "discard releases crew");
-        var loan = new CompoundTag();
-        loan.putUUID("vehicle", UUID.randomUUID());
-        loan.putInt("seat", 0);
-        removed.body.getPersistentData().put(VehicleSeats.SEAT, loan);
+        helper.assertFalse(WarfareCrew.picked(removed.body.getUUID()), "discard releases crew");
+        // An order to a hull that is only unloaded keeps a bounded reservation.
+        WarfareCrew.pick(removed.vehicle, removed.body, 0);
         helper.assertFalse(WarfareCrew.urges(TestWorker.of(removed.body)).isEmpty(),
             "brief unload retains a bounded reservation");
-        loan.putLong("absentSince", removed.level.getGameTime() - 200);
+        WarfareCrew.absentSince(removed.body.getUUID(), removed.level.getGameTime() - 200);
         helper.assertTrue(WarfareCrew.urges(TestWorker.of(removed.body)).isEmpty(),
             "persistent absence releases ordinary work");
-        helper.assertFalse(removed.body.getPersistentData().contains(VehicleSeats.SEAT), "expired loan is removed");
+        helper.assertFalse(WarfareCrew.picked(removed.body.getUUID()), "expired order is removed");
         helper.succeed();
     }
 
@@ -2555,20 +2843,15 @@ public final class VehicleCommandGameTests {
         first.body.stopRiding();
         second.body.stopRiding();
         ResidentEntity resident = first.person(first.start.add(0, 0, 8));
-        VehicleSeats.assign(first.vehicle, resident, 0);
-        VehicleSeats.assign(second.vehicle, resident, 0);
-        helper.assertTrue(VehicleSeats.assigned(first.vehicle, 0).isEmpty(), "old walking reservation is released");
-        helper.assertTrue(VehicleSeats.matches(resident, second.vehicle, 0), "new boarding loan belongs to B");
+        WarfareCrew.pick(first.vehicle, resident, 0);
+        WarfareCrew.pick(second.vehicle, resident, 0);
+        helper.assertTrue(WarfareCrew.pickAt(first.vehicle, 0).isEmpty(), "old walking order is released");
+        helper.assertTrue(WarfareCrew.picks(resident.getUUID(), second.vehicle, 0), "new boarding order belongs to B");
         // A stale disembark request for A cannot erase B's boarding task.
-        VehicleSeats.release(first.vehicle, 0);
-        helper.assertTrue(VehicleSeats.matches(resident, second.vehicle, 0), "A cannot release B's loan");
-        // On reload, A also discards a stale reservation whose resident no longer points back to it.
-        var crew = VehicleSeats.crew(first.vehicle);
-        crew.putUUID("seat0", resident.id());
-        first.vehicle.getPersistentData().put(VehicleSeats.CREW, crew);
-        WarfareVehicles.tick(new EntityTickEvent.Pre(first.vehicle));
-        helper.assertTrue(VehicleSeats.assigned(first.vehicle, 0).isEmpty(), "loaded hull drops stale lease");
-        helper.assertTrue(VehicleSeats.matches(resident, second.vehicle, 0), "cleanup preserves replacement");
+        WarfareVehicles.provider().leave(first.vehicle, 0);
+        helper.assertTrue(WarfareCrew.picks(resident.getUUID(), second.vehicle, 0), "A cannot release B's order");
+        helper.assertFalse(first.vehicle.getPersistentData().getCompound(VehicleSeats.CREW).contains("seat0"),
+            "no seat assignment is saved on the hull");
         helper.succeed();
     }
 
@@ -2605,25 +2888,26 @@ public final class VehicleCommandGameTests {
         f.body.stopRiding();
         f.body.setNoAi(true);
         ResidentEntity arriving = f.person(f.start.add(20, 0, 0));
-        VehicleSeats.assign(f.vehicle, arriving, 0);
-        var station = new VehiclePost(f.vehicle, 0, arriving);
+        VehicleSeats.own(f.vehicle, f.colony.id());
+        WarfareCrew.pick(f.vehicle, arriving, 0);
+        var station = new VehiclePost(f.vehicle, 0, arriving, true, () -> true);
         helper.assertTrue(station.board(f.level, station.post(f.level), arriving) == Post.Boarding.SEATED,
             "the boarding callback trusts completed travel");
-        helper.assertTrue(VehicleSeats.matches(arriving, f.vehicle, 0) && arriving.getVehicle() == f.vehicle,
-            "the assigned resident occupies the native seat");
+        helper.assertTrue(WarfareCrew.picks(arriving.getUUID(), f.vehicle, 0) && arriving.getVehicle() == f.vehicle,
+            "the ordered resident occupies the native seat");
         arriving.stopRiding();
-        VehicleSeats.release(f.vehicle, 0);
+        WarfareCrew.unpick(arriving.getUUID(), f.vehicle, 0);
         BlockPos stance = VehicleBoarding.footings(f.vehicle).getFirst();
         f.body.moveTo(VehicleBoarding.world(f.vehicle, stance));
         f.body.setShiftKeyDown(true);
-        VehicleSeats.assign(f.vehicle, f.body, 0);
+        WarfareCrew.pick(f.vehicle, f.body, 0);
         var retry = f.duty(f.body, 0);
         helper.assertTrue(((Workload.Continuous) retry.spec().workload()).holds(f.level, TestWorker.of(f.body)),
             "native refusal briefly retries");
         helper.runAfterDelay(101, () -> {
             helper.assertFalse(((Workload.Continuous) retry.spec().workload()).holds(f.level, TestWorker.of(f.body)),
                 "repeated refusal expires");
-            helper.assertTrue(VehicleSeats.assigned(f.vehicle, 0).isEmpty(), "expired mount releases work");
+            helper.assertTrue(WarfareCrew.pickAt(f.vehicle, 0).isEmpty(), "expired mount releases work");
             helper.succeed();
         });
     }
@@ -2633,7 +2917,8 @@ public final class VehicleCommandGameTests {
         Scene f = new Scene(helper, "lav_150", 96, 64, false);
         f.body.stopRiding();
         ResidentEntity resident = f.person(f.start.add(0, 0, 8));
-        VehicleSeats.assign(f.vehicle, resident, 0);
+        VehicleSeats.own(f.vehicle, f.colony.id());
+        WarfareCrew.pick(f.vehicle, resident, 0);
         // FakePlayer deliberately refuses startRiding; use the native mock player like the driver fixture.
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.moveTo(f.start);
@@ -2644,7 +2929,7 @@ public final class VehicleCommandGameTests {
         var duty = f.duty(resident, 0);
         helper.assertFalse(((Workload.Continuous) duty.spec().workload()).holds(f.level, TestWorker.of(resident)),
             "taken seat gives up immediately");
-        helper.assertTrue(VehicleSeats.assigned(f.vehicle, 0).isEmpty(), "taken seat releases reservation");
+        helper.assertTrue(WarfareCrew.pickAt(f.vehicle, 0).isEmpty(), "taken seat releases reservation");
         helper.succeed();
     }
 
@@ -2787,6 +3072,56 @@ public final class VehicleCommandGameTests {
         });
     }
 
+    /** The routines on the card the hull shows in the command view. */
+    private static List<String> card(Scene f) {
+        return elements(f).stream().map(element -> switch (element) {
+            case Card.Element.Target target -> target.routine();
+            case Card.Element.Choice choice -> choice.run().orElseThrow();
+            default -> ((Card.Element.Button) element).routine();
+        }).toList();
+    }
+
+    private static List<Card.Element> elements(Scene f) {
+        return DefinedFacilities.of(f.colony).orElseThrow().facility(f.vehicle.getUUID())
+            .map(facility -> facility.card().elements()).orElse(List.of());
+    }
+
+    private static Vehicles.Result press(Scene f, String routine) {
+        return operate(f, UnitRequest.Operation.FACILITY_RUN, routine, Optional.empty(), List.of());
+    }
+
+    private static Vehicles.Result pick(Scene f, String routine, Optional<UUID> target, List<WorldPos> points) {
+        return operate(f, UnitRequest.Operation.FACILITY_TARGET, routine, target, points);
+    }
+
+    private static Vehicles.Result queue(Scene f, String routine, WorldPos point) {
+        return operate(f, UnitRequest.Operation.FACILITY_QUEUE, routine, Optional.empty(), List.of(point));
+    }
+
+    private static Vehicles.Result choose(Scene f, String routine, int option) {
+        var player = f.commander();
+        CombatSelectionOwnership.of(f.colony).select(player, List.of(f.vehicle.getUUID()));
+        int index = card(f).indexOf(routine);
+        var choice = (Card.Element.Choice) elements(f).get(index);
+        return UnitOrders.handle(player, new UnitRequest(1, f.colony.id(), f.vehicle.getUUID(),
+            UnitRequest.Operation.FACILITY_CHOICE, List.of(), option, index, new Vehicles.Order(Vehicles.Action.STOP,
+                List.of(), -1, Optional.empty(), Optional.empty()), choice.param(), WeaponRules.DEFAULT,
+            Optional.empty())).result();
+    }
+
+    private static List<BlockPos> route(Scene f) {
+        return DefinedFacilities.of(f.colony).orElseThrow().route(f.vehicle.getUUID()).points();
+    }
+
+    private static Vehicles.Result operate(Scene f, UnitRequest.Operation operation, String routine,
+            Optional<UUID> target, List<WorldPos> points) {
+        var player = f.commander();
+        CombatSelectionOwnership.of(f.colony).select(player, List.of(f.vehicle.getUUID()));
+        return UnitOrders.handle(player, new UnitRequest(1, f.colony.id(), f.vehicle.getUUID(), operation, List.of(),
+            -1, card(f).indexOf(routine), new Vehicles.Order(Vehicles.Action.STOP, points, -1, target,
+                Optional.empty()), routine, WeaponRules.DEFAULT, Optional.empty())).result();
+    }
+
     private static ServerPlayer commander(Scene f) {
         var player = FakePlayerFactory.get(f.level,
             new GameProfile(UUID.randomUUID(), "vehicle_commander"));
@@ -2825,6 +3160,7 @@ public final class VehicleCommandGameTests {
         final Colony colony;
         final LaborFixture labor;
         final List<ResidentEntity> people = new ArrayList<>();
+        private ServerPlayer commander;
 
         Scene(GameTestHelper helper, String type, int length, int width) {
             this(helper, type, length, width, true);
@@ -2846,6 +3182,14 @@ public final class VehicleCommandGameTests {
             join(body);
         }
 
+        /** The one player who gives this scene's card orders. */
+        ServerPlayer commander() {
+            if (commander == null) {
+                commander = VehicleCommandGameTests.commander(this);
+            }
+            return commander;
+        }
+
         void join(ResidentEntity resident) {
             helper.assertTrue(level.getEntity(resident.getUUID()) == resident,
                 "resident must be visible to server entity lookup before colony admission");
@@ -2863,8 +3207,13 @@ public final class VehicleCommandGameTests {
             return person;
         }
 
+        VehiclePost station(ResidentEntity resident, int seat) {
+            return new VehiclePost(vehicle, seat, resident,
+                WarfareVehicles.provider().crewSeat(vehicle, seat), () -> WarfareCrew.picks(resident.getUUID(), vehicle, seat));
+        }
+
         Node duty(ResidentEntity resident, int seat) {
-            var station = new VehiclePost(vehicle, seat, resident);
+            var station = station(resident, seat);
             return Posts.of(colony).orElseThrow().duty(station.post(level), () -> station.demanded(level));
         }
 

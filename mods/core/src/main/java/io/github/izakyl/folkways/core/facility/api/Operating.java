@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
@@ -37,8 +38,18 @@ public interface Operating {
     Component title();
 
     /** The item it is shown with in lists, such as its delegation's icon. */
-    default Optional<net.minecraft.resources.ResourceLocation> icon() {
+    default Optional<ResourceLocation> icon() {
         return Optional.empty();
+    }
+
+    default Component shownTitle(Colony colony) {
+        var label = FacilityGroups.read(colony).labels().get(id());
+        return label == null ? title() : label.name().<Component>map(Component::literal).orElseGet(this::title);
+    }
+
+    default Optional<ResourceLocation> shownIcon(Colony colony) {
+        var label = FacilityGroups.read(colony).labels().get(id());
+        return label == null ? icon() : label.icon().or(this::icon);
     }
 
     default Card card() {
@@ -47,10 +58,6 @@ public interface Operating {
 
     default boolean operatorAssignment() {
         return true;
-    }
-
-    default java.util.Set<UUID> operators(io.github.izakyl.folkways.core.colony.api.Colony colony) {
-        return Operators.read(colony).facilities().getOrDefault(id(), java.util.Set.of());
     }
 
     /** The level its readings are taken in while it is loaded there. */
@@ -75,6 +82,26 @@ public interface Operating {
 
     /** Runs a manual routine for the player, as an order. */
     List<DefinedFacilities.Problem> run(ServerPlayer by, String routine, Map<String, Value> arguments);
+
+    /** Runs a routine at a picked position once the positions ordered before it are done with. */
+    default List<DefinedFacilities.Problem> queue(ServerPlayer by, String routine, Map<String, Value> arguments) {
+        return run(by, routine, arguments);
+    }
+
+    /** Whether a position ordered of this routine is taken while an earlier one runs. */
+    default boolean routed(String routine, boolean queued) {
+        return false;
+    }
+
+    /** Whether positions picked for this routine can wait for one another. */
+    default boolean queues(String routine) {
+        return false;
+    }
+
+    /** Whether it keeps parameters; one that does not only runs what a choice runs. */
+    default boolean keepsParameters() {
+        return true;
+    }
 
     List<DefinedFacilities.Problem> setParameter(String parameter, Value value);
 

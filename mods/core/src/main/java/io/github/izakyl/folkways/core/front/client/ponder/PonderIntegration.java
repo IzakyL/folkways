@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.front.api.ponder.Scenes;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.client.Lessons;
 import io.github.izakyl.folkways.core.front.client.ponder.scenes.BookModesScene;
+import io.github.izakyl.folkways.core.front.client.ponder.scenes.BookSearchScene;
 import io.github.izakyl.folkways.core.front.client.ponder.scenes.ColonyBookScene;
 import io.github.izakyl.folkways.core.front.client.ponder.scenes.ColonyPanelScene;
 import io.github.izakyl.folkways.core.front.client.ponder.scenes.SceneBooks;
@@ -31,7 +32,8 @@ public final class PonderIntegration {
         Scenes.folder(Scenes.BASICS, "folkways.lessons.basics", FolkwaysItems.COLONY_BOOK.getId(),
             Scenes.scene("folkways_core", "colony_book", ColonyBookScene::program),
             Scenes.scene("folkways_core", "book_modes", BookModesScene::program),
-            Scenes.scene("folkways_core", "colony_panel", ColonyPanelScene::program));
+            Scenes.scene("folkways_core", "colony_panel", ColonyPanelScene::program),
+            Scenes.scene("folkways_core", "book_search", BookSearchScene::program));
         LessonsPage.install(PonderIntegration::tree, PonderHint::play);
         for (String namespace : List.of("folkways_core", "folkways_vanilla", "folkways_airline")) {
             PonderIndex.addPlugin(new FolkwaysPonderPlugin(namespace));

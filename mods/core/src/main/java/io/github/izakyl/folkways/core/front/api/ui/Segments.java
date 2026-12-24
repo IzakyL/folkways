@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -92,6 +93,18 @@ public final class Segments extends UIElement {
                 press.removeClass(CHOSEN);
             }
         });
+    }
+
+    /** Says more of one option under the pointer than its own words. */
+    public void tip(String key, List<Component> lines) {
+        if (!lines.isEmpty()) {
+            segments.get(key).style(style -> style.tooltips(lines.toArray(Component[]::new)));
+        }
+    }
+
+    /** Whether one option can be taken. */
+    public void enable(String key, boolean enabled) {
+        segments.get(key).setActive(enabled);
     }
 
     public @Nullable String current() {

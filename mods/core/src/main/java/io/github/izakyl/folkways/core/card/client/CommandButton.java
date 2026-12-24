@@ -10,12 +10,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * A square command-card button that wears an item as its icon; its name is in the tooltip, so a whole card fits
- * on one row. A green underline marks the command a plain right-click on the ground issues. On the desk ({@link #press})
+ * A command button drawn as a square icon, a labelled press or a compact menu row. A green underline marks the command a plain right-click on the ground issues. On the desk ({@link #press})
  * it is glass with light words, as the desk's other buttons are.
  */
 public final class CommandButton extends Button {
     public static final int SIZE = 20;
+    public static final int ROW_HEIGHT = 15;
     private static final int DEFAULT = Inks.SELECTED;
     private final ItemStack icon;
     private static final int LAMP_ON = Inks.GOOD;
@@ -32,6 +32,8 @@ public final class CommandButton extends Button {
     private ResourceLocation sprite;
     private Integer tint;
     private boolean press;
+    private boolean menu;
+    private boolean submenu;
 
     public CommandButton(ItemStack icon) {
         this.icon = icon;
@@ -56,6 +58,19 @@ public final class CommandButton extends Button {
         label = text;
         int width = width();
         layout(layout -> layout.width(width));
+        return this;
+    }
+
+    /** A full-width command in a compact menu, with its key aligned at the far edge. */
+    public CommandButton menuRow(Component text) {
+        menu = true;
+        label = text;
+        layout(layout -> layout.widthPercent(100).height(ROW_HEIGHT).minWidth(0));
+        return this;
+    }
+
+    public CommandButton submenu() {
+        submenu = true;
         return this;
     }
 
@@ -108,6 +123,9 @@ public final class CommandButton extends Button {
             return SIZE;
         }
         int words = Minecraft.getInstance().font.width(label);
+        if (menu) {
+            return 18 + words + 6 + trailingWidth();
+        }
         return bare() ? words + 10 : SIZE + 2 + words + 5;
     }
 
@@ -117,12 +135,54 @@ public final class CommandButton extends Button {
         return this;
     }
 
+    private int trailingWidth() {
+        return (submenu ? 9 : 0) + (key.isEmpty() ? 0 : Minecraft.getInstance().font.width(key) + 5);
+    }
+
+    private void drawRow(GUIContext context, int x, int y) {
+        var graphics = context.graphics;
+        var font = Minecraft.getInstance().font;
+        int right = x + Math.round(getSizeWidth());
+        int ink = isActive() ? Inks.QUIET : PALE_INK;
+        graphics.pose().pushPose();
+        graphics.pose().translate(x + 2, y + 1, 0);
+        graphics.pose().scale(.75F, .75F, 1);
+        graphics.renderItem(icon, 0, 0);
+        if (sprite != null) {
+            graphics.blit(sprite, 0, 0, 0, 0, 16, 16, 16, 16);
+        }
+        graphics.pose().popPose();
+        if (!glyph.isEmpty()) {
+            graphics.drawString(font, glyph, x + (16 - font.width(glyph)) / 2, y + 4, words(), false);
+        }
+        if (lamp != null) {
+            graphics.fill(x + 1, y + 1, x + 6, y + 6, Inks.HOVER);
+            graphics.fill(x + 2, y + 2, x + 5, y + 5, lamp ? LAMP_ON : LAMP_OFF);
+        }
+        int room = Math.max(0, right - x - 22 - trailingWidth());
+        graphics.drawString(font, Name.fitted(font, label, room), x + 17, y + 4, words(), false);
+        if (submenu) {
+            graphics.drawString(font, "›", right - 8, y + 4, ink, false);
+        }
+        if (!key.isEmpty()) {
+            graphics.drawString(font, key, right - (submenu ? 13 : 4) - font.width(key), y + 4, ink, false);
+        }
+        if (byDefault) {
+            graphics.fill(x, y + ROW_HEIGHT - 1, right, y + ROW_HEIGHT, DEFAULT);
+        }
+    }
+
     @Override
     public void drawBackgroundAdditional(GUIContext context) {
         super.drawBackgroundAdditional(context);
         int x = Math.round(getPositionX()), y = Math.round(getPositionY());
         var graphics = context.graphics;
         graphics.flush();
+        if (menu) {
+            drawRow(context, x, y);
+            graphics.flush();
+            return;
+        }
         graphics.renderItem(icon, x + (SIZE - 16) / 2, y + (SIZE - 16) / 2);
         if (sprite != null) {
             graphics.blit(sprite, x + (SIZE - 16) / 2, y + (SIZE - 16) / 2, 0, 0, 16, 16, 16, 16);

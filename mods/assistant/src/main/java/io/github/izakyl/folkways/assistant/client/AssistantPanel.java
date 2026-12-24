@@ -306,8 +306,8 @@ final class AssistantPanel {
         quiet(status);
         status.layout(layout -> layout.paddingHorizontal(GAP * 2 + 2));
         Tokens.name(status, "folkways.assistant.status");
-        Button fresh = iconButton("folkways.assistant.new", "new", session::fresh);
-        IconTooltips.install(fresh, Component.translatable("folkways.assistant.fresh"));
+        Button fresh = iconButton("folkways.assistant.fresh", "new", session::fresh);
+        Tokens.name(fresh, "folkways.assistant.new");
         settingsButton = iconButton("folkways.assistant.settings", "settings", this::openSettings);
         pane.offsetCloseTooltip();
         pane.titleAction(fresh);
@@ -738,8 +738,11 @@ final class AssistantPanel {
     // Icons are drawn a texel to a unit, so their strokes match the font's.
     static UIElement icon(String name, int size) {
         return new UIElement().layout(layout -> layout.width(size).height(size).flexShrink(0))
-                .style(style -> style.background(SpriteTexture.of(
-                        "folkways_assistant:textures/gui/assistant/" + name + ".png")));
+                .style(style -> style.background(texture(name)));
+    }
+
+    static SpriteTexture texture(String name) {
+        return SpriteTexture.of("folkways_assistant:textures/gui/assistant/" + name + ".png");
     }
 
     static Button button(String key, Runnable action) {

@@ -132,7 +132,7 @@ async function fileOrderViaCard(
   await beat();
 
   // The draft names one item, picked straight from the selector the item button opens.
-  evidence.pick = await chooseInSelector(client, itemId, `*${itemId}`, opened);
+  evidence.pick = await chooseInSelector(client, itemId, `&${itemId}`, opened);
   await waitForElement(client, { id: "folkways.selector.close" }, { state: "absent", timeoutMs: 8_000 });
   await settleCard(server, client);
   await beat();

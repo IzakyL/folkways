@@ -38,7 +38,7 @@ public final class OrdersScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("orders", "Orders: say what to keep in stock");
+        scene.title("orders", "Replenishment orders");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -61,21 +61,21 @@ public final class OrdersScene {
         Vec3 target = util.vector().topOf(targetChest);
         scene.overlay().showOutline(PonderPalette.OUTPUT, targetChest, util.select().position(targetChest), 90);
         scene.overlay().showText(80)
-            .text("An order keeps one item stocked in one container. Right-click one of the colony's chests with the book to open its card.")
+            .text("Each order stocks one item in one container; open its card with the book.")
             .pointAt(target)
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(90);
 
         scene.overlay().showText(90)
-            .text("Under Replenishment order, set the Item, a Min and a Target.")
+            .text("Set Item, Min and Target under Replenishment order.")
             .pointAt(target)
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(100)
-            .text("Maintain keeps it stocked: below Min, it refills to Target. Once fills to Target a single time, then the order is done.")
+            .text("Maintain refills to Target below Min; Once fills to Target once.")
             .pointAt(target)
             .placeNearTarget()
             .attachKeyFrame();
@@ -92,7 +92,7 @@ public final class OrdersScene {
         resident.hold(scene, ItemStack.EMPTY);
         scene.overlay().showOutline(PonderPalette.GREEN, craftingTable, util.select().position(craftingTable), 90);
         scene.overlay().showText(90)
-            .text("Order the finished goods. The colony fetches the materials and works them at its crafting table, stonecutter or smithing table.")
+            .text("Order finished goods; residents fetch materials and craft at colony workstations.")
             .pointAt(util.vector().topOf(craftingTable))
             .placeNearTarget()
             .attachKeyFrame();
@@ -105,7 +105,7 @@ public final class OrdersScene {
         scene.world().modifyBlock(furnace, state -> state.setValue(BlockStateProperties.LIT, true), false);
         scene.overlay().showOutline(PonderPalette.FAST, furnace, util.select().position(furnace), 90);
         scene.overlay().showText(100)
-            .text("Smelting uses the colony's furnaces, blast furnaces and smokers, fed from the Fuel list in Settings: coal and charcoal by default.")
+            .text("Furnaces, blast furnaces and smokers use Settings' Fuel list: coal and charcoal by default.")
             .pointAt(util.vector().topOf(furnace))
             .placeNearTarget()
             .attachKeyFrame();
@@ -117,21 +117,21 @@ public final class OrdersScene {
 
         scene.overlay().showOutline(PonderPalette.RED, sourceChest, util.select().position(sourceChest), 90);
         scene.overlay().showText(90)
-            .text("No one goes mining for an order. If storage has neither the goods nor their materials, it waits.")
+            .text("Orders won't trigger mining; they wait if neither goods nor materials are stocked.")
             .pointAt(util.vector().topOf(sourceChest))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(80)
-            .text("To remove an order, open the chest's card and click Del next to it under Orders here.")
+            .text("On the chest card, click Delete beside an order under Local orders.")
             .pointAt(target)
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(90);
 
         scene.overlay().showText(100)
-            .text("Item filter and Accept storage only limit what residents store there day to day. Orders always deliver.")
+            .text("Item filter and Accept storage affect routine storage, never order deliveries.")
             .pointAt(target)
             .placeNearTarget()
             .attachKeyFrame();

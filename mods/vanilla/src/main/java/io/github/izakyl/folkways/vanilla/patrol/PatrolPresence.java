@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
 import io.github.izakyl.folkways.vanilla.world.GeometryCache;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Asking;
@@ -31,7 +32,6 @@ import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import io.github.izakyl.folkways.core.world.api.Fields;
@@ -308,7 +308,7 @@ final class PatrolPresence implements HoldingKind {
             return List.of();
         }
         UUID resident = who.resident().id();
-        boolean working = LivingContent.onDuty(colony, level, resident);
+        boolean working = ResidentSettings.read(colony).onDuty(level, resident);
         if (!working) {
             routeWorkers.remove(resident);
             calls.remove(resident);
@@ -320,14 +320,14 @@ final class PatrolPresence implements HoldingKind {
         ThreatMap spots = ThreatMap.of(colony);
         DefenseControl control = DefenseControl.of(colony);
         Optional<? extends DefenseControl.Order> order = control.current(who.resident().id());
-        boolean failedWaiting = order.isEmpty() && control.failedWaiting(who.resident().id());
+        boolean squadStandby = order.isEmpty() && control.squadStandby(who.resident().id());
         supplies.resupply(
             who,
             order,
             lastWatch.getOrDefault(who.resident().id(), Long.MIN_VALUE),
-            failedWaiting ? Long.MIN_VALUE : dutyUntil.getOrDefault(who.resident().id(), Long.MIN_VALUE));
-        List<Urge> idle = working ? teams.urges(who) : List.of();
-        if (SentryPosts.of(colony).posting(level, resident) && order.isEmpty() && !failedWaiting) {
+            squadStandby ? Long.MIN_VALUE : dutyUntil.getOrDefault(who.resident().id(), Long.MIN_VALUE));
+        List<Urge> idle = teams.urges(who).stream().map(Urge::asWork).toList();
+        if (SentryPosts.of(colony).posting(level, resident) && order.isEmpty() && !squadStandby) {
             return idle;
         }
         Optional<? extends DefenseControl.Order> guard =
@@ -336,7 +336,7 @@ final class PatrolPresence implements HoldingKind {
         // trip.
         // Stopped and reforming squads may retaliate inside their fixed slot leash, never scan for
         // a new foe.
-        boolean retaliateOnly = failedWaiting || guard.filter(DefenseControl.Order::defensiveOnly).isPresent();
+        boolean retaliateOnly = squadStandby || guard.filter(DefenseControl.Order::defensiveOnly).isPresent();
         boolean watching = !retaliateOnly && (guard.isPresent() || working
             && (recentlyWatched(resident, level.getGameTime()) || routeWorkers.containsKey(resident)));
         List<Mob> seen = watching ? spots.visible(body) : List.of();
@@ -451,7 +451,7 @@ final class PatrolPresence implements HoldingKind {
         }
         DefenseControl control = DefenseControl.of(colony);
         if (worker.body().level().getGameTime() >= call.until() || control.current(id).isPresent()
-            || control.reserved(id) || control.failedWaiting(id) || SentryPosts.of(colony).assigned(id)) {
+            || control.reserved(id) || control.squadStandby(id) || SentryPosts.of(colony).assigned(id)) {
             calls.remove(id);
             return Optional.empty();
         }
@@ -494,7 +494,7 @@ final class PatrolPresence implements HoldingKind {
                 && fighting.getOrDefault(worker.resident().id(), 0L) < level.getGameTime()
                 && !SentryPosts.of(colony).assigned(worker.resident().id())
                 && control.current(worker.resident().id()).isEmpty() && !control.reserved(worker.resident().id())
-                && !control.failedWaiting(worker.resident().id()))
+                && !control.squadStandby(worker.resident().id()))
             .forEach(worker -> candidates.add(new PatrolTeams.Responder(worker.resident().id(),
                 worker.body().distanceToSqr(sentry), () -> {
                     calls.put(worker.resident().id(),

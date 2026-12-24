@@ -2,10 +2,22 @@ package io.github.izakyl.folkways.core.travel.internal;
 
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.transport.api.TransportTravel;
+import io.github.izakyl.folkways.core.travel.api.Island;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Set;
+import javax.annotation.Nullable;
 
 public interface Ways {
+
+    /** Unknown while the ways have no footing here. */
+    @Nullable
+    default Island island(WorldPos where) {
+        return null;
+    }
+
+    default long islandRevision() {
+        return 0;
+    }
 
     Faring journey(Resident who, WorldPos from, Set<WorldPos> goals);
 

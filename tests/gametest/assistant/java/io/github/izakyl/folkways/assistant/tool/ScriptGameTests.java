@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.assistant.tool;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
 import io.github.izakyl.folkways.assistant.tool.api.ToolRegistry;
@@ -17,7 +18,11 @@ import io.github.izakyl.folkways.core.colony.charter.Charter;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
+import io.github.izakyl.folkways.core.facility.api.Operators;
+import io.github.izakyl.folkways.core.facility.api.ResidentGroups;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysPlayerAttachments;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.testing.AsyncWait;
 import io.github.izakyl.folkways.core.testing.Purity;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -1013,6 +1018,57 @@ public final class ScriptGameTests {
     private static void message(GameTestHelper helper, ToolReply reply, String expected) {
         helper.assertTrue(reply.data().has("error") && reply.data().has("message") && reply.data().get("message").getAsString().contains(expected),
                 "the error says \"" + expected + "\": " + reply.data());
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = AsyncWait.TIMEOUT_TICKS)
+    public static void groupsAndTheirSettingsApplyOnceConfirmed(GameTestHelper helper) {
+        ReadFixture fixture = new ReadFixture(helper);
+        ScriptHost host = new ScriptHost();
+        UUID person = fixture.person.getUUID();
+        UUID chest = fixture.colony.claims().stream().filter(holding -> holding.what().singleCell()
+            .filter(WorldPos.of(helper.getLevel(), fixture.chest)::equals).isPresent()).findFirst().orElseThrow().id();
+        var check = host.run(fixture.player, """
+            set("resident_groups/Crew", {"members": ["%s"]})
+            set("facilities/%s/label", {"name": "Pantry"})
+            """.formatted(person, chest), new JsonObject()).thenCompose(preview -> {
+                ok(helper, preview);
+                var units = preview.data().getAsJsonArray("units");
+                helper.assertTrue(units.size() == 2, "each subject is confirmed on its own: " + units);
+                helper.assertTrue(ResidentGroups.read(fixture.colony).groups().isEmpty(), "nothing before approval");
+                return host.decide(fixture.player, revision(units.get(0)), true).thenCompose(reply -> {
+                    ok(helper, reply);
+                    return host.decide(fixture.player, revision(units.get(1)), true);
+                });
+            }).thenCompose(reply -> {
+                ok(helper, reply);
+                UUID crew = ResidentGroups.read(fixture.colony).groupOf(person).orElseThrow().id();
+                return host.run(fixture.player, """
+                    set("facilities/%s/operators", {"mode": "only", "resident_groups": ["%s"]})
+                    set("resident_groups/%s/hours", "0-12000")
+                    """.formatted(chest, crew, crew), new JsonObject());
+            }).thenCompose(preview -> {
+                ok(helper, preview);
+                helper.assertTrue(preview.localized().toString().contains("Pantry")
+                    && preview.localized().toString().contains("Crew"), "the confirmation names both sides");
+                helper.assertFalse(ActionBatch.autoApprove(preview, Set.of("settings")), "always asks the player");
+                var units = preview.data().getAsJsonArray("units");
+                return host.decide(fixture.player, revision(units.get(0)), true).thenCompose(reply -> {
+                    ok(helper, reply);
+                    return host.decide(fixture.player, revision(units.get(1)), true);
+                });
+            }).thenAccept(reply -> {
+                ok(helper, reply);
+                var operators = Operators.read(fixture.colony);
+                helper.assertTrue(operators.permissions(person).allows(chest)
+                    && !operators.permissions(UUID.randomUUID()).allows(chest), "only the group may use the chest");
+                helper.assertValueEqual(ResidentSettings.read(fixture.colony).hours(person).value(),
+                    WorkingHours.parse("0-12000"), "the resident works the group's hours");
+            });
+        finish(helper, fixture, check);
+    }
+
+    private static String revision(JsonElement unit) {
+        return unit.getAsJsonObject().get("revision").getAsString();
     }
 
     private static void ok(GameTestHelper helper, ToolReply reply) {

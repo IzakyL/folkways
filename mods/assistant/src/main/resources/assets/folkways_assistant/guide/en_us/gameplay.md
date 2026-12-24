@@ -1,13 +1,20 @@
 # Gameplay
 
 The Colony Book opens to **Overview**,
-where you can see what needs attention. **Workforce** covers residents, **Stock & orders** covers
+where you can see what needs attention, admit newcomers and open the equipment profiles and the name and look
+pools. **Workforce** groups residents and ranks their trades, **Stock & orders** covers
 supplies and orders, and **Facilities** lists what the colony operates. Filter by kind and select a
 facility to open its card. **Settings** groups colony-wide settings cards under **Colony**, **Industries**
 and **Trade tools**, followed by **Your preferences** and **Advanced**. **Lessons** contains Ponder tutorials.
 
-Sneak and scroll to choose a kind on the book toolbar. Use **Take in** to register individual blocks.
-For a zone, left-click opposite corners. For a path, left-click points in order. Right-click to finish
+On **Workforce** and **Facilities** the gear on a line opens what there is to set for the colony or a group: its name,
+icon and place, a new subgroup, deletion, and what its members follow. On Workforce a colored block runs from the group
+that sets a value over everyone who follows it, and an empty cell follows the whole colony. In a window, **Follow**
+and **Set here** choose between the level above and a value of its own. Changes there are not in force until you press
+**Save** at the foot of the book, which lists them first; **Discard** gives them up. Changes on a facility's card apply at once.
+
+Sneak and scroll to choose a kind on the book toolbar. Choose **Take in** and click individual blocks.
+To select an area, left-click opposite corners. To draw a path, left-click points in order. Right-click to finish
 the drawing and open its card. With the book in hand, right-click a held zone, path or block to reopen
 its card and change its settings.
 
@@ -162,16 +169,18 @@ in the multi-select popup and enter one total **Headcount**. Idle residents with
 assigned profile fill it automatically; zero headcount disables it. Sentries still need ranged
 profiles and safe standing capacity. The card shows staffed/desired counts and shortage reasons;
 a blocked route has **Retry route**. Valid incumbents stay, and vacant weapon stations fill
-before zones and routes. Weapon stations require **Engage**. Switching to **Flee** frees the station.
-Residents collect their assigned equipment from registered storage.
+before zones and routes. Weapon stations take only residents who have an equipment profile and whose **Threat response** is **Fight**.
+Switching to **Flee** frees the station.
+Residents collect their assigned equipment from colony stores.
 The resident card shows their equipment.
 
 Every awake resident reports the enemies it sees to the whole colony. Residents react to reports near them,
 and immediately to a direct attack.
-Set **Threat response** to **Engage** or **Flee** on each equipment profile. Profiles default to engaging,
-and unassigned residents flee. An explicit guard order takes precedence.
-The card marks **Flee** profiles as watchers. They patrol or stand sentry, report enemies and call for help,
-then flee when danger draws near. Only **Engage** members answer calls. The team regroups and resumes its route afterward.
+Set **Threat response** to **Fight** or **Flee** on the **Workforce** page, for the whole colony, a group or one
+resident; the nearest level wins. The default is to fight, but residents without an equipment profile have no weapons
+and flee all the same. An explicit guard order takes precedence.
+Residents set to **Flee** still patrol or stand sentry, report enemies and call for help,
+then flee when danger draws near. Only **Fight** members answer calls. The team regroups and resumes its route afterward.
 Residents who fight choose ranged weapons at range and melee up close or without
 ammo. The RTS combat page displays these assignments.
 Combat gear is independent of production tool lists. Offhand equipment remains
@@ -195,23 +204,35 @@ Operators choose a reachable cell in the first ring beside the hull and board on
 arrival, even without an enemy; mortars operate from beside the weapon. Blocked travel keeps
 the operator claim and retries after the route is cleared.
 
+## Who may use what
+
+A resident may use a facility only if both sides allow it. The resident's side is **Allowed facilities**, on the
+**Facilities** tab of the resident's window, and can also be set for a group of residents or the whole colony. The
+facility's side is **Allowed residents**, on the facility's card, and can also be set for a group of facilities on the
+**Facilities** page. Each level follows the one above until it is set itself; facilities have no level for the whole
+colony. While **Only the facilities below** or **Only the residents below** is not ticked nothing is limited, and the
+list is only prepared. Once ticked, only what is set to **Allow** may be used, and nothing at all when there is none.
+Allowing a group also allows whoever joins it later. Where a line says **Facility denies** or **Resident denies**, the
+other side has to be changed.
+
 ## Rations and food lists
 
 Residents carry three days of food by default and restock when their pack falls
 below one working day. A day's ration is measured in nutrition rather than item
 count, so different foods need different amounts.
 
-Set **Default working hours** under **Settings** → **Industries** → **Food and daily needs**.
-The colony starts on **Flexible**, so residents follow the colony schedule. Under **Working hours**, choose
-**Follow** in an equipment profile to use the colony default, or in a resident’s details to use the profile’s
-hours. Individual settings take priority over the profile, which takes priority over the colony.
+Set **Working hours** on the **Workforce** page: the **Whole colony** line holds for everyone, a group for those in it,
+and a resident can have hours of their own; the nearest level wins. The colony starts on **Flexible**, so residents
+follow the colony schedule. Choose **Follow** on a group or a resident to use the hours of the level above.
 
 Residents keep to the colony schedule: ten slots of work, leisure and sleep, with sleep placed anywhere as one wrapped run of at most three slots.
 With a bed and the latest night slept, fatigue is the cap (normally three, or two for Vigorous) minus sleep slots; no bed or an unslept latest night leaves at least one, never above the cap. Each fatigue level lowers mood.
 
-Choose **Fixed** to start with 05:30–18:30. Drag either end on the 24-hour timeline to change it, or drag
+Choose **Fixed hours** to start with 05:30–18:30. Drag either end on the 24-hour timeline to change it, or drag
 the whole span to move it. Hours can cross midnight and change in half-hour steps. Leave at least one hour
-each for work and rest. Off duty, residents leave work and sleep when a sleep slot opens and they have a bed. Assign residents with
+each for work and rest. Off duty, residents leave work and sleep when a sleep slot opens and they have a bed. Those at a post first
+finish what would be left half done: a train driver goes on to the next station, a vehicle's crew until it has
+parked at the end of its route. Danger, great hunger or fatigue and your own orders do not wait. Assign residents with
 complementary hours to the same patrol route so they can take turns. When the daylight cycle stops,
 everyone can work and keep the unscheduled rest rhythm.
 
@@ -307,10 +328,10 @@ a shrinking population pauses arrivals without removing existing animals.
 
 ## Composting
 
-Register an ordinary composter with **Take in** on the Colony Book toolbar.
-The colony keeps a default seed reserve of **64** before composting surplus seeds.
+Choose **Take in** on the Colony Book toolbar and click a composter.
+Farmers reserve seeds and saplings according to farm capacity and reserve settings.
 
-Only surplus seeds are available for composting. Sowing, reserved inputs and
+Only surplus seeds and saplings are available for composting. Sowing, reserved inputs and
 stock orders remain protected. Native composters work with Core and Vanilla;
 neither Cookery nor a straw hat is required. With Kaleidoscope Cookery
 installed, its planting materials participate in the same reserve system.
@@ -339,7 +360,7 @@ use the colony's stores to construct roads, arch bridges, walls, docks, mines,
 railways, arcades and terraced fields. Place whole buildings from the **Blueprints** page. With Create
 installed, a Create schematic can also be handed to the colony.
 
-The Assistant can read the marks you had in the Colony Book when you asked. A proposed build shows ghost
+The AI agent can read the marks you had in the Colony Book when you asked. A proposed build shows ghost
 blocks while you review the confirmation. Confirming files the order for the colony.
 
 To add your own patterns, structure pieces and blueprints, put them in the `<game>/folkways/` library folder
@@ -405,9 +426,10 @@ invalid ground or route limits, show in red for about three seconds.
 The selection's command card sits at the bottom right. **Move** (M) and **Attack** (G) arm a command: then
 left-click ground to move, or a target to attack and ground to attack-move. Shift keeps the command armed for more
 clicks; right-click or Esc cancels it. Right-click the Move or Attack button to make it what a plain right-click on
-ground does; leaving RTS resets this to Move. **Stop** (H) stops and holds position. Vehicle cards add **Board** (B),
-**Disembark** (N), **Land** (L), **Loiter** (O), **Decoy** (C), **Boost** (X) and **Details** (I) where they
-apply. A facility card's buttons take R, T, Y, U, F and K in card order, or Q, W, E, R, A, S, D and F with the
+ground does; leaving RTS resets this to Move. **Stop** (H) stops and holds position. Select a vehicle to manage its crew and profile.
+Superb Warfare vehicles also show their own commands there; with several selected, the ones they share. Trains, carts
+and other machines are operated through the facility that offers driving or loading commands.
+A facility card's buttons take R, T, Y, U, F and K in card order, or Q, W, E, R, A, S, D and F with the
 edge-scroll camera. J releases the selected residents, vehicles and facilities from RTS control. Rebind keys under
 **Controls → Folkways RTS**.
 
@@ -420,9 +442,9 @@ Pick **Damage control** on the Colony Book toolbar. Left-click two corners, then
 save the area and open its card. Right-click an existing protected area to reopen its card.
 
 The card contains **Put out fires**, **Restore missing blocks** and **Borrow and refill firefighting tools**. Repairs
-start disabled. Use **Reset baseline** while the whole area is loaded, then enable repairs. This button also records the
+start disabled. Use **Record baseline again** while the whole area is loaded, then enable repairs. This button also records the
 first baseline. Every damage-control area is surveyed, including old saves that previously disabled an area. The card's
-**Release** button deletes the area. To change the footprint, release it and draw a new area with its own
+**Delete** button deletes the area and leaves its blocks alone. To change the footprint, delete it and draw a new area with its own
 baseline. The overhead action bar only saves or discards the drawing.
 
 Protected areas have green outlines. Orange cells mark fires, yellow cells mark missing blocks,
@@ -461,6 +483,7 @@ Refill uses fluid capabilities at colony stores, including water buckets. Worker
 Server settings under `damageControl` cap a zone at 32,768 cells by default, share 512 scan cells per colony per tick, and allow four simultaneous responders. Residents share the surveyed fire list and a per-tick allowance for target footing searches equal to the responder limit. Each selection considers up to 128 rotating fire addresses; unreachable targets wait a second before retrying. Scan allowance rotates between dimensions even when it is only one cell. A fire survey keeps at most 4,096 pending fire addresses. Nearby cabinets announce themselves on their own ticks; each indexed lookup checks up to 64 cabinets and rotates through larger lists, without enumerating unrelated block entities. Partial repairs also rotate, and disabling a zone lets an enabled overlapping zone take over its repairs. The construction printer also limits a baseline's longest edge to 1,024 blocks.
 
 ## Control hubs
+<!-- guide:control-hubs requires=create -->
 
 With Create and Create Simulated (bundled with Create Aeronautics) installed, use an **Anonymous Typewriter** on Redstone Link receivers with both frequencies
 empty. Place the typewriter to bind the converted **Control Terminals** and put a Create seat against its
@@ -468,6 +491,7 @@ marked face. A facility run calls a resident to operate the terminals. Vacant te
 and breaking the typewriter restores the receivers.
 
 ## Elevators
+<!-- guide:elevators requires=create -->
 
 With Create installed, residents ride Create elevators. Build and power the
 elevator as usual: a glued cabin under an elevator pulley, a moving redstone
@@ -481,6 +505,7 @@ do not add capacity. A full cabin leaves the next resident waiting for a later
 trip. A stopped or overstressed drive cannot carry anyone.
 
 ## Kaleidoscope Tavern
+<!-- guide:kaleidoscope-tavern requires=kaleidoscope_tavern -->
 
 With Kaleidoscope Tavern installed alongside Kaleidoscope Cookery,
 residents grow grapes, make wine and serve it in dining areas.

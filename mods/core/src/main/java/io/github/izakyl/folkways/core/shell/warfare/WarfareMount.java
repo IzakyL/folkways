@@ -18,13 +18,17 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
  * A Superb Warfare emplacement's aim as a signal, `(yaw, pitch)` in Minecraft rotation degrees. A gun position is a
@@ -35,6 +39,7 @@ import net.minecraft.world.phys.Vec3;
  *   <li>a mortar is written from beside it: {@code aim}, and the {@link WarfareBreech breech} port, which fires what it
  *       is given by the mortar's own working.</li>
  * </ul>
+ * Either is also laid on a {@link WarfareLaying target} instead of an angle.
  * The gun handles the shot after a write.
  */
 public record WarfareMount(VehicleEntity vehicle) implements Signal {
@@ -43,6 +48,10 @@ public record WarfareMount(VehicleEntity vehicle) implements Signal {
     public static final String AIM = "aim";
     public static final SignalType TYPE = new SignalType.Vector(List.of(
         new SignalType.Real(-360, 360, 0), new SignalType.Real(-90, 90, 0)));
+
+    private static final double LAID = Math.cos(Math.toRadians(.05));
+    /** Turrets still on their way to a written aim, on the server. */
+    private static final Map<VehicleEntity, Turn> TURNING = new WeakHashMap<>();
 
     /** The fixed guns among Superb Warfare vehicles: artillery and defence turrets with a fixed engine, and the FH-77. */
     public static boolean emplacement(VehicleEntity vehicle) {
@@ -60,11 +69,12 @@ public record WarfareMount(VehicleEntity vehicle) implements Signal {
         return vehicle.getGunName(vehicle.getTurretControllerIndex());
     }
 
-    /** The emplacements' signals in this cell: each gun's aim, and a turret's trigger. */
+    /** The emplacements' signals in this cell: each gun's aim and target, and a turret's trigger. */
     static List<Signal> at(ServerLevel level, WorldPos cell) {
         List<Signal> found = new ArrayList<>();
         for (VehicleEntity vehicle : standing(level, cell)) {
             found.add(new WarfareMount(vehicle));
+            found.add(new WarfareLaying(vehicle));
             if (!(vehicle instanceof MortarEntity)) {
                 found.add(new WarfareTrigger(vehicle));
             }
@@ -78,6 +88,11 @@ public record WarfareMount(VehicleEntity vehicle) implements Signal {
         }
         return level.getEntitiesOfClass(VehicleEntity.class, new AABB(cell.block(level)).inflate(2),
             vehicle -> emplacement(vehicle) && WorldSpaces.at(vehicle).equals(cell));
+    }
+
+    /** The same gun laid on a target instead of an angle. */
+    public Signal laying() {
+        return new WarfareLaying(vehicle);
     }
 
     /** The seat a turret is written from: its gunner's; empty for a mortar, written from beside it. */
@@ -178,13 +193,35 @@ public record WarfareMount(VehicleEntity vehicle) implements Signal {
             artillery.setShootVec(direction.toVector3f());
         }
         vehicle.turretAutoAimFromVector(direction);
+        TURNING.put(vehicle, new Turn(direction, writer.getUUID(), level.getGameTime()));
         return Write.WRITTEN;
+    }
+
+    /** A turret turns one step a tick: carry a written aim on until the barrel is there or the gunner leaves. */
+    static void turn(EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof VehicleEntity vehicle) || vehicle.level().isClientSide()) {
+            return;
+        }
+        Turn turn = TURNING.get(vehicle);
+        if (turn == null) {
+            return;
+        }
+        Entity gunner = vehicle.getNthEntity(vehicle.getTurretControllerIndex());
+        if (gunner == null || !gunner.getUUID().equals(turn.gunner()) || vehicle.isWreck()
+                || vehicle.getShootVec(weapon(vehicle), 1).normalize().dot(turn.direction()) > LAID) {
+            TURNING.remove(vehicle);
+        } else if (turn.written() != vehicle.level().getGameTime()) {
+            vehicle.turretAutoAimFromVector(turn.direction());
+        }
+    }
+
+    private record Turn(Vec3 direction, UUID gunner, long written) {
     }
 
     /** The gun's muzzle, aim limits, shell and flight, for laying it from a script. */
     @Override
-    public java.util.Map<String, Reading> readings() {
-        return java.util.Map.of("ballistics", level -> valid(level) ? WarfareBallistics.read(vehicle)
+    public Map<String, Reading> readings() {
+        return Map.of("ballistics", level -> valid(level) ? WarfareBallistics.read(vehicle)
             : Optional.empty());
     }
 

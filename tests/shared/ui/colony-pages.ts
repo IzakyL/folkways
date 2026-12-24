@@ -21,6 +21,11 @@ export async function clickTab(client: MinecraftClient, id: string) {
     if (nav.displayed !== false && target.displayed === false) {
       throw new Error(`The navigation hides page ${id} for this colony; only the book's own pages are listed`);
     }
+    // A panel just opened folds its list of pages only once it has been laid out.
+    if (nav.displayed !== false && nav.width === 0) {
+      await frames(client, 1);
+      continue;
+    }
     // On a narrow panel the list of pages is folded behind the menu button.
     const menu = elements.find(element => element.id === "folkways.navigation.menu");
     if (nav.displayed === false && menu && menu.displayed !== false) {
@@ -71,7 +76,7 @@ export async function openResidentDetail(server: MinecraftServer, client: Minecr
  * be open.
  */
 export async function openEditor(client: MinecraftClient, editor: string) {
-  await clickTab(client, "folkways.tab.residents");
+  await clickTab(client, "folkways.tab.overview");
   await clickElement(client, { id: `folkways.book.open.${editor}` }, { scrollIntoView: true });
   await frames(client, 4);
   for (let attempt = 0; attempt < 40; attempt++) {

@@ -100,13 +100,13 @@ test("item picker states", async ({}, testInfo) => {
     await settle();
     await shot("05-folder-ticked", "The #arrows folder ticked: one rule, @minecraft #minecraft:arrows, its count filled");
 
-    await type("@minecraft *_planks");
+    await type("@minecraft &_planks");
     await input.move(client, { x: 0, y: 0 });
-    await shot("06-search", "A search: mod, and a pattern over ids; Add as a rule shows how many it takes in");
+    await shot("06-search", "Search by mod and part of an ID and see the matching count on Add as a rule");
 
     await click("folkways.selector.add_rule");
     await settle();
-    await shot("07-search-ruled", "The search kept as a rule, written as it was typed, with the count it takes in");
+    await shot("07-search-ruled", "The search translated into a saved rule with the count it takes in");
 
     await click("folkways.selector.close");
     await screen.dismiss(client);
@@ -126,7 +126,7 @@ test("item picker states", async ({}, testInfo) => {
     await settle();
     await shot("09-one-tree", "One block: the same folders, blocks only, no boxes and no rules");
 
-    await type("minecraft:cobblestone");
+    await type("&minecraft:cobblestone");
     await click("folkways.selector.result.minecraft.cobblestone");
     await settle();
     await shot("10-one-picked", "Cobblestone picked: marked, and Confirm lit");

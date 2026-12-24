@@ -25,7 +25,7 @@ export async function vocationGroup(server: MinecraftServer, vocation: string): 
 
 /**
  * Opens the group holding a vocation in a priority table, so that vocation's own column shows. A table shows one
- * column per group until a group is opened; `prefix` is the table's ("folkways.resident" or "folkways.work_defaults").
+ * column per group until a group is opened; `prefix` is the table's ("folkways.resident").
  * `cell` is any cell of the vocation's column; when it already shows, nothing is clicked.
  */
 export async function showVocationColumn(

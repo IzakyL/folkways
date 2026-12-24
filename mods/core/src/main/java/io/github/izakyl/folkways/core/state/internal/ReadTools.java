@@ -33,7 +33,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -161,6 +160,10 @@ public final class ReadTools {
         JsonObject data = new JsonObject();
         data.addProperty("resident_id", resident.id().toString());
         data.addProperty("kind", resident.kind().toString());
+        data.add("group", AccessStatePaths.residentGroup(context, resident.id()));
+        if (detail) {
+            AccessStatePaths.addAssignments(context, resident.id(), data);
+        }
         Optional<Body> loaded = Residents.of(context.colony(), context.server(), resident.id());
         data.addProperty("status", loaded.isPresent() ? "loaded" : "unloaded");
         if (loaded.isEmpty()) {
