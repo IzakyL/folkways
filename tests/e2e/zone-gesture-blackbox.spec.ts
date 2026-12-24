@@ -20,7 +20,7 @@ import {
   openBookPage,
   releaseHeldZone,
   setBookGesture,
-  CARD_RELEASE,
+  CARD_DELETE,
   zoneCount,
 } from "../shared/ui/zone-tools";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -114,12 +114,12 @@ for (const stage of twins()) test(stage.title("zone gesture: mark, push a face, 
     const registry = await colonyRegistry(server);
     const box = { min: farmGround, max: { ...farmGround, y: farmGround.y + 1 } };
     evidence.hold = await holdZoneAndOpen(server, client, playerName, box, stage);
-    await waitForElement(client, { id: CARD_RELEASE }, { timeoutMs: 8_000 });
-    evidence.click_release = await softly(() => clickElement(client, { id: CARD_RELEASE }));
+    await waitForElement(client, { id: CARD_DELETE }, { timeoutMs: 8_000 });
+    evidence.click_delete = await softly(() => clickElement(client, { id: CARD_DELETE }));
     await expect.poll(async () => {
       await tick.sprint(server, 3);
       return zoneCount(server, registry);
-    }, { timeout: 8_000, message: "pressing release on the zone's card should remove this zone from the colony" }).toBe(0);
+    }, { timeout: 8_000, message: "pressing Delete on the zone's card should remove this zone from the colony" }).toBe(0);
     evidence.release = await releaseHeldZone(client);
   } catch (error) {
     pair?.failing(error);

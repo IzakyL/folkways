@@ -5,6 +5,8 @@ final class IntegrationVersions {
     static final String VALKYRIEN_SKIES = null;
     static final String CREATE = null;
     static final String CBC = null;
+    static final String CREATE_LIBERATE = null;
+    static final String LOOTR = null;
     static final String MODULAR_GOLEMS = "[26.1.2.3]";
     static final String EPIC_FIGHT = null;
     static final String CHISELS_AND_BITS = "[26.1.2.79]";

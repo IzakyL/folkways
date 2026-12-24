@@ -170,16 +170,18 @@ public final class RoomFieldsGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void vanillaDiningRoom(GameTestHelper helper) {
+    public static void ordinaryFencesAndSlabsDoNotMakeADiningRoom(GameTestHelper helper) {
         var level = helper.getLevel();
         var anchor = shell(level, helper.absolutePos(new BlockPos(2, 2, 2)));
         level.setBlockAndUpdate(anchor.south(), Blocks.AIR.defaultBlockState());
-        level.setBlockAndUpdate(anchor, Blocks.OAK_SLAB.defaultBlockState());
+        for (var block : List.of(Blocks.OAK_FENCE, Blocks.SPRUCE_FENCE, Blocks.OAK_SLAB, Blocks.SPRUCE_SLAB)) {
+            level.setBlockAndUpdate(anchor, block.defaultBlockState());
+            helper.assertFalse(DiningTables.table(level, anchor), block + " is not a dining table");
+        }
         HousingRooms rooms = new HousingRooms();
         helper.runAfterDelay(5, () -> {
-            var room = scan(rooms, level, anchor);
-            helper.assertTrue(room.grade().tier >= 1, "vanilla dining room");
-            helper.assertTrue(rooms.tierAt(level, anchor, "dining") >= 1, "serves dining");
+            scan(rooms, level, anchor);
+            helper.assertValueEqual(rooms.tierAt(level, anchor, "dining"), 0, "a slab does not furnish a dining room");
             rooms.clear();
             helper.succeed();
         });

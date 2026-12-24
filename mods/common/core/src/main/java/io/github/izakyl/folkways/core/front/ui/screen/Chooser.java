@@ -61,7 +61,7 @@ final class Chooser {
             Label name = Rows.name(Component.empty());
             Button choose = new Button()
                 .setText(Component.translatable("folkways.charter.switch"))
-                .setOnClick(event -> window.send("chooser.switch", index));
+                .setOnClick(event -> BookDraft.leaving(table, () -> window.send("chooser.switch", index)));
             choose.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
             UIElement row = Rows.row().addChildren(name, choose);
             row.setDisplay(false);
@@ -84,9 +84,9 @@ final class Chooser {
 
         Button found = named("folkways.colony.create", new Button()
             .setText(Component.translatable("folkways.action.new_colony"))
-            .setOnClick(event -> PanelClient.text("chooser.found", field.getValue())));
-        Button leave = named("folkways.charter.back", new Button()
-            .setText(Component.translatable("folkways.action.back"))
+            .setOnClick(event -> BookDraft.leaving(field, () -> PanelClient.text("chooser.found", field.getValue()))));
+        Button leave = named("folkways.charter.cancel", new Button()
+            .setText(Component.translatable("folkways.action.cancel"))
             .setOnClick(event -> back.run()));
 
         Label lead = Rows.text(Component.translatable("folkways.colony.create"));

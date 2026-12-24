@@ -5,7 +5,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
 import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
@@ -27,8 +26,6 @@ import net.minecraft.world.entity.player.Player;
 // Ending a colony for good: a warning button, and a page that asks for the phrase typed out before it does it. Only
 // the founder may.
 final class Razing {
-
-    private static final int WARNING_COLOR = Inks.BAD;
 
     private boolean confirming;
 
@@ -77,8 +74,8 @@ final class Razing {
 
         UIElement asking = Rows.page().addChildren(cost, prompt, field,
             Rows.actions(
-                named("folkways.metrics.raze.back", new Button()
-                    .setText(Component.translatable("folkways.action.back"))
+                named("folkways.metrics.raze.cancel", new Button()
+                    .setText(Component.translatable("folkways.action.cancel"))
                     .setOnClick(event -> PanelClient.send("raze.cancel"))),
                 warning(named("folkways.metrics.raze.confirm", new Button()
                     .setText(Component.translatable("folkways.metrics.raze.confirm"))
@@ -101,7 +98,7 @@ final class Razing {
     }
 
     private static Button warning(Button press) {
-        press.textStyle(style -> style.textColor(WARNING_COLOR));
+        press.addClass("folkways_danger");
         return press;
     }
 

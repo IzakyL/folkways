@@ -148,6 +148,8 @@ final class DistrictDesk {
                 entry.addProperty("min", count.min());
                 entry.addProperty("max", count.max());
                 entry.addProperty("default", count.byDefault());
+            } else if (setting instanceof Schema.Setting.Hours) {
+                throw new IllegalArgumentException("Colony-only setting");
             } else if (setting instanceof Schema.Setting.Choice choice) {
                 entry.addProperty("type", "choice");
                 JsonArray options = new JsonArray();

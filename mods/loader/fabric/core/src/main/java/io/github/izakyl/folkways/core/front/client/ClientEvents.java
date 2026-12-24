@@ -57,7 +57,7 @@ public final class ClientEvents implements ClientModInitializer {
                 DistrictClient.listen(screen);
             }
             ScreenKeyboardEvents.allowKeyPress(screen).register((target, key, scan, modifiers) ->
-                !FolkwaysClientGameEvents.closeWindow(target, key));
+                !FolkwaysClientGameEvents.closeWindow(target, key, scan));
             ScreenEvents.afterRender(screen).register((target, graphics, x, y, delta) -> {
                 KeyHints.onScreen(target, graphics);
                 IconTooltips.render(target, graphics);

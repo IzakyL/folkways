@@ -87,11 +87,11 @@ public final class LivingContent {
         "food", "folkways.settings.food", PlatformIds.vanilla("cooked_beef"),
         List.of(ItemFilter.tag(PlatformIds.of("folkways_vanilla", "resident_food"))));
 
-    // A resident's belly and sleep on his card: the survival HUD's drumstick, and our own moon for rest.
+    // A resident's belly and sleep on his card: the survival HUD's drumstick, and our own moon for fatigue.
     static final Meter FULLNESS =
         new Meter(PlatformIds.vanilla("hud/food_full"), 0xFFC8813A);
 
-    static final Meter ALERTNESS =
+    static final Meter FATIGUE =
         new Meter(PlatformIds.of("folkways_vanilla", "hud/rest"), 0xFFE8D98C);
 
     public static void declare(Declaring declaring) {
@@ -198,7 +198,11 @@ public final class LivingContent {
             return new CompoundTag();
         }
         return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-            .flatMap(colony -> colony.service(ID, LivingPresence.class).map(living -> living.reading(body.id(), colony.view(level))))
+            .flatMap(colony -> colony.service(ID, LivingPresence.class).map(living -> {
+                CompoundTag tag = living.reading(body.id(), colony.view(level));
+                tag.putString("resident", body.id().toString());
+                return tag;
+            }))
             .orElseGet(CompoundTag::new);
     }
 

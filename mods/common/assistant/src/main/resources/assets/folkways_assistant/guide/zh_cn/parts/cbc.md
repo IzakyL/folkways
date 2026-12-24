@@ -1,5 +1,5 @@
 ## `aim`
-<!-- guide:parts/aim -->
+<!-- guide:parts/aim requires=createbigcannons -->
 
 设置受支持的机械动力火炮炮架的偏航和俯仰。
 实数向量 `[yaw, pitch]`，单位为度。偏航范围 -360 至 360，俯仰范围以部件显示的最大俯角和仰角为准。
@@ -18,7 +18,7 @@
 `createbigcannons:power` 组件每级的威力和承压。
 
 ## `breech`
-<!-- guide:parts/breech -->
+<!-- guide:parts/breech requires=createbigcannons -->
 
 像玩家亲手装填那样，经速射炮闩向已组装的大炮装填，每次存入一件弹药。
 物品端口，适用于水平组装且带速射炮闩的大炮。先存入一枚弹体，再逐件存入发射药或大型弹药。
@@ -47,7 +47,7 @@ CBC 装填大炮的其他方式：
 - 玩家也可以从炮口塞入弹药再用装药杆推入：使用 `muzzle` 和 `ram` 部件。
 
 ## `muzzle`
-<!-- guide:parts/muzzle -->
+<!-- guide:parts/muzzle requires=createbigcannons -->
 
 像玩家亲手操作那样，把一件弹药塞进已组装大炮的炮口。
 物品端口，适用于水平组装、炮管最后一格在炮口处敞开且未与其他炮块相连的大炮，与炮闩种类无关。每次存入一件弹药，
@@ -58,7 +58,7 @@ CBC 装填大炮的其他方式：
 炮膛内容，无法取出。
 
 ## `ram`
-<!-- guide:parts/ram -->
+<!-- guide:parts/ram requires=createbigcannons -->
 
 用装药杆往已组装大炮的炮口里推一下。
 脉冲，适用的大炮与 `muzzle` 相同。每推一下，找到离炮口 `ramRodReach` 格以内的第一件弹药，把它后面的一列向里推一格，
@@ -67,7 +67,7 @@ CBC 装填大炮的其他方式：
 炮口与装填顶端之间的格数；`@std//ballistics` 会算好次数。
 
 ## `ammo`
-<!-- guide:parts/ammo -->
+<!-- guide:parts/ammo requires=createbigcannons -->
 
 像玩家亲手操作那样，为炮架上的自动炮或投弹迫击炮供弹。
 物品端口。在自动炮上，它是炮尾的弹药容器槽：槽空时存入一个装满的机炮弹药箱，任何时候都可以取出容器，
@@ -81,9 +81,15 @@ CBC 装填大炮的其他方式：
 从 `folkways_core:cbc/refusal` 读取拒绝原因。这两种火炮都不报告 `ballistics`。
 
 ## `fire`
-<!-- guide:parts/fire -->
+<!-- guide:parts/fire requires=create,createbigcannons -->
 
-让炮架上的火炮开火：大炮为脉冲，自动炮为强度。
+有两种互不相关的方块都把部件命名为 `fire`：发射管和炮架。先确认部件所在的方块，只看对应的一节。
+
+**发射管。** 投下已装填的空投舱。`fire` 位于发射管下半部，为无参数脉冲。须先用机械动力的动力活塞或黏性动力活塞
+推入空投舱。发射前读取 `loaded`、`blocked_below`、`kind` 和 `payload`（货物或乘员的 UUID）。发射管为空或下方受阻时，
+写入会被拒绝。`landing` 是预计落点的世界坐标。每根发射管各有一个 `fire`，只触发玩家指定的发射管。
+
+**炮架。** 让炮架上的火炮开火：大炮为脉冲，自动炮为强度。
 在大炮上为无参数脉冲。要求已水平组装的大炮，装填需从可点燃的发射药开始，连续延伸至弹体。
 先检查 `assembled`、`loaded` 和瞄准角度。若速射炮闩打开，适配器会开始关闭并等开启进度降为零，
 再调用一次原生供电输入。再次装填或重试前重新读 `loaded`。滑动和镙式炮闩须先由玩家的结构关闭。

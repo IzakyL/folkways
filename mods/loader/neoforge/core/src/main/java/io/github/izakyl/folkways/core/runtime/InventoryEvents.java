@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.inventory.api.InventoryChanged;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.item.api.ItemDrops;
 import io.github.izakyl.folkways.core.work.support.BreakingProgress;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;

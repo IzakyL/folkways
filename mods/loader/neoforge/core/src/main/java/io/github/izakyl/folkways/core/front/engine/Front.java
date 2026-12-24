@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
+import io.github.izakyl.folkways.core.front.engine.operation.SettingsDraft;
 import io.github.izakyl.folkways.core.front.engine.registry.NeoForgeDataComponents;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysPlayerAttachments;
@@ -32,9 +33,13 @@ public final class Front {
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 PanelSession.forget(player);
+                SettingsDraft.left(player);
             }
         });
-        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> PanelSession.stop(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> {
+            PanelSession.stop(event.getServer());
+            SettingsDraft.stopped();
+        });
         NeoForge.EVENT_BUS.addListener(
             (TagsUpdatedEvent event) -> ColonyFront.toolsReloaded());
         modBus.addListener(Declaring.class, FrontLifecycle::declare);

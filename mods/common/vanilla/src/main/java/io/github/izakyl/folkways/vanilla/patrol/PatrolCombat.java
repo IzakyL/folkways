@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.combat.api.LoadoutRegistry;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
 import io.github.izakyl.folkways.core.equipment.api.Mannequins;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
+import io.github.izakyl.folkways.vanilla.combat.ThreatIndex;
 import io.github.izakyl.folkways.vanilla.combat.VanillaCombatant;
 import io.github.izakyl.folkways.vanilla.combat.weapon.MountGear;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolGear;
@@ -29,6 +30,7 @@ final class PatrolCombat {
         ResidentWeapons.install();
         LoadoutRegistry.install();
         MountGear.install();
+        ThreatIndex.install();
         EquipmentSuppliers.register(PatrolGear.ID, new PatrolGear());
         EquipmentSuppliers.listen((colony, resident) ->
             PatrolContent.suppliesOf(colony).ifPresent(supplies -> supplies.invalidate(resident)));

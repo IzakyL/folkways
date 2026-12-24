@@ -46,6 +46,7 @@ NATIVE_ADAPTER_API = {
     "shell.crafting.ColonyRecipes",
     "shell.create.CreateMod",
     "shell.create.FolkwaysCreateConfig",
+    "shell.create.VaultSlots",
     "shell.create.build.CreateHandoffTool",
     "shell.create.build.CreateSchematicDraft",
     "shell.create.build.CreateSchematicPlacement",

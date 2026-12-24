@@ -33,6 +33,7 @@ def names = [
 if (minecraft26) {
     names[".getTags().contains(PastureContent.CLAIMED)"] = ".entityTags().contains(PastureContent.CLAIMED)"
     names[".getType().is(CombatTags."] = ".getType().builtInRegistryHolder().is(CombatTags."
+    names[".getType().is(SEAT_ENTITIES)"] = ".getType().builtInRegistryHolder().is(SEAT_ENTITIES)"
     def stream = project.name == "26.4.1" ? ".itemCopies()" : ".itemCopies().stream()"
     names[".getItems().stream().anyMatch(stack -> stack.is(Items.FIREWORK_ROCKET))"] =
         stream + ".anyMatch(stack -> stack.is(Items.FIREWORK_ROCKET))"

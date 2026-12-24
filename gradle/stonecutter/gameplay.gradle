@@ -42,7 +42,7 @@ names["recovered.forEach(entity::spawnAtLocation)"] =
     "recovered.forEach(stack -> entity.spawnAtLocation((${server}) entity.level(), stack))"
 if (project.name.startsWith("26.")) {
     names["level.getDayTime()"] = "level.getOverworldClockTime()"
-    ["pos", "cell.block(level)", "facility.site().block(key.level())"].each { pos ->
+    ["pos", "where.cell()", "cell.block(level)", "facility.site().block(key.level())"].each { pos ->
         names["new ChunkPos(" + pos + ")"] = "ChunkPos.containing(${pos})"
     }
 }

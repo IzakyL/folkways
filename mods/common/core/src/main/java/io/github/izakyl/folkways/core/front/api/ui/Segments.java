@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 /**
  * A small single choice laid in place of the button that would open a {@link Picker}: its options side by side, oak
@@ -92,6 +93,18 @@ public final class Segments extends UIElement {
                 press.removeClass(CHOSEN);
             }
         });
+    }
+
+    /** Says more of one option under the pointer than its own words. */
+    public void tip(String key, List<Component> lines) {
+        if (!lines.isEmpty()) {
+            segments.get(key).style(style -> style.tooltips(lines.toArray(Component[]::new)));
+        }
+    }
+
+    /** Whether one option can be taken. */
+    public void enable(String key, boolean enabled) {
+        segments.get(key).setActive(enabled);
     }
 
     public @Nullable String current() {

@@ -24,7 +24,8 @@ public final class DistrictSettings {
             kind.streetPattern()));
         if (!kind.roles().isEmpty()) {
             kind.roles().entrySet().stream().sorted(Map.Entry.comparingByKey())
-                .map(Map.Entry::getValue).map(name -> name.replace("{style}", style)).forEach(names::add);
+                .flatMap(entry -> entry.getValue().stream())
+                .map(template -> template.name().replace("{style}", style)).forEach(names::add);
         }
         for (String name : names) {
             Pattern pattern = DistrictLayout.pattern(kind, name);

@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.work.api.HoldingStep;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
+import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.WorkAction;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
@@ -43,6 +44,17 @@ final class ToolReturn implements Node {
     public NodeSpec spec() { return spec; }
 
     public Optional<UUID> worker() { return Optional.of(lease.resident()); }
+
+    @Override
+    public boolean putsAway() { return true; }
+
+    // With nowhere to put the tool, or no room in the pack to take it off into, the borrower goes about other things.
+    @Override
+    public Readiness readiness(ServerLevel level) {
+        var body = service.stock.body(lease.resident());
+        return Readiness.of(complete || (body.isEmpty() || LoanClothing.recover(service, lease, body.get()))
+            && service.tool(lease).map(tool -> service.destination(level, lease, tool).isPresent()).orElse(true));
+    }
 
     @Override
     public WorkHolding acquire(HoldingContext context) {

@@ -12,6 +12,7 @@ ext.platformOverrides = [
     "front/api/StructureModel.java",
     "front/client/GhostModels.java",
     "front/client/Fading.java",
+    "front/client/GuiQuads.java",
     "front/client/GhostBuffers.java",
     "front/client/GhostPasses.java",
     "shell/chiselsandbits/CandBModel.java",

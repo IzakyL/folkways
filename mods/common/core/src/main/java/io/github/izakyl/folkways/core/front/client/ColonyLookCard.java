@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.resident.api.Doing;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.api.notice.Meter;
@@ -17,9 +18,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public final class ColonyLookCard {
-    static final int TITLE_COLOR = 0xFFFFFFFF;
-    static final int TEXT_COLOR = 0xFFAAAAAA;
-    static final int WARN_COLOR = 0xFFFF5555;
+    /** The desk's inks, so a card in the world reads as its menu and its window do. */
+    static final int TITLE_COLOR = Inks.TITLE;
+    static final int TEXT_COLOR = Inks.TEXT;
+    static final int NOTE_COLOR = Inks.QUIET;
+    static final int WARN_COLOR = Inks.BAD;
 
     private ColonyLookCard() {
     }
@@ -119,7 +122,7 @@ public final class ColonyLookCard {
         }
 
         if (!notes.isEmpty()) {
-            rows.add(new Row.Text(String.join(" · ", notes), TEXT_COLOR));
+            rows.add(new Row.Text(String.join(" · ", notes), NOTE_COLOR));
         }
     }
 

@@ -7,7 +7,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class AirportTower extends TowerLifecycle {
     UUID dutyColony;
-    volatile UUID dutyWork;
 
     public AirportTower(BlockPos pos, BlockState state) {
         super(pos, state);
@@ -15,9 +14,7 @@ public final class AirportTower extends TowerLifecycle {
 
     @Override
     void unloaded() {
-        if (level instanceof ServerLevel server) {
-            TowerDuty.withdraw(this, server);
-        }
+        TowerDuty.detach(this);
     }
 
     @Override

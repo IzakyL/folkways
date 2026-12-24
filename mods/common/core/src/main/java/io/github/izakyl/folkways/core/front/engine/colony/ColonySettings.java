@@ -2,6 +2,8 @@ package io.github.izakyl.folkways.core.front.engine.colony;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
+import io.github.izakyl.folkways.core.card.api.Card;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.item.api.ItemQuery;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
@@ -28,6 +30,14 @@ public final class ColonySettings implements Settings {
         }
 
         record Count(int value) implements Value {
+        }
+
+        record Hours(WorkingHours value) implements Value {
+            public Hours {
+                if (value.equals(WorkingHours.INHERIT)) {
+                    throw new IllegalArgumentException("Colony working hours cannot inherit");
+                }
+            }
         }
 
         record Choice(ResourceLocation value) implements Value {
@@ -67,6 +77,11 @@ public final class ColonySettings implements Settings {
     @Override
     public int count(String key) {
         return byKey.get(key) instanceof Value.Count set ? set.value() : 0;
+    }
+
+    @Override
+    public WorkingHours hours(String key) {
+        return byKey.get(key) instanceof Value.Hours set ? set.value() : Settings.super.hours(key);
     }
 
     @Override
@@ -142,6 +157,8 @@ public final class ColonySettings implements Settings {
             saved.flag("flag", flag.value());
         } else if (value instanceof Value.Count count) {
             saved.integer("count", count.value());
+        } else if (value instanceof Value.Hours hours) {
+            saved.blob("hours", hours.value().save());
         } else if (value instanceof Value.Choice choice) {
             saved.id("choice", choice.value());
         } else if (value instanceof Value.Items items) {
@@ -170,6 +187,7 @@ public final class ColonySettings implements Settings {
         return switch (reader.keys().iterator().next()) {
             case "flag" -> new Value.Flag(reader.flag("flag").orElseThrow());
             case "count" -> new Value.Count(reader.integer("count").orElseThrow());
+            case "hours" -> new Value.Hours(WorkingHours.read(reader.blob("hours").orElseThrow()));
             case "choice" -> new Value.Choice(reader.id("choice").orElseThrow());
             case "items" -> new Value.Items(reader.requiredChildren("items").stream()
                 .map(ColonySettings::readEntry).toList());
@@ -194,6 +212,8 @@ public final class ColonySettings implements Settings {
             return new Value.Flag(flag.byDefault());
         } else if (declared instanceof Schema.Setting.Count count) {
             return new Value.Count(count.byDefault());
+        } else if (declared instanceof Schema.Setting.Hours hours) {
+            return new Value.Hours(hours.byDefault());
         } else if (declared instanceof Schema.Setting.Choice choice) {
             return new Value.Choice(choice.byDefault());
         } else if (declared instanceof Schema.Setting.Items items) {
@@ -209,6 +229,8 @@ public final class ColonySettings implements Settings {
         } else if (declared instanceof Schema.Setting.Count count) {
             return held instanceof Value.Count set
                 && set.value() >= count.min() && set.value() <= count.max();
+        } else if (declared instanceof Schema.Setting.Hours ignored) {
+            return held instanceof Value.Hours;
         } else if (declared instanceof Schema.Setting.Choice choice) {
             return held instanceof Value.Choice set
                 && choice.options().contains(set.value());
@@ -227,6 +249,8 @@ public final class ColonySettings implements Settings {
                 parameters.put(key, io.github.izakyl.folkways.core.facility.api.control.Value.of(flag.value()));
             } else if (value instanceof Value.Count count) {
                 parameters.put(key, io.github.izakyl.folkways.core.facility.api.control.Value.of(count.value()));
+            } else if (value instanceof Value.Hours hours) {
+                parameters.put(key, Card.Element.Hours.encode(hours.value()));
             } else if (value instanceof Value.Choice choice) {
                 parameters.put(key, new io.github.izakyl.folkways.core.facility.api.control.Value.Text(choice.value().toString()));
             } else if (value instanceof Value.Items items) {
@@ -244,6 +268,9 @@ public final class ColonySettings implements Settings {
                 values.put(key, new Value.Flag(bool.on()));
             } else if (value instanceof io.github.izakyl.folkways.core.facility.api.control.Value.Real real) {
                 values.put(key, new Value.Count((int) Math.round(real.value())));
+            } else if (value instanceof io.github.izakyl.folkways.core.facility.api.control.Value.Text text
+                    && text.value().startsWith(Card.Element.Hours.PREFIX)) {
+                values.put(key, new Value.Hours(Card.Element.Hours.decode(text)));
             } else if (value instanceof io.github.izakyl.folkways.core.facility.api.control.Value.Text text) {
                 Optional.ofNullable(ResourceLocation.tryParse(text.value()))
                     .ifPresent(id -> values.put(key, new Value.Choice(id)));

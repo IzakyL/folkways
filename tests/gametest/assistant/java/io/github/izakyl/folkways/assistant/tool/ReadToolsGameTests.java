@@ -107,7 +107,8 @@ public final class ReadToolsGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    // Alone in its batch: where the shared grid puts it changes with every test added.
+    @GameTest(template = "empty", templateNamespace = "folkways_core", batch = "assistant_cold_environment")
     public static void environmentReadDoesNotTicketColdLoadedChunks(GameTestHelper helper) {
         try (ReadFixture fixture = new ReadFixture(helper)) {
             var level = helper.getLevel();

@@ -103,7 +103,7 @@ public final class FolkwaysAttachments implements Bodies.StateSource {
         if (stores != null) {
             return stores.licences;
         }
-        return new ResidentLicences(body.kind().id(), () -> {
+        return new ResidentLicences(body.kind().id(), () -> ResidentLicences.Above.of(entity), () -> {
             Stores current = existing(entity);
             return current == null ? null : current.licences;
         }, () -> assign(entity).licences);
@@ -137,7 +137,7 @@ public final class FolkwaysAttachments implements Bodies.StateSource {
             }
             if (licences == null) {
                 licences = new ResidentLicences(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()),
-                    this::licencesChanged);
+                    () -> ResidentLicences.Above.of(entity), this::licencesChanged);
             }
             if (pending != null) {
                 var registries = entity.level().registryAccess();

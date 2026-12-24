@@ -1,0 +1,18 @@
+{
+  "name": "Sortie",
+  "controls": {"servo": {"offset": [0, 0, 0], "part": "setpoint"}},
+  "ui": {
+    "card": {
+      "control": [
+        {"target": "fly", "label": "Fly to", "icon": "minecraft:compass", "pick": "ground", "through_liquids": false, "default": true},
+        {"button": "hold", "label": "Hover", "icon": "minecraft:chain"},
+        {"button": "climb", "label": "Climb 5 blocks", "icon": "minecraft:feather"},
+        {"button": "descend", "label": "Descend 5 blocks", "icon": "minecraft:anvil"},
+        {"target": "face", "label": "Face point", "icon": "minecraft:spyglass", "pick": "ground", "through_liquids": false},
+        {"target": "cruise", "label": "Cruise at 4 blocks/s", "icon": "minecraft:paper", "pick": "ground", "through_liquids": false},
+        {"target": "fast", "label": "Cruise at 8 blocks/s", "icon": "minecraft:firework_rocket", "pick": "ground", "through_liquids": false},
+        {"button": "stop", "label": "End flight", "icon": "minecraft:redstone_torch"}
+      ]
+    }
+  }
+}

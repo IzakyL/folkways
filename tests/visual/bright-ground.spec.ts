@@ -88,9 +88,9 @@ test("dark glass over snow at noon: desk window, facility card, picker and HUD s
     await input.move(client, { x: 0, y: 0 });
     // The window grows to the whole card: its last row, Release, is not cut in half at the bottom.
     await frames(client, 10);
-    const release = whole(await panelElements(client), "folkways.card.button.release");
-    run.note("release-at-chest", release);
-    expect(release.whole, `Release is whole on screen (${JSON.stringify(release)})`).toBe(true);
+    const remove = whole(await panelElements(client), "folkways.card.button.delete");
+    run.note("delete-at-chest", remove);
+    expect(remove.whole, `Delete is whole on screen (${JSON.stringify(remove)})`).toBe(true);
     await shot("03-facility-card-at-chest", "The food store's card opened with the book beside the chest, as a player does: "
       + "the chest's own world placard keeps away from behind the window, and the card shows down to Release");
     await screen.dismiss(client);

@@ -123,7 +123,7 @@ test("ordering smelted goods from the colony at a Tom's storage terminal", async
     run.note("requests", listed);
     expect(listed).toContain("16 × Iron Ingot");
     expect(listed).toContain("32 × Glass");
-    expect(listed.some(label => label.startsWith("Kept at 32"))).toBe(true);
+    expect(listed.some(label => label.startsWith("Target 32"))).toBe(true);
     expect(listed.some(label => ["Waiting", "In progress", "Stalled"].includes(label))).toBe(true);
     await run.shot(client, "05-requests", {
       subject: "The requests window lists only this network's requests: 16 iron ingots once and 32 glass kept in stock, each with its state and a cancel button",

@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
+import org.jetbrains.annotations.Nullable;
 
 public final class PonderHint {
 
@@ -52,7 +53,8 @@ public final class PonderHint {
         return null;
     }
 
-    public static void hover(ResourceLocation lesson, Component title) {
+    /** Offers a lesson, or none, under a title, or under none where what is pointed at names itself. */
+    public static void hover(@Nullable ResourceLocation lesson, @Nullable Component title) {
         hovered = lesson;
         hoveredTitle = title;
     }
@@ -89,12 +91,11 @@ public final class PonderHint {
     }
 
     public static void renderPrompt(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (hoveredTitle == null) {
-            return;
-        }
         Optional<TooltipComponent> cues = hovered == null ? Optional.empty() : Optional.of(new Cues(
             List.of(Cue.bound("folkways.keys.ponder", PONDER_KEYBIND).held(progress)), true));
-        graphics.renderTooltip(Minecraft.getInstance().font, List.of(hoveredTitle), cues, mouseX, mouseY);
+        if (hoveredTitle != null || cues.isPresent()) {
+            PromptTooltip.draw(graphics, hoveredTitle, cues, mouseX, mouseY);
+        }
     }
 
     public static void play(ResourceLocation lesson) {

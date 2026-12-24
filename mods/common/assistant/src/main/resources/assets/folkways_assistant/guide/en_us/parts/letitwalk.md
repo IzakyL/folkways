@@ -1,5 +1,5 @@
 ## `destination`
-<!-- guide:parts/destination -->
+<!-- guide:parts/destination requires=let_it_walk -->
 
 Walks a powered Let it Walk! hull to a world position using its pilot station.
 Real vector `[x,y,z]`. X and Z accept ±30,000,000, Y ±4096. The steering loop treats a horizontal distance of 1 block or less as arrival. Y does not command altitude. Assemble the walker, link the station to its core, power it, and write `park=False` at the
@@ -11,7 +11,7 @@ for discovery and keep local control positions separate from the world-space des
 generic propulsion or direct pose write through facility controls.
 
 ## `park`
-<!-- guide:parts/park -->
+<!-- guide:parts/park requires=let_it_walk -->
 
 Sets native parking on the Let it Walk! walker core.
 Boolean. `True` parks the hull, letting it settle on its legs and suppressing pilot movement. `False` releases
@@ -20,7 +20,7 @@ adjusting posture, and true when the walker is in position and should settle. Pa
 powers the walker.
 
 ## `height`
-<!-- guide:parts/height -->
+<!-- guide:parts/height requires=let_it_walk -->
 
 Sets the Let it Walk! hull's ride-height offset.
 Real blocks, from -0.6 to +0.15 times the shortest configured standing height of its walking legs.
@@ -30,7 +30,7 @@ feedback to the target with a tolerance. Read the actual offset before starting 
 A walker with no standing leg height has a zero range. Changes in height are relative to the gait, not world Y.
 
 ## `lean`
-<!-- guide:parts/lean -->
+<!-- guide:parts/lean requires=let_it_walk -->
 
 Sets the Let it Walk! hull's roll and pitch lean targets.
 Real vector `[roll,pitch]` in radians. Each runs from -25° to +25° (about ±0.43633 rad).
@@ -40,7 +40,7 @@ targets refreshed until replaced, cleared or interrupted. Write `[0,0]` to relea
 restrict the measured hull pose even when the lean reading reaches the target.
 
 ## `limb/<n>`
-<!-- guide:parts/limb/<n> -->
+<!-- guide:parts/limb/<n> requires=let_it_walk -->
 
 Selects and aims one numbered Let it Walk! limb in its native control plane.
 Real vector `[forward,up]`, each -1 to 1. Limbs start at 1 in pilot order and are available according to the
@@ -53,7 +53,7 @@ release manual aim before resuming normal gait. The internal command feedback us
 the tip reaching the requested aim.
 
 ## `key/use`
-<!-- guide:parts/key/use -->
+<!-- guide:parts/key/use requires=let_it_walk -->
 
 Pulses the configured Let it Walk! pilot station use key.
 Pulse with no argument. Set the use key's frequency pair on the native pilot station first and use a matching
@@ -63,7 +63,7 @@ or the driven mechanism to confirm progress. The key triggers the wiring associa
 separate Folkways latch, release, or action-specific feedback.
 
 ## `key/attack`
-<!-- guide:parts/key/attack -->
+<!-- guide:parts/key/attack requires=let_it_walk -->
 
 Pulses the configured Let it Walk! pilot station attack key.
 Pulse with no argument. Set the attack key's frequency pair on the native pilot station first and use a matching
@@ -73,7 +73,7 @@ or the driven mechanism to confirm progress. The key triggers the wiring associa
 separate Folkways latch, release, or action-specific feedback.
 
 ## `key/drop`
-<!-- guide:parts/key/drop -->
+<!-- guide:parts/key/drop requires=let_it_walk -->
 
 Pulses the configured Let it Walk! pilot station drop key.
 Pulse with no argument. Set the drop key's frequency pair on the native pilot station first and use a matching
@@ -83,7 +83,7 @@ or the driven mechanism to confirm progress. The key triggers the wiring associa
 separate Folkways latch, release, or action-specific feedback.
 
 ## `key/inventory`
-<!-- guide:parts/key/inventory -->
+<!-- guide:parts/key/inventory requires=let_it_walk -->
 
 Pulses the configured Let it Walk! pilot station inventory key.
 Pulse with no argument. Set the inventory key's frequency pair on the native pilot station first and use a matching

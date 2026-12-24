@@ -37,4 +37,7 @@ dependencies {
     gametestImplementation project(":vanilla")
     gametestImplementation project(":vanilla").sourceSets.gameTestFixtures.output
     gametestImplementation project(":vanilla").sourceSets.vanillaGameTestFixtures.output
+    // JUnit from the Gradle distribution keeps offline test builds independent of extra artifacts.
+    testImplementation fileTree(dir: new File(gradle.gradleHomeDir, "lib"),
+        include: ["junit-4.*.jar", "hamcrest-core-*.jar"])
 }

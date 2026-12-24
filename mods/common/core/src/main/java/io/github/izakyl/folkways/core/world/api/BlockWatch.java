@@ -582,6 +582,11 @@ public final class BlockWatch {
             }
         });
         WorldEvents.onUnload(WORLDS::remove);
+        WorldEvents.onChunkLoad((level, chunk) -> {
+            if (chunk instanceof LevelChunk full && replaced(level, full)) {
+                loaded(level, full);
+            }
+        });
         WorldEvents.onChunkUnload((level, chunk) -> {
             if (chunk instanceof LevelChunk loaded) {
                 unloaded(loaded);
@@ -619,6 +624,21 @@ public final class BlockWatch {
                 }
             }
         }
+    }
+
+    // Sable reads a stored plot's sections in after its chunk's post-load hook, dropping those the watches held.
+    private static boolean replaced(ServerLevel level, LevelChunk chunk) {
+        World world = WORLDS.get(level);
+        if (world != null) {
+            for (int i = 0; i < chunk.getSections().length; i++) {
+                Section section = world.sections.get(SectionPos.asLong(chunk.getPos().x,
+                    chunk.getSectionYFromSectionIndex(i), chunk.getPos().z));
+                if (section != null && section.attached != chunk.getSection(i)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static void unloaded(LevelChunk chunk) {

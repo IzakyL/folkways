@@ -11,17 +11,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 
 /**
- * The bound book used on the world: on the block it was aimed at, and through the zone or path the look passed
- * through. What the colony holds there opens on its card, a block before the ground around it; anything else opens the
- * colony's panel.
+ * The bound book used on the world: on the creature or block it was aimed at, and through the zone or path the
+ * look passed through. A resident opens on its own window of the book. What else the colony holds there opens on its
+ * card, a block before the ground around it; anything else opens the colony's panel.
  */
-public record UseBookPacket(UUID colonyId, Optional<BlockPos> block, Optional<UUID> holding)
+public record UseBookPacket(UUID colonyId, Optional<Integer> entity, Optional<BlockPos> block, Optional<UUID> holding)
     implements PlayPayload {
 
     public static final Type<UseBookPacket> TYPE = new Type<>(
         PlatformIds.of(FolkwaysCoreMod.MOD_ID, "use_book"));
     public static final PacketCodec<FriendlyByteBuf, UseBookPacket> STREAM_CODEC = PacketCodec.composite(
         PacketFields.UUID_CODEC, UseBookPacket::colonyId,
+        PacketFields.optional(PacketFields.VAR_INT), UseBookPacket::entity,
         PacketFields.optional(PacketFields.BLOCK_POS), UseBookPacket::block,
         PacketFields.optional(PacketFields.UUID_CODEC), UseBookPacket::holding,
         UseBookPacket::new);

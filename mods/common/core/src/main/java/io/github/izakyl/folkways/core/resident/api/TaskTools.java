@@ -11,11 +11,13 @@ public final class TaskTools {
 
     public interface Access {
 
-        void keep(UUID task, UUID resident, Predicate<ItemStack> matches);
+        void keep(UUID task, UUID resident, Predicate<ItemStack> matches, boolean due);
 
         void release(UUID task);
 
         boolean holds(UUID resident, ItemStack stack);
+
+        boolean owes(UUID resident);
     }
 
     private static Access access;
@@ -28,7 +30,17 @@ public final class TaskTools {
     }
 
     public static void keep(UUID task, UUID resident, Predicate<ItemStack> matches) {
-        access.keep(task, resident, matches);
+        access.keep(task, resident, matches, false);
+    }
+
+    /** Keeps a tool the resident has physically borrowed and is to take back once the work with it is over. */
+    public static void borrow(UUID loan, UUID resident, Predicate<ItemStack> matches) {
+        access.keep(loan, resident, matches, true);
+    }
+
+    /** Whether the resident still has a borrowed tool to take back, in its pack or worn. */
+    public static boolean owes(UUID resident) {
+        return access.owes(resident);
     }
 
     public static void release(UUID task) {

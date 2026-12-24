@@ -24,7 +24,7 @@ import net.minecraft.world.level.material.Fluids;
  * Writes a piece of work into the world as the schematicannon writes a shot: no shape is worked out again and no
  * neighbour is told. What the work breaks is gathered first, since the colony keeps it.
  */
-final class Rubble {
+public final class Rubble {
 
     // The cannon's own flags: the block goes to the clients, its neighbours keep their shapes.
     static final int SHOT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -88,7 +88,7 @@ final class Rubble {
     }
 
     /** Clears blocks the target wants gone, as the cannon prints air: their drops are kept. */
-    static List<ItemStack> clear(ServerLevel level, LivingEntity body, Map<BlockPos, BlockState> before,
+    public static List<ItemStack> clear(ServerLevel level, LivingEntity body, Map<BlockPos, BlockState> before,
             Map<BlockPos, BlockState> after, ItemStack tool) {
         List<ItemStack> drops = new ArrayList<>();
         Map<BlockPos, BlockState> broken = new LinkedHashMap<>();

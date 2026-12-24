@@ -32,6 +32,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Segments;
 import io.github.izakyl.folkways.core.front.api.ui.Taking;
+import io.github.izakyl.folkways.core.front.api.ui.Tick;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.library.FileNames;
@@ -437,6 +438,8 @@ public final class DraftPanel {
                 control = box(flag);
             } else if (setting instanceof Schema.Setting.Count count) {
                 control = number(count);
+            } else if (setting instanceof Schema.Setting.Hours) {
+                throw new IllegalArgumentException("Colony-only setting");
             } else if (setting instanceof Schema.Setting.Choice choice) {
                 control = one(choice);
             } else if (setting instanceof Schema.Setting.Items items) {
@@ -459,10 +462,9 @@ public final class DraftPanel {
         }
 
         private UIElement box(Schema.Setting.Flag flag) {
-            Toggle box = new Toggle().noText();
+            Toggle box = Tick.bare();
             box.setOn(values.flag(flag.key()), false);
             box.setOnToggleChanged(on -> values.set(flag.key(), on));
-            box.layout(layout -> layout.flexShrink(0));
             return box;
         }
 

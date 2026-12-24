@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.elementa.gui.ui;
 
 import gg.essential.elementa.components.UIContainer;
 import gg.essential.elementa.constraints.PixelConstraint;
+import io.github.izakyl.folkways.core.elementa.gui.texture.IGuiTexture;
 import io.github.izakyl.folkways.core.elementa.gui.ui.event.HoverTooltips;
 import io.github.izakyl.folkways.core.elementa.gui.ui.event.UIEvent;
 import io.github.izakyl.folkways.core.elementa.gui.ui.event.UIEventListener;
@@ -45,6 +46,7 @@ public class UIElement {
     private ModularUI ui;
     private UIEvent current;
     private boolean display = true;
+    private boolean visible = true;
     private boolean active = true;
     private boolean hitTest = true;
     private float x;
@@ -201,7 +203,7 @@ public class UIElement {
     }
 
     public boolean isVisible() {
-        return display && style.opacity() > 0;
+        return display && visible && style.opacity() > 0;
     }
 
     public UIElement setActive(boolean value) {
@@ -325,12 +327,34 @@ public class UIElement {
         return ui != null && ui.isHovered(this);
     }
 
-    protected Vector2f getLocalMouse(float mouseX, float mouseY) {
+    /** Holds its room in the layout either way; {@link #setDisplay} gives it up. */
+    public UIElement setVisible(boolean value) {
+        visible = value;
+        return this;
+    }
+
+    public boolean isAncestorOf(UIElement other) {
+        for (UIElement node = other == null ? null : other.parent; node != null; node = node.parent) {
+            if (node == this) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean isMouseOverRect(float x, float y, float width, float height, float mouseX, float mouseY) {
+        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    }
+
+    public Vector2f getLocalMouse(float mouseX, float mouseY) {
         return new Vector2f(mouseX, mouseY);
     }
 
-    protected void startDrag(Object payload, Object preview) {
+    /** Begins a drag from the pointer event being handled; {@code preview} follows the pointer. */
+    public UIEvent.DragHandler startDrag(Object payload, IGuiTexture preview) {
         current.dragHandler.draggingObject = payload;
+        current.dragHandler.preview = preview;
+        return current.dragHandler;
     }
 
     protected boolean isShiftDown() {
@@ -448,13 +472,12 @@ public class UIElement {
             context.enableScissor(x, y, width, height);
         }
         try {
-            context.drawTexture(style.background(isSelfOrChildHover(), ui != null && ui.isPressed(this)),
-                x, y, width, height);
+            drawBackgroundTexture(context);
             drawBackgroundAdditional(context);
             for (UIElement child : ordered()) {
                 child.render(context);
             }
-            context.drawTexture(style.overlay(), x, y, width, height);
+            drawBackgroundOverlay(context);
         } finally {
             if (clip) {
                 context.disableScissor();
@@ -468,6 +491,15 @@ public class UIElement {
                 child.appendExtraAreas(areas);
             }
         }
+    }
+
+    public void drawBackgroundTexture(GUIContext context) {
+        context.drawTexture(style.background(isSelfOrChildHover(), ui != null && ui.isPressed(this)),
+            x, y, width, height);
+    }
+
+    public void drawBackgroundOverlay(GUIContext context) {
+        context.drawTexture(style.overlay(), x, y, width, height);
     }
 
     public void drawBackgroundAdditional(GUIContext context) {

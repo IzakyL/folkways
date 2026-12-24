@@ -15,7 +15,8 @@ public class OperatorsTest {
         var other = UUID.randomUUID();
         var mill = UUID.randomUUID();
         var furnace = UUID.randomUUID();
-        Operators operators = new Operators(Map.of(mill, Set.of(worker)), Map.of(worker, Set.of(mill)));
+        Operators operators = new Operators(Map.of(mill, Access.only(Set.of(worker), Set.of())),
+            Map.of(worker, Access.only(Set.of(mill), Set.of())), ResidentGroups.EMPTY, FacilityGroups.EMPTY);
         assertTrue(operators.permissions(worker).allows(mill));
         assertFalse(operators.permissions(other).allows(mill));
         assertFalse(operators.permissions(worker).allows(furnace));

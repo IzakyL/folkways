@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.vanilla.combat.weapon;
 
 import io.github.izakyl.folkways.core.combat.api.WeaponAttack;
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -11,11 +10,8 @@ import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.support.Tools;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
-import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
@@ -34,7 +30,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.ItemTags;
@@ -690,13 +685,8 @@ public final class WeaponHandGameTests {
     @GameTest(batch = "vanilla_weapons", template = "empty_large", templateNamespace = "folkways_core")
     public static void aRazedColonyRevokesPendingFireBeforeTheResidentsPeriodicCleanup(GameTestHelper helper) {
         Fixture fixture = fixture(helper, Items.BOW, 0);
-        var colony = Colonies.mint(helper.getLevel().getServer());
-        fixture.body().joinColony(colony.id());
-        ColonyFront.of(colony)
-            .setSetting(
-            PatrolContent.ID,
-            "no_profile",
-            new ColonySettings.Value.Choice(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "engage")));
+        var colony = enroll(helper, fixture.body());
+        arm(colony, fixture.body(), "Archer", ItemSpec.of(Items.BOW));
         fixture.body().pack().insert(new ItemStack(Items.ARROW, 2));
         WeaponAttack attack = ResidentWeapons.open(worker(fixture.body())).orElseThrow();
         helper.assertTrue(attack.fire(fixture.target()), "the colony resident can begin an attack");

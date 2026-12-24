@@ -116,6 +116,10 @@ final class NodeStatePaths {
         });
     }
 
+    static boolean wanted(ServerLevel level, WorldPos at, JsonObject value) {
+        return kind(value).wanted().test(level, at, value.deepCopy());
+    }
+
     static io.github.izakyl.folkways.core.work.api.Node createNode(ServerLevel level, WorldPos at, JsonObject value) {
         var kind = kind(value);
         var id = UUID.randomUUID();

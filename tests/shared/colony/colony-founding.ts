@@ -3,6 +3,7 @@ import { blockColonyPath, playerColonyPath } from "../../platforms/items";
 import { stackNbt } from "../../platforms/items";
 import { scrollCellIntoView, wheelCell } from "../ui/site-panel";
 import { BOOK_TABS, cardRows, panelSection } from "../ui/book-cards";
+import { saveDraft } from "../ui/draft";
 import { showVocationColumn } from "../ui/vocation-groups";
 import {
   input,
@@ -631,7 +632,7 @@ export async function setVocationPriorityViaPanel(
     if ((target === 0) !== (current === 0)) {
       steps.toggle = await softly(() => clickElement(client, { id: cellId }, { scrollIntoView: true }));
       steps.gestures++;
-      await tick.sprint(server, 5);
+      await saveDraft(server, client);
       current = await vocationPriority(server, residentUuid, vocation);
       steps.after_toggle = current;
     }
@@ -640,7 +641,7 @@ export async function setVocationPriorityViaPanel(
       await scrollElementIntoView(client, { id: cellId });
       steps[`scroll_${turn}`] = await wheelCell(server, client, cellId, target > current ? 1 : -1);
       steps.gestures++;
-      await tick.sprint(server, 5);
+      await saveDraft(server, client);
       current = await vocationPriority(server, residentUuid, vocation);
       steps[`after_${turn}`] = current;
     }
@@ -763,7 +764,7 @@ async function selectorMiss(client: MinecraftClient, error: unknown, evidence: u
     + `\nselector element tree right now: ${JSON.stringify(seen)}`);
 }
 
-// The settler queue's row in the person module's section of the Residents page, and its admit act.
+// The settler queue's row in the person module's section of the Overview page, and its admit act.
 const SETTLERS_SECTION = panelSection("folkways_vanilla:person", "RESIDENTS");
 
 async function admitAct(
@@ -778,7 +779,7 @@ async function admitAct(
     await safeAction(() => frames(client, 3));
     await tick.sprint(server, 5);
   }
-  throw new Error(`admit: no admit act in the settlers' section of the Residents page`
+  throw new Error(`admit: no admit act in the settlers' section of the Overview page`
     + ` (acts read: ${JSON.stringify(seen)})`);
 }
 
@@ -796,7 +797,7 @@ export async function admitSettlers(
   if (residents >= target) return residents;
 
   await openColonyPanelViaBook(server, client, playerName, standBlock, stage);
-  await softly(() => clickElement(client, { id: BOOK_TABS.residents }));
+  await softly(() => clickElement(client, { id: BOOK_TABS.overview }));
 
   for (let round = 0; round < rounds && residents < target; round++) {
     const before = residents;

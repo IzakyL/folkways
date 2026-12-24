@@ -28,7 +28,7 @@ import org.appliedenergistics.yoga.YogaJustify;
 public final class LessonsPage implements Draw {
 
     static final int INDENT = 10;
-    private static final int ARROW_WIDTH = 9;
+    static final int ARROW_WIDTH = 9;
     private static final String CLOSED = "▸";
     private static final String OPENED = "▾";
 
@@ -107,17 +107,50 @@ public final class LessonsPage implements Draw {
      */
     static Button branch(String token, Component name, Optional<ResourceLocation> icon, int depth,
                          boolean openByDefault, UIElement children) {
-        boolean open = FOLDED.getOrDefault(token, openByDefault);
+        return branch(token, name, icon, depth, openByDefault, false, children);
+    }
+
+    static Button branch(String token, Component name, Optional<ResourceLocation> icon, int depth,
+                         boolean openByDefault, boolean held, UIElement children) {
+        boolean open = held || opened(token, openByDefault);
         children.setDisplay(open);
+        return branch(token, name, icon, depth, open, held, children::setDisplay);
+    }
+
+    /** Whether a branch stands open: as the player left it, or as it is by default. */
+    static boolean opened(String token, boolean openByDefault) {
+        return FOLDED.getOrDefault(token, openByDefault);
+    }
+
+    static void fold(String token, boolean open) {
+        FOLDED.put(token, open);
+    }
+
+    static Label arrow(boolean open) {
         Label arrow = new Label();
-        arrow.setText(Component.literal(open ? OPENED : CLOSED));
+        turn(arrow, open);
         arrow.textStyle(style -> style.textWrap(TextWrap.NONE).textAlignHorizontal(Horizontal.CENTER));
+        return arrow;
+    }
+
+    static void turn(Label arrow, boolean open) {
+        arrow.setText(Component.literal(open ? OPENED : CLOSED));
+    }
+
+    // A head for children the caller folds itself. One a search holds open stands open whatever was chosen, and folding
+    // it then is not remembered.
+    static Button branch(String token, Component name, Optional<ResourceLocation> icon, int depth, boolean open,
+                         boolean held, Consumer<Boolean> turned) {
+        boolean[] now = {open};
+        Label arrow = arrow(open);
         Button head = line(token, name, icon, depth, arrow);
         head.setOnClick(event -> {
-            boolean now = !children.isDisplayed();
-            FOLDED.put(token, now);
-            children.setDisplay(now);
-            arrow.setText(Component.literal(now ? OPENED : CLOSED));
+            now[0] = !now[0];
+            if (!held) {
+                fold(token, now[0]);
+            }
+            turn(arrow, now[0]);
+            turned.accept(now[0]);
         });
         return head;
     }

@@ -173,6 +173,8 @@ public final class ModularUI {
         }
         if (press != null) {
             event.dragHandler = press.dragHandler;
+            event.dragStartX = press.x;
+            event.dragStartY = press.y;
         }
         return event;
     }
@@ -192,7 +194,11 @@ public final class ModularUI {
             arrange();
             window.prepareFrame();
             refreshHoveredElementAtScreen(x, y);
-            root().render(new GUIContext(graphics, x, y, delta));
+            GUIContext context = new GUIContext(graphics, x, y, delta);
+            root().render(context);
+            if (press != null) {
+                press.dragHandler.draw(context);
+            }
             if (hovered != null && pressed == null) {
                 UIEvent event = pointer(UIEvents.HOVER_TOOLTIPS, hovered, x, y, -1);
                 hovered.dispatch(event);
@@ -228,6 +234,9 @@ public final class ModularUI {
             pressed.dispatch(pointer(UIEvents.MOUSE_MOVE, pressed, x, y, button));
             if (pressed != null && press.dragHandler.draggingObject != null) {
                 pressed.dispatch(pointer(UIEvents.DRAG_UPDATE, pressed, x, y, button));
+                if (pressed != null) {
+                    pressed.dispatch(pointer(UIEvents.DRAG_SOURCE_UPDATE, pressed, x, y, button));
+                }
             }
             return true;
         }

@@ -166,7 +166,7 @@ public final class DockCards {
     }
 
     /**
-     * A facility's card while building: the controls of its build side, its settings and its release, drawn small and
+     * A facility's card while building: the controls of its build side, its settings and its delete button, drawn small and
      * standing beside it where its card that works it stands. It is watched while shown. Once the server tells that
      * the side has no controls it gives way to what the dock's pickers find at the spot clicked.
      */

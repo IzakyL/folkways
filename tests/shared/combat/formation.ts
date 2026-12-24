@@ -4,6 +4,7 @@ import { combat } from "../../platforms/combat";
 import { java } from "../../platforms/java";
 import { expect } from "@playwright/test";
 import { defineTask, javaTask, tick, type MinecraftServer } from "@izakyl/blockwright-minecraft";
+import { movementFailures } from "./command-results";
 
 /** One patrol stop: a line of slots from `from` to `to`, facing +x or -x, two ranks deep. */
 export type Stop = { from: [number, number, number]; to: [number, number, number]; facing: 1 | -1 };
@@ -11,12 +12,12 @@ export type Stop = { from: [number, number, number]; to: [number, number, number
 export type Squad = { colony: string; group: string; enemy: string; watch: number[] };
 export type SquadMember = {
   id: string; x: number; y: number; z: number; health: number;
-  slot: string; order: string; mode: string; status: string;
+  slot: string; inSlot: boolean; engaged: boolean; order: string; mode: string; status: string;
   /** Per cell of the squad's `watch` list: whether this member stands on it now. */
   standing: boolean[];
 };
 export type SquadReading = {
-  phase: string; stop: number; members: number; active: number; inSlots: boolean;
+  phase: string; result: string; stop: number; members: number; active: number; inSlots: boolean;
   enemyAlive: boolean; enemyHealth: number; enemyMaxHealth: number;
   enemyHasTarget: boolean; residentsProvoked: boolean; ownedWeapons: number[];
   residents: SquadMember[];
@@ -105,6 +106,8 @@ for (var body : bodies) {
   row.put("order", order.map(value -> value.id().toString()).orElse("NONE"));
   row.put("mode", order.map(value -> value.mode().name()).orElse("NONE"));
   row.put("status", order.map(value -> value.status().name()).orElse("NONE"));
+  row.put("inSlot", slot != null && Reach.standingAt(body.mob().position(), slot.block(level)));
+  row.put("engaged", order.map(ResidentCommands.Order::engaged).orElse(false));
   row.put("standing", standing);
   positions.add(row);
   int count = body.pack().count(Items.IRON_SWORD) + body.pack().count(Items.IRON_AXE);
@@ -116,6 +119,7 @@ for (var body : bodies) {
 }
 var result = new LinkedHashMap<String, Object>();
 result.put("phase", group.phase().name()); result.put("stop", group.patrolStop()); result.put("members", group.members().size());
+result.put("result", group.endReason().name());
 result.put("active", bodies.stream().filter(body -> commands.current(body.id()).isPresent()).count());
 result.put("inSlots", group.destinations().size() == 4 && bodies.stream().allMatch(body ->
   Reach.standingAt(body.mob().position(), group.destinations().get(body.id()).block(level))));
@@ -159,7 +163,7 @@ return Map.of("done", true);
 
 /**
  * Reads the squad every `stride` ticks until `done`, for at most `budget` ticks. Every reading must keep all four
- * members alive in the group, and a FAILED group ends the wait.
+ * members alive in the group, and a failed patrol command ends the wait.
  */
 export async function waitForSquad(server: MinecraftServer, squad: Squad, step: string,
   done: (reading: SquadReading) => boolean, budget: number, stride = 8): Promise<SquadReading> {
@@ -169,7 +173,7 @@ export async function waitForSquad(server: MinecraftServer, squad: Squad, step: 
     last = await server.run(SQUAD_READ, squad);
     expect(last.members, `${step}: actual membership must stay intact`).toBe(4);
     expect(last.residents.every(resident => resident.health > 0), `${step}: all four residents must survive`).toBe(true);
-    if (last.phase === "FAILED") throw new Error(`${step}: patrol failed: ${JSON.stringify(last)}`);
+    if (movementFailures.has(last.result)) throw new Error(`${step}: patrol failed: ${JSON.stringify(last)}`);
     if (done(last)) return last;
   }
   throw new Error(`${step} timed out: ${JSON.stringify(last)}`);

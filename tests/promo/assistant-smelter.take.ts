@@ -203,15 +203,18 @@ test("assistant: calibrate a fan smelter and smelt an order through a resident",
 const TRADES = defineTask<{ colony: string; on: boolean }, any>({
   name: "folkways.promo.assistant.smelter-trades", side: "server",
   source: javaTask({
-    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.colony.api.WorkDefaults",
-      "io.github.izakyl.folkways.core.vocation.api.Vocations", "io.github.izakyl.folkways.vanilla.person.PersonBody",
+    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.facility.api.GroupTree",
+      "io.github.izakyl.folkways.core.facility.api.ResidentSettings", "io.github.izakyl.folkways.core.resident.api.WorkRule",
+      "io.github.izakyl.folkways.core.vocation.api.Keenness",
+      "io.github.izakyl.folkways.core.vocation.api.Vocations",
       "io.github.izakyl.folkways.vanilla.wares.WaresContent"],
     body: `
 var a = Args.of(ctx);
 var colony = Colonies.of(ctx.server(), UUID.fromString(a.string("colony"))).orElseThrow();
 boolean on = Boolean.TRUE.equals(a.value("on"));
-WorkDefaults.set(colony, PersonBody.ID, WaresContent.CRAFTING, on, 1);
-WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, on, 1);
+var rule = WorkRule.FOLLOW.allow(on).rank(Keenness.ofNumber(1).orElseThrow());
+ResidentSettings.edit(colony, GroupTree.COLONY,
+    level -> level.work(WaresContent.CRAFTING, rule).work(Vocations.HAULING, rule));
 return Map.of("ok", true);`,
   }),
 });

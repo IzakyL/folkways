@@ -122,6 +122,11 @@ public final class ToolText {
                 field.addProperty("min", count.min());
                 field.addProperty("max", count.max());
                 field.addProperty("default", count.byDefault());
+            } else if (setting instanceof Schema.Setting.Hours hours) {
+                field.addProperty("type", "working_hours");
+                field.addProperty("default", hours.byDefault().toString());
+                field.addProperty("format", "flexible or start-end in day ticks (0 = 06:00, step 500, "
+                    + "work and rest each at least 1000 ticks)");
             } else if (setting instanceof Schema.Setting.Choice choice) {
                 field.addProperty("type", "choice");
                 JsonArray choices = new JsonArray();
@@ -162,6 +167,8 @@ public final class ToolText {
             return new JsonPrimitive(flag.value());
         } else if (value instanceof ColonySettings.Value.Count count) {
             return new JsonPrimitive(count.value());
+        } else if (value instanceof ColonySettings.Value.Hours hours) {
+            return new JsonPrimitive(hours.value().toString());
         } else if (value instanceof ColonySettings.Value.Choice choice) {
             return new JsonPrimitive(choice.value().toString());
         } else if (value instanceof ColonySettings.Value.Items items) {
@@ -178,6 +185,8 @@ public final class ToolText {
                     flag.value() ? "folkways.action.on" : "folkways.action.off");
         } else if (value instanceof ColonySettings.Value.Count count) {
             return Component.literal(Integer.toString(count.value()));
+        } else if (value instanceof ColonySettings.Value.Hours hours) {
+            return hours.value().words();
         } else if (value instanceof ColonySettings.Value.Choice choice) {
             return Component.literal(choice.value().toString());
         } else if (value instanceof ColonySettings.Value.Items items) {

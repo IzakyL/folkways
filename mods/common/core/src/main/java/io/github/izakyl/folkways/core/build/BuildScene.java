@@ -45,7 +45,7 @@ public final class BuildScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("building", "Building: draw it, and the colony builds it");
+        scene.title("building", "Build orders");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -72,14 +72,14 @@ public final class BuildScene {
         scene.idle(20);
         scene.overlay().showOutline(PonderPalette.GREEN, site, site, 200);
         scene.overlay().showText(90)
-            .text("Mark out a box or draw a line with the book, then right-click and choose Pattern.")
+            .text("Select an area or draw a path, then right-click and choose Pattern.")
             .pointAt(util.vector().topOf(MIDDLE, 0, LOW))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(90)
-            .text("Choose a pattern and its settings, down to the blocks it uses. Add your own patterns in the folkways/pattern folder or a data pack.")
+            .text("Customize pattern settings and blocks; add patterns in folkways/pattern or a data pack.")
             .pointAt(util.vector().topOf(MIDDLE, 0, LOW))
             .placeNearTarget()
             .attachKeyFrame();
@@ -97,7 +97,7 @@ public final class BuildScene {
         scene.idle(10);
         scene.world().destroyBlock(flower);
         scene.overlay().showText(80)
-            .text("Builders take the order. First they clear whatever is in the way, from the top down. Containers are emptied into storage first.")
+            .text("Builders clear from top down, emptying containers into stores before removal.")
             .pointAt(util.vector().topOf(grass.below()))
             .placeNearTarget()
             .attachKeyFrame();
@@ -110,7 +110,7 @@ public final class BuildScene {
 
         layer(scene, util, resident, 1);
         scene.overlay().showText(80)
-            .text("Then they build from the bottom up, with blocks from the colony's storage.")
+            .text("Construction goes bottom-up using blocks from colony stores.")
             .pointAt(util.vector().topOf(LOW, 1, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();
@@ -120,7 +120,7 @@ public final class BuildScene {
         Selection owed = util.select().fromTo(LOW, WALL_TOP, LOW, HIGH, ROOF, HIGH);
         scene.overlay().showOutline(PonderPalette.WHITE, owed, owed, 90);
         scene.overlay().showText(90)
-            .text("Hold the book to see the missing blocks as ghosts. A card above the site shows progress and what it Still needs.")
+            .text("Hold the book for missing-block previews, progress and materials Still needed.")
             .pointAt(util.vector().topOf(MIDDLE, ROOF, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();
@@ -143,7 +143,7 @@ public final class BuildScene {
         resident.hold(scene, new ItemStack(Items.OAK_PLANKS, 25));
         scene.overlay().showOutline(PonderPalette.OUTPUT, scaffold, scaffold, 90);
         scene.overlay().showText(90)
-            .text("Where a block is out of reach, they put up scaffolding from storage and take it down afterwards.")
+            .text("Builders borrow scaffolding from stores for out-of-reach blocks and remove it afterward.")
             .pointAt(util.vector().topOf(SCAFFOLD_X, 2, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();
@@ -168,21 +168,21 @@ public final class BuildScene {
 
         scene.overlay().showOutline(PonderPalette.GREEN, site, site, 90);
         scene.overlay().showText(90)
-            .text("Build orders are listed under Facilities. Cancel on an order's card stops the work and removes its scaffolding.")
+            .text("Cancel a build order under Facilities to stop work and remove its scaffolding.")
             .pointAt(util.vector().topOf(MIDDLE, ROOF, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(90)
-            .text("A mine is planned all at once from the ground as it stands, as one ordinary build order.")
+            .text("Mines use one ordinary build order planned from the existing terrain.")
             .pointAt(util.vector().topOf(MIDDLE, ROOF, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(70)
-            .text("In creative mode, Build now places it instantly.")
+            .text("In Creative, Build now completes construction instantly.")
             .pointAt(util.vector().topOf(MIDDLE, ROOF, MIDDLE))
             .placeNearTarget()
             .attachKeyFrame();

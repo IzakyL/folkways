@@ -32,6 +32,8 @@ public final class KnobValues implements Settings {
                 values.flags.put(flag.key(), flag.byDefault());
             } else if (setting instanceof Schema.Setting.Count count) {
                 values.counts.put(count.key(), count.byDefault());
+            } else if (setting instanceof Schema.Setting.Hours) {
+                throw new IllegalArgumentException("Colony-only setting");
             } else if (setting instanceof Schema.Setting.Choice choice) {
                 values.choices.put(choice.key(), choice.byDefault());
             } else if (setting instanceof Schema.Setting.Items items) {
@@ -54,6 +56,8 @@ public final class KnobValues implements Settings {
                 values.flags.put(key, chosen.flag(key));
             } else if (setting instanceof Schema.Setting.Count count) {
                 values.counts.put(key, chosen.count(key));
+            } else if (setting instanceof Schema.Setting.Hours) {
+                throw new IllegalArgumentException("Colony-only setting");
             } else if (setting instanceof Schema.Setting.Choice choice) {
                 values.choices.put(key, chosen.choice(key));
             } else if (setting instanceof Schema.Setting.Items items) {

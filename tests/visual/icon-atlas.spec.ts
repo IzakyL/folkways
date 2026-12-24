@@ -65,10 +65,6 @@ for (var id : ids) {
     if (!contents.name().equals(id)) {
         throw new IllegalStateException("Missing atlas sprite " + id);
     }
-    var dark = Signs.onDark(id);
-    if (!mc.getGuiSprites().getSprite(dark).contents().name().equals(dark)) {
-        throw new IllegalStateException("Missing dark-background sprite " + dark);
-    }
 }
 if (mc.getWindow().getGuiScaledHeight() < 29 + ((ids.size() + 2) / 3) * 21
         || mc.getWindow().getGuiScaledWidth() < 490) {
@@ -89,7 +85,7 @@ mc.setScreen(new Screen(Component.literal(args.string("title"))) {
             graphics.fill(x, y, x + 18, y + 18, 0xFFF0E8D8);
             graphics.fill(x + 20, y, x + 38, y + 18, 0xFF151A20);
             drawIcon(graphics, id, x, y);
-            drawIcon(graphics, raw.containsKey(id) ? id : Signs.onDark(id), x + 20, y);
+            drawIcon(graphics, id, x + 20, y);
             String label = id.getNamespace().substring("folkways_".length(), "folkways_".length() + 1).toUpperCase(Locale.ROOT)
                 + " " + id.getPath().substring(id.getPath().lastIndexOf('/') + 1).replace(".png", "");
             graphics.drawString(font, label, x + 42, y + 5, 0xFFE4E4E4, false);
@@ -130,7 +126,7 @@ test("shipped GUI icons at native size on light and dark backgrounds", async ({}
     await client.run(SET_GUI_SCALE, { scale: 2 });
     for (const group of [
       { name: "doing", title: "Resident actions", ids: sprites(["doing"]) },
-      { name: "vocations", title: "Vocations and groups", ids: sprites(["vocation", "vocation_group"]) },
+      { name: "vocations", title: "Trades and groups", ids: sprites(["vocation", "vocation_group"]) },
       { name: "symbols", title: "Facilities, glyphs, HUD and storage", ids: sprites(["delegation", "glyph", "hud", "toms"]) },
       { name: "debug", title: "Debug card sections", ids: sprites(["debug"]) },
       { name: "buttons", title: "Assistant and standalone GUI textures", ids: rawTextures() },

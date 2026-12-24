@@ -58,7 +58,7 @@ public final class FolkwaysAttachments {
     private static Licences licencesFor(IAttachmentHolder holder) {
         return new ResidentLicences(holder instanceof Entity entity
             ? BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())
-            : NOT_A_BODY, () -> {
+            : NOT_A_BODY, () -> holder instanceof Entity entity ? ResidentLicences.Above.of(entity) : Optional.empty(), () -> {
                 if (holder instanceof Entity entity && entity.level() instanceof ServerLevel level) {
                     Bodies.colonyOf(entity)
                         .flatMap(id -> Colonies.of(level.getServer(), id))
@@ -141,7 +141,7 @@ public final class FolkwaysAttachments {
             @Override
             public Licences licences(Body body) {
                 Licences licences = body.mob().getExistingDataOrNull(LICENCES);
-                return licences == null ? new ResidentLicences(body.kind().id(),
+                return licences == null ? new ResidentLicences(body.kind().id(), () -> ResidentLicences.Above.of(body.mob()),
                     () -> body.mob().getExistingDataOrNull(LICENCES),
                     () -> {
                         initialize(body.mob());

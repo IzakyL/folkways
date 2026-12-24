@@ -12,6 +12,7 @@ public final class ForgeCreate {
     public static void install(IEventBus bus, FMLJavaModLoadingContext context) {
         PlayChannel.listen(bus, RailPackets::register);
         VanillaCreateConfig.register(context);
+        VaultReadings.install();
         CreateEvents.install(bus);
     }
 }

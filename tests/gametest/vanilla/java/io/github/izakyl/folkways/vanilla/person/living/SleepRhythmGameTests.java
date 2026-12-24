@@ -2,12 +2,18 @@ package io.github.izakyl.folkways.vanilla.person.living;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
+import io.github.izakyl.folkways.core.card.api.notice.Line;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;
+import io.github.izakyl.folkways.core.facility.api.GroupTree;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.inventory.internal.InventoryObservations;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.ColonyLabor;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Urge;
@@ -16,10 +22,12 @@ import io.github.izakyl.folkways.core.work.internal.BodyRunner;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -53,15 +61,92 @@ public final class SleepRhythmGameTests {
     private static final int FAR = 150;
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void sleepFollowsCustomAndOvernightHours(GameTestHelper helper) {
+        clocked(helper, true, () -> {
+            ServerLevel level = helper.getLevel();
+            Fixture fixture = new Fixture(helper, 300, 0).joined();
+            try {
+                UUID id = fixture.body.id();
+                var living = fixture.living;
+                Levels.hours(fixture.colony, id, Optional.of(new WorkingHours(4000, 10000)));
+                level.setDayTime(10000);
+                helper.assertFalse(ResidentSettings.read(fixture.colony).onDuty(level, id), "16:00 is outside the window");
+                helper.assertValueEqual(ticks(fixture.sleep().orElseThrow()), 18000, "sleep until 10:00 tomorrow");
+                level.setDayTime(24000 + 4000);
+                helper.assertTrue(ResidentSettings.read(fixture.colony).onDuty(level, id) && fixture.sleep().isEmpty(), "work begins at 10:00");
+
+                Levels.hours(fixture.colony, id, Optional.of(new WorkingHours(16000, 2000)));
+                level.setDayTime(24000 + 18000);
+                helper.assertTrue(ResidentSettings.read(fixture.colony).onDuty(level, id), "22:00 to 08:00 includes midnight");
+                level.setDayTime(2 * 24000);
+                helper.assertTrue(ResidentSettings.read(fixture.colony).onDuty(level, id), "work continues past tick zero");
+                level.setDayTime(2 * 24000 + 2000);
+                helper.assertValueEqual(ticks(fixture.sleep().orElseThrow()), 14000, "rest from 08:00 until 22:00");
+                Levels.hours(fixture.colony, id, Optional.of(WorkingHours.DEFAULT));
+                helper.assertTrue(fixture.sleep().isEmpty(), "changing to active hours releases the sleeper");
+            } finally {
+                fixture.close();
+            }
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void shiftsFollowTheColonyUnlessOverridden(GameTestHelper helper) {
+        clocked(helper, true, () -> {
+            ServerLevel level = helper.getLevel();
+            level.setDayTime(6000);
+            Fixture fixture = new Fixture(helper, 300, 0).joined();
+            try {
+                UUID id = fixture.body.id();
+                BooleanSupplier onDuty = () -> ResidentSettings.read(fixture.colony).onDuty(level, id);
+                helper.assertTrue(onDuty.getAsBoolean(), "flexible by default");
+                Levels.hours(fixture.colony, GroupTree.COLONY, Optional.of(new WorkingHours(12500, 23500)));
+                helper.assertFalse(onDuty.getAsBoolean(), "the night shift is excluded from daytime labour");
+                helper.assertValueEqual(ticks(fixture.sleep().orElseThrow()), SleepRhythm.DUSK - 6000,
+                    "the night shift sleeps until dusk");
+                level.setDayTime(SleepRhythm.DUSK);
+                helper.assertTrue(fixture.sleep().isEmpty() && onDuty.getAsBoolean(), "handover wakes the night shift");
+                Levels.hours(fixture.colony, id, Optional.of(WorkingHours.DEFAULT));
+                helper.assertTrue(fixture.sleep().isPresent(), "personal day shift rests at dusk");
+                helper.assertFalse(onDuty.getAsBoolean(), "a personal shift overrides the colony's");
+                Levels.hours(fixture.colony, id, Optional.empty());
+                helper.assertTrue(onDuty.getAsBoolean(), "clearing restores inheritance");
+                Levels.hours(fixture.colony, GroupTree.COLONY, Optional.of(WorkingHours.DEFAULT));
+                helper.assertFalse(onDuty.getAsBoolean(), "later changes reach inheriting residents");
+            } finally {
+                fixture.close();
+            }
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void aStoppedClockCannotLockOutAShift(GameTestHelper helper) {
+        clocked(helper, false, () -> {
+            Fixture fixture = new Fixture(helper, Rest.SLEEPY, 0).joined();
+            try {
+                helper.getLevel().setDayTime(6000);
+                Levels.hours(fixture.colony, fixture.body.id(), Optional.of(new WorkingHours(12500, 23500)));
+                helper.assertTrue(ResidentSettings.read(fixture.colony).onDuty(helper.getLevel(), fixture.body.id()), "no permanent time off");
+                helper.assertTrue(fixture.sleep().isPresent(), "fatigue still triggers sleep");
+            } finally {
+                fixture.close();
+            }
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void theClockGatesBedtimeAndBoundsTheNight(GameTestHelper helper) {
         SleepRhythm noon = new SleepRhythm(true, 6000);
         SleepRhythm midnight = new SleepRhythm(true, 18000);
         SleepRhythm still = new SleepRhythm(false, 18000);
         helper.assertValueEqual(noon.holdAt(0), SleepRhythm.DAY_HOLD, "by day only exhaustion engages sleep");
         helper.assertValueEqual(midnight.holdAt(0), SleepRhythm.NIGHT_HOLD, "by night light wear engages sleep");
-        helper.assertValueEqual(still.holdAt(0), Rest.SPENT - Rest.SLEEPY, "a still clock keeps the old mark");
-        helper.assertTrue(SleepRhythm.DAY_HOLD < Rest.SPENT - Rest.SLEEPY
-            && Rest.SPENT - Rest.SLEEPY < SleepRhythm.NIGHT_HOLD, "night is easier than the old mark, day harder");
+        helper.assertValueEqual(still.holdAt(0), Rest.SLEEPY, "a still clock keeps the old mark");
+        helper.assertTrue(SleepRhythm.DAY_HOLD > Rest.SLEEPY
+            && Rest.SLEEPY > SleepRhythm.NIGHT_HOLD, "night is easier than the old mark, day harder");
         helper.assertValueEqual(midnight.sleepTicks(0, 100), SleepRhythm.DAWN - 18000, "a night's sleep ends at dawn");
         helper.assertValueEqual(midnight.sleepTicks(0, 9000), 9000, "a night never cuts the wear short");
         helper.assertValueEqual(noon.sleepTicks(0, 100), 100, "a nap sleeps only the wear off");
@@ -143,8 +228,8 @@ public final class SleepRhythmGameTests {
                 Urge sleep = fixture.sleep().orElseThrow();
                 helper.assertTrue(fixture.living.slept(fixture.body.id(), ticks(sleep), helper.getLevel()),
                     "the scheduled night settles its full duration");
-                helper.assertValueEqual(fixture.living.alertnessOf(fixture.body.id()).orElseThrow(),
-                    Rest.MAX_ALERTNESS, "surplus night sleep banks all the way to the floor");
+                helper.assertValueEqual(fixture.living.tirednessOf(fixture.body.id()).orElseThrow(),
+                    Rest.FLOOR, "surplus night sleep banks all the way to the floor");
                 var saved = fixture.living.save().getList("rest", 10).getCompound(0);
                 rest.load(Reader.of(saved));
                 helper.assertValueEqual(rest.tiredness(), Rest.FLOOR, "banked rest survives loading");
@@ -162,31 +247,34 @@ public final class SleepRhythmGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void loadedTirednessClampsOnlyAtExhaustion(GameTestHelper helper) {
+    public static void loadedTirednessStaysWithinItsBounds(GameTestHelper helper) {
         Rest rest = new Rest();
         rest.load(Reader.of(Writer.of().decimal("Tired", Rest.SPENT + 1).tag()));
         helper.assertValueEqual(rest.tiredness(), Rest.SPENT, "the load clamp respects exhaustion");
+        rest.load(Reader.of(Writer.of().decimal("Tired", Rest.FLOOR - 1500).tag()));
+        helper.assertValueEqual(rest.tiredness(), Rest.FLOOR, "an oversized bank from an older save shrinks to the floor");
         helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void skippingTheNightCreditsTheWholeJumpAndWakesTheSleeper(GameTestHelper helper) {
+    public static void skippingTheNightWakesTheSleeperRestedButReadyForTheNextNight(GameTestHelper helper) {
         try (SleepRun run = new SleepRun(helper, 10500, false)) {
             run.tick(100);
+            run.assertDisplayedFatigue(784);
+            helper.assertValueEqual(run.tiredness(), (float) Rest.SLEEPY, "reading the gauges does not settle sleep");
             run.skipNight(10900);
+            run.assertDisplayedFatigue(Rest.FLOOR);
             run.tick(1);
             helper.assertValueEqual(run.runner.lastDone(), run.sleep, "the skipped night completes sleep");
             helper.assertFalse(run.fixture.body.mob().isSleeping(), "the resident gets up in the morning");
-            // 100 ticks in bed plus all 10900 skipped ticks, even the 500 past the planned dawn.
-            int expected = Rest.SLEEPY - 1760;
-            helper.assertValueEqual(run.tiredness(), (float) expected, "outdoor recovery exceeds the normal bank");
-            Rest loaded = new Rest();
-            loaded.load(Reader.of(run.fixture.living.save().getList("rest", 10).getCompound(0)));
-            helper.assertValueEqual(loaded.tiredness(), expected, "the full bank survives loading");
-            loaded.sleep(20, 0);
-            helper.assertValueEqual(loaded.tiredness(), expected, "ordinary sleep preserves surplus rest");
-            loaded.awake(30);
-            helper.assertValueEqual(loaded.tiredness(), expected + 1, "awake time spends the surplus normally");
+            run.assertDisplayedFatigue(Rest.FLOOR);
+            helper.assertValueEqual(run.tiredness(), (float) Rest.FLOOR, "a skipped night banks no more than a slept one");
+            Rest nextDay = new Rest();
+            nextDay.load(Reader.of(run.fixture.living.save().getList("rest", 10).getCompound(0)));
+            nextDay.awake(SleepRhythm.DUSK);
+            clocked(helper, true, () -> helper.assertTrue(
+                sleep(helper, nextDay.tiredness(), SleepRhythm.DUSK, 0).isPresent(),
+                "the resident goes to bed again the next night"));
         }
         helper.succeed();
     }
@@ -224,7 +312,9 @@ public final class SleepRhythmGameTests {
     public static void eatingSuspendsSleepWithoutRestartingItsProgress(GameTestHelper helper) {
         try (SleepRun run = new SleepRun(helper, 50, false)) {
             run.tick(17);
+            run.assertDisplayedFatigue(797);
             run.eat();
+            run.assertDisplayedFatigue(797);
             helper.assertValueEqual(run.tiredness(), (float) Rest.SLEEPY, "suspension does not settle sleep");
             run.tick(33);
             helper.assertTrue(run.fixture.body.pack().getItem(0).isEmpty(), "the resident finished eating");
@@ -326,6 +416,16 @@ public final class SleepRhythmGameTests {
             return urge;
         }
 
+        void assertDisplayedFatigue(int expected) {
+            UUID resident = fixture.body.id();
+            var view = fixture.colony.view(level);
+            var detail = fixture.living.reading(resident, view);
+            fixture.helper.assertValueEqual(detail.getInt("fatigue"), expected, "detail includes pending sleep");
+            var gauge = (Line.Gauge) fixture.living.lookLines(resident, view).get(1);
+            fixture.helper.assertValueEqual(gauge.value(), Math.max(0, expected), "the moon fills with fatigue");
+            fixture.helper.assertValueEqual(gauge.max(), Rest.SPENT, "the moon is full at exhaustion");
+        }
+
         float tiredness() {
             return fixture.living.save().getList("rest", 10).getCompound(0).getFloat("Tired");
         }
@@ -393,6 +493,13 @@ public final class SleepRhythmGameTests {
                 .children("claims", List.of(resident), id -> Writer.of().uuid("resident", id)
                     .blob("bed", WorldPos.of(helper.getLevel(), bed).save()).tag()).tag());
             living = new LivingPresence(colony);
+        }
+
+        // Settings of its own are kept only for a resident of the colony.
+        Fixture joined() {
+            helper.getLevel().addFreshEntity(body.mob());
+            colony.hold(PersonContent.ID, Claimed.Entity.of(body.mob())).orElseThrow();
+            return this;
         }
 
         Optional<Urge> sleep() {

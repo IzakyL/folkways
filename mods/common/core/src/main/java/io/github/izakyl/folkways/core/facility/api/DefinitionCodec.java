@@ -250,9 +250,7 @@ public final class DefinitionCodec {
 
     private static Map<String, Object> post(PostDefinition post) {
         Map<String, Object> stance;
-        if (post.stance() instanceof PostDefinition.Footing footing) {
-            stance = Map.of("footing", pos(footing.offset()));
-        } else if (post.stance() instanceof PostDefinition.SeatBlock seat) {
+        if (post.stance() instanceof PostDefinition.SeatBlock seat) {
             stance = Map.of("seat_block", pos(seat.offset()));
         } else if (post.stance() instanceof PostDefinition.SeatEntity seat) {
             stance = Map.of("seat_entity", seat.entity().toString(), "seat", seat.seat());
@@ -266,9 +264,7 @@ public final class DefinitionCodec {
     private static PostDefinition post(Field field) {
         Field stance = field.get("stance");
         PostDefinition.Place place;
-        if (stance.object().keySet().equals(Set.of("footing"))) {
-            place = new PostDefinition.Footing(stance.get("footing").pos());
-        } else if (stance.object().keySet().equals(Set.of("seat_block"))) {
+        if (stance.object().keySet().equals(Set.of("seat_block"))) {
             place = new PostDefinition.SeatBlock(stance.get("seat_block").pos());
         } else if (stance.object().keySet().equals(Set.of("seat_entity"))
                 || stance.object().keySet().equals(Set.of("seat_entity", "seat"))) {

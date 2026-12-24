@@ -33,8 +33,6 @@ public final class PersonContent {
     public static final ResourceLocation ID =
         PlatformIds.of("folkways_vanilla", "person");
 
-    private static final ResourceLocation WORK_DEFAULTS =
-        PlatformIds.of("folkways_vanilla", "work_defaults");
     private static final ResourceLocation NAMES = PlatformIds.of("folkways_vanilla", "names");
     private static final ResourceLocation LOOKS = PlatformIds.of("folkways_vanilla", "looks");
 
@@ -79,8 +77,6 @@ public final class PersonContent {
         event.inlay(Bay.RESIDENT, LookPool.OWNER, PersonInlay::new);
         event.inlay(Bay.RESIDENT, LivingContent.ID, LivingInlay::new);
         event.outline(Housing::pillow);
-        event.editor(ColonyPanel.Page.RESIDENTS, new Editor(WORK_DEFAULTS, "folkways.tab.work_defaults",
-            PlatformIds.vanilla("iron_pickaxe"), 420, 260, WorkDefaultsPage::new));
         event.editor(ColonyPanel.Page.RESIDENTS, new Editor(NAMES, "folkways.tab.names",
             PlatformIds.vanilla("name_tag"), NamesPage::new));
         event.editor(ColonyPanel.Page.RESIDENTS, new Editor(LOOKS, "folkways.tab.looks",

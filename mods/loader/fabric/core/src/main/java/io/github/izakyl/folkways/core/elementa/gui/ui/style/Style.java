@@ -115,6 +115,11 @@ public final class Style {
             : hovered ? value("hover-background", base) : base);
     }
 
+    /** A texture only one kind of control has, by its stylesheet name. */
+    public IGuiTexture texture(String name) {
+        return (IGuiTexture) value(name, null);
+    }
+
     public Style overlay(IGuiTexture value) {
         overlay = value;
         return this;

@@ -26,19 +26,21 @@ import io.github.izakyl.folkways.core.transport.api.TransportTravel;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Licence;
 import io.github.izakyl.folkways.core.transport.api.TransportPublication;
+import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
 import io.github.izakyl.folkways.core.travel.internal.Feet;
 import io.github.izakyl.folkways.core.travel.internal.Ways;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.internal.Kit;
 import io.github.izakyl.folkways.core.work.support.Tools;
-import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -73,7 +75,8 @@ final class Survey {
         return one.who().routeKind().equals(other.who().routeKind())
             && one.at().realm().equals(other.at().realm()) && one.packCells() == other.packCells()
             && one.packCapacity() == other.packCapacity() && one.pace() == other.pace()
-            && one.personalOnly() == other.personalOnly() && one.operators().equals(other.operators())
+            && one.personalOnly() == other.personalOnly() && one.duty() == other.duty()
+            && one.operators().equals(other.operators())
             && one.licences().equals(other.licences()) && sameStacks(one.tools(), other.tools())
             && sameStacks(one.cargo(), other.cargo()) && one.toolRules().equals(other.toolRules());
     }
@@ -89,6 +92,7 @@ final class Survey {
     private final Map<UUID, Crew.Hand> hands = new LinkedHashMap<>();
     private Set<UUID> reserved = Set.of();
     private Set<UUID> personalOnly = Set.of();
+    private Map<UUID, Crew.Duty> offDuty = Map.of();
     private final Map<UUID, Long> licencesRead = new HashMap<>();
     private final Map<UUID, List<Equipment.Demand>> equipmentRead = new HashMap<>();
     private final Map<UUID, Boolean> suppliesRead = new HashMap<>();
@@ -122,6 +126,14 @@ final class Survey {
     void personalOnly(Set<UUID> next) {
         rereadChanged(personalOnly, next);
         personalOnly = Set.copyOf(next);
+    }
+
+    /** Residents outside their working hours, who stay in the crew only to put away what they carry. */
+    void offDuty(Map<UUID, Crew.Duty> next) {
+        Set<UUID> known = new LinkedHashSet<>(offDuty.keySet());
+        known.addAll(next.keySet());
+        known.stream().filter(id -> offDuty.get(id) != next.get(id)).forEach(handsOf::add);
+        offDuty = Map.copyOf(next);
     }
 
     private void rereadChanged(Set<UUID> previous, Set<UUID> next) {
@@ -161,6 +173,7 @@ final class Survey {
         at = level.getGameTime();
         var toolRules = KitRules.snapshot(colony.works());
         var operators = Operators.read(colony.works());
+        Ways ways = ColonyWays.of(colony, level);
         suppliesRead.keySet().retainAll(present.keySet());
         for (Body body : present.values()) {
             Crew.Hand prior = hands.get(body.id());
@@ -179,7 +192,7 @@ final class Survey {
                 handsOf.add(body.id());
             }
             Crew.Hand cached = hands.get(body.id());
-            if (cached != null && !cached.at().realm().equals(WorldSpaces.at(body.mob()).realm())) {
+            if (cached != null && moved(cached.at(), Feet.of(body.mob()), ways)) {
                 handsOf.add(body.id());
             }
             // A setting can request missing clothing without changing the pack or native armor slots yet.
@@ -254,7 +267,7 @@ final class Survey {
                     continue;
                 }
                 handsOf.remove(resident);
-                answered |= readHand(colony, present.get(resident), resident, operators, seen, cargoChanged);
+                answered |= readHand(colony, present.get(resident), resident, operators, ways, seen, cargoChanged);
             }
         } finally {
             budget.pause();
@@ -353,7 +366,12 @@ final class Survey {
         stands = around.done();
     }
 
-    private boolean readHand(ColonyData colony, Body body, UUID resident, Operators operators,
+    // A drop can move a resident between islands without changing realm, inventory or licences.
+    private static boolean moved(WorldPos from, WorldPos to, Ways ways) {
+        return !from.equals(to) && (!from.sameRealm(to) || !Objects.equals(ways.island(from), ways.island(to)));
+    }
+
+    private boolean readHand(ColonyData colony, Body body, UUID resident, Operators operators, Ways ways,
             BiConsumer<Body, Boolean> seen,
             Consumer<UUID> cargoChanged) {
         if (body != null && reserved.contains(resident)) {
@@ -392,13 +410,13 @@ final class Survey {
             tools,
             Optional.empty(),
             kit.cargoIn(contents), KitRules.snapshot(colony.works()), space, personalOnly.contains(resident),
-                operators.permissions(resident)));
+                operators.permissions(resident), offDuty.getOrDefault(resident, Crew.Duty.ON)));
         Crew.Hand current = hands.get(resident);
         if (had != null && !current.cargo().isEmpty() && !sameStacks(had.cargo(), current.cargo())) {
             cargoChanged.accept(resident);
         }
-        seen.accept(body, suppliesRead.getOrDefault(resident, true));
-        return had == null || !sameHand(had, current);
+        seen.accept(body, current.onDuty() && suppliesRead.getOrDefault(resident, true));
+        return had == null || !sameHand(had, current) || moved(had.at(), current.at(), ways);
     }
 
     private void changed() {

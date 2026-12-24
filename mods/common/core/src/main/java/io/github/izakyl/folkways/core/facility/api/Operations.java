@@ -32,7 +32,8 @@ public final class Operations {
     /** Every facility the colony has that a player can open, source by source. */
     public static List<Operating> all(Colony colony) {
         List<Operating> all = new java.util.ArrayList<>();
-        LISTS.forEach(source -> all.addAll(source.apply(colony)));
+        Colony real = Trial.real(colony);
+        LISTS.forEach(source -> all.addAll(source.apply(real)));
         return all;
     }
 
@@ -48,7 +49,7 @@ public final class Operations {
 
     public static Optional<Operating> find(Colony colony, UUID facility) {
         for (var source : SOURCES) {
-            Optional<? extends Operating> found = source.apply(colony, facility);
+            Optional<? extends Operating> found = source.apply(Trial.real(colony), facility);
             if (found.isPresent()) {
                 return Optional.of(found.get());
             }

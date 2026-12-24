@@ -17,6 +17,7 @@ public enum OptionalIntegrations {
     VALKYRIEN_SKIES("valkyrienskies", IntegrationVersions.VALKYRIEN_SKIES),
     CREATE("create", IntegrationVersions.CREATE),
     CBC("createbigcannons", IntegrationVersions.CBC),
+    CREATE_LIBERATE("createliberate", IntegrationVersions.CREATE_LIBERATE),
     FIREFIGHTING("createfirefightingadd", "[0.2.3-beta,)"),
     // Create Simulated, standalone or bundled with Create Aeronautics.
     SIMULATED("simulated", "[1.3.2,)"),
@@ -27,6 +28,7 @@ public enum OptionalIntegrations {
     TAVERN("kaleidoscope_tavern", IntegrationVersions.TAVERN),
     // Orchard 0.0.2 reports itself as 1.0.0, and loads only beside Cookery and Tavern.
     ORCHARD("kaleidoscope_orchard", "[1.0.0,)"),
+    LOOTR("lootr", IntegrationVersions.LOOTR),
     CARTS("astikorcartsredux", IntegrationVersions.CARTS),
     TACZ("tacz", IntegrationVersions.TACZ),
     SUPERB_WARFARE("superbwarfare", "[0.8.9.2,0.8.9.3)"),
@@ -46,6 +48,16 @@ public enum OptionalIntegrations {
         } catch (InvalidVersionSpecificationException invalid) {
             throw new IllegalArgumentException(verified, invalid);
         }
+    }
+
+    public String modId() {
+        return modId;
+    }
+
+    /** Whether a required mod is loaded and, if Core integrates with it, that integration is enabled. */
+    public static boolean modEnabled(String modId) {
+        return ModBootstrap.present(modId) && Arrays.stream(values())
+            .filter(integration -> integration.modId().equals(modId)).allMatch(OptionalIntegrations::enabled);
     }
 
     public boolean enabled() {

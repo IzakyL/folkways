@@ -38,11 +38,15 @@ public final class LivingInlay implements Inlay {
         UIElement page = Rows.page();
         Tokens.name(page, "folkways.resident.living");
         page.setDisplay(false);
+        UIElement details = Rows.page();
+        page.addChildren(details);
         PanelClient.watch("residents.living", tag -> {
             CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
             page.setDisplay(read.contains("mood"));
-            page.clearAllChildren();
-            if (read.contains("mood")) { show(page, read); }
+            details.clearAllChildren();
+            if (read.contains("mood")) {
+                show(details, read);
+            }
         });
         return page;
     }
@@ -58,14 +62,14 @@ public final class LivingInlay implements Inlay {
             Rows.strip().addChildren(caption("folkways.mood.title"), meter,
                 Rows.value(Component.literal(Long.toString(Math.round(mood)))),
                 Rows.value(Component.translatable("folkways.mood.work_speed", String.format(Locale.ROOT, "%.2f", read.getDouble("speed"))))));
-        int alertness = read.getInt("alertness");
-        UIElement rested = Rows.meter();
-        Rows.meterFill(rested, 100f * alertness / Rest.MAX_ALERTNESS, NEUTRAL);
-        Tokens.name(rested, "folkways.resident.alertness");
-        rested.layout(layout -> layout.width(METER_WIDTH).flexGrow(0).flexShrink(0));
-        rested.style(style -> style.tooltips(Component.literal(alertness + "/" + Rest.MAX_ALERTNESS)));
-        page.addChildren(Rows.strip().addChildren(caption("folkways.mood.alertness"), rested,
-            Rows.value(Component.literal(Long.toString(Math.round(100.0 * alertness / Rest.MAX_ALERTNESS))))));
+        int fatigue = read.getInt("fatigue");
+        UIElement tired = Rows.meter();
+        Rows.meterFill(tired, 100f * fatigue / Rest.SPENT, fatigue > Rest.SLEEPY ? BAD : NEUTRAL);
+        Tokens.name(tired, "folkways.resident.fatigue");
+        tired.layout(layout -> layout.width(METER_WIDTH).flexGrow(0).flexShrink(0));
+        tired.style(style -> style.tooltips(Component.translatable("folkways.mood.fatigue.tip")));
+        page.addChildren(Rows.strip().addChildren(caption("folkways.mood.fatigue"), tired,
+            Rows.value(Component.literal(fatigue + "/" + Rest.SPENT))));
 
         UIElement reasons = Rows.strip();
         reasons.layout(layout -> layout.flexWrap(FlexWrap.WRAP));
@@ -142,7 +146,7 @@ public final class LivingInlay implements Inlay {
         }
     }
 
-    // The mood and alertness rows start their meters at the same edge.
+    // The mood and fatigue rows start their meters at the same edge.
     private static Label caption(String key) {
         Label label = Rows.value(Component.translatable(key));
         label.layout(layout -> layout.width(CAPTION_WIDTH).flexShrink(0));

@@ -55,7 +55,7 @@ public final class WarfareStations {
             new Shape.Body(type -> List.of(ModEntities.MK_42.get(), ModEntities.BL_132.get(),
                 ModEntities.MLE_1934.get(), ModEntities.FH_77BW.get(), ModEntities.MORTAR.get(),
                 ModEntities.HPJ_11.get()).contains(type)),
-            ResourceLocation.withDefaultNamespace("crossbow"))), Schema.none()));
+            PlatformIds.vanilla("crossbow"))), Schema.none()));
     }
 
     // Superb Warfare shells fly without drag; the aim's pitch is Minecraft's, positive downward.

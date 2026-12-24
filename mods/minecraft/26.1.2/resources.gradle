@@ -36,6 +36,15 @@ processResources {
     filesMatching(["data/*/folkways/pattern/**/*.star", "data/*/tags/block/no_footing.json"]) {
         filter { line -> line.replaceAll(/minecraft:chain\b/, "minecraft:iron_chain") }
     }
+    // Boats became one entity type for each wood. Only those without a chest have a vanilla tag.
+    filesMatching("data/folkways_core/tags/entity_type/seats.json") {
+        def chests = ["oak", "spruce", "birch", "jungle", "acacia", "cherry", "dark_oak", "pale_oak", "mangrove"]
+            .collect { "\"minecraft:${it}_chest_boat\"" } + '"minecraft:bamboo_chest_raft"'
+        filter { line ->
+            line.replace('"minecraft:boat"', '"#minecraft:boat"')
+                .replace('"minecraft:chest_boat"', chests.join(", "))
+        }
+    }
     if (minecraft_version.startsWith("26.")) {
         filesMatching("data/folkways_core/tags/block/network_access/*.json") {
             filter { line -> line.replace('"ae2:chest"', '"ae2:me_chest"') }

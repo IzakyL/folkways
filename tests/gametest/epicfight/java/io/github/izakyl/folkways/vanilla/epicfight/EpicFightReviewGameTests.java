@@ -1,24 +1,17 @@
 package io.github.izakyl.folkways.vanilla.epicfight;
 
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.combat.api.Loadouts;
 import io.github.izakyl.folkways.core.combat.api.WeaponAttack;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.shell.epicfight.EpicFightWeaponAdapter;
 import io.github.izakyl.folkways.core.shell.epicfight.EpicFightWeaponAttack;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Workload;
-import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
-import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraft.world.entity.monster.Zombie;
@@ -47,10 +40,7 @@ public final class EpicFightReviewGameTests {
                 helper.assertTrue(Loadouts.using(tool).isEmpty(), "profiles cannot list " + tool + " as a weapon");
             }
             helper.assertTrue(EpicFightWeaponAdapter.INSTANCE.accepts(new ItemStack(Items.IRON_AXE)), "axes stay native weapons");
-            // Without a profile, a pickaxe scanned first must not win over the carried sword.
-            LoadoutProfiles.of(s.colony).assign(List.of(s.resident.id()), Optional.empty());
-            ColonyFront.of(s.colony).setSetting(PatrolContent.ID, "no_profile",
-                new ColonySettings.Value.Choice(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "engage")));
+            // The pickaxe scanned first must not win over the assigned sword.
             ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
             s.resident.pack().setItem(0, pickaxe);
             s.resident.pack().setItem(3, s.sword);

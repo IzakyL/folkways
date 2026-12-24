@@ -30,6 +30,8 @@ public final class Chosen implements Settings {
                 chosen.flags.put(key, picked.flag(key));
             } else if (setting instanceof Schema.Setting.Count count) {
                 chosen.counts.put(key, checked(count, picked.count(key)));
+            } else if (setting instanceof Schema.Setting.Hours) {
+                throw new IllegalArgumentException("Colony-only setting");
             } else if (setting instanceof Schema.Setting.Choice choice) {
                 chosen.choices.put(key, checked(choice, picked.choice(key)));
             } else if (setting instanceof Schema.Setting.Items items) {
@@ -53,6 +55,8 @@ public final class Chosen implements Settings {
                 read.flags.put(key, reader.flag(key).orElseThrow());
             } else if (setting instanceof Schema.Setting.Count count) {
                 read.counts.put(key, checked(count, reader.integer(key).orElseThrow()));
+            } else if (setting instanceof Schema.Setting.Hours) {
+                throw new IllegalArgumentException("Colony-only setting");
             } else if (setting instanceof Schema.Setting.Choice choice) {
                 read.choices.put(key, checked(choice, reader.id(key).orElseThrow()));
             } else if (setting instanceof Schema.Setting.Items items) {
@@ -79,6 +83,8 @@ public final class Chosen implements Settings {
             } else if (setting instanceof Schema.Setting.Count count) {
                 read.counts.put(key,
                     Math.max(count.min(), Math.min(count.max(), reader.integer(key).orElse(count.byDefault()))));
+            } else if (setting instanceof Schema.Setting.Hours) {
+                throw new IllegalArgumentException("Colony-only setting");
             } else if (setting instanceof Schema.Setting.Choice choice) {
                 read.choices.put(key, within(choice, reader.id(key).orElse(null)));
             } else if (setting instanceof Schema.Setting.Items items) {

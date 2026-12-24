@@ -76,6 +76,14 @@ test("a colony aboard a Sable ship comes back whole after the server saves, stop
     evidence.aboard_after = await residentsAboard(server, colonyId);
     expect(evidence.aboard_after.filter((one: any) => one.frame === stage.structure).length,
       `the residents are aboard the ship again: ${JSON.stringify(evidence.aboard_after)}`).toBe(RESIDENTS);
+
+    // Its blocks are watched again too: a demolished store leaves the ledger as it does before a restart.
+    const plot = stage.at(store);
+    const held = (cells: Vec[]) => cells.some((cell) => cell.x === plot.x && cell.y === plot.y && cell.z === plot.z);
+    expect(held(after.cells), "the store is held after the restart").toBe(true);
+    await tryCommand(server, `setblock ${commandPos(plot)} minecraft:air`);
+    await tick.sprint(server, 2);
+    expect(held((await readColony(server, colonyId, ITEM)).cells), "a store demolished after the restart leaves the ledger").toBe(false);
   } catch (error) {
     pair?.failing(error);
     throw error;

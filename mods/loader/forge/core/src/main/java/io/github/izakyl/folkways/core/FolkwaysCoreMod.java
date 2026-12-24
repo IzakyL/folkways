@@ -212,6 +212,7 @@ public final class FolkwaysCoreMod {
 
     private void declare(Declaring event) {
         event.colony(FireControl.ID, FireControl::install);
+        CoreBootstrap.declareRides(event);
         event.vocation(VocationSpec.of(Vocations.NETWORK_SERVICE)
             .grouped(VocationGroup.TRANSPORT).ordered(10).allowedByDefault(false));
     }
@@ -219,6 +220,7 @@ public final class FolkwaysCoreMod {
     private void finishLoading(FMLLoadCompleteEvent event) {
         event.enqueueWork(() -> {
             Ledger.close();
+            PortHooks.installStores();
             FolkwaysMixinPlugin.logDegradations();
             ForgePayloads.register();
         });

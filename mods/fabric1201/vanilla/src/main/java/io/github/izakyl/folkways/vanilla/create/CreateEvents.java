@@ -33,6 +33,7 @@ public final class CreateEvents implements ModInitializer {
             return;
         }
         PlayChannel.listen(RailPackets::register);
+        VaultReadings.install();
         RailPlugin.install();
         PlatformModEvent.listen(Declaring.class, RailContent::declare);
         PlatformModEvent.listen(Registering.class, RailContent::enroll);

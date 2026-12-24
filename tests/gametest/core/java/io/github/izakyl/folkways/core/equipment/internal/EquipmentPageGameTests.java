@@ -164,63 +164,22 @@ public final class EquipmentPageGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void residentSelectorChecksAssignmentProfileRevisionAndAuthority(GameTestHelper helper) {
+    public static void openPageRechecksAuthority(GameTestHelper helper) {
         var colony = Colonies.mint(helper.getLevel().getServer());
-        var foreign = Colonies.mint(helper.getLevel().getServer());
-        var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "profile_selector"));
-        Charters.keep(colony, Charter.founded("Selector", player.getUUID()));
+        var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "profile_authority"));
+        Charters.keep(colony, Charter.founded("Authority", player.getUUID()));
         player.setData(FolkwaysPlayerAttachments.CURRENT_COLONY, Optional.of(colony.id()));
-        var resident = PersonBody.RESIDENT.get().create(helper.getLevel());
-        var outsider = PersonBody.RESIDENT.get().create(helper.getLevel());
-        helper.getLevel().addFreshEntity(resident);
-        helper.getLevel().addFreshEntity(outsider);
-        colony.hold(PersonContent.ID, Claimed.Entity.of(resident)).orElseThrow();
-        resident.joinColony(colony.id());
-        foreign.hold(PersonContent.ID, Claimed.Entity.of(outsider)).orElseThrow();
-        outsider.joinColony(foreign.id());
         var page = new EquipmentPage(colony.id());
         try {
-            var profiles = EquipmentProfiles.of(colony);
-            var first = profiles.create("First");
-            var second = profiles.create("Second");
-            CompoundTag assign = new CompoundTag();
-            assign.putString("action", "assign_resident");
-            assign.putUUID("resident", resident.id());
-            assign.putUUID("profile", first.id());
-            assign.putLong("revision", profiles.revision(first.id()));
-            helper.assertTrue(page.apply(player, assign), "selector immediately assigns the resident");
-            assign.putUUID("profile", second.id());
-            helper.assertFalse(page.apply(player, assign), "stale empty assignment cannot overwrite another keeper");
-            assign.putUUID("expected", first.id());
-            profiles.add(second.id(), EquipmentProfile.Entry.carried(ItemSpec.of(Items.ARROW), 8, 2));
-            helper.assertFalse(page.apply(player, assign), "stale target profile is refused");
-            assign.putLong("revision", profiles.revision(second.id()));
-            helper.assertTrue(page.apply(player, assign), "current assignment and profile can be changed");
-            assign.putUUID("resident", outsider.id());
-            helper.assertFalse(page.apply(player, assign), "foreign residents are refused");
-            assign.putUUID("resident", resident.id());
-            assign.putUUID("expected", second.id());
-            assign.putUUID("profile", foreign.id());
-            helper.assertFalse(page.apply(player, assign), "foreign profile IDs are refused");
-            assign.remove("profile");
-            assign.putUUID("expected", first.id());
-            helper.assertFalse(page.apply(player, assign), "no-profile also checks the old assignment");
-            assign.putUUID("expected", second.id());
-            helper.assertTrue(page.apply(player, assign), "no-profile immediately clears the assignment");
-            assign.remove("expected");
-            assign.putUUID("profile", second.id());
-            profiles.delete(second.id());
-            helper.assertFalse(page.apply(player, assign), "deleted picker choices cannot be assigned");
-            assign.putUUID("profile", first.id());
-            assign.putLong("revision", profiles.revision(first.id()));
+            CompoundTag create = new CompoundTag();
+            create.putString("action", "create");
+            create.putString("name", "Kit");
+            helper.assertTrue(page.apply(player, create), "the keeper writes a profile");
             Charters.keep(colony, Charter.founded("Revoked", UUID.randomUUID()));
-            helper.assertFalse(page.apply(player, assign), "open selector rechecks keeper authority");
-            helper.assertTrue(profiles.assigned(resident.id()).isEmpty(), "refusals leave assignment unchanged");
+            helper.assertFalse(page.apply(player, create), "an open page rechecks keeper authority");
+            helper.assertValueEqual(EquipmentProfiles.of(colony).all().size(), 1, "profiles after the refusal");
         } finally {
-            resident.discard();
-            outsider.discard();
             colony.raze();
-            foreign.raze();
         }
         helper.succeed();
     }

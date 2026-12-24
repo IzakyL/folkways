@@ -118,6 +118,9 @@ final class DefinitionCardCodec {
             if (target.defaultCommand()) {
                 data.put("default", true);
             }
+            if (!target.throughLiquids()) {
+                data.put("through_liquids", false);
+            }
             if (!target.enabledWhen().isEmpty()) {
                 data.put("enabled_when", DefinitionCodec.predicateData(target.enabledWhen()));
             }
@@ -140,6 +143,8 @@ final class DefinitionCardCodec {
             if (!choice.enabledWhen().isEmpty()) {
                 data.put("enabled_when", DefinitionCodec.predicateData(choice.enabledWhen()));
             }
+        } else if (element instanceof Card.Element.Hours) {
+            throw new IllegalArgumentException("Colony setting on facility");
         } else if (element instanceof Card.Element.Number number) {
             data.put("number", number.param());
             data.put("min", number.min());
@@ -191,12 +196,14 @@ final class DefinitionCardCodec {
             return new Card.Element.Button(field.get("button").string(), icon(field),
                 DefinitionCodec.predicate(field.get("enabled_when", Map.of())), label(field));
         }
-        if (field.has("target") && only(field, "target", "pick", "icon", "label", "default", "enabled_when")) {
+        if (field.has("target") && only(field, "target", "pick", "icon", "label", "default", "enabled_when",
+                "through_liquids")) {
             Field pick = field.get("pick");
             Card.Pick kind = java.util.Arrays.stream(Card.Pick.values())
                 .filter(value -> value.key().equals(pick.string())).findFirst().orElseThrow(pick::invalid);
             return new Card.Element.Target(field.get("target").string(), kind, icon(field), label(field),
-                field.get("default", false).bool(), DefinitionCodec.predicate(field.get("enabled_when", Map.of())));
+                field.get("default", false).bool(), DefinitionCodec.predicate(field.get("enabled_when", Map.of())), Map.of(),
+                field.get("through_liquids", true).bool());
         }
         if (field.has("toggle") && only(field, "toggle", "icon")) {
             return new Card.Element.Toggle(field.get("toggle").string(), icon(field));

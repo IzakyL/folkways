@@ -19,8 +19,8 @@ public final class ConfigBuilder extends ModConfigSpec.Builder {
         return spec.isLoaded() ? value.get() : ((ModConfigSpec.ConfigValue<T>) value).getDefault();
     }
 
-    public void save(Supplier<Boolean> value, boolean enabled) {
-        ((ModConfigSpec.BooleanValue) value).set(enabled);
+    public <T> void save(Supplier<T> value, T chosen) {
+        ((ModConfigSpec.ConfigValue<T>) value).set(chosen);
         spec.save();
     }
 }

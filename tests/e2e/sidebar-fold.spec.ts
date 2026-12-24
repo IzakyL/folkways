@@ -19,7 +19,7 @@ const SETUP = defineTask<Record<string, never>, boolean>({
     "net.minecraft.world.item.ItemStack", "net.minecraft.world.InteractionHand",
   ], body: `
 var player = ctx.server().getPlayerList().getPlayers().get(0);
-var colony = Charters.found(player, "侧栏回归测试的殖民地");
+var colony = Charters.found(player, "侧栏回归测试的聚落");
 CurrentColony.choose(player, colony);
 var book = BuiltInRegistries.ITEM.getOptional(${java.parseId}("folkways_core:colony_book")).orElseThrow();
 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(book));
@@ -214,7 +214,7 @@ test("the book's debug toggle sends bounded diagnostics only while enabled, and 
     await server.run(INCIDENT, { count: 1, key: "other-colony-probe", other: true });
     expect((await messages()).some(line => line.includes("other-colony-probe"))).toBe(false);
     await tick.sprint(server, 100);
-    await chat.waitFor(client, "grouped occurrences: 18", { includeExisting: true, timeoutMs: 10_000 });
+    await chat.waitFor(client, "grouped ×18", { includeExisting: true, timeoutMs: 10_000 });
     await openSettings();
     await clickElement(client, { id: "folkways.settings.debug_logs" }, { scrollIntoView: true });
     await expect.poll(() => server.run(ENABLED, {})).toBe(false);

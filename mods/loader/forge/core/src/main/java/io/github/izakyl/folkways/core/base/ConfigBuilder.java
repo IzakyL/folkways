@@ -44,8 +44,8 @@ public final class ConfigBuilder extends ForgeConfigSpec.Builder {
         return spec.isLoaded() ? value.get() : ((ForgeConfigSpec.ConfigValue<T>) value).getDefault();
     }
 
-    public void save(Supplier<Boolean> value, boolean enabled) {
-        ((ForgeConfigSpec.BooleanValue) value).set(enabled);
+    public <T> void save(Supplier<T> value, T chosen) {
+        ((ForgeConfigSpec.ConfigValue<T>) value).set(chosen);
         spec.save();
     }
 }

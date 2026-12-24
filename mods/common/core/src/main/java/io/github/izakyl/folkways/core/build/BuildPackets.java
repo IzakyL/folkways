@@ -89,7 +89,7 @@ public final class BuildPackets {
         Path blueprint = Templates.BLUEPRINTS.path().resolve(name + ".nbt");
         Path piece = Templates.SHELF.path().resolve(name + ".nbt");
         Path post = Templates.BLUEPRINTS.path().resolve(name + ".star");
-        if (Files.exists(blueprint) || Files.exists(piece) || Files.exists(post)) {
+        if (BlueprintShelf.occupied(name)) {
             throw new BlueprintShelf.Refusal("name_taken");
         }
         Files.createDirectories(blueprint.getParent());

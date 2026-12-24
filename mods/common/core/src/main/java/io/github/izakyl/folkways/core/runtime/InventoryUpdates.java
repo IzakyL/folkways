@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
 import io.github.izakyl.folkways.core.inventory.api.InventoryChanged;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 
@@ -29,8 +30,12 @@ final class InventoryUpdates {
     }
 
     static void chunk(ServerLevel level, ChunkPos pos, boolean loaded) {
+        boolean structure = loaded && WorldSpaces.containing(level, pos.getWorldPosition()).isPresent();
         for (var colony : ColonyRegistry.get(level.getServer()).colonies()) {
             colony.inventory().chunk(level, pos.x, pos.z, loaded);
+            if (structure) {
+                colony.structureLoaded(level, pos);
+            }
         }
     }
 }

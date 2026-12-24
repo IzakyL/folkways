@@ -36,6 +36,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -220,7 +221,7 @@ public final class ActionExecutor implements ActionHandle {
     private void windUp(HoldingContext context) {
         Body body = context.body();
         if (windup < windupTicks) {
-            windup += Math.clamp(current.takeWindupAdvance(), 0, windupTicks - windup);
+            windup += Mth.clamp(current.takeWindupAdvance(), 0, windupTicks - windup);
         }
         current.spec().gesture().progress(body.mob(), windup, windupTicks,
             focusOf(body).orElseGet(() -> cellOf(body)));

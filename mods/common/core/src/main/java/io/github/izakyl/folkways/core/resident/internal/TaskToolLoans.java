@@ -14,7 +14,7 @@ public final class TaskToolLoans implements TaskTools.Access {
 
     public static final TaskToolLoans INSTANCE = new TaskToolLoans();
 
-    private record Loan(UUID resident, Predicate<ItemStack> matches) {
+    private record Loan(UUID resident, Predicate<ItemStack> matches, boolean due) {
     }
 
     private static volatile Map<UUID, Loan> loans = Map.of();
@@ -23,10 +23,10 @@ public final class TaskToolLoans implements TaskTools.Access {
     }
 
     @Override
-    public synchronized void keep(UUID task, UUID resident, Predicate<ItemStack> matches) {
+    public synchronized void keep(UUID task, UUID resident, Predicate<ItemStack> matches, boolean due) {
         Map<UUID, Loan> next = new LinkedHashMap<>(loans);
         next.put(Objects.requireNonNull(task), new Loan(Objects.requireNonNull(resident),
-            Objects.requireNonNull(matches)));
+            Objects.requireNonNull(matches), due));
         loans = Map.copyOf(next);
     }
 
@@ -47,6 +47,11 @@ public final class TaskToolLoans implements TaskTools.Access {
     public boolean holds(UUID resident, ItemStack stack) {
         return !stack.isEmpty() && loans.values().stream()
             .anyMatch(loan -> loan.resident().equals(resident) && loan.matches().test(stack));
+    }
+
+    @Override
+    public boolean owes(UUID resident) {
+        return loans.values().stream().anyMatch(loan -> loan.due() && loan.resident().equals(resident));
     }
 
     public synchronized void clear() {

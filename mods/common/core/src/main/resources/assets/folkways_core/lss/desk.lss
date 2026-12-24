@@ -74,14 +74,21 @@
 .folkways_desk .preview_bg {
   padding-all: 4;
 }
-.folkways_desk .folkways_priority {
-  background: color(#50000000);
-}
 .folkways_desk .folkways_link {
   text-color: #8cc8ff;
 }
 .folkways_desk button.folkways_danger .__button_text__ {
   text-color: #ff8f7a;
+}
+.folkways_desk button.__disabled__.folkways_danger .__button_text__ {
+  text-color: #8a8a8a;
+}
+
+// What a level only follows is shown as plainly as what it sets, but is no button.
+.folkways_desk button.folkways_still, .folkways_desk .folkways_shown button {
+  base-background: empty;
+  hover-background: empty;
+  pressed-background: empty;
 }
 
 // Fields and ticks: simple dark wells
@@ -97,13 +104,29 @@
   padding-top: 2;
   padding-bottom: 2;
 }
+// An unticked box keeps its rim, or it would not be seen on a dark line.
 .folkways_desk .__toggle_button__ {
-  base-background: color(#50000000);
-  pressed-background: color(#50000000);
-  hover-background: color(#28ffffff);
+  base-background: sdf(#50000000, 0, 1, #ffc1c5c3);
+  pressed-background: sdf(#50000000, 0, 1, #ffc1c5c3);
+  hover-background: sdf(#28ffffff, 0, 1, #ffffffff);
 }
 .folkways_desk .__toggle_mark-icon__ {
   background: sprite(folkways_core:textures/gui/desk/check.png);
+}
+
+// A sliding switch: a light knob in a dark groove, green when on, and dim while it follows the level above
+.folkways_desk switch.folkways_switch {
+  base-background: sdf(#50000000, 6, 1, #60ffffff);
+  pressed-background: sdf(#ff4f8a6e, 6, 1, #ff83c1a3);
+  unmark-background: sdf(#ffc1c5c3, 5, 0, #00000000);
+  mark-background: sdf(#ffffffff, 5, 0, #00000000);
+  padding-all: 2;
+}
+.folkways_desk switch.folkways_switch.folkways_following {
+  base-background: sdf(#30000000, 6, 1, #28ffffff);
+  pressed-background: sdf(#504f8a6e, 6, 1, #5083c1a3);
+  unmark-background: sdf(#50c1c5c3, 5, 0, #00000000);
+  mark-background: sdf(#70ffffff, 5, 0, #00000000);
 }
 
 // Scrolling: a light bar in a dark groove

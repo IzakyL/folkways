@@ -179,6 +179,8 @@ public final class DraftTools {
                     settings.flag(entry.getKey(), flag.value());
                 } else if (valid instanceof ColonySettings.Value.Count count) {
                     settings.integer(entry.getKey(), count.value());
+                } else if (valid instanceof ColonySettings.Value.Hours ignored) {
+                    throw new IllegalArgumentException("Colony-only setting");
                 } else if (valid instanceof ColonySettings.Value.Choice choice) {
                     settings.id(entry.getKey(), choice.value());
                 } else if (valid instanceof ColonySettings.Value.Items items) {

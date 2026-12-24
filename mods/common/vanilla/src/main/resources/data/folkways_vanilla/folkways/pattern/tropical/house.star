@@ -20,7 +20,7 @@ knobs = [
 ]
 lang = {
     "en_us": {
-        "title": "Tropical two-storey stilt house",
+        "title": "Tropical two-story stilt house",
         "occupants": "Residents", "occupants.1": "One", "occupants.2": "Two", "occupants.4": "Four",
         "wall": "Bamboo walls", "roof": "Roof tiles", "beam": "Timber", "base": "Foundation", "floor": "Floor",
         "error.house.size": "Mark a zone at least 15 by 13 blocks",

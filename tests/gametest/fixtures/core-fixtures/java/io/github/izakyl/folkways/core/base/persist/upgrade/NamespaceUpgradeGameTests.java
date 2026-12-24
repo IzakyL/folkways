@@ -7,7 +7,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
@@ -64,9 +63,15 @@ public final class NamespaceUpgradeGameTests {
             helper.assertTrue(raw.getBoolean("folkways_core:body"), surface + " body key");
             var attachments = raw.getCompound("neoforge:attachments");
             var licences = attachments.getCompound("folkways_core:resident_capabilities");
-            helper.assertValueEqual(licences.getList("withheld", 8).getString(0), "folkways_core:hauling",
+            // Work rules are an entity's; elsewhere the same shape is only renamed.
+            boolean entity = surface == Surface.ENTITY;
+            var rules = licences.getCompound("rules");
+            helper.assertTrue(entity ? rules.getCompound("folkways_core:hauling").contains("allowed")
+                    && !rules.getCompound("folkways_core:hauling").getBoolean("allowed")
+                : licences.getList("withheld", 8).getString(0).equals("folkways_core:hauling"),
                 surface + " withheld vocation");
-            helper.assertTrue(licences.getCompound("keenness").getInt("folkways_vanilla:farming") == 4,
+            helper.assertTrue((entity ? rules.getCompound("folkways_vanilla:farming").getInt("priority")
+                : licences.getCompound("keenness").getInt("folkways_vanilla:farming")) == 4,
                 surface + " keenness key and value");
             helper.assertTrue(attachments.getCompound("folkways_core:body_state")
                 .getCompound("Perks").getCompound("vocations")
@@ -126,9 +131,10 @@ public final class NamespaceUpgradeGameTests {
                 "supply plugin owns its persisted bag");
             helper.assertValueEqual(keeps.getCompound("folkways_core:transport").getString("id"),
                 "folkways_core:haul", "transport engine owns its bag");
-            helper.assertTrue(keeps.getCompound("folkways_core:work_defaults").getCompound("kinds")
-                .getCompound("folkways_vanilla:resident").getCompound("trades")
-                .getCompound("folkways_vanilla:farming").getInt("priority") == 4, "work defaults preserve priorities");
+            helper.assertTrue(!keeps.contains("folkways_core:work_defaults")
+                && keeps.getCompound("folkways_core:resident_settings").getList("levels", 10).getCompound(0)
+                    .getCompound("work").getCompound("folkways_vanilla:farming").getInt("priority") == 4,
+                "work defaults become the colony's work with their priorities");
             for (String module : List.of("carts", "create", "cookery")) {
                 String bag = switch (module) {
                     case "create" -> "firefighting";
@@ -183,6 +189,29 @@ public final class NamespaceUpgradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void v5FootingPostsAreDropped(GameTestHelper helper) throws Exception {
+        CompoundTag raw = TagParser.parseTag("""
+            {colonies:[{keeps:{"folkways_core:defined_facilities":{
+              mill:{data:{name:"mill",posts:{
+                watch:{stance:{footing:[{value:1},{value:0},{value:0}]},controls:[{value:"lever"}],staffing:"standing"},
+                desk:{stance:{seat_block:[{value:0},{value:0},{value:1}]},controls:[],staffing:"on_demand"}}}},
+              gate:{data:{name:"gate",posts:{only:{stance:{footing:[{value:0},{value:0},{value:0}]}}}}},
+              yard:{data:{name:"yard"}}}}}]}
+            """);
+        Upgrades.upgrade(Surface.COLONY_REGISTRY, raw, 5);
+        var facilities = raw.getList("colonies", 10).getCompound(0).getCompound("keeps")
+            .getCompound("folkways_core:defined_facilities");
+        var mill = facilities.getCompound("mill").getCompound("data");
+        helper.assertValueEqual(mill.getCompound("posts").getAllKeys(), java.util.Set.of("desk"),
+            "a footing post is dropped and a seat post kept");
+        helper.assertTrue(!facilities.getCompound("gate").getCompound("data").contains("posts"),
+            "a facility left without posts has no posts entry");
+        helper.assertValueEqual(facilities.getCompound("yard").getCompound("data").getString("name"), "yard",
+            "a facility without posts is untouched");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void colonySettingsQueriesNormalizeAcrossModuleTables(GameTestHelper helper) throws Exception {
         CompoundTag raw = TagParser.parseTag("""
             {colonies:[{keeps:{"folkways:front":{drawn:{holding:{food:{items:[
@@ -228,7 +257,8 @@ public final class NamespaceUpgradeGameTests {
         entity.remove("folkways_core:body");
         CompoundTag stores = entity.getCompound("neoforge:attachments");
         CompoundTag licences = stores.getCompound("folkways_core:resident_capabilities");
-        licences.getCompound("keenness").putInt("folkways:farming", 4);
+        licences.remove("rules");
+        licences.put("keenness", TagParser.parseTag("{\"folkways:farming\":4}"));
         stores.put("folkways:resident_capabilities", licences);
         stores.remove("folkways_core:resident_capabilities");
         CompoundTag body = stores.getCompound("folkways_core:body_state");
@@ -239,8 +269,8 @@ public final class NamespaceUpgradeGameTests {
         var loaded = EntityType.create(entity, helper.getLevel()).orElseThrow();
         CompoundTag savedEntity = loaded.saveWithoutId(new CompoundTag());
         var savedStores = savedEntity.getCompound("neoforge:attachments");
-        helper.assertTrue(savedStores.getCompound("folkways_core:resident_capabilities").getCompound("keenness")
-            .getInt("folkways_vanilla:farming") == 4, "v2 licences decode after migration");
+        helper.assertTrue(savedStores.getCompound("folkways_core:resident_capabilities").getCompound("rules")
+            .getCompound("folkways_vanilla:farming").getInt("priority") == 4, "v2 licences decode after migration");
         helper.assertTrue(savedStores.getCompound("folkways_core:body_state").getCompound("Perks")
             .getCompound("vocations").getCompound("folkways_vanilla:crafting").getInt("xp") == 123,
             "v2 perk vocation progress survives real entity decoding");

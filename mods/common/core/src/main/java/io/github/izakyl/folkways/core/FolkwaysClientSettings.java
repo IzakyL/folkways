@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core;
 
 import io.github.izakyl.folkways.core.base.ConfigBuilder;
+import io.github.izakyl.folkways.core.item.api.OptionQuery.Syntax;
 import java.util.function.Supplier;
 
 public abstract class FolkwaysClientSettings {
@@ -11,6 +12,7 @@ public abstract class FolkwaysClientSettings {
     private static final Supplier<Boolean> REMEMBER_DRAWING_SETTINGS;
     private static final Supplier<Boolean> OVERLAYS_WITHOUT_BOOK;
     private static final Supplier<Boolean> EDGE_SCROLL_CAMERA;
+    private static final Supplier<Syntax> ITEM_SEARCH_SYNTAX;
 
     static {
         BUILDER.push("book");
@@ -45,6 +47,10 @@ public abstract class FolkwaysClientSettings {
             + " frees become the RTS",
             "facility card's grid (Q W E R / A S D F).")
             .define("edgeScrollCamera", false);
+        ITEM_SEARCH_SYNTAX =
+            BUILDER.translation("folkways.settings.item_search_syntax")
+            .comment("Which viewer's search syntax to use in pickers. Saved item rules are unaffected.")
+            .defineEnum("itemSearchSyntax", Syntax.JEI);
         BUILDER.pop();
         BUILDER.finish();
     }
@@ -84,6 +90,14 @@ public abstract class FolkwaysClientSettings {
 
     public static void edgeScrollCamera(boolean on) {
         BUILDER.save(EDGE_SCROLL_CAMERA, on);
+    }
+
+    public static Syntax itemSearchSyntax() {
+        return BUILDER.spec().isLoaded() ? ITEM_SEARCH_SYNTAX.get() : Syntax.JEI;
+    }
+
+    public static void itemSearchSyntax(Syntax syntax) {
+        BUILDER.save(ITEM_SEARCH_SYNTAX, syntax);
     }
 
     /** A turn of the wheel as a step away from the player: up pushes, unless the player turned the wheel around. */

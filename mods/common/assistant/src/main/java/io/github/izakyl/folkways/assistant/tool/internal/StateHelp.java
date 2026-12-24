@@ -20,11 +20,34 @@ final class StateHelp {
 
                 Read colony, colony/problems, residents/<id>, residents/<id>/trace,
                 surveys/<id>, and routines/<id>.
-                Write residents/<id>/name, residents/<id>/work/<vocation>, and work_defaults/<kind>/<vocation>.
+                Write residents/<id>/name.
+                Residents take settings level by level: colony, then each resident group from the outside in, then the
+                resident. Write them under colony, resident_groups/<id> or residents/<id>. Each path holds only what
+                that level sets. None, or delete(path), follows the level above; at colony it restores the default.
+                  equipment: "none" for no profile, or an id from ls("equipment_profiles").
+                  hours: "flexible", or "<start>-<end>" in day ticks (0 is 6:00), in steps of 500.
+                  engage: True to fight threats, False to flee.
+                  work/<vocation>: {allowed, keenness}. Writes merge, and None in a field follows the level above.
+                  facilities: {mode: "all"} or {mode: "only", facilities: [ids], facility_groups: [ids]}.
+                Facilities take operators the same way, under colony, facility_groups/<id> or facilities/<id>:
+                {mode: "all"} or {mode: "only", residents: [ids], resident_groups: [ids]}.
+                A listed group includes its subgroups. mode "only" follows its list exactly: with nothing
+                listed it allows nothing. mode "all" ignores its list but may carry one to keep. A lower level
+                replaces the whole list above it. Both sides must allow work.
+                Read <level>/effective for the values that hold at the starting snapshot and the level each is from.
+                Read residents/<id>/group for direct membership (id and path, or None).
+                List groups with ls("facility_groups") and ls("resident_groups"). Read or write
+                facility_groups/<id> and resident_groups/<id> as {name, icon, parent, members}. Writes merge fields,
+                and members lists every direct member; adding one moves it out of its previous group.
+                Set <new name> instead of <id> to create a group. Deleting one moves its members and subgroups up
+                and takes it off every list, which may leave a list allowing nothing.
+                Write facilities/<id>/label as {name?, icon?}, or delete it to restore the default name and icon.
                 List buildings with ls("buildings"); read buildings/<id> and write buildings/<id>/name.
-                Read, write {as: kind}, or delete blocks/<dimension>/<x>,<y>,<z> at the registration anchor.
+                Read, write {as: kind}, or delete blocks/<realm>/<x>,<y>,<z> at the registration anchor.
+                The realm is a dimension id, or frame:<uuid> for a moving structure in its own cells.
+                With Create, read, write or delete blocks/<realm>/<x>,<y>,<z>/links on a typewriter: a list of
+                [x, y, z] terminal cells in its own structure. Empty-frequency receivers become terminals.
                 Block kinds: %s.
-                Work writes merge allowed and keenness fields.
                 Write or delete scripts/<name> as Starlark source. Load a library with load("//scripts/<name>", ...).
 
                 List facilities with ls("facilities"). Use facilities/<id or name> to read a facility or delete

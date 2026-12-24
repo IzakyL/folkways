@@ -237,7 +237,7 @@ async function leftClick(client: MinecraftClient) {
 
 /**
  * In the shot: the first corner clicked, the look swept to the second while the box grows after it, the second
- * clicked, the book used, and 交给助手 picked in the picker that asks what the box becomes. The chat opens with the
+ * clicked, the book used, and 交给 AI 智能体 picked in the picker that asks what the box becomes. The chat opens with the
  * box attached and the sentence begun; the rest of the question is typed after it and sent. Marks `box`, `boxed`,
  * `offer`, `open` and `asked`.
  */

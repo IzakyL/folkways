@@ -5,11 +5,12 @@ def events = [
     "!window.released(target, x, y, button)": "!window.released(target, click.x(), click.y(), click.button())",
     "(target, key, scan, modifiers) ->": "(target, key) ->",
     "!window.keyed(target, key, scan, modifiers)": "!window.keyed(target, key.key(), key.scancode(), key.modifiers())",
-    "!FolkwaysClientGameEvents.closeWindow(target, key)": "!FolkwaysClientGameEvents.closeWindow(target, key.key())"
+    "!FolkwaysClientGameEvents.closeWindow(target, key, scan)": "!FolkwaysClientGameEvents.closeWindow(target, key.key(), key.scancode())"
 ]
 if (project.name == "26.4.1") {
     events.putAll([
         "!window.keyed(target, key, scan, modifiers)": "!window.keyed(target, key.key(), key.keycode(), key.modifiers())",
+        "!FolkwaysClientGameEvents.closeWindow(target, key, scan)": "!FolkwaysClientGameEvents.closeWindow(target, key.key(), key.keycode())",
         "client.screen == screen": "client.gui.screen() == screen",
         "net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper":
             "net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper",

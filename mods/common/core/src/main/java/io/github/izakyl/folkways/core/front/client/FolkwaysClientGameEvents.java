@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
@@ -38,9 +39,19 @@ public final class FolkwaysClientGameEvents {
     private FolkwaysClientGameEvents() {
     }
 
-    static boolean closeWindow(Screen screen, int key) {
-        return key == GLFW.GLFW_KEY_ESCAPE && Minecraft.getInstance().player != null
-            && Desk.closeTopmost(ModularUI.of(screen));
+    static boolean closeWindow(Screen screen, int key, int scanCode) {
+        ModularUI ui = ModularUI.of(screen);
+        if (Minecraft.getInstance().player == null || ui == null) {
+            return false;
+        }
+        return key == GLFW.GLFW_KEY_ESCAPE ? Desk.closeTopmost(ui) || Desk.asksToLeave(ui)
+            : leaves(ui, key, scanCode) && Desk.asksToLeave(ui);
+    }
+
+    // The inventory key closes the book as well, unless it is a letter being typed.
+    private static boolean leaves(ModularUI ui, int key, int scanCode) {
+        return !(ui.getFocusedElement() instanceof TextField)
+            && Minecraft.getInstance().options.keyInventory.matches(key, scanCode);
     }
 
     public static void onKey(int key, int scanCode, int action) {
@@ -112,6 +123,7 @@ public final class FolkwaysClientGameEvents {
     static void onClientTick() {
         Overhead.tick(Minecraft.getInstance());
         CardDock.DOCK.tick();
+        ControlMenus.tick();
         Minecraft minecraft = Minecraft.getInstance();
         Optional<UUID> colony = minecraft.player == null ? Optional.empty()
             : HeldBook.bound(minecraft.player).map(HeldBook::colonyId);
@@ -168,8 +180,8 @@ public final class FolkwaysClientGameEvents {
     }
 
     /**
-     * A whole shape drawn is handed over, asking what it becomes; otherwise what the colony holds where the book is
-     * aimed opens on its card, and anything else opens the colony's panel. A shape half drawn keeps the use key.
+     * A whole shape drawn is handed over, asking what it becomes; otherwise a resident the book is aimed at opens on
+     * its window, what else the colony holds there on its card, and anything else opens the colony's panel. A shape half drawn keeps the use key.
      */
     static void useBook(Minecraft minecraft, HeldBook book) {
         if (BookTools.hand() || BookTools.justHanded()) {
@@ -179,10 +191,11 @@ public final class FolkwaysClientGameEvents {
             return;
         }
         Aim aim = Aim.of(minecraft.player);
+        Optional<Integer> entity = aim.entity(minecraft.player).map(hit -> hit.getEntity().getId());
         Optional<BlockPos> block = aim.block(minecraft.player).map(hit -> hit.getBlockPos().immutable());
         Optional<UUID> holding = ZoneSelection.aimedZone(minecraft.player).map(ZoneSnapshot::id)
             .or(() -> PathSelection.aimedPath(minecraft));
-        Packets.sendToServer(new UseBookPacket(book.colonyId(), block, holding));
+        Packets.sendToServer(new UseBookPacket(book.colonyId(), entity, block, holding));
     }
 
     private static boolean toggleMember(Minecraft minecraft, HeldBook book) {
@@ -257,6 +270,8 @@ public final class FolkwaysClientGameEvents {
         CardDock.DOCK.stand(Minecraft.getInstance(), frame.camera(), view, projection, frame.partialTick());
         WorldText.collect(frame, frustum);
         WorldCards.flush(Minecraft.getInstance(), frame.poseStack(), frame.camera());
+        // The menus follow the marks just placed.
+        ControlMenus.lay(Minecraft.getInstance());
         ColonyLookState.renderField(frame);
         PathSelection.render(frame);
         ShapePreview.render(frame);

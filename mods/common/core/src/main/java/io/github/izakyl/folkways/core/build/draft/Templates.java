@@ -37,6 +37,7 @@ public final class Templates {
     private static volatile Map<ResourceLocation, CompoundTag> files = Map.of();
     private static volatile Map<ResourceLocation, CompoundTag> offeredFiles = Map.of();
     private static volatile Map<ResourceLocation, String> scripts = Map.of();
+    private static volatile Set<ResourceLocation> packTemplates = Set.of();
     private static volatile Set<ResourceLocation> packScripts = Set.of();
     private static volatile Map<ResourceLocation, Piece> own = Map.of();
 
@@ -70,6 +71,10 @@ public final class Templates {
 
     public static Set<ResourceLocation> blueprints() {
         return files.keySet().stream().filter(Templates::isBlueprint).collect(Collectors.toUnmodifiableSet());
+    }
+
+    public static boolean fromPack(ResourceLocation id) {
+        return packTemplates.contains(id);
     }
 
     public static boolean isBlueprint(ResourceLocation id) {
@@ -135,6 +140,8 @@ public final class Templates {
                 }
             });
         scripts = Map.copyOf(posts);
+        packTemplates = packs.entrySet().stream().filter(entry -> !LooseFolder.PACK_ID.equals(entry.getValue()))
+            .map(Map.Entry::getKey).collect(Collectors.toUnmodifiableSet());
         packScripts = Set.copyOf(trusted);
         report(SHELF, found, packs, refused, false);
         report(BLUEPRINTS, found, packs, refused, true);

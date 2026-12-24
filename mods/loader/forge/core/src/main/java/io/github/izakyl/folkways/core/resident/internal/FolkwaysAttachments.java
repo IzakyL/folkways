@@ -121,7 +121,12 @@ public final class FolkwaysAttachments implements Bodies.StateSource {
 
         private Stores(Entity entity, ResourceLocation type) {
             this.entity = entity;
-            licences = new ResidentLicences(type);
+            licences = new ResidentLicences(type, () -> ResidentLicences.Above.of(entity), () -> {
+                if (entity.level() instanceof ServerLevel level) {
+                    state.colony().flatMap(id -> Colonies.of(level.getServer(), id))
+                        .ifPresent(colony -> colony.licencesChanged());
+                }
+            });
         }
 
         @Override

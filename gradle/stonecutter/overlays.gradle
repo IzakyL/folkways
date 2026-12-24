@@ -1,3 +1,7 @@
+// Strata order the GUI now, so an overlay needs no render type of its own.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/graphics\.fill\(RenderType\.guiOverlay\(\), /, "graphics.fill(")
+}
 // Translucent lines carry their width per vertex on modern render pipelines.
 def layers = [
     'method = "serverAiStep"': 'method = "applyInput"',

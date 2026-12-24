@@ -1,19 +1,22 @@
 package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.PostKey;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Doings;
-import io.github.izakyl.folkways.core.work.api.Disposition;
+import io.github.izakyl.folkways.core.resident.api.Participation;
+import io.github.izakyl.folkways.core.resident.api.Participations;
+import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Readiness;
-import io.github.izakyl.folkways.core.work.api.Urge;
+import io.github.izakyl.folkways.core.work.api.Tenure;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -25,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -32,19 +36,34 @@ import java.util.stream.Collectors;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Server-thread resolution, staffing requests and occupancy of duty places. */
 public final class Posts {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("folkways-facility");
 
     @FunctionalInterface
     public interface Source {
         Collection<Post> resolve(ServerLevel level, Colony colony);
     }
 
+    /** Names the posts meant for a resident, asked every cycle while the resident is about. */
+    @FunctionalInterface
+    public interface Appointer {
+        List<Appointment> appoint(Colony colony, Worker who, ColonyView view);
+    }
+
+    private record Appointing(ResourceLocation owner, Appointer source) {
+    }
+
     private static final List<Source> SOURCES = new CopyOnWriteArrayList<>();
+    private static final List<Appointing> APPOINTERS = new CopyOnWriteArrayList<>();
     private final Colony colony;
     private final Map<PostKey, Duty> duties = new HashMap<>();
     private final Map<PostKey, Integer> requests = new HashMap<>();
+    private final Map<PostKey, Integer> engaged = new HashMap<>();
     private final Map<Object, Duty> leases = new HashMap<>();
 
     Posts(Colony colony) {
@@ -63,9 +82,55 @@ public final class Posts {
         SOURCES.add(source);
     }
 
+    public static void appoint(ResourceLocation owner, Appointer source) {
+        APPOINTERS.add(new Appointing(owner, source));
+    }
+
+    /** The posts sources appoint this resident to, who takes them without the plan choosing anyone. */
+    public List<Appointment> appointments(Body body, Worker who, ColonyView view) {
+        List<Appointment> found = new ArrayList<>();
+        for (Appointing one : APPOINTERS) {
+            if (Participations.between(body.kind().id(), Stake.urge(one.owner())) == Participation.NONE) {
+                continue;
+            }
+            try {
+                found.addAll(one.source().appoint(colony, who, view));
+            } catch (RuntimeException | LinkageError broken) {
+                LOGGER.error("{} failed appointing to its posts", one.owner(), broken);
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    /**
+     * The post the resident was found in and does not hold yet, if any. Off duty they take it only to finish what
+     * leaving at once would break off.
+     */
+    public Optional<Tenure> foundIn(ServerLevel level, Body body, boolean onDuty) {
+        return duties.values().stream().filter(duty -> duty.occupant == null && duty.level == level
+                && duty.worker().filter(body.id()::equals).isPresent()
+                && duty.post.requirement().map(trade -> body.licences().trade(trade).filter(body.licences()::allows)
+                    .isPresent()).orElse(true)
+                && duty.readiness(level).isReady() && duty.admits(level, body.mob())
+                && (onDuty || !duty.post.station().atStoppingPoint(level, duty.post, body.mob())))
+            .<Tenure>map(duty -> duty).findFirst();
+    }
+
+    /**
+     * The facility's declared posts, then every source's post that covers at least one control the facility names.
+     * Posts of other facilities and integrations stay out of its routines.
+     */
     public List<Post> resolve(ServerLevel level, FacilityDefinition facility) {
         List<Post> posts = new ArrayList<>(declared(level, facility));
-        SOURCES.forEach(source -> posts.addAll(source.resolve(level, colony)));
+        if (SOURCES.isEmpty()) {
+            return List.copyOf(posts);
+        }
+        var refs = facility.resolve(level).values().stream().map(Control::ref).distinct().toList();
+        if (refs.isEmpty()) {
+            return List.copyOf(posts);
+        }
+        SOURCES.forEach(source -> source.resolve(level, colony).stream()
+            .filter(post -> refs.stream().anyMatch(ref -> post.covers(level, ref))).forEach(posts::add));
         return List.copyOf(posts);
     }
 
@@ -101,43 +166,56 @@ public final class Posts {
         return occupant(level, post).isPresent();
     }
 
+    /** The facility's posts that cover the control, staffed or not. */
+    public List<Post> covering(ServerLevel level, FacilityDefinition facility, ControlRef control) {
+        return resolve(level, facility).stream().filter(post -> post.covers(level, control)).toList();
+    }
+
     public Optional<Post> coveringPost(ServerLevel level, FacilityDefinition facility, ControlRef control) {
         return resolve(level, facility).stream().filter(post -> post.covers(level, control))
             .filter(post -> staffed(level, post)).findFirst();
     }
 
+    boolean requested(Post post) {
+        return requests.containsKey(post.key());
+    }
+
     /** The request remains active until its caller runs the returned release action. */
     public Runnable request(PostKey key) {
-        requests.merge(key, 1, Integer::sum);
+        return counted(requests, key);
+    }
+
+    private static Runnable counted(Map<PostKey, Integer> counts, PostKey key) {
+        counts.merge(key, 1, Integer::sum);
         return new Runnable() {
             private boolean open = true;
 
             @Override
             public void run() {
                 if (open) {
-                    requests.computeIfPresent(key, (ignored, count) -> count == 1 ? null : count - 1);
+                    counts.computeIfPresent(key, (ignored, count) -> count == 1 ? null : count - 1);
                     open = false;
                 }
             }
         };
     }
 
-    public Node duty(Post post, BooleanSupplier demanded) {
+    /**
+     * What the post's occupant is carrying out, and stays for, until the caller runs the returned release action.
+     * Unlike a {@link #request}, it does not ask for an occupant.
+     */
+    public Runnable engage(PostKey key) {
+        return counted(engaged, key);
+    }
+
+    /** Whether the post's occupant is about to go and takes on nothing new. */
+    boolean leaving(Post post) {
+        Duty duty = leases.get(post.station().leaseKey(post));
+        return duty != null && duty.leaving && duty.post.key().equals(post.key());
+    }
+
+    public Tenure duty(Post post, BooleanSupplier demanded) {
         return new Duty(post, demanded);
-    }
-
-    /** Adapters supplying urgent crew work can offer the same duty through a resident's urges. */
-    public Urge urge(Post post, BooleanSupplier demanded) {
-        var demand = post.demand();
-        return urge(post, demanded, post.key().source(), demand.urgent() ? Urge.DIRE : Urge.NOW,
-            demand.urgent(), demand.urgent() ? Disposition.END : Disposition.SUSPEND);
-    }
-
-    public Urge urge(Post post, BooleanSupplier demanded, ResourceLocation intent,
-            double weight, boolean preempts, Disposition disposition) {
-        var demand = post.demand();
-        return new Urge(intent, weight, preempts, () -> duty(post, demanded), demand.priority(),
-            false, demand.urgent(), disposition);
     }
 
     /** Release a station that its incumbent has left while the runner still owns the duty. */
@@ -148,23 +226,42 @@ public final class Posts {
         }
     }
 
-    void refresh(Collection<ServerLevel> levels, Map<ServerLevel, List<Post>> definitions) {
+    /**
+     * Offers every post that is wanted: a standing post unless its crew was let go, any post its crew was called to,
+     * and any post a run asks for.
+     */
+    void refresh(Collection<ServerLevel> levels, Map<ServerLevel, List<Post>> definitions, Set<PostKey> called,
+            Set<PostKey> dismissed) {
         Map<PostKey, Post> desired = new LinkedHashMap<>();
         Map<PostKey, ServerLevel> worlds = new HashMap<>();
+        Map<PostKey, Post> unwanted = new HashMap<>();
         for (ServerLevel level : levels) {
             List<Post> found = new ArrayList<>(definitions.getOrDefault(level, List.of()));
             SOURCES.forEach(source -> found.addAll(source.resolve(level, colony)));
             for (Post post : found) {
-                if (post.demand().staffing() == Post.Staffing.STANDING || requests.containsKey(post.key())) {
+                if (post.demand().staffing() == Post.Staffing.STANDING && !dismissed.contains(post.key())
+                        || called.contains(post.key()) || requests.containsKey(post.key())) {
                     desired.putIfAbsent(post.key(), post);
+                    worlds.putIfAbsent(post.key(), level);
+                } else {
+                    unwanted.putIfAbsent(post.key(), post);
                     worlds.putIfAbsent(post.key(), level);
                 }
             }
         }
         for (Duty duty : List.copyOf(duties.values())) {
             var next = desired.get(duty.post.key());
-            if (next == null || !next.stance().equals(duty.post.stance())
-                    || worlds.get(next.key()) != duty.level) {
+            // Whoever holds a post that is there but no longer wanted leaves once that breaks nothing off.
+            duty.withdrawn = next == null;
+            if (next == null && duty.occupant != null) {
+                next = unwanted.get(duty.post.key());
+            }
+            // An occupant keeps its place while the footings around it change, as a seat's do when a block beside
+            // it changes; a vacant duty is offered again so it approaches the current footings.
+            if (next == null || worlds.get(next.key()) != duty.level
+                    || !next.station().leaseKey(next).equals(duty.post.station().leaseKey(duty.post))
+                    || duty.occupant == null && (!next.stance().equals(duty.post.stance())
+                        || !next.station().worker().equals(duty.post.station().worker()))) {
                 withdraw(duty.post.key());
             } else {
                 duty.post = next;
@@ -187,11 +284,34 @@ public final class Posts {
         Duty duty = new Duty(post, () -> duties.containsKey(key));
         duty.level = level;
         duties.put(key, duty);
-        colony.submit(duty.spec.owner(), level.dimension(), Grown.of(duty).atFacility(duty.post.key().owner()), (id, ending) ->
-            level.getServer().execute(() -> duties.remove(key, duty)));
+        // The plan finds somebody for the post; whoever is already in it takes it as they are.
+        if (duty.worker().isEmpty()) {
+            colony.submit(duty.spec.owner(), level.dimension(), Grown.of(duty).atFacility(duty.post.key().owner()),
+                (id, ending) -> level.getServer().execute(() -> {
+                    if (duty.occupant == null) {
+                        duties.remove(key, duty);
+                    }
+                }));
+        }
         return duty.id();
     }
 
+    /** The id of the duty currently offered for this post or carried out at it, if any. */
+    public Optional<UUID> offered(PostKey key) {
+        return Optional.ofNullable(duties.get(key)).map(Duty::id);
+    }
+
+    /** The post is no longer wanted: an occupant leaves it once that breaks nothing off. */
+    void dismiss(PostKey key) {
+        Duty duty = duties.get(key);
+        if (duty != null && duty.occupant != null) {
+            duty.withdrawn = true;
+        } else {
+            withdraw(key);
+        }
+    }
+
+    /** The post is gone, and whoever held it is let go at once. */
     public void withdraw(PostKey key) {
         Duty duty = duties.remove(key);
         if (duty != null) {
@@ -204,9 +324,10 @@ public final class Posts {
         duties.values().forEach(Duty::close);
         duties.clear();
         requests.clear();
+        engaged.clear();
     }
 
-    private final class Duty implements Node, Workload.Continuous {
+    private final class Duty implements Tenure, Workload.Continuous {
 
         private volatile Post post;
         private ServerLevel level;
@@ -217,13 +338,15 @@ public final class Posts {
         private Worker occupant;
         private boolean closed;
         private boolean staffed;
+        private boolean withdrawn;
+        private boolean leaving;
         private int boardingTicks;
 
         Duty(Post post, BooleanSupplier demanded) {
             this.post = post;
             this.demanded = demanded;
             var builder = NodeSpec.of(UUID.randomUUID(), post.key().source(), post.site(), post.station().approach(post), this)
-                .effort(WorkEffort.NONE).facility(post.key().owner());
+                .effort(WorkEffort.NONE).facility(post.key().owner()).vocation(post.requirement());
             post.station().describe(builder);
             if (post.key().source().equals(DefinedFacilities.ID)) {
                 builder.doing(Doings.OPERATING, Optional.of(post.key().name()));
@@ -251,6 +374,51 @@ public final class Posts {
         public boolean admits(ServerLevel world, Mob body) {
             var held = leases.get(post.station().leaseKey(post));
             return (held == null || held == this) && post.station().admits(body);
+        }
+
+        @Override
+        public boolean manned() {
+            return occupant != null;
+        }
+
+        @Override
+        public boolean stands() {
+            return !closed && demanded.getAsBoolean();
+        }
+
+        @Override
+        public boolean withdrawn() {
+            return withdrawn;
+        }
+
+        @Override
+        public boolean mayLeave(ServerLevel world) {
+            return occupant == null || !engaged.containsKey(post.key())
+                && post.station().atStoppingPoint(world, post, occupant.body());
+        }
+
+        @Override
+        public void leaving(boolean leaving) {
+            this.leaving = leaving;
+        }
+
+        @Override
+        public void away() {
+            if (occupant != null) {
+                post.station().away(occupant.body());
+            }
+        }
+
+        @Override
+        public void back(ServerLevel world) {
+            // A resident who got up for a need takes the place again as if new to it, though nobody else could.
+            if (occupant != null && (!post.station().present(world, post, occupant.body())
+                    || retained.stream().anyMatch(lease -> !lease.open()))) {
+                boardingTicks = 0;
+                retained.forEach(Lease::close);
+                retained.clear();
+                occupant = null;
+            }
         }
 
         @Override
@@ -332,6 +500,11 @@ public final class Posts {
 
         @Override
         public void ended(ServerLevel world, Ending ending) {
+            // Done with somebody in place: the plan's part is over and the resident holds the post from now on.
+            if (occupant != null && ending instanceof Ending.Done) {
+                return;
+            }
+            duties.remove(post.key(), this);
             close();
         }
 
@@ -342,6 +515,7 @@ public final class Posts {
 
         private void release() {
             boardingTicks = 0;
+            leaving = false;
             leases.remove(key, this);
             retained.forEach(Lease::close);
             retained.clear();

@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.create.build.CreateSchematicPlacement;
 import io.github.izakyl.folkways.core.shell.create.control.ControlHub;
+import io.github.izakyl.folkways.core.shell.create.control.CreateLinkages;
 import io.github.izakyl.folkways.core.shell.create.firefighting.ResidentSprayVisuals;
 import io.github.izakyl.folkways.core.shell.create.rail.RailCargo;
 import io.github.izakyl.folkways.core.shell.create.rail.RailDrive;
@@ -36,6 +37,7 @@ public final class CreateIntegration {
         if (OptionalIntegrations.SIMULATED.enabled()) {
             ControlHub.install(bus);
         }
+        CreateLinkages.install();
         SchematicPrinter.install(new CreateSchematicPlacement());
         bus.addListener(Declaring.class, event -> event.passage(new RailPassage()));
         bus.addListener(FMLCommonSetupEvent.class, event ->

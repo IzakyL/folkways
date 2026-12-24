@@ -31,24 +31,13 @@ const PATH_KIND = "Patrol route";
 const INSPECTOR = "folkways.inspector.confirm";
 const DOCK = "folkways.window.folkways_dock";
 
-// Opening the inspector moves the camera pivot to the last corner. Aim again in the new view.
-const TOP_FACE = defineTask<void, { x: number; y: number; depth: number }>({
-  name: "folkways.overhead.box-top", side: "client",
+const VIEW = defineTask<void, number[]>({
+  name: "folkways.overhead.view", side: "client",
   source: javaTask({
-    imports: [
-      "io.github.izakyl.folkways.core.front.client.Overhead",
-      "io.github.izakyl.folkways.core.front.client.ZoneSelection",
-      "io.github.izakyl.folkways.core.world.api.WorldSpaces",
-      "net.minecraft.world.phys.Vec3",
-    ],
+    imports: ["io.github.izakyl.folkways.core.front.client.Overhead"],
     body: `
-var mc = net.minecraft.client.Minecraft.getInstance();
-var site = ZoneSelection.marked().orElseThrow().site();
-var top = WorldSpaces.containing(mc.level, site)
-    .map(frame -> frame.toWorld(Vec3.atBottomCenterOf(frame.local(site)).add(0, 1, 0), 1.0F))
-    .orElseGet(() -> Vec3.atBottomCenterOf(site).add(0, 1, 0));
-var pixel = Overhead.projection(mc).point(top).orElseThrow();
-return Map.of("x", pixel.x(), "y", pixel.y(), "depth", pixel.depth());
+var at = Overhead.camera().orElseThrow().position();
+return List.of(at.x, at.y, at.z);
 `,
   }),
 });
@@ -124,6 +113,7 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     evidence.corner = await boxSelection(client);
     expect(evidence.corner.corners, "a left click under the mouse sets the first corner").toHaveLength(1);
 
+    const view = await client.run(VIEW);
     await input.click(client, { x: centre.x + 60, y: centre.y - 30 });
     await tick.sprint(server, 3);
     evidence.marked = await boxSelection(client);
@@ -133,9 +123,9 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
 
     await waitForElement(client, { id: INSPECTOR });
     await frames(client, 4);
-    evidence.top = await client.run(TOP_FACE);
-    expect(evidence.top.depth, "centring on the inspector keeps the deck within the terrain ray").toBeLessThan(128);
-    await input.move(client, { x: evidence.top.x, y: evidence.top.y });
+    expect(await client.run(VIEW), "the inspector opens without moving the camera").toEqual(view);
+
+    await input.move(client, { x: centre.x + 30, y: centre.y - 15 });
     evidence.push = await heldScroll(server, client, [KEY_LEFT_CONTROL], -2);
     const pushed = evidence.push.box.size;
     expect(pushed).toHaveLength(3);
@@ -180,7 +170,7 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     await tick.sprint(server, 3);
     await frames(client, 4);
     evidence.second_point = await readActionBar(client);
-    expect(evidence.second_point.text, "with a route picked from the toolbar, two clicks set two points").toMatch(/^Point 2 set down/);
+    expect(evidence.second_point.text, "with a route picked from the toolbar, two clicks set two points").toMatch(/^Point 2 placed/);
     await waitForElement(client, { id: INSPECTOR });
     evidence.drawing = (await screen.widgets(client)).map((widget: any) => widget.label);
     expect(evidence.drawing, "the layers stay along the right").toEqual(expect.arrayContaining(["Zones", "Paths", "Works", "Residents"]));
@@ -193,7 +183,7 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     evidence.undone = (await screen.widgets(client)).map((widget: any) => widget.label);
     expect((await panelElements(client)).some(element => element.id === INSPECTOR && element.visible),
       "one point is not yet a line to set up").toBe(false);
-    expect(evidence.undone).toEqual(expect.arrayContaining(["Take back a step", "Discard"]));
+    expect(evidence.undone).toEqual(expect.arrayContaining(["Undo last step", "Discard"]));
     await screen.clickWidget(client, { label: "Discard" });
     await tick.sprint(server, 3);
     await frames(client, 4);
@@ -232,7 +222,7 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     await frames(client, 4);
     evidence.backspaced = { bar: await readActionBar(client), widgets: (await screen.widgets(client)).map((widget: any) => widget.label) };
     expect(evidence.backspaced.bar.text, "Backspace takes back the only point, letting go of the line")
-      .toMatch(/^Let go of it/);
+      .toMatch(/^Canceled/);
     expect(evidence.backspaced.widgets).not.toContain("Discard");
     // Tab walks the modes in order, rather than changing the open category.
     evidence.tabbed = [];

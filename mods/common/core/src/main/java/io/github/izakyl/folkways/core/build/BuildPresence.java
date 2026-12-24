@@ -231,7 +231,8 @@ public final class BuildPresence implements GhostSource {
     }
 
     private void notifyBuilt(ServerPlayer player, Building building) {
-        player.sendSystemMessage(Component.translatable("folkways.building.completed", building.name(),
+        var facility = new OrderFacility(building.id(), building.anchor(), building.name());
+        player.sendSystemMessage(Component.translatable("folkways.building.completed", facility.shownTitle(colony),
             building.ledger().size(), building.problems().size()));
         AutomaticMaintenance.find(colony, building.id()).ifPresent(status ->
             player.sendSystemMessage(status.message()));
@@ -1017,7 +1018,7 @@ public final class BuildPresence implements GhostSource {
                 order.id(),
                 outline.get(),
                 BuildPlacards.building(
-                Line.literal(order.name()),
+                Line.text(new OrderFacility(order).shownTitle(colony)),
                 seen,
                 owed.getOrDefault(order.id(), Map.of()),
                 level.registryAccess())));
@@ -1043,7 +1044,8 @@ public final class BuildPresence implements GhostSource {
                 : drawing.source().isPresent() ? "inline" : drawing.pattern().toString();
             Optional<Commissioning.Progress> progress = Optional.ofNullable(sites.get(order.id()))
                 .flatMap(BuildSite::progress).map(view -> new Commissioning.Progress(view.placed(), view.total()));
-            return new Commissioning.Order(order.id(), order.name(), order.anchor(), pattern, marks,
+            String name = new OrderFacility(order).shownTitle(colony).getString();
+            return new Commissioning.Order(order.id(), name, order.anchor(), pattern, marks,
                 drawing != null && drawing.hint() instanceof Hint.Path, cancelled.contains(order.id()), progress);
         }).toList();
     }

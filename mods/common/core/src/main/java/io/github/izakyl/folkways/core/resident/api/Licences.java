@@ -31,5 +31,13 @@ public interface Licences extends ResidentData {
 
     void setKeenness(Trade trade, Keenness how);
 
+    /** What the resident sets itself, apart from what its groups and colony set. */
+    WorkRule own(Trade trade);
+
+    void setOwn(Trade trade, WorkRule rule);
+
+    /** Drops everything the resident sets itself. */
+    void follow();
+
     long revision();
 }

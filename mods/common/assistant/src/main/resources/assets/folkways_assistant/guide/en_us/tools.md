@@ -1,4 +1,4 @@
-# Assistant tools
+# AI agent tools
 
 ## Inline building patterns
 <!-- guide:pattern -->
@@ -53,8 +53,9 @@ unload or a revoked permission. The work keeps its booked goods and resumes late
 
 **Facility parts.** Controls are operation points: a signal sets a value (a lever, a gear, an angle) and a port moves
 items, fluid or energy. Readings are the values a facility reports; parameters are its settings. A routine is a
-sequence of operations that becomes plan work, so residents carry it out like any other work; remote controls run
-without a resident. Triggers start routines: manual (card buttons and `run`), schedule, condition, standing and
+sequence of operations. Residents carry out the work, except when an animal receives a direct order, such as
+a destination for a cart it pulls.
+Triggers start routines: manual (card buttons and `run`), schedule, condition, standing and
 demand (a workshop pulled by the plan). Projections tell the rest of the colony what the facility means: gates
 residents may pass, lanes that carry goods, keep-out areas, workshops that offer recipes and protected cells.
 
@@ -110,7 +111,7 @@ These mean the plan cannot supply the goods a node needs; `items` lists what is 
 These mean the work exists but nobody can be given it yet.
 
 - `NO_FREE_HAND`: every suitable resident is busy. Normal under load; compare the work priority settings.
-- `NO_LICENCE`: nobody has the work permission. Check `residents/<id>/work/<vocation>`. Structural.
+- `NO_LICENCE`: nobody has the work permission. Check `allowed` under `trades` in `residents/<id>`. Structural.
 - `NOT_ASSIGNED`: facility or resident operator lists exclude the work. Check both lists. Structural.
 - `NO_TOOL`: nobody carries a suitable tool. Check tools in storage and equipment profiles. Structural.
 - `NO_WAY`: no route to the work site. Check terrain, doors and gates on the way.
@@ -143,17 +144,17 @@ in `trace()` like any other work.
 Use `help("state")` for paths and value shapes. List facilities with `ls("facilities")` and use
 `facilities/<id or name>/parameters/<key>` for held facilities and colony settings.
 Read with `get(path)`, stage changes with `set(path, value)`, and use `delete("facilities/<id>")`
-to release a held zone or path. One confirmation covers the final changes.
+to delete a held zone or path; its blocks stay. One confirmation covers the final changes.
 
 ```python
 id = ls("residents")[0]
 set("residents/" + id + "/name", "Ada")
 ```
 
-## Assistant client data
+## AI agent client data
 <!-- guide: assistant-scratch -->
 
-The assistant runs Starlark through `run`. Use `print(help("client"))` for the client paths.
+The AI agent runs Starlark through `run`. Use `print(help("client"))` for the client paths.
 `client/view` records the player's viewpoint and crosshair target when they asked.
 `client/marks` records their Colony Book marks at the same moment. It gives the tool, dimension, last marking
 tick, the marked corners or path points, and the last marked cell (`site`). When creating a facility from
@@ -184,12 +185,18 @@ set("builds/site", {"pattern": "<pattern id>", "dimension": "minecraft:overworld
 capture(around="changes", views=["north", "southeast", "top"])
 ```
 
-## Assistant facilities
+## AI agent facilities
 <!-- guide: facilities -->
 
 Express the player's intended behavior in Starlark. Choose standard modules and library routines when they
 already implement a useful part of that behavior. The gate below uses the optional `write_all` routine and
 reading comparisons for simple lever operation.
+
+Use the actual controls aboard ships too. Check the dispenser facing and redstone connections. If a stone button
+operates a downward dispenser, name that control `release` and have a resident press it once with
+`{"use": "folkways_core:write_all", "with": {"release": {"pulse": True}}}`.
+For a rope pulley, identify which lever controls the clutch and which reverses the gearshift.
+Only show readings the mechanism provides.
 
 The `parts` dict in `controls()` and `mechanism()` summarizes the part IDs in that result. Before writing
 a routine for an unfamiliar part, read its full entry with `help('parts/<part id>')` using the discovered ID.
@@ -227,8 +234,8 @@ The preview lists prefab coverage changes and the gate and protection projection
 ```python
 lever = [c for c in get("client/scratch/north_gate_candidates")
          if c["part"] == "lever" and (c["x"], c["y"], c["z"]) == (119, 64, -30)][0]
-set("facilities/north_gate/definition", {
-    "name": "north_gate",
+set("facilities/North Gate/definition", {
+    "name": "North Gate",
     "extent": {"elements": [{"space": {"dimension": lever["dimension"]},
                "min": [119, 64, -30], "max": [120, 65, -30]}]},
     "anchor": [lever["x"], lever["y"], lever["z"]],
@@ -271,6 +278,11 @@ reading's name; write labels and routine names in the player's language. Keep ev
 two words for the action or the state, such as Dig, Open or Parked, never a sentence saying what it does. Use the
 same names when you tell the player how to use the card.
 
+The facility's `name` heads its card and stands by its mark. Name what the player works with it, in the player's
+language: the thing itself when there is one, such as Cannon or North Gate, or the thing and the job when it has several,
+such as Airship Movement. Do not name the console, seat or part that works it, give it a
+code name, or write a sentence. Leave `/` out of it. Tell apart two of a kind by place or number: East Cannon, Cannon 2.
+
 Add `{"target": routine, "pick": "entity|pos"}` for a manual routine that takes `target`.
 Click its card slot and left-click an entity or block in the world. Press Esc to cancel.
 Set `pick` to `entity` for an entity UUID, `pos` for the block's world coordinates `[x, y, z]`,
@@ -281,6 +293,8 @@ is never a right-click default. Whatever the pick, the value arrives as `args["t
 read it there and pass it as `target` when you trial the routine. On a world right-click,
 the card uses the first target with `default: True` that accepts what is under the cursor.
 Targets accept `icon`, `label` and `enabled_when`, and are disabled while their routine runs.
+A click passes through water and lava to the block below. Set `through_liquids: False` to stop at the surface instead,
+for a ship or anything else sent over water: `ground` then gives the position just above the liquid.
 
 A conditional trigger uses `{"kind": "condition", "routine": "close", "enabled": True,
 "when": {"lever": True}, "period": 20, "cooldown": 100, "hysteresis": 2}`. Every reading in
@@ -299,9 +313,9 @@ the facility as the scan origin, defaulting to the anchor. Residents' sightings 
 An accepted RTS attack on a hostile marks it for five seconds of server game time. Fire control
 prioritizes it, and the commanding player sees a marker above the target.
 
-List facilities with `ls("facilities")`. Read `facilities/north_gate/definition` for the editable definition,
+List facilities with `ls("facilities")`. Read `facilities/North Gate/definition` for the editable definition,
 and the `readings`, `recent`, and `runs` paths under that facility for live information.
-Delete `facilities/north_gate/definition` to remove the facility and restore the covered prefab.
+Delete `facilities/North Gate/definition` to remove the facility and restore the covered prefab.
 Delete `facilities/<id>/runs/<run id>` to stage cancellation of an active script run.
 
 Write `facilities/<id>/runs/<new name>` with `routine` to stage a manual trigger. `args` is an optional
@@ -310,8 +324,8 @@ the `recipe` a workshop run would get. The routine needs a trigger of kind `manu
 On approval, all state writes apply before any run, in the following example too.
 
 ```python
-set("facilities/north_gate/runs/open", {"routine": "open"})
-set("facilities/north_gate/triggers/night/enabled", False)
+set("facilities/North Gate/runs/open", {"routine": "open"})
+set("facilities/North Gate/triggers/night/enabled", False)
 ```
 
 A card can let the player pick one of several values and adjust a number. Keep each in `parameters`, for example
@@ -367,8 +381,9 @@ If the routine fails, the resident leaves the ride, or the leg times out, the le
 Use `controls(area)` to find the lift's inputs and feedback. Try candidate values with
 `probe(control={"x": x, "y": y, "z": z, "part": part}, value=value, at=cabin_pos)`. Try both directions,
 check which input moves the cabin, and record the arrival reading and travel time at each stop.
-Use those values in `routines.ride.source`. A remote control can be written with only the rider present.
-Provide an operator for a local control. This example assumes `destination` selects a floor and
+Use those values in `routines.ride.source`. A resident can operate the lift from the cabin if the controls are
+within reach. Otherwise arrange for another resident to operate them. Reading checks need no operator.
+This example assumes `destination` selects a floor and
 `cabin_at` reports the floor the cabin has reached. It also assumes the cabin is already at the
 boarding stop or the machine fetches it as part of serving the request.
 
@@ -416,10 +431,10 @@ A routine named `move` publishes `move.bounds` and `move.current`. A `keepout` m
 
 ### Facility scripts
 
-A facility can declare a `posts` map keyed by post name. Each `stance` gives a `footing` or `seat_block`
-offset from the anchor, or a `seat_entity` UUID with an optional `seat` index. In-reach signals and
-ports are covered automatically. Use the optional `controls` list to add named controls. Set
-`staffing: "standing"` for a standing post or `staffing: "on_demand"` for timed runs that need staffing.
+A facility can declare a `posts` map keyed by post name. Each `stance` gives a `seat_block` offset from the
+anchor, or a `seat_entity` UUID with an optional `seat` index; the block or entity must be tagged
+`folkways_core:seats`. The post automatically covers all signals and ports within reach. Use the optional `controls` list to add named controls. Set
+`staffing: "standing"` to keep the post staffed or `staffing: "on_demand"` for timed runs that need staffing.
 A card light can read `posts.<name>.staffed`. A staffed post executes `deliver` and `collect` from the
 occupant's pack. Regular hauling can bring missing goods to the occupant before delivery.
 
@@ -556,8 +571,8 @@ def step(state, input, args):
                              collect("outlet", args["recipe"]["outputs"])]
     return state, [done]
 """
-set("facilities/workshop/definition", {
-    "name": "workshop",
+set("facilities/Workshop/definition", {
+    "name": "Workshop",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [100, 64, 20], "max": [102, 64, 20]}]},
     "controls": {
@@ -625,8 +640,8 @@ from the inlet to the outlet. The plan can use it for matching requests and send
 when the outlet's item count rises. If the outlet times out, the plan can choose another way to move the goods.
 
 ```python
-set("facilities/lane/definition", {
-    "name": "lane",
+set("facilities/Lane/definition", {
+    "name": "Lane",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [80, 64, -10], "max": [96, 66, -10]}]},
     "anchor": [80, 65, -10],
@@ -678,8 +693,8 @@ def readings(readings, args):
 def check(args):
     return shoot_check(args)
 """
-set("facilities/gun/definition", {
-    "name": "gun",
+set("facilities/Cannon/definition", {
+    "name": "Cannon",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [130, 64, -30], "max": [130, 64, -30]}]},
     "controls": {
@@ -710,8 +725,8 @@ load through its `ammo` port:
 
 ```python
 gun = "<UUID>"
-set("facilities/turret/definition", {
-    "name": "turret",
+set("facilities/Turret/definition", {
+    "name": "Turret",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [130, 64, -30], "max": [130, 64, -30]}, {"entity": gun}]},
     "controls": {"aim": {"part": "aim/" + gun, "offset": [0, 0, 0]},
@@ -728,7 +743,7 @@ set("facilities/turret/definition", {
 
 The resident sits in the gunner's seat, lays the gun, puts a shell in the gun's container when it has none and fires
 once the gun has reloaded. Fire control supplies `target` from the colony's reported contacts, and the manual trigger
-takes one as well: `set("facilities/gun/runs/shoot", {"routine": "shoot", "args": {"target": [145, 64, -30]}})`.
+takes one as well: `set("facilities/Cannon/runs/shoot", {"routine": "shoot", "args": {"target": [145, 64, -30]}})`.
 
 Arguments of `shoot_step` (each except `target` falls back to a facility parameter of the same name):
 
@@ -835,18 +850,29 @@ on the point. A point left out stands just above the middle of the facility's ex
 
 ### Moving facilities
 
+Define routines, manual triggers and `ui.card.control` for the operations the player requests.
+Blocks, typewriter links, trains and carts supply no command cards. Superb Warfare vehicles and weapon stations come
+with one; define another facility only for operations it lacks. For a custom airship, inspect
+`controls(structure=...)` and read `help("parts/setpoint")` if that part exists. Script the requested targets,
+speeds and interactions. Set `default` only when the player wants a right-click shortcut.
+For trains, carts and vehicles, read the parts inventory at `facilities/<name>`. Create a separately named facility
+using its `extent`, `anchor`, `anchor_space` and the requested `controls`. Keep each binding's `entity` and full
+`part` so that it follows the vehicle.
+
 A facility can live on a moving structure. Use `controls(structure="<UUID>")` on it: coordinates are in the
 structure's own space, and the facility goes wherever the structure goes. A control whose part takes a world position,
 such as `destination`, drives the structure there; `folkways_core:move_to` writes the routine's `target` to
-`destination` by default, and the run lasts until the structure arrives or fails. Write any parking or brake part the
+`destination` by default, and the run lasts until the structure arrives or fails. Players can Shift-click
+several places on a `target` that picks a position; the facility visits them in order, and patrols the loop when an earlier
+place is picked again. Write any parking or brake part the
 structure exposes with `folkways_core:write_all`. Probe the controls to learn what each one moves before relying on
 it.
 
 ```python
 found = controls(structure="replace-with-the-structure-uuid")
 drive = [c for c in found["controls"] if c["part"] == "destination"][0]
-set("facilities/vehicle/definition", {
-    "name": "vehicle",
+set("facilities/Vehicle Movement/definition", {
+    "name": "Vehicle Movement",
     "extent": found["extent"],
     "anchor": [drive["x"], drive["y"], drive["z"]],
     "controls": {"destination": {"part": "destination", "offset": [0, 0, 0]}},
@@ -948,8 +974,8 @@ result = {"forward": forward["summary"], "backward": backward["summary"]}
 ```
 
 ```python
-set("facilities/machine/definition", {
-    "name": "machine",
+set("facilities/Machine/definition", {
+    "name": "Machine",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [10, 62, 5], "max": [10, 66, 7]}]},
     "anchor": [10, 64, 5],

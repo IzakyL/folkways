@@ -313,6 +313,11 @@ public final class TransferNode implements Node, Staged {
             : Optional.empty();
     }
 
+    @Override
+    public boolean putsAway() {
+        return to instanceof Endpoint.Store && from instanceof Endpoint.Pack pack && pack.resident().isPresent();
+    }
+
     public boolean fetching() {
         return !(from instanceof Endpoint.Pack);
     }

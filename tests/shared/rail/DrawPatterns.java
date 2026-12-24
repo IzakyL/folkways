@@ -39,6 +39,8 @@ public final class Task {
                 } else if (setting instanceof Schema.Setting.Count count) {
                     values.put(count.key(), set == null ? count.byDefault()
                         : Math.max(count.min(), Math.min(count.max(), ((Number) set).intValue())));
+                } else if (setting instanceof Schema.Setting.Hours ignored) {
+                    throw new IllegalArgumentException("Colony-only setting");
                 } else if (setting instanceof Schema.Setting.Choice choice) {
                     values.put(choice.key(), set == null ? choice.byDefault()
                         : choice.options().stream().filter(o -> o.getPath().equals(set) || o.toString().equals(set))

@@ -21,6 +21,7 @@ const HOLDINGS = defineTask<{ blocks: string[] }, { cards: Array<{ kind: string;
   source: javaTask({
     imports: [
       "io.github.izakyl.folkways.core.colony.charter.CurrentColony",
+      "io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles",
       "io.github.izakyl.folkways.core.front.api.Shape",
       "io.github.izakyl.folkways.core.front.engine.Enrollments",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings",
@@ -34,6 +35,9 @@ const HOLDINGS = defineTask<{ blocks: string[] }, { cards: Array<{ kind: string;
 var player = ctx.server().getPlayerList().getPlayers().getFirst();
 var level = player.serverLevel();
 var colony = CurrentColony.of(player).orElseThrow();
+var profiles = EquipmentProfiles.of(colony);
+profiles.create("Guards");
+profiles.create("Lookouts");
 var start = player.blockPosition().south(7);
 int index = 0;
 for (String block : Args.of(ctx).strings("blocks")) {

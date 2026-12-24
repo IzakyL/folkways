@@ -109,7 +109,7 @@ public final class BuildingScriptGameTests {
                             Worker who) {
                         return Outcome.done();
                     }
-                }));
+                }, (level, at, parameters) -> true));
     }
 
     private static Building record(GameTestHelper helper, String source, BlockPos at, int length) {

@@ -72,11 +72,15 @@ def names = [
     "entry.getSchematicLocation()": "entry.getSchematicIdentifier()",
     ".getGuiSprites().getSprite(": ".getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.GUI).getSprite(",
     "graphics.blit(image, left, top, 0, 0, wide, high, wide, high)":
-        "graphics.blit(${pipeline}, image, left, top, 0, 0, wide, high, wide, high)",
+        "graphics.blit(${pipeline}, image, left, top, 0, 0, wide, high, wide, high, color)",
+    "graphics.setColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, (color >>> 24) / 255f);":
+        "// The tint goes with the draw below.",
     "graphics.blitSprite(sprite, x, y, width, height)": "graphics.blitSprite(${pipeline}, sprite, x, y, width, height)",
     "graphics.renderItemDecorations(": "graphics.itemDecorations(",
     "minecraft.getTimer()": "minecraft.getDeltaTracker()",
     ".map(SpawnEggItem::byId)": ".flatMap(SpawnEggItem::byId)",
+    "EntityType.VILLAGER.create(sandbox)": "EntityType.VILLAGER.create(sandbox, net.minecraft.world.entity.EntitySpawnReason.COMMAND)",
+    "EntityTypes.VILLAGER.create(sandbox)": "EntityTypes.VILLAGER.create(sandbox, net.minecraft.world.entity.EntitySpawnReason.COMMAND)",
     "EntityType.ARMOR_STAND.create(level)": "EntityType.ARMOR_STAND.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND)",
     "hover.getValue(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT)": "hover instanceof net.minecraft.network.chat.HoverEvent.ShowText textEvent ? textEvent.value() : null",
     ".getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)":
@@ -103,6 +107,9 @@ if (project.name == "26.1.2") {
         ".tooltipComponent(": ".append(",
         "drawBackgroundAdditional(GUIContext context) {":
             "drawBackgroundAdditional(${rendering}.IGUIContext surface) { GUIContext context = (GUIContext) surface;",
+        "drawBackgroundTexture(GUIContext context) {":
+            "drawBackgroundTexture(${rendering}.IGUIContext surface) { GUIContext context = (GUIContext) surface;",
+        "graphics.renderComponentTooltipFromElements(": "graphics.setComponentTooltipFromElementsForNextFrame(",
         "clip.left": "clip.left()",
         "clip.right": "clip.right()",
         "clip.up": "clip.top()",

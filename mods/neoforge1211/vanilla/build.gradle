@@ -65,7 +65,7 @@ tasks.named("processGametestResources") {
 }
 
 // Native integration fixtures only join their selected GameTest profiles.
-["taczTest", "warfareTest", "sableTest", "createTest", "coreCreateTest",
+["taczTest", "warfareTest", "liberateTest", "sableTest", "createTest", "coreCreateTest",
     "createActuatorFixtures", "createAeronauticsTest", "firefightingTest", "saveUpgradeTest"].each { name ->
     def suite = sourceSets.create(name)
     neoForge.addModdingDependenciesTo(suite)

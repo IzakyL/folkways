@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.card.api;
 
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
@@ -158,8 +159,10 @@ public record Card(List<Element> build, List<Element> control, List<Overlay> ove
             }
         }
 
+        /** With {@code throughLiquids} off, a pick stops at the surface of water or lava instead of what lies below. */
         record Target(String routine, Pick pick, Optional<ResourceLocation> icon, Optional<Label> label,
-                      boolean defaultCommand, Map<String, Value> enabledWhen, Map<String, Value> arguments)
+                      boolean defaultCommand, Map<String, Value> enabledWhen, Map<String, Value> arguments,
+                      boolean throughLiquids)
             implements Element {
             public Target {
                 Objects.requireNonNull(routine);
@@ -172,7 +175,7 @@ public record Card(List<Element> build, List<Element> control, List<Overlay> ove
 
             public Target(String routine, Pick pick, Optional<ResourceLocation> icon, Optional<Label> label,
                           boolean defaultCommand, Map<String, Value> enabledWhen) {
-                this(routine, pick, icon, label, defaultCommand, enabledWhen, Map.of());
+                this(routine, pick, icon, label, defaultCommand, enabledWhen, Map.of(), true);
             }
 
             public static String statusKey(int index) {
@@ -203,6 +206,50 @@ public record Card(List<Element> build, List<Element> control, List<Overlay> ove
             /** The value the parameter takes while nothing has set it. */
             default Optional<Value> fallback() {
                 return Optional.empty();
+            }
+        }
+
+        /** A colony schedule. The prefix distinguishes hours from a resource id in stored text parameters. */
+        record Hours(String param, Optional<ResourceLocation> icon, Optional<Label> label, WorkingHours initial)
+            implements Parameter {
+            public static final String PREFIX = "hours=";
+
+            public static Value.Text encode(WorkingHours hours) {
+                return new Value.Text(PREFIX + hours);
+            }
+
+            public static WorkingHours decode(Value.Text text) {
+                if (!text.value().startsWith(PREFIX)) {
+                    throw new IllegalArgumentException("Expected working hours");
+                }
+                WorkingHours hours = WorkingHours.parse(text.value().substring(PREFIX.length()));
+                if (hours.equals(WorkingHours.INHERIT)) {
+                    throw new IllegalArgumentException("Colony working hours cannot inherit");
+                }
+                return hours;
+            }
+
+            @Override
+            public boolean accepts(Value value) {
+                if (!(value instanceof Value.Text text)) {
+                    return false;
+                }
+                try {
+                    decode(text);
+                    return true;
+                } catch (IllegalArgumentException malformed) {
+                    return false;
+                }
+            }
+
+            @Override
+            public Value adjust(Value value, int direction) {
+                return value;
+            }
+
+            @Override
+            public Optional<Value> fallback() {
+                return Optional.of(encode(initial));
             }
         }
 

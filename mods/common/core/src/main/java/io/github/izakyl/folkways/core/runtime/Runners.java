@@ -94,7 +94,7 @@ final class Runners {
             if (onTheRoster.contains(entry.getKey())) {
                 return false;
             }
-            entry.getValue().abandon();
+            entry.getValue().departed();
             labor.gone(entry.getKey());
             return true;
         });

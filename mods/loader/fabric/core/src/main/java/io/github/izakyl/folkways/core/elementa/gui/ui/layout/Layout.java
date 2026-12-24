@@ -275,6 +275,11 @@ public final class Layout {
         return this;
     }
 
+    public Layout leftPercent(float value) {
+        box.inset.left = LengthPercentageAuto.percent(value / 100f);
+        return this;
+    }
+
     public Layout right(float value) {
         box.inset.right = LengthPercentageAuto.length(value);
         return this;

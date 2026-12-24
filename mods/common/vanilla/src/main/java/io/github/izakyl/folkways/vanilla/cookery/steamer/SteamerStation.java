@@ -4,6 +4,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.block.kitchen.SteamerBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.SteamerBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModRecipes;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.base.persist.Required;
 import io.github.izakyl.folkways.core.colony.api.Closing;
@@ -210,7 +211,7 @@ public final class SteamerStation implements Appliance {
             var working = KitchenStation.reaching(level, stances, List.of(part, com.google.common.collect.Iterables.getLast(parts(level, at))));
             if (batch.isEmpty() || working.isEmpty()) { continue; }
             CompoundRecovery recovered = recoveryProducts(be, level);
-            Job job = new Job(batch.get().recipe(), ItemSpec.of(ResourceLocation.withDefaultNamespace("air")), recovered.output(), 0);
+            Job job = new Job(batch.get().recipe(), ItemSpec.of(PlatformIds.vanilla("air")), recovered.output(), 0);
             return List.of(new SteamerWork(colony, at, part, working.orElseThrow(), job, recovered.count(), bookings, changed, batch.get()).recoveryGoal());
         }
         return List.of();

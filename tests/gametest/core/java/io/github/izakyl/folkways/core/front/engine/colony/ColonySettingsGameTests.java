@@ -72,7 +72,7 @@ public final class ColonySettingsGameTests {
             helper.assertFalse(held.setParameter("count",
                 io.github.izakyl.folkways.core.facility.api.control.Value.of(70)).isEmpty(), "out of range is refused");
             var line = io.github.izakyl.folkways.core.facility.api.Operations.find(colony, path.id()).orElseThrow();
-            helper.assertTrue(line.run(null, HeldFacilities.RELEASE,
+            helper.assertTrue(line.run(null, HeldFacilities.DELETE,
                 java.util.Map.of()).isEmpty(), "a path is released from its card");
             helper.assertTrue(ColonyFront.of(colony).path(path.id()).isEmpty(), "the released path is gone");
             helper.assertTrue(io.github.izakyl.folkways.core.facility.api.Operations.find(colony, path.id()).isEmpty(),

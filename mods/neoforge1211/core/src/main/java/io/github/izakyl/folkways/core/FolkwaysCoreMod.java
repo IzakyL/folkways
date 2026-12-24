@@ -18,6 +18,8 @@ import io.github.izakyl.folkways.core.shell.create.upgrade.CreateUpgrades;
 import io.github.izakyl.folkways.core.shell.epicfight.EpicFightIntegration;
 import io.github.izakyl.folkways.core.shell.golems.upgrade.GolemsUpgrades;
 import io.github.izakyl.folkways.core.shell.letitwalk.LetItWalkIntegration;
+import io.github.izakyl.folkways.core.shell.lootr.LootrContainers;
+import io.github.izakyl.folkways.core.shell.lootr.PersonalLoot;
 import io.github.izakyl.folkways.core.shell.mekanism.QioIntegration;
 import io.github.izakyl.folkways.core.shell.structure.CreateObstacles;
 import io.github.izakyl.folkways.core.shell.structure.SableCopies;
@@ -60,6 +62,9 @@ public final class FolkwaysCoreMod extends CoreLifecycle {
         }
         if (OptionalIntegrations.LET_IT_WALK.enabled()) {
             LetItWalkIntegration.install();
+        }
+        if (OptionalIntegrations.modEnabled("lootr")) {
+            PersonalLoot.install(LootrContainers::open);
         }
         if (OptionalIntegrations.TACZ.enabled()) {
             TaczIntegration.install(modBus);

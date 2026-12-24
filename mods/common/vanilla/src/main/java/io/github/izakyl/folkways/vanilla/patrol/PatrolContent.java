@@ -8,15 +8,16 @@ import io.github.izakyl.folkways.core.combat.api.Supplies;
 import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Stat;
 import io.github.izakyl.folkways.core.effect.perk.Perk;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.Posts;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.Delegation;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.front.api.Registering;
-import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
@@ -24,13 +25,14 @@ import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.weapon.NativeProjectiles;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplyReadout;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 
 public final class PatrolContent {
@@ -95,12 +97,15 @@ public final class PatrolContent {
         KitRules.supplyPolicy(
             ID, (colony, body) -> !(body.mob() instanceof ResidentEntity person) || !person.weaponDrawn());
         declaring.colony(Supplies.ID, scope -> scope.share(new PatrolSupplyReadout(scope.colony())));
-        FireControl.registerSource(SpottedTargets.ID, (colony, server) ->
-            colony.service(SpottedTargets.ID, SpottedTargets.class).map(spots -> spots.contacts(server)).orElse(List.of()));
-        declaring.colony(SpottedTargets.ID, scope -> {
-            SpottedTargets spots = new SpottedTargets(scope.colony());
+        FireControl.registerSource(ThreatMap.ID, (colony, server) ->
+            colony.service(ThreatMap.ID, ThreatMap.class).map(spots -> spots.contacts(server)).orElse(List.of()));
+        declaring.colony(ThreatMap.ID, scope -> {
+            ThreatMap spots = new ThreatMap(scope.colony());
             scope.share(spots);
-            scope.tick(spots::tick);
+            scope.tick(server -> {
+                spots.tick(server);
+                spots.look(server);
+            });
             scope.closed(why -> spots.clear());
         });
         declaring.colony(PatrolStaffing.ID, scope -> {
@@ -116,12 +121,13 @@ public final class PatrolContent {
         });
         Posts.register((level, colony) -> colony.service(SentryPosts.ID, SentryPosts.class)
             .map(posts -> posts.posts(level)).orElseGet(List::of));
+        Posts.appoint(SentryPosts.ID, (colony, who, view) -> colony.service(SentryPosts.ID, SentryPosts.class)
+            .map(posts -> posts.appointments(who, view)).orElseGet(List::of));
         declaring.colony(SentryPosts.ID, scope -> {
             scope.activeWhileHeld(SentryPosts.ZONE, SentryPosts.STATION);
             SentryPosts posts = new SentryPosts(scope.colony());
             scope.share(posts);
             scope.tick(posts::tick);
-            scope.urges(posts::urges);
             scope.closed(why -> posts.close());
         });
         declaring.colony(ID, scope -> {
@@ -144,16 +150,17 @@ public final class PatrolContent {
             colony -> colony.service(SentryPosts.ID, SentryPosts.class).map(HoldingKind.class::cast));
         registering.panel(ID,
             colony -> colony.service(SentryPosts.ID, SentryPosts.class).map(ColonyPanel.class::cast));
-        var flee = PlatformIds.of("folkways_vanilla", "flee");
-        var engage = PlatformIds.of("folkways_vanilla", "engage");
-        var noProfile = new Schema.Setting.Choice("no_profile", "folkways.loadouts.no_profile",
-            PlatformIds.vanilla("shield"), List.of(flee, engage), flee);
         registering.enrollment(ID, new Enrollment(List.of(
             new Delegation(BEAT, new Shape.Path(FolkwaysVanillaConfig.maxPatrolPoints()),
                 PlatformIds.vanilla("iron_sword")).in(Category.DEFENSE),
             new Delegation(SentryPosts.ZONE, new Shape.Volume(FolkwaysVanillaConfig.maxSentryCells()),
-                PlatformIds.vanilla("bow")).in(Category.DEFENSE)),
-            new Schema(List.of(noProfile))));
+                PlatformIds.vanilla("bow")).in(Category.DEFENSE))));
+    }
+
+    /** Whether the resident takes on reported threats. One without an equipment profile never does. */
+    public static boolean defender(Colony colony, UUID resident) {
+        return EquipmentProfiles.of(colony).assigned(resident).isPresent()
+            && ResidentSettings.read(colony).engage(resident).value();
     }
 
     static Vocation trade() {

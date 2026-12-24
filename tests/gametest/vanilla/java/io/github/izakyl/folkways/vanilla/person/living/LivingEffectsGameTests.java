@@ -132,7 +132,7 @@ public final class LivingEffectsGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void moodSmoothsExperiencesAndLeisureSurvivesReload(GameTestHelper helper) {
         Mood mood = new Mood();
-        mood.step(0, 20, 1200, -12, 0, false);
+        mood.step(0, 20, Rest.RESTED, -12, 0, false);
         helper.assertValueEqual(mood.reasons.get("housing"), -12, "a new resident without a bed has no phantom housing experience");
         mood = new Mood();
         double previous = Mood.speed(0);
@@ -140,13 +140,13 @@ public final class LivingEffectsGameTests {
             helper.assertTrue(Mood.speed(value) >= previous, "happier is never slower"); previous = Mood.speed(value);
         }
         helper.assertTrue(Math.abs(Mood.speed(60) - 1) < 1e-9 && Math.abs(Mood.speed(100) - 1.15) < 1e-9, "neutral and maximum speed");
-        mood.step(100, 20, 1200, 10, 2, false);
+        mood.step(100, 20, Rest.RESTED, 10, 2, false);
         helper.assertValueEqual(mood.reasons.get("safety"), 3, "safety two retains the warded bonus");
-        mood.step(110, 20, 1200, 10, 2, false);
+        mood.step(110, 20, Rest.RESTED, 10, 2, false);
         helper.assertTrue(mood.value > 60 && mood.value <= 60.04 + 1e-9, "small gradual change");
-        mood.step(110, 20, 1200, 10, 1, false);
+        mood.step(110, 20, Rest.RESTED, 10, 1, false);
         helper.assertValueEqual(mood.reasons.get("safety"), 2, "partial safety is not a boolean");
-        mood.step(110, 20, 1200, 10, 4, false);
+        mood.step(110, 20, Rest.RESTED, 10, 4, false);
         helper.assertValueEqual(mood.reasons.get("safety"), 6, "higher safety increases mood");
         mood.enjoyed("petting", 400, 400, 20, 110);
         Mood saved = new Mood(); saved.load(Reader.of(mood.save()));
@@ -158,14 +158,31 @@ public final class LivingEffectsGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void fatigueSuppressesRestedMoodOnlyPastTheSleepyMark(GameTestHelper helper) {
+        Mood mood = new Mood();
+        mood.remember(Mood.Kind.RESTED, 4, 100);
+        mood.step(100, 20, Rest.FLOOR, 0, 0, false);
+        helper.assertValueEqual(mood.reasons.get("rest"), 4, "surplus sleep keeps the usual bonus");
+        mood.step(110, 20, Rest.SLEEPY, 0, 0, false);
+        helper.assertValueEqual(mood.reasons.get("rest"), 4, "the bonus still applies at the mark");
+        mood.step(120, 20, Rest.SLEEPY + 1, 0, 0, false);
+        helper.assertValueEqual(mood.reasons.get("rest"), -5, "fatigue replaces the bonus above the mark");
+        mood.step(130, 20, Rest.SPENT - 1, 0, 0, false);
+        helper.assertValueEqual(mood.reasons.get("rest"), -5, "the penalty stays mild until exhaustion");
+        mood.step(140, 20, Rest.SPENT, 0, 0, false);
+        helper.assertValueEqual(mood.reasons.get("rest"), -10, "exhaustion doubles the penalty");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void memoriesRefreshAndExpire(GameTestHelper helper) {
         Mood mood = new Mood();
         mood.remember(Mood.Kind.DINED, 6, 100);
         mood.remember(Mood.Kind.DINED, 8, 200);
-        mood.step(200, 20, 1200, 0, 0, false);
+        mood.step(200, 20, Rest.RESTED, 0, 0, false);
         helper.assertValueEqual(mood.experiences.size(), 1, "refresh replaces the first memory");
         helper.assertValueEqual(mood.experiences.getFirst().amount(), 8, "latest meal amount");
-        mood.step(200 + Mood.DAY, 20, 1200, 0, 0, false);
+        mood.step(200 + Mood.DAY, 20, Rest.RESTED, 0, 0, false);
         helper.assertTrue(mood.experiences.isEmpty(), "memory expires");
         helper.succeed();
     }
@@ -230,22 +247,22 @@ public final class LivingEffectsGameTests {
     public static void moodEventsAreGainsAndFallsNotExpiries(GameTestHelper helper) {
         Mood mood = new Mood();
         mood.remember(Mood.Kind.CHATTED, 4, 10L * Mood.DAY); // company throughout, so loneliness does not arrive mid-test
-        helper.assertValueEqual(mood.step(0, 20, 1200, 0, 0, false), 0, "the first step has nothing to compare");
-        helper.assertValueEqual(mood.step(100, 20, 1200, 0, 0, false), 0, "nothing happened");
+        helper.assertValueEqual(mood.step(0, 20, Rest.RESTED, 0, 0, false), 0, "the first step has nothing to compare");
+        helper.assertValueEqual(mood.step(100, 20, Rest.RESTED, 0, 0, false), 0, "nothing happened");
         helper.assertTrue(mood.events.isEmpty(), "initial reasons and unchanged steps record no events");
         mood.remember(Mood.Kind.DINED, 6, 200);
-        helper.assertTrue(mood.step(200, 20, 1200, 0, 0, false) > 0, "a table meal is a good event");
+        helper.assertTrue(mood.step(200, 20, Rest.RESTED, 0, 0, false) > 0, "a table meal is a good event");
         helper.assertValueEqual(mood.events.getFirst(), new Mood.Event("dining", 6, 200), "meal reason, amount and time");
-        helper.assertValueEqual(mood.step(199 + Mood.DAY, 20, 1200, 0, 0, false), 0, "a lasting bonus is no new event");
+        helper.assertValueEqual(mood.step(199 + Mood.DAY, 20, Rest.RESTED, 0, 0, false), 0, "a lasting bonus is no new event");
         helper.assertValueEqual(mood.reasons.get("dining"), 6, "dining contributes six mood points for a day");
-        helper.assertValueEqual(mood.step(200 + Mood.DAY, 20, 1200, 0, 0, false), 0, "the meal wearing off is no event");
+        helper.assertValueEqual(mood.step(200 + Mood.DAY, 20, Rest.RESTED, 0, 0, false), 0, "the meal wearing off is no event");
         helper.assertValueEqual(mood.reasons.get("dining"), 0, "the dining bonus expires at one day");
         helper.assertValueEqual(mood.events.size(), 1, "bonus expiry does not enter history");
         mood.attacked(300 + Mood.DAY);
-        helper.assertTrue(mood.step(300 + Mood.DAY, 20, 1200, 0, 0, false) < 0, "an attack is a bad event");
+        helper.assertTrue(mood.step(300 + Mood.DAY, 20, Rest.RESTED, 0, 0, false) < 0, "an attack is a bad event");
         helper.assertValueEqual(mood.events.getFirst(), new Mood.Event("attacked", -12, 300 + Mood.DAY), "attack is newest");
         helper.assertValueEqual(mood.events.size(), 2, "attack has no duplicate safety entry");
-        helper.assertValueEqual(mood.step(300 + Mood.DAY + 2000, 20, 1200, 0, 0, false), 0,
+        helper.assertValueEqual(mood.step(300 + Mood.DAY + 2000, 20, Rest.RESTED, 0, 0, false), 0,
             "the fright fading is no event");
         helper.succeed();
     }
@@ -254,12 +271,12 @@ public final class LivingEffectsGameTests {
     public static void moodHistoryIsBoundedAndSurvivesReload(GameTestHelper helper) {
         Mood mood = new Mood();
         mood.remember(Mood.Kind.CHATTED, 4, 10L * Mood.DAY);
-        mood.step(0, 20, 1200, 0, 0, false);
-        mood.step(10, 4, 1200, 0, 0, false);
+        mood.step(0, 20, Rest.RESTED, 0, 0, false);
+        mood.step(10, 4, Rest.RESTED, 0, 0, false);
         helper.assertValueEqual(mood.events.getFirst(), new Mood.Event("food", -15, 10), "hunger records a penalty");
-        mood.step(20, 20, 1200, 0, 0, false);
+        mood.step(20, 20, Rest.RESTED, 0, 0, false);
         helper.assertValueEqual(mood.events.size(), 1, "healing is no event");
-        mood.step(30, 20, 1200, 6, 0, false);
+        mood.step(30, 20, Rest.RESTED, 6, 0, false);
         helper.assertValueEqual(mood.events.getFirst(), new Mood.Event("housing", 6, 30), "better housing records a bonus");
         for (int hit = 1; hit <= 10; hit++) { mood.attacked(hit * 1000L); }
         helper.assertValueEqual(mood.events.size(), 8, "only eight newest events");
@@ -269,7 +286,7 @@ public final class LivingEffectsGameTests {
         helper.assertValueEqual(mood.events.getFirst().at(), 10000L, "the same hit is not recorded twice");
         Mood restored = new Mood(); restored.load(Reader.of(mood.save()));
         helper.assertValueEqual(restored.events, mood.events, "history round trip retains reason, signed amount, time and order");
-        restored.step(10020, 20, 1200, 6, 0, false);
+        restored.step(10020, 20, Rest.RESTED, 6, 0, false);
         helper.assertValueEqual(restored.events, mood.events, "first step after reload adds no phantom changes");
         Mood fresh = new Mood();
         var emptyHistory = fresh.save();
@@ -286,7 +303,7 @@ public final class LivingEffectsGameTests {
             rejected = true;
         }
         helper.assertTrue(rejected, "a present mood record must contain the history written by the current writer");
-        restored.step(10030, 20, 1200, 6, 0, false);
+        restored.step(10030, 20, Rest.RESTED, 6, 0, false);
         helper.assertValueEqual(restored.reasons.get("dining"), 0, "a fresh mood has no invented dining experience");
         helper.succeed();
     }

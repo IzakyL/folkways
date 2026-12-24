@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 
 public final class CartLinks {
@@ -32,15 +33,25 @@ public final class CartLinks {
     }
 
     public static boolean residentPuller(Entity entity) {
-        return entity != null && entity.isAlive() && !entity.isPassenger()
+        return entity instanceof LivingEntity living && living.isAlive() && !living.isPassenger() && !living.isSleeping()
             && Bodies.of(entity).filter(body -> body.colonyId().isPresent()).isPresent();
     }
 
     public static Optional<AbstractCargoCart> pulling(Mob body) {
+        return drawnBy(body).filter(cart -> residentPuller(body));
+    }
+
+    // The cart hitched to the body, whether or not it may still draw one.
+    static Optional<AbstractCargoCart> drawnBy(Mob body) {
         WeakReference<AbstractCargoCart> link = LINKS.get(body);
         AbstractCargoCart cart = link == null ? null : link.get();
         return cart != null && cart.isAlive() && cart.level() == body.level() && cart.getPulling() == body
-            && residentPuller(body) ? Optional.of(cart) : Optional.empty();
+            ? Optional.of(cart) : Optional.empty();
+    }
+
+    // Whether anyone has the cart in hand, out of the world for now or not.
+    static boolean hitched(AbstractCargoCart cart) {
+        return cart.getPulling() != null || ((SavedPuller) cart).folkways$puller() != null;
     }
 
     // Called by the cart after native reattachment, including after the cart or puller reloads.

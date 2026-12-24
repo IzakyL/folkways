@@ -18,6 +18,8 @@ public final class UIEvents {
     public static final String REMOVED = "removed";
     public static final String TICK = "tick";
     public static final String DRAG_UPDATE = "drag_update";
+    /** Told to where a drag began, wherever the pointer is. */
+    public static final String DRAG_SOURCE_UPDATE = "drag_source_update";
     public static final String DRAG_END = "drag_end";
 
     private UIEvents() {

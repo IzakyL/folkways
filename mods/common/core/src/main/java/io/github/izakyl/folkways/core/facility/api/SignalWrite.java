@@ -57,7 +57,7 @@ final class SignalWrite implements Node {
     }
 
     /**
-     * A write that {@code presses} is a pulse held until the control settles it: the writer keeps the lease while a
+     * A write that {@code presses} is held until the control settles it: the writer keeps the lease while a
      * native action it started is still under way, such as a turret's queued shot.
      */
     SignalWrite(UUID id, ResourceLocation owner, Rig.Part part, SignalType type, Value target,
@@ -77,7 +77,7 @@ final class SignalWrite implements Node {
             return (Workload.Continuous) this::pressing;
         }
         var cost = part.cost();
-        if (cost instanceof Control.Cost.Instant || cost instanceof Control.Cost.Remote) {
+        if (cost instanceof Control.Cost.Instant) {
             return Workload.Once.of(0);
         } else if (cost instanceof Control.Cost.Ticks ticks) {
             return Workload.Once.of(ticks.ticks());
@@ -93,12 +93,16 @@ final class SignalWrite implements Node {
     }
 
     private boolean pressing(ServerLevel level, Worker worker) {
-        if (pressedAt >= 0) {
-            return settled == null && level.getGameTime() - pressedAt < 200;
-        }
         Signal pulse = signal(level).orElse(null);
         if (pulse == null || lease == null || !lease.open()
                 || !lease.control().leaseKey().equals(pulse.leaseKey())) {
+            settled = Signal.Write.REFUSED;
+            return false;
+        }
+        if (pressedAt >= 0) {
+            return settled == null && level.getGameTime() - pressedAt < pulse.pressTimeout();
+        }
+        if (!pulse.type().equals(type) || pulse.check(target).isPresent()) {
             settled = Signal.Write.REFUSED;
             return false;
         }
@@ -115,14 +119,14 @@ final class SignalWrite implements Node {
                 return false;
             }
             if (prerequisite.commandFeedback().flatMap(reading -> reading.read(level))
-                    .filter(read -> expect.type().agrees(expect.target(), read)).isEmpty()) {
+                    .filter(read -> expect.type().agrees(prerequisite.commandTarget(level, expect.target()), read)).isEmpty()) {
                 settled = Signal.Write.BUSY;
                 return false;
             }
         }
         long attempt = level.getGameTime();
         pressedAt = attempt;
-        Signal.Write written = pulse.press(level, worker.body(), result -> {
+        Signal.Write written = pulse.press(level, worker.body(), target, result -> {
             if (pressedAt == attempt) {
                 settled = result;
             }
@@ -150,21 +154,6 @@ final class SignalWrite implements Node {
 
     boolean simple() {
         return !presses;
-    }
-
-    boolean remote() {
-        return simple() && part.cost() instanceof Control.Cost.Remote;
-    }
-
-    Outcome writeRemote(ServerLevel level) {
-        var live = signal(level).orElse(null);
-        if (live == null || !(live.cost() instanceof Control.Cost.Remote)) {
-            return Outcome.failed(FacilityRefusal.GONE);
-        }
-        if (Lease.held(live).isPresent()) {
-            return Outcome.failed(FacilityRefusal.BUSY);
-        }
-        return write(level, live, null);
     }
 
     boolean untilRead() {

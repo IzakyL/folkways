@@ -4,11 +4,15 @@ import dev.vfyjxf.taffy.style.TaffyPosition;
 import io.github.izakyl.folkways.core.elementa.gui.ui.UIElement;
 import io.github.izakyl.folkways.core.elementa.gui.ui.event.UIEvent;
 import io.github.izakyl.folkways.core.elementa.gui.ui.event.UIEvents;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 public final class Scroller extends UIElement {
     public final UIElement scrollContainer = new UIElement();
     public final Button scrollBar = new Button().noText();
     private final boolean vertical;
+    private final List<Consumer<Float>> listeners = new ArrayList<>();
     private float value;
     private float range;
     private float travel;
@@ -55,7 +59,27 @@ public final class Scroller extends UIElement {
     }
 
     public void setValue(float pixels) {
-        value = Math.max(0, Math.min(range, pixels));
+        float next = Math.max(0, Math.min(range, pixels));
+        if (next != value) {
+            value = next;
+            for (Consumer<Float> listener : List.copyOf(listeners)) {
+                listener.accept(getNormalizedValue());
+            }
+        }
+    }
+
+    /** From 0 at the start to 1 at the end. */
+    public float getNormalizedValue() {
+        return range == 0 ? 0 : value / range;
+    }
+
+    public void setNormalizedValue(float part) {
+        setValue(part * range);
+    }
+
+    /** Hears where the bar stands, as {@link #getNormalizedValue} tells it, each time it moves. */
+    public void registerValueListener(Consumer<Float> listener) {
+        listeners.add(listener);
     }
 
     void resize(float total, float viewport) {

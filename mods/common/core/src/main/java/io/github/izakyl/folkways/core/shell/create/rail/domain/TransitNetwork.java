@@ -41,6 +41,11 @@ public interface TransitNetwork {
 
     public Optional<String> currentStation(MinecraftServer server, UUID train);
 
+    /** Whether the train stands still with nowhere to go, or is gone. */
+    default boolean idle(MinecraftServer server, UUID train) {
+        return false;
+    }
+
     public record Stop(String station, int arrivesIn, int leavesIn) {
     }
 

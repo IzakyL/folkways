@@ -1,5 +1,5 @@
 ## `destination`
-<!-- guide:parts/destination -->
+<!-- guide:parts/destination requires=let_it_walk -->
 
 通过驾驶台让已供能的 Let it Walk! 步行器走到世界坐标。
 实数向量 `[x,y,z]`。X、Z 为 ±30,000,000，Y 为 ±4096。水平距离不超过 1 格视为到达，Y 不控制高度。
@@ -10,7 +10,7 @@ Sable 船体和腿需要可通行的地面和转身空间。此控制不会规�
 和世界目标坐标。Sable 本身不通过设施控制提供通用推进或直接姿态写入。
 
 ## `park`
-<!-- guide:parts/park -->
+<!-- guide:parts/park requires=let_it_walk -->
 
 设置 Let it Walk! 步行器核心的原生驻停状态。
 布尔值。`True` 驻停，使船体在腿上稳定并忽略驾驶移动输入。`False` 解除驻停。
@@ -18,7 +18,7 @@ Sable 船体和腿需要可通行的地面和转身空间。此控制不会规�
 驻停指令不负责组装或供能。
 
 ## `height`
-<!-- guide:parts/height -->
+<!-- guide:parts/height requires=let_it_walk -->
 
 设置 Let it Walk! 船体的步态高度偏移。
 实数，单位为方块，范围为行走腿最短设定站立高度的 -0.6 至 +0.15 倍。
@@ -27,7 +27,7 @@ Folkways 保持原生升降输入，直到距离目标不超过 0.05 格。用�
 缺少站立腿高度时范围为零。此高度相对于步态，与世界 Y 坐标无关。
 
 ## `lean`
-<!-- guide:parts/lean -->
+<!-- guide:parts/lean requires=let_it_walk -->
 
 设置 Let it Walk! 船体的横滚和俯仰倾斜目标。
 实数向量 `[roll,pitch]`，单位为弧度。每轴范围为 -25° 至 +25°（约 ±0.43633 弧度）。
@@ -36,7 +36,7 @@ Folkways 保持原生升降输入，直到距离目标不超过 0.05 格。用�
 写入 `[0,0]` 回到中性。即使倾斜读数到达目标，地面和脚仍可能限制实际船体姿态。
 
 ## `limb/<n>`
-<!-- guide:parts/limb/<n> -->
+<!-- guide:parts/limb/<n> requires=let_it_walk -->
 
 选择一条编号的 Let it Walk! 肢体，在原生控制平面内瞄准。
 实数向量 `[forward,up]`，每轴 -1 至 1。按驾驶台顺序从 1 编号，可用编号取决于已组装的关节。
@@ -47,7 +47,7 @@ Folkways 保持原生升降输入，直到距离目标不超过 0.05 格。用�
 显示的写入类型为双轴目标。关节限位可能使末端无法到达请求位置。
 
 ## `key/use`
-<!-- guide:parts/key/use -->
+<!-- guide:parts/key/use requires=let_it_walk -->
 
 对 Let it Walk! 驾驶台已配置的使用键发送脉冲。
 无参数脉冲。先在原生驾驶台设置使用键的频率对，在机械中使用匹配的机械动力红石链接器接收端。
@@ -56,7 +56,7 @@ Folkways 保持原生升降输入，直到距离目标不超过 0.05 格。用�
 松开或针对该动作的反馈。
 
 ## `key/attack`
-<!-- guide:parts/key/attack -->
+<!-- guide:parts/key/attack requires=let_it_walk -->
 
 对 Let it Walk! 驾驶台已配置的攻击键发送脉冲。
 无参数脉冲。先在原生驾驶台设置攻击键的频率对，在机械中使用匹配的机械动力红石链接器接收端。
@@ -65,7 +65,7 @@ Folkways 保持原生升降输入，直到距离目标不超过 0.05 格。用�
 松开或针对该动作的反馈。
 
 ## `key/drop`
-<!-- guide:parts/key/drop -->
+<!-- guide:parts/key/drop requires=let_it_walk -->
 
 对 Let it Walk! 驾驶台已配置的丢弃键发送脉冲。
 无参数脉冲。先在原生驾驶台设置丢弃键的频率对，在机械中使用匹配的机械动力红石链接器接收端。
@@ -74,7 +74,7 @@ Folkways 保持原生升降输入，直到距离目标不超过 0.05 格。用�
 松开或针对该动作的反馈。
 
 ## `key/inventory`
-<!-- guide:parts/key/inventory -->
+<!-- guide:parts/key/inventory requires=let_it_walk -->
 
 对 Let it Walk! 驾驶台已配置的物品栏键发送脉冲。
 无参数脉冲。先在原生驾驶台设置物品栏键的频率对，在机械中使用匹配的机械动力红石链接器接收端。

@@ -41,6 +41,11 @@ public final class Ballistics {
     public record Landing(Vec3 point, double ticks) {
     }
 
+    /** Velocity for the next tick, after moving for this tick with the current velocity. */
+    public static Vec3 nextVelocity(Model model, Vec3 velocity) {
+        return velocity.scale(model.retention()).add(0, -model.gravity(), 0);
+    }
+
     /**
      * Returns the lowest and highest distinct elevations reachable within MAX_TICKS, ordered by pitch.
      * A single elevation uses its earliest arrival. A target at the origin is reached at tick zero.

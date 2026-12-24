@@ -1,9 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { gallery } from "./gallery";
 import { outAbs, type Suite } from "../harness/out-paths";
 
-/** Gathers a suite's takes (each set's index.json) into one gallery page and one INDEX.md beside them. */
+/** Gathers a suite's takes (each set's index.json) into one INDEX.md beside them. */
 export function writeTakesIndex(suite: Suite) {
   const dir = outAbs(suite, "takes");
   if (!existsSync(dir)) return;
@@ -17,8 +16,6 @@ export function writeTakesIndex(suite: Suite) {
     }
   }
   docs.sort((a, b) => String(a.scope).localeCompare(String(b.scope)));
-
-  writeFileSync(path.join(dir, "index.html"), gallery(docs));
 
   const L: string[] = [];
   L.push(`# ${suite[0].toUpperCase()}${suite.slice(1)} output index`);

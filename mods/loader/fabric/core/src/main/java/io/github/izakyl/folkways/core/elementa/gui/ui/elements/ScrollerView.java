@@ -23,6 +23,8 @@ public final class ScrollerView extends UIElement {
             return verticalScroller.getValue();
         }
     };
+    /** LDLib2 wraps its view port in one more box, whose width pages may have to hold. Here it needs no holding. */
+    public final UIElement verticalContainer = new UIElement();
     private final ScrollStyle style = new ScrollStyle();
     private UIElement reveal;
 
@@ -77,6 +79,10 @@ public final class ScrollerView extends UIElement {
 
     private static boolean visible(ScrollDisplay display, float total, float visible) {
         return display == ScrollDisplay.ALWAYS || display == ScrollDisplay.AUTO && total > visible + 0.5f;
+    }
+
+    public float getContainerHeight() {
+        return viewContainer.getSizeHeight();
     }
 
     public void scrollToChild(UIElement child) {

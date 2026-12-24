@@ -37,7 +37,7 @@ public final class Inks {
     /** The dark tab a key's name is printed on, over an icon, a chip or a line of words. */
     public static final int KEY_TAB = HOVER;
     /** A popup's plate: darker than a window's, as it stands over windows and the world both. */
-    public static final int POPUP = 0xE6080C0D;
+    public static final int POPUP = 0xFF11181A;
 
     private Inks() {
     }

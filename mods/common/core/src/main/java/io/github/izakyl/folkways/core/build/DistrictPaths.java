@@ -85,7 +85,7 @@ final class DistrictPaths {
             return null;
         }
         ResourceLocation id = written.contains(":") ? ResourceLocation.tryParse(written)
-            : PlatformIds.of(kind.id().getNamespace(), written);
+            : PlatformIds.of(kind.patternNamespace(), written);
         return id == null ? null : Patterns.find(id).orElse(null);
     }
 

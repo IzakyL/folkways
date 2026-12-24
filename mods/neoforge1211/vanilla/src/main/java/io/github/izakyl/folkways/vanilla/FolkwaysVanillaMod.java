@@ -6,8 +6,10 @@ import io.github.izakyl.folkways.vanilla.carts.CartEvents;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryPlugin;
 import io.github.izakyl.folkways.vanilla.create.CreateEvents;
 import io.github.izakyl.folkways.vanilla.create.VanillaCreateConfig;
+import io.github.izakyl.folkways.vanilla.create.VaultReadings;
 import io.github.izakyl.folkways.vanilla.create.firefighting.FirefightingIntegration;
 import io.github.izakyl.folkways.vanilla.create.rail.domain.RailPackets;
+import io.github.izakyl.folkways.vanilla.droppod.DropPodContent;
 import io.github.izakyl.folkways.vanilla.epicfight.ResidentEpicFightIntegration;
 import io.github.izakyl.folkways.vanilla.tacz.TaczResidentIntegration;
 import io.github.izakyl.folkways.vanilla.upgrade.VanillaUpgrades;
@@ -27,12 +29,14 @@ public final class FolkwaysVanillaMod extends VanillaLifecycle {
         }
         if (OptionalIntegrations.CREATE.enabled()) {
             VanillaCreateConfig.register(container);
+            VaultReadings.install();
             CreateEvents.install(modBus);
         }
         if (OptionalIntegrations.FIREFIGHTING.enabled()) {
             FirefightingIntegration.install(modBus);
         }
         installWork(modBus, container);
+        DropPodContent.install(modBus);
         if (OptionalIntegrations.TACZ.enabled()) {
             TaczResidentIntegration.install(modBus, container);
         }

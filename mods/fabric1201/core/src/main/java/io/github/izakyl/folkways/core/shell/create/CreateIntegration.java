@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.cbc.CbcIntegration;
 import io.github.izakyl.folkways.core.shell.create.build.CreateSchematicPlacement;
+import io.github.izakyl.folkways.core.shell.create.control.CreateLinkages;
 import io.github.izakyl.folkways.core.shell.create.rail.RailCargo;
 import io.github.izakyl.folkways.core.shell.create.rail.RailDrive;
 import io.github.izakyl.folkways.core.shell.create.rail.domain.Trackways;
@@ -28,6 +29,7 @@ public final class CreateIntegration implements ModInitializer {
         RailCargo.install();
         RailDrive.install();
         CreateServices.installMachines();
+        CreateLinkages.install();
         SchematicPrinter.install(new CreateSchematicPlacement());
         PlatformModEvent.listen(Declaring.class, event -> event.passage(new RailPassage()));
         Keepouts.install(Trackways.class, new Trackways());

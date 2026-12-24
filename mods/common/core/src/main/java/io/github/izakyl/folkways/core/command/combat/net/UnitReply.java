@@ -125,6 +125,7 @@ public record UnitReply(long request, UUID colony, Vehicles.Result result, Optio
             b.writeEnum(unit.altitude());
             b.writeBoolean(unit.facility().isPresent());
             unit.facility().ifPresent(facility -> facility(b, facility));
+            b.writeBoolean(unit.passengers());
         }
         b.writeVarInt(data.vehicleProfiles().size());
         data.vehicleProfiles().forEach(profile -> b.writeNbt(profile.save(NativeFields.registries(b))));
@@ -241,8 +242,9 @@ public record UnitReply(long request, UUID colony, Vehicles.Result result, Optio
             boolean releaseWhenIdle = b.readBoolean();
             Vehicles.Altitude altitude = b.readEnum(Vehicles.Altitude.class);
             Optional<UnitSnapshot.FacilityUnit> facility = b.readBoolean() ? Optional.of(facility(b)) : Optional.empty();
+            boolean passengers = b.readBoolean();
             units.add(new UnitSnapshot.Unit(id, kind, name, position, owner, members,
-                seats, caps, status, weapons, rules, vehicle, releaseWhenIdle, altitude, facility));
+                seats, caps, status, weapons, rules, vehicle, releaseWhenIdle, altitude, facility, passengers));
         }
         List<VehicleProfile> profiles = new ArrayList<>();
         for (int p = count(b, 256); p > 0; p--) {
@@ -297,6 +299,8 @@ public record UnitReply(long request, UUID colony, Vehicles.Result result, Optio
             b.writeBoolean(on);
         });
         CardCodec.values(b, facility.parameters());
+        b.writeVarInt(facility.posts());
+        b.writeVarInt(facility.staffed());
     }
 
     private static UnitSnapshot.FacilityUnit facility(FriendlyByteBuf b) {
@@ -318,7 +322,8 @@ public record UnitReply(long request, UUID colony, Vehicles.Result result, Optio
         for (int n = count(b, 256); n > 0; n--) {
             triggers.put(b.readUtf(256), b.readBoolean());
         }
-        return new UnitSnapshot.FacilityUnit(extent, card, triggers, CardCodec.values(b));
+        return new UnitSnapshot.FacilityUnit(extent, card, triggers, CardCodec.values(b), b.readVarInt(),
+            b.readVarInt());
     }
 
     private static void target(FriendlyByteBuf b, Optional<Vehicles.Target> target) {

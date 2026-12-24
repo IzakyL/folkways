@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.vanilla.combat.weapon;
 
 import io.github.izakyl.folkways.core.base.GameRuntime;
 import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
@@ -54,8 +55,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * Finite personal stock. Each loadout entry a resident is short of, while it may resupply, is asked of the colony's
- * planner as a delivery into that resident's pack; the planner finds the goods and the way they come.
+ * A loadout deficit asks for a delivery into the resident's pack. Under squad control the resident
+ * picks it up personally from local stock.
  */
 public final class PatrolSupplies {
     private static final ResourceLocation RESUPPLYING =
@@ -122,11 +123,6 @@ public final class PatrolSupplies {
         profiles().assign(List.of(body.id()), Optional.empty());
     }
 
-    public boolean mayEngage(UUID resident) {
-        return profiles().assigned(resident).isPresent()
-            || Fronts.of(colony).settings(PatrolContent.ID).choice("no_profile").getPath().equals("engage");
-    }
-
     void weaponFailed(UUID resident) {
         if (profiles().assigned(resident).isPresent()) {
             awaitingWeapon.add(resident);
@@ -158,7 +154,7 @@ public final class PatrolSupplies {
         return counts;
     }
 
-    // The deliveries asked for residents in this dimension, to be offered to the planner.
+    // The deliveries asked for residents in this dimension.
     public List<Grown> goals(ColonyView view) {
         List<Grown> goals = new ArrayList<>();
         for (Asked each : asked.values()) {
@@ -222,7 +218,6 @@ public final class PatrolSupplies {
         mounts.tick(server, profiles());
         Set<UUID> roster = new HashSet<>();
         colony.residents().forEach(resident -> roster.add(resident.id()));
-        profiles().ledger().retain(roster);
         refilling.keySet().retainAll(roster);
         awaitingWeapon.retainAll(roster);
         for (var entry : List.copyOf(asked.entrySet())) {
@@ -294,8 +289,12 @@ public final class PatrolSupplies {
             .toList();
     }
 
-    // Reads what the resident is short of while it may resupply, and asks the planner for it; outside its duty or
-    // order everything asked is withdrawn.
+    // An ordinary guard keeps its planner request even while its weapon is drawn.
+    private static boolean authorized(DefenseControl.Order order) {
+        return order.squadOrder() ? order.mayResupply() : order.guarding();
+    }
+
+    // Withdraw outstanding requests when the resident may no longer resupply.
     public void resupply(Worker who, Optional<? extends DefenseControl.Order> order, long duty, long until) {
         if (!(who.body() instanceof ResidentEntity body) || !(body.level() instanceof ServerLevel level)) {
             return;
@@ -306,14 +305,13 @@ public final class PatrolSupplies {
             return;
         }
         DefenseControl control = DefenseControl.of(colony);
-        if (order.isEmpty()
-            && duty == Long.MIN_VALUE
-            && !control.failedWaiting(body.id())
-            && !control.reserved(body.id())) {
+        if (order.isEmpty() && !control.squadStandby(body.id())
+            && (duty == Long.MIN_VALUE || control.reserved(body.id()))) {
             duty = 0;
             until = Long.MAX_VALUE;
         }
-        boolean authorized = order.map(DefenseControl.Order::guarding).orElse(level.getGameTime() <= until);
+        boolean authorized = order.map(PatrolSupplies::authorized)
+            .orElse(level.getGameTime() <= until && ResidentSettings.read(colony).onDuty(level, body.id()));
         if (!authorized) {
             duties.remove(body.id());
             if (withdraw(body.id())) {
@@ -481,10 +479,9 @@ public final class PatrolSupplies {
         }
         var current = DefenseControl.of(colony).current(body.id());
         return authority.order() != null
-            ? current.orElse(null) == authority.order() && authority.order().guarding()
+            ? current.orElse(null) == authority.order() && authorized(authority.order())
             : current.isEmpty()
-            && !DefenseControl.of(colony).failedWaiting(body.id())
-            && (authority.duty() != 0 || !DefenseControl.of(colony).reserved(body.id()))
+            && !DefenseControl.of(colony).squadStandby(body.id())
             && duties.getOrDefault(body.id(), Long.MIN_VALUE) == authority.duty()
             && level.getGameTime() <= authority.until();
     }
@@ -620,7 +617,7 @@ public final class PatrolSupplies {
     public Component detail(ResidentEntity body) {
         return profiles().assigned(body.id())
             .map(profile -> Component.literal(profile.name()))
-            .orElseGet(() -> Component.translatable("folkways.equipment.none"));
+            .orElseGet(() -> Component.translatable("folkways.level.equipment.none"));
     }
 
     private void report(UUID resident, State state, String reason, long missing) {

@@ -10,12 +10,15 @@ import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.script.api.Profile;
 import io.github.izakyl.folkways.core.script.api.ScriptRuntime;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.function.Function;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.starlark.java.eval.Dict;
 import net.starlark.java.eval.EvalException;
@@ -24,16 +27,17 @@ import net.starlark.java.eval.Starlark;
 import net.starlark.java.eval.StarlarkCallable;
 import net.starlark.java.eval.StarlarkFloat;
 import net.starlark.java.eval.StarlarkInt;
+import net.starlark.java.eval.StarlarkList;
 import net.starlark.java.eval.StarlarkThread;
 import net.starlark.java.eval.StarlarkValue;
 import net.starlark.java.eval.Tuple;
 
 public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face face, Parameters lots,
-        Map<String, String> roles, List<Layout> layout, Map<String, String> crossings, String pattern,
+        Map<String, List<Template>> roles, List<Layout> layout, Map<String, String> crossings, String pattern,
         boolean network, String streetPattern, Map<String, String> mountedRoles,
         Parameters mountedLots, String gradingPattern, Map<String, String> mountedStreets,
         ResourceLocation field, String fence, String bridge, String breadth, List<String> requires,
-        net.minecraft.nbt.CompoundTag fixed, Map<String, String> bridgeKnobs) {
+        CompoundTag fixed, Map<String, String> bridgeKnobs, String patternNamespace) {
 
     /** A crossing drawn by the right of way itself, as part of its own path: the other side keeps its road. */
     public static final String SELF = "self";
@@ -44,6 +48,23 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
      */
     public enum Layer {
         BASE, RIGHT_OF_WAY, GROUNDWORK
+    }
+
+    public record Template(String name, int weight, List<Knob> knobs) implements StarlarkValue {
+        public Template {
+            knobs = List.copyOf(knobs);
+        }
+
+        CompoundTag draw(Random random) {
+            var tag = new CompoundTag();
+            knobs.forEach(knob -> knob.draw(tag, random));
+            return tag;
+        }
+    }
+
+    @FunctionalInterface
+    public interface Knob {
+        void draw(CompoundTag tag, Random random);
     }
 
     public record Layout(String role, int per, Map<String, Integer> weights)
@@ -59,6 +80,9 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
     }
 
     public DistrictKind {
+        if (ResourceLocation.tryBuild(patternNamespace, "pattern") == null || patternNamespace.isEmpty()) {
+            throw new IllegalArgumentException("Invalid pattern_namespace");
+        }
         roles = Map.copyOf(roles);
         mountedRoles = Map.copyOf(mountedRoles);
         mountedStreets = Map.copyOf(mountedStreets);
@@ -109,6 +133,32 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
     static DistrictKind parse(ResourceLocation id, String source,
             Function<ResourceLocation, Optional<String>> libraries) {
         Map<String, Object> vocabulary = new LinkedHashMap<>(Pattern.postVocabulary());
+        vocabulary.put("variant", new StarlarkCallable() {
+            @Override
+            public String getName() {
+                return "variant";
+            }
+
+            @Override
+            public Object call(StarlarkThread thread, Tuple args, Dict<String, Object> kwargs) throws EvalException {
+                if (args.size() != 1 || !(args.get(0) instanceof String name)
+                        || kwargs.keySet().stream().anyMatch(key -> !key.equals("weight") && !key.equals("knobs"))) {
+                    throw Starlark.errorf("variant takes a template and optional weight and knobs");
+                }
+                int weight = integer(kwargs, "weight", 1);
+                if (weight < 1) {
+                    throw Starlark.errorf("weight must be positive");
+                }
+                List<Knob> knobs = new ArrayList<>();
+                for (var entry : dictionary(kwargs.get("knobs"), "knobs").entrySet()) {
+                    if (!(entry.getKey() instanceof String key)) {
+                        throw Starlark.errorf("knob keys must be strings");
+                    }
+                    knobs.add(knob(key, entry.getValue()));
+                }
+                return new Template(name, weight, knobs);
+            }
+        });
         vocabulary.put("place", new StarlarkCallable() {
             @Override
             public String getName() {
@@ -167,7 +217,7 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
             }
             return new DistrictKind(id, layer, Pattern.schema(module.getGlobal("knobs")),
                 Pattern.face(module, loaded.libraries()), parameters,
-                strings(module.getGlobal("roles")), sequence(module.getGlobal("layout"), Layout.class, "layout"),
+                roles(module.getGlobal("roles")), sequence(module.getGlobal("layout"), Layout.class, "layout"),
                 crossings, module.getGlobal("pattern") instanceof String name ? name : "",
                 network instanceof Boolean explicit ? explicit
                     : layer == Layer.BASE || layer == Layer.RIGHT_OF_WAY && crossings.isEmpty(),
@@ -182,15 +232,52 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
                 module.getGlobal("breadth") instanceof String breadth ? breadth : "width",
                 sequence(module.getGlobal("requires"), String.class, "requires"),
                 fixed(module.getGlobal("fixed")),
-                strings(module.getGlobal("bridge_knobs")));
+                strings(module.getGlobal("bridge_knobs")),
+                module.getGlobal("pattern_namespace") instanceof String ns ? ns : id.getNamespace());
         } catch (EvalException | RuntimeException invalid) {
             throw new IllegalArgumentException("Invalid district kind " + id + ": " + invalid.getMessage(), invalid);
         }
     }
 
+    private static Map<String, List<Template>> roles(Object value) throws EvalException {
+        Map<String, List<Template>> roles = new LinkedHashMap<>();
+        for (var entry : dictionary(value, "roles").entrySet()) {
+            String role = (String) entry.getKey();
+            if (entry.getValue() instanceof String name) {
+                roles.put(role, List.of(new Template(name, 1, List.of())));
+            } else if (entry.getValue() instanceof StarlarkList<?> list && !list.isEmpty()) {
+                roles.put(role, sequence(list, Template.class, "variants"));
+            } else {
+                throw Starlark.errorf("role %s needs a template or a nonempty list of variants", role);
+            }
+        }
+        return roles;
+    }
+
+    private static Knob knob(String key, Object value) throws EvalException {
+        if (value instanceof Tuple pair && pair.size() == 2
+                && pair.get(0) instanceof StarlarkInt low && pair.get(1) instanceof StarlarkInt high) {
+            int min = low.toInt(key);
+            int max = high.toInt(key);
+            if (min > max) {
+                throw Starlark.errorf("invalid range for %s", key);
+            }
+            return (tag, random) -> tag.putInt(key, (int) random.nextLong(min, (long) max + 1));
+        }
+        if (value instanceof StarlarkList<?> list && !list.isEmpty()) {
+            if (list.get(0) instanceof String) {
+                var choices = sequence(list, String.class, key);
+                return (tag, random) -> tag.putString(key, choices.get(random.nextInt(choices.size())));
+            }
+            var flags = sequence(list, Boolean.class, key);
+            return (tag, random) -> tag.putBoolean(key, flags.get(random.nextInt(flags.size())));
+        }
+        throw Starlark.errorf("knob %s needs an integer pair or a nonempty list of strings or booleans", key);
+    }
+
     /** Knob values a right of way always draws its pattern with, whatever the painter chose. */
-    private static net.minecraft.nbt.CompoundTag fixed(Object value) throws EvalException {
-        var tag = new net.minecraft.nbt.CompoundTag();
+    private static CompoundTag fixed(Object value) throws EvalException {
+        var tag = new CompoundTag();
         for (var entry : dictionary(value, "fixed").entrySet()) {
             String key = (String) entry.getKey();
             if (entry.getValue() instanceof Boolean flag) {

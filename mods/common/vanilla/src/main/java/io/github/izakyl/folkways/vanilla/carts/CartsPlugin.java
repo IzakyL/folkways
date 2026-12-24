@@ -48,6 +48,7 @@ public final class CartsPlugin {
 
     static void declare(Declaring event) {
         event.locomotion(Carting.INSTANCE);
+        event.tether(CartTether.INSTANCE);
         event.colony(OWNER, scope -> {
             scope.activeWhileHeld(OWNER, LINE);
             CartPresence presence = new CartPresence(scope.colony(), scope.server());

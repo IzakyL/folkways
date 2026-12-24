@@ -55,7 +55,7 @@ public final class Task {
             }
             case "crew" -> {
                 var vehicle = level.getEntity(UUID.fromString(a.string("vehicle")));
-                var provider = Vehicles.of(vehicle).orElseThrow();
+                var provider = io.github.izakyl.folkways.core.shell.warfare.WarfareVehicles.provider();
                 var seats = provider.seats(vehicle).stream()
                     .filter(seat -> seat.index() == 0 || !seat.weapons().isEmpty())
                     .filter(seat -> seat.occupant().isEmpty()).toList();

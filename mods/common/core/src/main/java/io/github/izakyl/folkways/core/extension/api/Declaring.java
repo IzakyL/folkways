@@ -14,6 +14,8 @@ import io.github.izakyl.folkways.core.travel.api.Passages;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.NodeKinds;
+import io.github.izakyl.folkways.core.work.api.Tether;
+import io.github.izakyl.folkways.core.work.api.Tethers;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.resources.ResourceLocation;
@@ -61,6 +63,10 @@ public final class Declaring extends PlatformModEvent {
 
     public void nodeKind(NodeKinds.Kind kind) {
         NodeKinds.register(kind);
+    }
+
+    public void tether(Tether tether) {
+        Tethers.register(tether);
     }
 
     public void passage(Passage passage) {

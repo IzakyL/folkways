@@ -14,6 +14,7 @@ import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
 import io.github.izakyl.folkways.core.facility.api.RoutineTrial;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
+import io.github.izakyl.folkways.core.facility.api.control.ProbeOutput;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
@@ -49,6 +50,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -267,6 +269,7 @@ public final class Probe {
     private final List<FrameCopies.Placed> placed = new ArrayList<>();
     private final List<Structure> structures = new ArrayList<>();
     private final BlockPos target;
+    private Mob operator;
     private RoutineTrial routineTrial;
     private BoundingBox routineTarget;
     private Phase phase = Phase.LOAD;
@@ -860,6 +863,23 @@ public final class Probe {
             && region.box().isInside(min) && region.box().isInside(max));
     }
 
+    // One simulated resident per trial. It never joins the level or affects observations of the copy.
+    private Mob operator(Signal signal) {
+        if (operator == null) {
+            operator = EntityType.VILLAGER.create(sandbox);
+        }
+        operator.setPos(Vec3.atBottomCenterOf(signal.anchor().block(sandbox)));
+        return operator;
+    }
+
+    private Signal.Write write(Signal signal, Value value) {
+        if (sandbox.getBlockEntity(signal.anchor().block(sandbox)) instanceof ProbeOutput terminal
+            && value instanceof Value.Real level && signal.type().check(value).isEmpty()) {
+            return terminal.probeOutput(sandbox, (int) level.value()) ? Signal.Write.WRITTEN : Signal.Write.REFUSED;
+        }
+        return signal.write(sandbox, operator(signal), value);
+    }
+
     private void apply() {
         if (request.input() instanceof Input.Routine routine) {
             var facility = routine.facility();
@@ -877,8 +897,7 @@ public final class Probe {
                 FacilityExtent.EMPTY, facility.card(),
                 List.of(), Map.of(), Optional.empty(), List.of());
             routineTrial = new RoutineTrial(sandbox, trial, routine.name(), routine.args(), routine.libraries(),
-                (signal, value) -> Sandbox.write(sandbox, signal.anchor().block(sandbox), signal, value),
-                this::observesTarget);
+                this::write, this::observesTarget);
             routineTrial.tick(0);
         } else if (request.input() instanceof Input.Write write) {
             Signal signal = signal(write).orElse(null);
@@ -890,14 +909,14 @@ public final class Probe {
             try {
                 rest = signal.commandFeedback().flatMap(read -> read.read(sandbox)).orElse(null);
                 if (signal.type() instanceof SignalType.Pulse) {
-                    Signal.Write first = signal.press(sandbox, null, settled -> written = name(settled));
+                    Signal.Write first = signal.press(sandbox, operator(signal), settled -> written = name(settled));
                     if (written == null) {
                         written = first == Signal.Write.WRITTEN ? "pressed" : name(first);
                     }
                     doneAt = 0;
                     return;
                 }
-                Signal.Write first = Sandbox.write(sandbox, target, signal, value);
+                Signal.Write first = write(signal, value);
                 written = name(first);
                 continuing = first == Signal.Write.WRITTEN && signal.cost() instanceof Control.Cost.UntilRead;
                 if (first == Signal.Write.WRITTEN && !continuing) {
@@ -908,7 +927,7 @@ public final class Probe {
                 }
             } catch (RuntimeException failure) {
                 written = "write_failed";
-                notes.add("the control failed without a resident writer: " + failure.getClass().getSimpleName());
+                notes.add("the control failed during the trial: " + failure.getClass().getSimpleName());
             }
         } else if (request.input() instanceof Input.Redstone redstone) {
             sandbox.setBlock(target, redstone.on() ? Blocks.REDSTONE_BLOCK.defaultBlockState()
@@ -919,8 +938,8 @@ public final class Probe {
     }
 
     private Optional<Motion> motion(BlockPos pos) {
-        return Controls.resolve(sandbox, new ControlRef(WorldSpaces.at(sandbox, pos), "motion"))
-            .filter(Motion.class::isInstance).map(Motion.class::cast);
+        return Controls.motion(sandbox, WorldSpaces.at(sandbox, pos)).stream()
+            .filter(sensor -> sensor.part().equals("motion")).findFirst();
     }
 
     private void sampleActuators() {
@@ -942,7 +961,7 @@ public final class Probe {
                 releaseResult = "ended";
                 doneAt = doneAt == null ? elapsed : doneAt;
             } else if (rest != null) {
-                releaseResult = name(Sandbox.write(sandbox, target, signal, rest));
+                releaseResult = name(write(signal, rest));
             } else {
                 releaseResult = "unknown_rest";
             }
@@ -1036,7 +1055,7 @@ public final class Probe {
         }
         try {
             if (continuing) {
-                Signal.Write again = signal.write(sandbox, null, value);
+                Signal.Write again = write(signal, value);
                 if (signal.feedback().flatMap(reading -> reading.read(sandbox))
                         .filter(read -> signal.type().agrees(value, read)).isPresent()) {
                     continuing = false;
@@ -1046,7 +1065,7 @@ public final class Probe {
                     written = "refused";
                 }
             } else if (retries++ < BUSY_RETRIES) {
-                Signal.Write again = signal.write(sandbox, null, value);
+                Signal.Write again = write(signal, value);
                 written = name(again);
                 continuing = again == Signal.Write.WRITTEN && signal.cost() instanceof Control.Cost.UntilRead;
                 if (again == Signal.Write.WRITTEN && !continuing) {

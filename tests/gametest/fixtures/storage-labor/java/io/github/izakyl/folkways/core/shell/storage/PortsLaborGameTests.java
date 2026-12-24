@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.core.shell.storage;
 import java.util.Optional;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.front.engine.colony.MemberToggle;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Delivery;
@@ -14,6 +13,7 @@ import io.github.izakyl.folkways.core.shell.fxntstorage.StorageRig;
 import io.github.izakyl.folkways.core.shell.mekanism.QioRig;
 import io.github.izakyl.folkways.core.shell.toms.TomsRig;
 import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Node;
@@ -110,7 +110,7 @@ public final class PortsLaborGameTests {
         }
         var colony = Colonies.mint(level.getServer());
         ResourceLocation owner = ResourceLocation.parse("folkways_core:ports_labor");
-        WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
+        Levels.first(colony, Vocations.HAULING);
         helper.assertTrue(MemberToggle.toggleAt(level, colony, helper.absolutePos(target),
             FakePlayerFactory.getMinecraft(level)).refusal().isEmpty(), "book enrolls selected native access point");
         WorldPos at = WorldPos.of(level, helper.absolutePos(target));

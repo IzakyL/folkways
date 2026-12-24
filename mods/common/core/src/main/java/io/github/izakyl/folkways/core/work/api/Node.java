@@ -79,6 +79,12 @@ public interface Node extends WorkAction {
         return true;
     }
 
+    // Whether all this does is have its own worker give back to the colony what it carries: the one kind of work a
+    // resident off duty still does.
+    default boolean putsAway() {
+        return false;
+    }
+
     default boolean replannable() {
         return false;
     }

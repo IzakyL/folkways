@@ -28,7 +28,7 @@ public final class ClientEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onScreenKey(ScreenEvent.KeyPressed.Pre event) {
-        if (FolkwaysClientGameEvents.closeWindow(event.getScreen(), event.getKeyCode())) {
+        if (FolkwaysClientGameEvents.closeWindow(event.getScreen(), event.getKeyCode(), event.getScanCode())) {
             event.setCanceled(true);
         }
     }

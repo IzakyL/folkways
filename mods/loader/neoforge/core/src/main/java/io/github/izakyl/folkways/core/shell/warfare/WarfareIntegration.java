@@ -15,5 +15,6 @@ public final class WarfareIntegration {
         WarfareVehicles.install();
         NeoForge.EVENT_BUS.addListener((EntityTickEvent.Pre event) -> WarfareVehicles.tick(event.getEntity()));
         NeoForge.EVENT_BUS.addListener((EntityTickEvent.Post event) -> WarfareWeapons.ticked(event.getEntity()));
+        NeoForge.EVENT_BUS.addListener((EntityTickEvent.Post event) -> WarfareMount.turn(event.getEntity()));
     }
 }

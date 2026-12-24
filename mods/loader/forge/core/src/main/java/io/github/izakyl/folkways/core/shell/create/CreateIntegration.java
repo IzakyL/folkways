@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.shell.create;
 
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.shell.create.build.CreateSchematicPlacement;
+import io.github.izakyl.folkways.core.shell.create.control.CreateLinkages;
 import io.github.izakyl.folkways.core.shell.create.rail.RailCargo;
 import io.github.izakyl.folkways.core.shell.create.rail.RailDrive;
 import io.github.izakyl.folkways.core.shell.create.rail.domain.Trackways;
@@ -28,6 +29,7 @@ public final class CreateIntegration {
         RailDrive.install();
         container.registerConfig(ModConfig.Type.SERVER, FolkwaysCreateConfig.SPEC, CONFIG);
         CreateServices.installMachines();
+        CreateLinkages.install();
         SchematicPrinter.install(new CreateSchematicPlacement());
         bus.addListener((Declaring event) -> event.passage(new RailPassage()));
         bus.addListener((FMLCommonSetupEvent event) ->

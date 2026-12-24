@@ -17,6 +17,9 @@ public final class FacilityDeclarations {
         boolean isNode();
 
         Node node(ServerLevel level);
+
+        /** Whether the work declared here still needs doing. */
+        boolean wanted(ServerLevel level);
     }
 
     public interface Source {

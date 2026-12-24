@@ -155,7 +155,7 @@ test("view from above: the Rooms lens grades farms, a pasture, a mine and vocati
       `fill ${s({ x: poorMin.x, y, z: poorMin.z + 2 })} ${s({ x: poorMax.x, y, z: poorMin.z + 2 })} minecraft:wheat[age=2]`,
     );
 
-    // The pasture: a walled grass pen (fences would read as dining tables) with a pond in one corner and a lean-to
+    // The pasture: a walled grass pen with a pond in one corner and a lean-to
     // roof over two of its five rows, two sheep inside.
     const penMin = p(7, -1, 2);
     const penMax = p(11, -1, 6);
@@ -252,20 +252,20 @@ test("view from above: the Rooms lens grades farms, a pasture, a mine and vocati
 
     // Each space close up: hovered, then clicked for its card; the card must carry its own criteria and bonus line.
     const visits: Array<{ name: string; space: SeenSpace; centre: Vec; words: string[]; subject: string }> = [
-      { name: "farm", space: goodFarm, centre: p(-15, 0, 4), words: ["Hydration", "Pollinators", "Crop variety", "Crop growth ×"],
+      { name: "farm", space: goodFarm, centre: p(-15, 0, 4), words: ["Hydration", "Beehives and bee nests", "Crop variety", "Crop growth ×"],
         subject: "the kept farm: hydration, light, crop variety, pollinators, farmland and comfort, and its crop growth bonus" },
       { name: "farm-poor", space: poorFarm, centre: p(-3, 0, 4), words: ["Hydration", "Farmland", "Crop growth ×"],
         subject: "the neglected farm: low hydration, farmland and variety, a lower grade and no growth bonus" },
-      { name: "pasture", space: pasture, centre: p(8, 0, 5), words: ["Enclosure", "Space per animal", "Water", "Shelter", "Grass", "Breeding cooldown ×"],
+      { name: "pasture", space: pasture, centre: p(8, 0, 5), words: ["Enclosure", "Space per animal", "Water source", "Shelter", "Grass", "Breeding cooldown ×"],
         subject: "the pasture: enclosure, space per animal, water, shelter and grass, and its breeding cooldown" },
-      { name: "mine", space: mine, centre: p(6, 0, -8), words: ["Light", "Storage", "Access", "Safety", "Digging ×"],
+      { name: "mine", space: mine, centre: p(6, 0, -8), words: ["Light", "Nearby stores", "Access", "Safety", "Digging ×"],
         subject: "the mine: light, storage, access and safety, and its digging speed" },
       { name: "smithy", space: smithy, centre: p(-9, 3, -8), words: ["Completeness", "Comfort", "Craft ×"],
         subject: "the carpeted smithy: completeness, spaciousness and comfort, and the crafting vocation's bonus" },
       { name: "kitchen", space: kitchen, centre: p(-14, 3, -8), words: ["Completeness", "Comfort", "Craft ×"],
         subject: "the bare kitchen beside it: no comfort, a lower grade, a smaller crafting bonus" },
     ];
-    const FARM_NAMES = ["Hydration", "Light", "Crop variety", "Pollinators", "Farmland", "Comfort"];
+    const FARM_NAMES = ["Hydration", "Light", "Crop variety", "Beehives and bee nests", "Farmland", "Comfort"];
     for (const [index, visit] of visits.entries()) {
       // The pointer goes to the middle of the space: on its roof for a room, on its floor otherwise.
       const target = { x: visit.centre.x + 0.5, y: visit.space.region === "enclosed" ? y + 3 : visit.centre.y, z: visit.centre.z + 0.5 };
@@ -297,7 +297,9 @@ test("view from above: the Rooms lens grades farms, a pasture, a mine and vocati
       }
       run.note(`card-${visit.name}`, text);
       expect(text, `the ${visit.name} card says what would raise it`)
-        .toMatch(visit.space.region === "enclosed" ? /Suggestion: |All room requirements met/ : /Suggestion: |All requirements met/);
+        .toMatch(visit.space.region === "enclosed"
+          ? /Add .+ \(Comfort → \d+, Grade → .+\)|Meets all room requirements/
+          : /Suggestion: |All requirements met/);
       if (visit.name.startsWith("farm")) {
         const at = FARM_NAMES.map(name => text.indexOf(name));
         expect(at, `the ${visit.name} card lists its criteria in the data's order: ${text}`)

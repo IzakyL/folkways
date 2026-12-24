@@ -33,6 +33,8 @@ import net.minecraft.world.entity.EntityType;""",
     "EntityRendererRegistry.register(PersonBody.RESIDENT.get(), ResidentRenderer::new);":
         """EntityRendererProvider<ResidentEntity> renderer = ResidentRenderer::new;
         Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, EntityType.getKey(PersonBody.RESIDENT.get()), renderer);""",
+    "forUI(SoundEvents.UI_BUTTON_CLICK, 1)": "forUI(SoundEvents.UI_BUTTON_CLICK)",
+    "pose.mulPose(new Quaternionf()": "pose.rotate(new Quaternionf()",
     "indent + cut.getString()": "indent + cut.getString(Integer.MAX_VALUE)",
     "final class OverheadScreen extends OverheadInput {":
         """final class OverheadScreen extends OverheadInput {

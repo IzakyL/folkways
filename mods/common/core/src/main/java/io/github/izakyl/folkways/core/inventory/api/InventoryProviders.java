@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
@@ -28,6 +29,22 @@ public final class InventoryProviders {
         // Metadata only. Change this when the endpoint membership changes.
         default long revision(InventoryDiscovery colony, ServerLevel level) {
             return 0;
+        }
+    }
+
+    /** A directly accessible container. Residents may take and put without a workshop. */
+    public interface Store extends Provider {
+        // Also queried at transfer time. Return null for unrelated positions.
+        Container at(ServerLevel level, BlockPos pos);
+
+        @Override
+        default Container open(ServerLevel level, Endpoint endpoint) {
+            return endpoint.anchor().in(level) ? at(level, endpoint.anchor().block(level)) : null;
+        }
+
+        @Override
+        default boolean suppliesStock() {
+            return true;
         }
     }
 

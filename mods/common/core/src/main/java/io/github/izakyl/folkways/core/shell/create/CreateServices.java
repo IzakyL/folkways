@@ -35,6 +35,7 @@ final class CreateServices {
         CreateActuators.install();
         CreateCranks.install();
         CreateMechanisms.install();
+        CreateVaults.install();
         CreateFans.install();
     }
 

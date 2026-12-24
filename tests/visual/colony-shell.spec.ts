@@ -114,8 +114,8 @@ test("the colony panel on LDLib2, on camera", async ({}, testInfo) => {
       expect(gui.width).toBe(Math.ceil(1280 / scale));
       expect(frame!.x + frame!.width).toBeLessThanOrEqual(gui.width);
       expect(frame!.y + frame!.height).toBeLessThanOrEqual(gui.height);
-      expect(frame!.width).toBe(Math.min(500, gui.width));
-      expect(frame!.height).toBe(Math.min(310, gui.height - 24));
+      expect(frame!.width).toBe(Math.min(620, gui.width));
+      expect(frame!.height).toBe(Math.min(330, gui.height - 24));
       await input.move(client, { x: 0, y: 0 });
       await frames(client, 3);
       await run.shot(client, `02-panel-scale-${scale}`, {
@@ -135,9 +135,9 @@ test("the colony panel on LDLib2, on camera", async ({}, testInfo) => {
         subject: `Colony overview at GUI scale ${scale}`,
         worldState: { scale }, hard: true,
       });
-      await clickTab(client, "folkways.tab.residents");
+      await clickTab(client, "folkways.tab.overview");
     }
-    // The Workforce page shows only the active immigration conditions. Below five residents those are
+    // The Overview page shows only the active immigration conditions. Below five residents those are
     // Free bed and Stored food; future tiers are no longer previewed.
     const living = panelSection("folkways_vanilla:living", "RESIDENTS");
     await expect.poll(async () => {

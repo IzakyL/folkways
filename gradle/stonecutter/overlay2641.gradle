@@ -43,8 +43,8 @@ stonecutter.replacements.regex(true) { rule ->
 // the camera, scaling its geometry by the same factor to retain its footprint.
 stonecutter.replacements.regex(true) { rule ->
     rule.replace(/(?s)Matrix4f projection = new Matrix4f\(RenderSystem\.getProjectionMatrix\(\)\);.*?(?=\n    \})/,
-        '''CardRender.inFront(poseStack, card.anchor(), () -> {
-            draw(minecraft, poseStack, layer(buffers, card), card.anchor(), laid, card.scale(), card.look(), ink);
+        '''CardRender.inFront(poseStack, anchor, () -> {
+            draw(minecraft, poseStack, layer, anchor, laid, scale, look, ink, fade);
             buffers.endBatch();
         });''')
 }

@@ -18,13 +18,17 @@ import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.extension.api.Relating;
+import io.github.izakyl.folkways.core.facility.api.Deposit;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
+import io.github.izakyl.folkways.core.facility.api.FacilityRidePassage;
+import io.github.izakyl.folkways.core.facility.api.Routines;
 import io.github.izakyl.folkways.core.facility.internal.FacilitySetup;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.net.ColonyOverviews;
 import io.github.izakyl.folkways.core.front.engine.net.UiPayloads;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
+import io.github.izakyl.folkways.core.inventory.internal.PortHooks;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemQuery;
 import io.github.izakyl.folkways.core.library.Shelves;
@@ -55,12 +59,15 @@ import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.vocation.internal.VocationRegistry;
+import io.github.izakyl.folkways.core.work.api.Placement;
 import io.github.izakyl.folkways.core.work.api.Seating;
+import io.github.izakyl.folkways.core.work.internal.Hands;
 import io.github.izakyl.folkways.core.work.internal.HaulWork;
 import io.github.izakyl.folkways.core.work.internal.KitRuleRegistry;
 import io.github.izakyl.folkways.core.work.internal.PickUp;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.internal.LocalGrounds;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -114,6 +121,8 @@ final class CoreBootstrap {
     static void installFacilities() {
         VanillaRecipes.install();
         FacilitySetup.install();
+        // Wired here, as the work side already builds on the storage that facilities keep.
+        Routines.register(new Deposit(PickUp::new));
     }
 
     static void forgetTags() {
@@ -123,9 +132,14 @@ final class CoreBootstrap {
 
     static void declare(Declaring event) {
         event.colony(FireControl.ID, FireControl::install);
+        declareRides(event);
         event.vocation(HaulWork.SPEC.ordered(0).grouped(VocationGroup.TRANSPORT));
         event.vocation(VocationSpec.of(Vocations.NETWORK_SERVICE)
             .grouped(VocationGroup.TRANSPORT).ordered(10).allowedByDefault(false));
+    }
+
+    static void declareRides(Declaring event) {
+        event.passage(new FacilityRidePassage(body -> new Hands(body, Placement.NOWHERE, ignored -> { }, List::of)));
     }
 
     static void openDeclarations() {
@@ -138,6 +152,7 @@ final class CoreBootstrap {
         } finally {
             Ledger.close();
         }
+        PortHooks.installStores();
         Relating relating = new Relating();
         try {
             relating.post();

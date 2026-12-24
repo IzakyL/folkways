@@ -42,6 +42,8 @@ if (modern) {
         "org.appliedenergistics.yoga.YogaJustify": "dev.vfyjxf.taffy.style.AlignContent",
         "YogaJustify": "AlignContent",
         "net.createmod.ponder.foundation.element.TextWindowElement": "net.createmod.ponder.impl.client.element.TextWindowElement",
+        "net.createmod.ponder.foundation.element.AnimatedOverlayElementBase":
+            "net.createmod.ponder.impl.client.element.AnimatedOverlayElementBase",
         "net.createmod.ponder.enums.PonderKeybinds": "net.createmod.ponder.impl.client.PonderKeybinds",
         "net.createmod.ponder.foundation.PonderIndex": "net.createmod.ponder.api.client.PonderIndex",
         "net.createmod.ponder.foundation.PonderScene": "net.createmod.ponder.api.client.scene.PonderScene",
@@ -205,6 +207,7 @@ if (modern) {
         expressions["PayloadTypeRegistry.playS2C()"] = "PayloadTypeRegistry.clientboundPlay()"
         expressions["graphics.drawString("] = "graphics.text("
         expressions["graphics.renderItem("] = "graphics.item("
+        expressions["graphics.renderOutline("] = "graphics.outline("
         expressions["chunk(level, pos.x, pos.z, loaded)"] = "chunk(level, pos.x(), pos.z(), loaded)"
         expressions["ChunkPos.asLong("] = "ChunkPos.pack("
         expressions["LightTexture.FULL_BRIGHT"] = "LightCoordsUtil.FULL_BRIGHT"
@@ -235,7 +238,7 @@ if (modern) {
     }
     // Preserve zero/empty defaults for the old CompoundTag accessors. Limit
     // primitive keys to NBT literals and constants to avoid fastutil indexes.
-    def key = /("[^"\r\n]*"|[A-Z][A-Z0-9_]*|key)/
+    def key = /("[^"\r\n]*"|[A-Z][A-Z0-9_]*|key(?: \+ "[^"\r\n]*")?)/
     def defaults = [String: '""', Int: '0', Long: '0L', Double: '0D', Float: '0F',
                     Byte: '(byte) 0', Short: '(short) 0', Boolean: 'false']
     defaults.each { type, fallback ->
@@ -253,7 +256,7 @@ if (modern) {
         (/InteractionResult(?:Holder)?\.sidedSuccess\((?:stack, )?level\.isClientSide(?:\(\))?\)/):
             "level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME",
         (/\.putUUID\(([^,;\n]+),/): '.store($1, net.minecraft.core.UUIDUtil.CODEC,',
-        (/\.getUUID\(([\w".]+(?:\(\)[.\w]*)*)\)/): '.read($1, net.minecraft.core.UUIDUtil.CODEC).orElseThrow()',
+        (/\.getUUID\((key \+ "\w+"|[\w".]+(?:\(\)[.\w]*)*)\)/): '.read($1, net.minecraft.core.UUIDUtil.CODEC).orElseThrow()',
         (/\.hasUUID\(([\w".]+(?:\(\)[.\w]*)*)\)/): '.read($1, net.minecraft.core.UUIDUtil.CODEC).isPresent()',
         (/\.getList\(([^,;\n]+), ((?:net\.minecraft\.nbt\.)?Tag\.TAG_\w+)\)/):
             '.getList($1).filter(nbtList -> nbtList.stream().allMatch(nbtEntry -> nbtEntry.getId() == $2)).orElseGet(net.minecraft.nbt.ListTag::new)',

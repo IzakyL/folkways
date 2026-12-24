@@ -1,6 +1,8 @@
 // Changes to mod APIs on NeoForge 26.1.2. The integrations keep their original
 // storage, equipment, crafting and task logic in the shared layers.
 def aliases = [
+    "event.getNewTime() - level.getDayTime()": "ClockSkip.ticks(level, event.getAdjustment())",
+    "event.getNewTime() - level.getOverworldClockTime()": "ClockSkip.ticks(level, event.getAdjustment())",
     "CuriosEntityManager": "CuriosSlotResources",
     "appeng.client.gui.Icon": "appeng.util.Icon",
     "golem.getServer()": "golem.level().getServer()",

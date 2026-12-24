@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { defineTask, javaTask, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
+import { movementFailures } from "../shared/combat/command-results";
 import { frames } from "../shared/harness/bw-helpers";
 import { sleepMs } from "./promo-kit";
 
@@ -129,9 +130,7 @@ export async function waitFor(
       client: await client.run(READ_CLIENT),
       server: await server.run(READ_SERVER, context),
     };
-    expect(latest.server.phase, `${label}: genuine group failure, ${JSON.stringify(latest.server)}`).not.toBe(
-      "FAILED_WAITING",
-    );
+    expect(movementFailures.has(latest.server.result), `${label}: command failed, ${JSON.stringify(latest.server)}`).toBe(false);
     expect(latest.client.failure, `${label}: no visible failure may enter the take`).toBe("");
     expect(latest.client.overlay, `${label}: successful commands remain silent`).toBe("");
     observe?.(latest);

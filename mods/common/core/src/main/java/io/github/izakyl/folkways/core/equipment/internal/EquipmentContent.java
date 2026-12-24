@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.equipment.api.EquipmentKits;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.Registering;
@@ -30,6 +31,8 @@ final class EquipmentContent {
         KitProviders.worn(EquipmentKits::worn);
         EquipmentSuppliers.register(PlatformIds.of("folkways_core", "personal_equipment"),
             new PersonalEquipmentPreview());
+        ResidentSettings.onEquipment((colony, resident) -> colony.service(EquipmentProfiles.ID, ProfileLedger.class)
+            .ifPresent(ledger -> ledger.changed(resident)));
     }
 
     static void declare(Declaring event) {
@@ -50,7 +53,7 @@ final class EquipmentContent {
     static void ui(RegisteringUi event) {
         event.inlay(Bay.RESIDENT, EquipmentProfiles.ID, EquipmentInlay::new);
         event.editor(ColonyPanel.Page.RESIDENTS, new Editor(EquipmentProfiles.ID, "folkways.equipment.title",
-            PlatformIds.vanilla("armor_stand"), 560, 330, EquipmentPage::new));
+            PlatformIds.vanilla("armor_stand"), 560, 404, EquipmentPage::new));
         event.editor(ColonyPanel.Page.RESIDENTS, new Editor(VehicleProfiles.ID, "combat.vehicle.profile",
             PlatformIds.vanilla("minecart"), 420, 300, VehicleProfilePage::new));
     }

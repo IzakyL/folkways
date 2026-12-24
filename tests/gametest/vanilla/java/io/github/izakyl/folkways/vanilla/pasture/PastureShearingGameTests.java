@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.vanilla.pasture;
 
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.facility.api.Access;
 import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts;
@@ -14,6 +15,7 @@ import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -91,8 +93,8 @@ public final class PastureShearingGameTests {
         var pen = ZoneDrafts.zone(level, colony, PastureContent.PASTURE,
             helper.absolutePos(new BlockPos(3, 0, 3)), helper.absolutePos(new BlockPos(9, 0, 9)), settings)
             .orElseThrow();
-        helper.assertTrue(Operators.setFacility(colony, pen.id(),
-            Set.of(herders.getFirst().id(), herders.getLast().id())), "assign both herders to the pasture");
+        helper.assertTrue(Operators.set(colony, pen.id(), true, Optional.of(
+            Access.only(Set.of(herders.getFirst().id(), herders.getLast().id()), Set.of()))), "assign both herders to the pasture");
         helper.onEachTick(labor::tick);
         helper.runAfterDelay(300, () -> {
             for (ResidentEntity herder : herders) {

@@ -7,14 +7,19 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import io.github.izakyl.folkways.core.FolkwaysClientConfig;
+import io.github.izakyl.folkways.core.front.api.ui.Tick;
+import io.github.izakyl.folkways.core.item.api.OptionQuery.Syntax;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
 import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
+import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.engine.colony.LaborDebug;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
+import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -48,7 +53,7 @@ public final class SettingsPage implements Draw {
             resetLayout));
 
         // These preferences belong to the player's client.
-        Toggle invertWheel = ScreenControls.tick();
+        Toggle invertWheel = Tick.bare();
         invertWheel.setOn(FolkwaysClientConfig.invertWheel(), false);
         invertWheel.setOnToggleChanged(FolkwaysClientConfig::invertWheel);
         Tokens.name(invertWheel, "folkways.settings.invert_wheel");
@@ -57,7 +62,7 @@ public final class SettingsPage implements Draw {
             Rows.name(Component.translatable("folkways.settings.invert_wheel")),
             invertWheel));
 
-        Toggle forgetDrawingSettings = ScreenControls.tick();
+        Toggle forgetDrawingSettings = Tick.bare();
         forgetDrawingSettings.setOn(!FolkwaysClientConfig.rememberDrawingSettings(), false);
         forgetDrawingSettings.setOnToggleChanged(on -> FolkwaysClientConfig.rememberDrawingSettings(!on));
         Tokens.name(forgetDrawingSettings, "folkways.settings.forget_drawing_settings");
@@ -66,7 +71,7 @@ public final class SettingsPage implements Draw {
             Rows.name(Component.translatable("folkways.settings.forget_drawing_settings")),
             forgetDrawingSettings));
 
-        Toggle overlaysWithoutBook = ScreenControls.tick();
+        Toggle overlaysWithoutBook = Tick.bare();
         overlaysWithoutBook.setOn(FolkwaysClientConfig.overlaysWithoutBook(), false);
         overlaysWithoutBook.setOnToggleChanged(FolkwaysClientConfig::overlaysWithoutBook);
         Tokens.name(overlaysWithoutBook, "folkways.settings.overlays_without_book");
@@ -76,7 +81,7 @@ public final class SettingsPage implements Draw {
         overlaysName.style(style -> style.tooltips(overlaysTip));
         table.addChildren(Rows.row().addChildren(Rows.icon(ItemStack.EMPTY), overlaysName, overlaysWithoutBook));
 
-        Toggle edgeScrollCamera = ScreenControls.tick();
+        Toggle edgeScrollCamera = Tick.bare();
         edgeScrollCamera.setOn(FolkwaysClientConfig.edgeScrollCamera(), false);
         edgeScrollCamera.setOnToggleChanged(FolkwaysClientConfig::edgeScrollCamera);
         Tokens.name(edgeScrollCamera, "folkways.settings.edge_scroll_camera");
@@ -86,9 +91,24 @@ public final class SettingsPage implements Draw {
         edgeName.style(style -> style.tooltips(edgeTip));
         table.addChildren(Rows.row().addChildren(Rows.icon(ItemStack.EMPTY), edgeName, edgeScrollCamera));
 
+        String syntaxKey = "folkways.settings.item_search_syntax";
+        Button syntax = new Button();
+        syntax.setText(Component.literal(FolkwaysClientConfig.itemSearchSyntax().name()));
+        List<Picker.Row> viewers = Stream.of(Syntax.values())
+            .map(viewer -> new Picker.Row(viewer.name(), Component.literal(viewer.name()), ItemStack.EMPTY))
+            .toList();
+        syntax.setOnClick(event -> Picker.open(syntax, syntaxKey, viewers,
+            FolkwaysClientConfig.itemSearchSyntax().name(), selected -> {
+                FolkwaysClientConfig.itemSearchSyntax(Syntax.valueOf(selected));
+                syntax.setText(Component.literal(selected));
+            }));
+        Tokens.name(syntax, syntaxKey);
+        table.addChildren(Rows.row().addChildren(
+            Rows.icon(ItemStack.EMPTY), Rows.name(Component.translatable(syntaxKey)), syntax));
+
         Razing razing = new Razing();
         UIElement advanced = Rows.table();
-        Toggle debugLogs = ScreenControls.tick();
+        Toggle debugLogs = Tick.bare();
         PanelClient.watch("settings.debug", tag -> {
             if (tag instanceof CompoundTag state) {
                 debugLogs.setOn(state.getBoolean("enabled"), false);

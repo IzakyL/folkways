@@ -19,6 +19,7 @@ import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.api.ui.Windows;
+import io.github.izakyl.folkways.core.front.engine.operation.SettingsDraft;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -37,8 +39,8 @@ import net.minecraft.world.entity.player.Player;
 import org.appliedenergistics.yoga.YogaJustify;
 
 public final class ColonyShell {
-    private static final int PANEL_WIDTH = 500;
-    private static final int PANEL_HEIGHT = 310;
+    private static final int PANEL_WIDTH = 620;
+    private static final int PANEL_HEIGHT = 330;
 
     private static final int MIN_WIDTH = 320;
     private static final int MIN_HEIGHT = 200;
@@ -66,6 +68,7 @@ public final class ColonyShell {
     private static void openBook(ServerPlayer player, Optional<ResourceLocation> page, Optional<UUID> focus) {
         PanelSession.openBook(player, page, focus, session -> {
             new Chooser().connect(session);
+            session.watch("book.draft", () -> SettingsDraft.status(player, Pages.colonyOf(player)));
             session.watch("book.heading", () -> Pages.text(player.level().registryAccess(), heading(player)));
             if (CurrentColony.of(player).isPresent()) {
                 for (BookPage kind : PageKinds.all()) {
@@ -117,6 +120,9 @@ public final class ColonyShell {
                 .gapAll(Rows.GAP).flexShrink(1).minWidth(0))
             .addChildren(menu, heading));
         panel.open();
+        BookDraft draft = new BookDraft(desk.root());
+        desk.draft(draft);
+        panel.closing(() -> draft.leave(Desk::leave));
         panel.onDismiss(PanelClient::close);
 
         Map<ResourceLocation, UIElement> pages = new LinkedHashMap<>();
@@ -170,7 +176,7 @@ public final class ColonyShell {
 
         UIElement chooser = new Chooser().build(player, () -> choosing[0] = false);
         chooser.setDisplay(false);
-        panel.body().addChildren(chooser, workspace);
+        panel.body().addChildren(chooser, workspace, draft.element());
         desk.root().addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.TICK, event -> {
             chooser.setDisplay(!kept || choosing[0]);
             workspace.setDisplay(!chooser.isDisplayed());
@@ -182,6 +188,7 @@ public final class ColonyShell {
             0f, 0f, CARD_WIDTH, CARD_HEIGHT, 180f, 100f));
         BookCards.attach(desk.root(), card);
         UIElement root = desk.root();
+        PanelClient.watch("book.draft", tag -> draft.show(tag instanceof CompoundTag told ? told : new CompoundTag()));
         workspace.setDisplay(kept);
         chooser.setDisplay(!kept);
         initialPage.filter(pages::containsKey).ifPresent(id -> show(pages, marks, id));

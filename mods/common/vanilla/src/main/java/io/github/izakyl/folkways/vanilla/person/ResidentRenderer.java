@@ -54,7 +54,11 @@ public final class ResidentRenderer extends LivingEntityRenderer<ResidentEntity,
 
     @Override
     public Vec3 getRenderOffset(ResidentEntity resident, float partialTick) {
-        return backendFor(resident).getRenderOffset(resident, partialTick);
+        Vec3 offset = backendFor(resident).getRenderOffset(resident, partialTick);
+        if (!(resident.getVehicle() instanceof MovingCabin cabin)) return offset;
+        // Use the render dispatcher's old positions so both models share one interpolated origin.
+        Vec3 origin = new Vec3(resident.xOld, resident.yOld, resident.zOld).lerp(resident.position(), partialTick);
+        return offset.add(cabin.cabinFloorAt(partialTick).subtract(origin));
     }
 
     @Override

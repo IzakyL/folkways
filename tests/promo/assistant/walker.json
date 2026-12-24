@@ -138,7 +138,7 @@
           },
           {
             "role": "tool",
-            "content": "{\"prints\":[{\"values\":[\"## 排查问题\\n\\n工作没有进行时，按以下顺序读取，找到原因即可停止：\\n\\n1. `get(\\\"colony/problems\\\")`：殖民地已能解释的停滞。\\n2. `trace(vocation=..., site=...)`：相关工作的结果和代码。\\n3. `plan_node(id)`：节点的依赖、诊断和冷却；停滞的节点要读它的 `root`。\\n4. 代码指向的检查（见下文）。\\n5. 涉及货物时读 `reachable(item)` 和 `stock(item)`。\\n6. `plan_events(node=...)`：节点随时间发生的事：派发、开始、失败、释放。\\n7. `recent_errors()`：异常。\\n\\n对发现的原因分类。代码文本指向物资、通行或工作许可的，属于配置问题：说明玩家怎样修正。\\n`reachable` 报告为 `unsupported_storage` 的来源属于功能限制：说明限制并建议提功能请求。\\n有相关异常堆栈的属于 bug：建议附上堆栈报告。可见物资充足却出现 `no_source`、代码未知，\\n或 `structural: true` 的代码所涉及的设置其实正确，属于疑似 bug：建议附上两边的读数报告。\\n认定矛盾之前，先检查快照时间和来源是否完整。\\n\\n### 短缺代码…"
+            "content": "{\"prints\":[{\"values\":[\"## 排查问题\\n\\n工作没有进行时，按以下顺序读取，找到原因即可停止：\\n\\n1. `get(\\\"colony/problems\\\")`：聚落已能解释的停滞。\\n2. `trace(vocation=..., site=...)`：相关工作的结果和代码。\\n3. `plan_node(id)`：节点的依赖、诊断和冷却；停滞的节点要读它的 `root`。\\n4. 代码指向的检查（见下文）。\\n5. 涉及货物时读 `reachable(item)` 和 `stock(item)`。\\n6. `plan_events(node=...)`：节点随时间发生的事：派发、开始、失败、释放。\\n7. `recent_errors()`：异常。\\n\\n对发现的原因分类。代码文本指向物资、通行或工作许可的，属于配置问题：说明玩家怎样修正。\\n`reachable` 报告为 `unsupported_storage` 的来源属于功能限制：说明限制并建议提功能请求。\\n有相关异常堆栈的属于 bug：建议附上堆栈报告。可见物资充足却出现 `no_source`、代码未知，\\n或 `structural: true` 的代码所涉及的设置其实正确，属于疑似 bug：建议附上两边的读数报告。\\n认定矛盾之前，先检查快照时间和来源是否完整。\\n\\n### 短缺代码…"
           }
         ]
       },

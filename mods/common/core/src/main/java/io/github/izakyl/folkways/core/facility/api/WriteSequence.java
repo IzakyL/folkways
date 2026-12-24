@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
-import io.github.izakyl.folkways.core.facility.api.control.PostKey;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.resident.api.Doings;
@@ -156,14 +155,12 @@ public final class WriteSequence implements Routine {
     }
 
     static List<Post> covering(ServerLevel level, List<Post> posts, List<Write> writes) {
-        var required = writes.stream().filter(write -> write.transfer() == null).map(write -> requiredPost(level, write.ref())).flatMap(Optional::stream)
-            .collect(Collectors.toSet());
-        return posts.stream().filter(post -> required.isEmpty() || required.equals(Set.of(post.key())))
-            .filter(post -> controls(writes).stream().allMatch(ref -> post.covers(level, ref))).toList();
+        return posts.stream().filter(post -> controls(writes).stream().allMatch(ref -> post.covers(level, ref))).toList();
     }
 
-    static Optional<PostKey> requiredPost(ServerLevel level, ControlRef ref) {
-        return Controls.signal(level, ref.at(), ref.part()).flatMap(signal -> signal.requiredPost(level));
+    /** Whether the control at `ref` has no direct stance, so only a post covering it can operate it. */
+    static boolean postOnly(ServerLevel level, ControlRef ref) {
+        return Controls.resolve(level, ref).filter(control -> !control.direct()).isPresent();
     }
 
     private static Optional<Stances> common(Stances left, Stances right) {
@@ -242,7 +239,7 @@ public final class WriteSequence implements Routine {
 
         void validate(ServerLevel level, List<Post> posts) {
             boolean needsPost = clock.writes.stream().anyMatch(write ->
-                write.transfer() == null && requiredPost(level, write.ref()).isPresent());
+                write.transfer() == null && postOnly(level, write.ref()));
             if ((needsPost || common.isEmpty()) && covering(level, posts, clock.writes).isEmpty()) {
                 throw new IllegalArgumentException(FacilityRefusal.SEQUENCE_STANCE.translationKey());
             }
@@ -407,7 +404,7 @@ public final class WriteSequence implements Routine {
                     }
                 }
                 if (untilRead && signal.commandFeedback().flatMap(reading -> reading.read(level))
-                        .filter(value -> signal.type().agrees(write.value(), value)).isEmpty()) {
+                        .filter(value -> signal.type().agrees(signal.commandTarget(level, write.value()), value)).isEmpty()) {
                     if (now - start >= 200) {
                         return fail(FacilityRefusal.UNSETTLED);
                     }

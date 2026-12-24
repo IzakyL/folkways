@@ -18,6 +18,8 @@
   "astikorcartsredux": {"ports": [], "paths": ["core/shell/carts/", "vanilla/carts/"]},
   "fxntstorage": {"ports": ["fabric1201"], "paths": ["core/shell/fxntstorage/"]},
   "mekanism": {"ports": ["fabric1201"], "paths": ["core/shell/mekanism/"]},
+  "createliberate": {"ports": [], "paths": ["vanilla/droppod/liberate/"]},
+  "lootr": {"ports": [], "paths": ["core/shell/lootr/LootrContainers.java"]},
   "createfirefightingadd": {"ports": [], "paths": ["core/shell/create/firefighting/", "vanilla/create/firefighting/"]},
   "kaleidoscope_tavern": {"ports": [], "paths": ["core/shell/cookery/tavern/", "vanilla/cookery/tavern/"]},
   "create": {"ports": ["fabric1201"], "paths": ["core/shell/create/", "core/shell/structure/CreateObstacles.java", "vanilla/create/"]},

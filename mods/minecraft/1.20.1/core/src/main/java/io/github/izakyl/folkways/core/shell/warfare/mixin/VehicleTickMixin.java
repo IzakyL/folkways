@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.warfare.mixin;
 
+import io.github.izakyl.folkways.core.shell.warfare.WarfareMount;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareVehicles;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareWeapons;
 import net.minecraft.server.level.ServerLevel;
@@ -19,6 +20,7 @@ public abstract class VehicleTickMixin {
     @Inject(method = "tickNonPassenger", at = @At("RETURN"))
     private void folkways$coolWeapons(Entity entity, CallbackInfo ci) {
         WarfareWeapons.ticked(entity);
+        WarfareMount.turn(entity);
     }
 
     @Inject(method = "tickPassenger", at = @At("HEAD"))
@@ -29,5 +31,6 @@ public abstract class VehicleTickMixin {
     @Inject(method = "tickPassenger", at = @At("RETURN"))
     private void folkways$coolCrewWeapons(Entity vehicle, Entity passenger, CallbackInfo ci) {
         WarfareWeapons.ticked(passenger);
+        WarfareMount.turn(passenger);
     }
 }

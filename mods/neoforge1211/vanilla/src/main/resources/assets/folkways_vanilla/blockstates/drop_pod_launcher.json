@@ -1,0 +1,32 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "folkways_vanilla:block/drop_pod_launcher",
+      "y": 0
+    },
+    "facing=north,half=upper": {
+      "model": "folkways_vanilla:block/drop_pod_launcher_upper"
+    },
+    "facing=east,half=lower": {
+      "model": "folkways_vanilla:block/drop_pod_launcher",
+      "y": 90
+    },
+    "facing=east,half=upper": {
+      "model": "folkways_vanilla:block/drop_pod_launcher_upper"
+    },
+    "facing=south,half=lower": {
+      "model": "folkways_vanilla:block/drop_pod_launcher",
+      "y": 180
+    },
+    "facing=south,half=upper": {
+      "model": "folkways_vanilla:block/drop_pod_launcher_upper"
+    },
+    "facing=west,half=lower": {
+      "model": "folkways_vanilla:block/drop_pod_launcher",
+      "y": 270
+    },
+    "facing=west,half=upper": {
+      "model": "folkways_vanilla:block/drop_pod_launcher_upper"
+    }
+  }
+}

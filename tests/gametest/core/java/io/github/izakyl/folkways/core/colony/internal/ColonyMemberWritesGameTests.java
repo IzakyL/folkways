@@ -77,7 +77,7 @@ public final class ColonyMemberWritesGameTests {
             try {
                 mutation.run();
             } catch (IllegalStateException expected) {
-                rejected = expected.getMessage().contains("save version " + (DataVersion.BASELINE - 1) + " is unsupported");
+                rejected = expected.getMessage().contains("unreadable or unsupported");
             }
             helper.assertTrue(rejected, "an unsupported save refuses mutation with an explicit reason");
         }

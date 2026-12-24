@@ -4,9 +4,11 @@ import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
@@ -35,7 +37,53 @@ public final class FearEscapeGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void aWallHidesThePursuerUntilTheNextObservation(GameTestHelper helper) {
+    public static void anOrdinaryResidentFleesAnEnemyItSees(GameTestHelper helper) {
+        fleesBeforeAnAttack(helper, false);
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void anotherResidentsSightingWarnsAcrossAWall(GameTestHelper helper) {
+        fleesBeforeAnAttack(helper, true);
+    }
+
+    private static void fleesBeforeAnAttack(GameTestHelper helper, boolean walled) {
+        floor(helper);
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var body = PersonBody.RESIDENT.get().create(level);
+        var neighbour = PersonBody.RESIDENT.get().create(level);
+        var zombie = EntityType.ZOMBIE.create(level);
+        settle(helper, colony, body, new BlockPos(10, 1, 10));
+        if (walled) {
+            helper.setBlock(new BlockPos(12, 1, 10), Blocks.STONE);
+            helper.setBlock(new BlockPos(12, 2, 10), Blocks.STONE);
+            settle(helper, colony, neighbour, new BlockPos(14, 1, 13));
+        }
+        place(helper, zombie, new BlockPos(14, 1, 10));
+        zombie.setGlowingTag(true);
+        body.getRandom().setSeed(42L);
+        var fear = new FearPresence();
+        var worker = TestWorker.of(body);
+        Cleanup.on(helper, () -> {
+            body.discard();
+            neighbour.discard();
+            zombie.discard();
+            colony.raze();
+        });
+        helper.assertTrue(ThreatMap.of(colony).targets(body).isEmpty(), "nobody has looked around yet");
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ThreatMap.sees(body, zombie) != walled, "only the wall hides the zombie");
+            var urges = fear.urges(colony, worker, colony.view(level));
+            helper.assertFalse(urges.isEmpty(), "the sighting causes flight without any patrol");
+            helper.assertTrue(zombie.getTarget() == null && body.getLastDamageSource() == null,
+                "the zombie has neither targeted nor hurt the resident");
+            var to = urges.getFirst().take().get().spec().site().cell();
+            helper.assertTrue(to.getX() < body.blockPosition().getX(), "the worker flees the reported position");
+        });
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void aDirectAttackNeedsNoReportOrSightCheck(GameTestHelper helper) {
         floor(helper);
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
@@ -47,33 +95,17 @@ public final class FearEscapeGameTests {
         helper.setBlock(new BlockPos(12, 2, 10), Blocks.STONE);
         zombie.setTarget(body);
         body.hurt(level.damageSources().mobAttack(zombie), 1);
-        var fear = new FearPresence();
-        var worker = TestWorker.of(body);
+        body.getRandom().setSeed(42L);
         try {
-            helper.assertTrue(fear.urges(colony, worker, colony.view(level)).isEmpty(),
-                "the wall hides the resident's attacker");
-            helper.setBlock(new BlockPos(12, 1, 10), Blocks.AIR);
-            helper.setBlock(new BlockPos(12, 2, 10), Blocks.AIR);
-            helper.assertTrue(fear.urges(colony, worker, colony.view(level)).isEmpty(),
-                "clearing the view does not trigger another sight check in the same tick");
-        } catch (RuntimeException failure) {
+            helper.assertFalse(body.hasLineOfSight(zombie), "the wall hides the attacker");
+            var urges = new FearPresence().urges(colony, TestWorker.of(body), colony.view(level));
+            helper.assertFalse(urges.isEmpty(), "direct damage still triggers immediate flight");
+        } finally {
             body.discard();
             zombie.discard();
             colony.raze();
-            throw failure;
         }
-        helper.runAfterDelay(10, () -> {
-            try {
-                body.getRandom().setSeed(42L);
-                helper.assertFalse(fear.urges(colony, worker, colony.view(level)).isEmpty(),
-                    "the same attacker triggers flight once visible");
-                helper.succeed();
-            } finally {
-                body.discard();
-                zombie.discard();
-                colony.raze();
-            }
-        });
+        helper.succeed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
@@ -105,7 +137,7 @@ public final class FearEscapeGameTests {
                 settle(helper, colony, second, new BlockPos(6, 1, 10 + 6 * side));
                 body.getRandom().setSeed(42L);
                 var urges = new FearPresence().urges(colony, TestWorker.of(body), colony.view(level));
-                helper.assertFalse(urges.isEmpty(), "the visible zombie triggers flight");
+                helper.assertFalse(urges.isEmpty(), "the zombie attack triggers flight");
                 BlockPos to = urges.getFirst().take().get().spec().site().cell();
                 Vec3 destination = Vec3.atBottomCenterOf(to);
                 Vec3 towardSupport = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(10, 1, store.getZ())))

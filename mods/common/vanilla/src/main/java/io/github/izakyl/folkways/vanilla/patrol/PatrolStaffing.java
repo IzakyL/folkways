@@ -1,9 +1,11 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
-import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.GameRuntime;
+import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.base.persist.Required;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.front.api.Fronts;
@@ -160,7 +162,8 @@ public final class PatrolStaffing {
 
     // Compatible unmet demand, shared by all allowed profiles; it is not additive across profiles.
     public int shortageFor(UUID profile) {
-        return compositions.keySet().stream().filter(target -> station(target) || allowed(target).contains(profile))
+        return compositions.keySet().stream()
+            .filter(target -> station(target) || allowed(target).contains(profile))
             .mapToInt(this::shortage).sum();
     }
 
@@ -234,13 +237,17 @@ public final class PatrolStaffing {
     private boolean eligible(Body body) {
         return body.mob().isAlive() && !body.mob().isRemoved()
             && colony.residents().stream().anyMatch(resident -> resident.id().equals(body.id()))
-            && body.licences().of(PatrolContent.trade()).isPresent();
+            && body.licences().of(PatrolContent.trade()).isPresent()
+            && ResidentSettings.read(colony).onDuty((ServerLevel) body.mob().level(), body.id());
     }
 
     private String status(MinecraftServer server, UUID target, int index, UUID resident) {
         Optional<LoadoutProfile> assigned = LoadoutProfiles.of(colony).assigned(resident);
         if (assigned.isEmpty() || !station(target) && !allowed(target).contains(assigned.get().id())) {
             return "mismatch";
+        }
+        if (station(target) && !PatrolContent.defender(colony, resident)) {
+            return "engage_required";
         }
         if (colony.residents().stream().noneMatch(member -> member.id().equals(resident))) {
             return "departed";
@@ -251,6 +258,9 @@ public final class PatrolStaffing {
         }
         if (!eligible(body.get())) {
             return "unavailable";
+        }
+        if (!Operators.read(colony).permissions(resident).allows(target)) {
+            return "not_admitted";
         }
         ServerLevel level = (ServerLevel) body.get().mob().level();
         if (!target(level, target)) {
@@ -270,7 +280,7 @@ public final class PatrolStaffing {
             return restriction;
         }
         DefenseControl control = DefenseControl.of(colony);
-        if (control.current(resident).isPresent() || control.reserved(resident) || control.failedWaiting(resident)) {
+        if (control.current(resident).isPresent() || control.reserved(resident) || control.squadStandby(resident)) {
             return "controlled";
         }
         return "filled";
@@ -328,6 +338,8 @@ public final class PatrolStaffing {
         Set<UUID> used = new HashSet<>();
         List<UUID> candidates = colony.residents().stream().map(resident -> resident.id()).sorted()
             .filter(id -> body(server, id).filter(this::eligible).isPresent()).toList();
+        boolean defended = colony.residents().stream()
+            .anyMatch(resident -> PatrolContent.defender(colony, resident.id()));
         // Reserve incumbents globally before stations and then zones/routes receive idle residents.
         for (UUID target : targets) {
             Composition composition = compositions.get(target);
@@ -346,6 +358,9 @@ public final class PatrolStaffing {
                         used.add(id);
                     }
                 }
+                if (reason.equals("unfilled") && station(target) && !defended) {
+                    reason = "engage_required";
+                }
                 Position next = new Position(old.id(), member, reason);
                 dirty |= !next.member().equals(old.member());
                 composition.positions.set(index, next);
@@ -358,12 +373,22 @@ public final class PatrolStaffing {
                 if (position.member().isPresent()) {
                     continue;
                 }
+                // Somebody suited may be free but not allowed here; the vacancy then says so.
+                String vacancy = position.status();
                 for (UUID id : candidates) {
-                    if (!used.contains(id) && status(server, target, index, id).equals("filled")) {
-                        composition.positions.set(index, new Position(position.id(), Optional.of(id), "filled"));
+                    if (used.contains(id)) {
+                        continue;
+                    }
+                    String fit = status(server, target, index, id);
+                    if (fit.equals("filled")) {
+                        composition.positions.set(index, new Position(position.id(), Optional.of(id), fit));
                         used.add(id);
                         dirty = true;
                         break;
+                    }
+                    if (fit.equals("not_admitted") && vacancy.equals("unfilled")) {
+                        vacancy = fit;
+                        composition.positions.set(index, new Position(position.id(), Optional.empty(), fit));
                     }
                 }
             }

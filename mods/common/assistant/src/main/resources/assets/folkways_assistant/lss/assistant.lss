@@ -143,9 +143,9 @@
 }
 
 .folkways_desk .folkways_assistant_window .__toggle_button__ {
-  base-background: sdf(#50000000, 0, 1, #30ffffff);
-  pressed-background: sdf(#50000000, 0, 1, #30ffffff);
-  hover-background: sdf(#50000000, 0, 1, #30ffffff);
+  base-background: sdf(#50000000, 0, 1, #ffc1c5c3);
+  pressed-background: sdf(#50000000, 0, 1, #ffc1c5c3);
+  hover-background: sdf(#28ffffff, 0, 1, #ffffffff);
 }
 .folkways_desk .folkways_assistant_window .__toggle_mark-icon__ {
   background: color(#83c1a3);

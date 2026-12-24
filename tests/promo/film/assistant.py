@@ -1,4 +1,4 @@
-"""Cut the colony assistant promo from its takes: a station connected, a gate calibrated and opened, a fan smelter
+"""Cut the AI agent promo from its takes: a station connected, a gate calibrated and opened, a fan smelter
 calibrated and fed an order, a walker calibrated and sent into battle, and a walker's drill arm calibrated to dig a
 picked box.
 

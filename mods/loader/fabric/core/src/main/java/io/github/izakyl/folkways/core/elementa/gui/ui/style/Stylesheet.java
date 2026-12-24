@@ -37,7 +37,8 @@ public record Stylesheet(List<StyleRule> rules) {
         return switch (key) {
             case "text-color", "error-color", "cursor-color" -> color(value);
             case "text-shadow" -> Boolean.parseBoolean(value);
-            case "background", "base-background", "hover-background", "pressed-background", "focus-overlay" -> {
+            case "background", "base-background", "hover-background", "pressed-background", "focus-overlay",
+                "mark-background", "unmark-background" -> {
                 if (value.startsWith("sprite(")) {
                     yield SpriteTexture.of(value.substring(7, value.length() - 1));
                 }

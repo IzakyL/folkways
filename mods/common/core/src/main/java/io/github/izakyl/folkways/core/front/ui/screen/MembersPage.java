@@ -135,8 +135,8 @@ public final class MembersPage implements Draw {
             confirming.setDisplay(true);
         });
         confirming.addChildren(warning, Rows.actions(
-            named("folkways.charter.entrust.back", new Button()
-                .setText(Component.translatable("folkways.action.back"))
+            named("folkways.charter.entrust.cancel", new Button()
+                .setText(Component.translatable("folkways.action.cancel"))
                 .setOnClick(event -> back.run())),
             named("folkways.charter.entrust.confirm", new Button()
                 .setText(Component.translatable("folkways.charter.entrust.confirm"))

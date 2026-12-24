@@ -79,7 +79,6 @@ public final class CarriedKit {
 
     private void refresh(MinecraftServer server) {
         List<UUID> roster = colony.residents().stream().map(resident -> resident.id()).toList();
-        profiles.retain(roster);
         asked.keySet().removeIf(key -> !roster.contains(key.resident()));
         refilling.removeIf(key -> !roster.contains(key.resident()));
         for (ColonyView view : colony.views(server)) {

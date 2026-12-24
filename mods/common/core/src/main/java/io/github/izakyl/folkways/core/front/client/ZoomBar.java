@@ -43,8 +43,6 @@ final class ZoomBar extends AbstractWidget {
     private static final String[] NAMES = {
         "folkways.overhead.zoom.round", "folkways.overhead.zoom.tabletop", "folkways.overhead.zoom.map"
     };
-    private static final String[] PLUS = {"..#..", "..#..", "#####", "..#..", "..#.."};
-    private static final String[] MINUS = {"#####"};
 
     private long stirred;
     private double last = Double.NaN;
@@ -133,8 +131,12 @@ final class ZoomBar extends AbstractWidget {
         int right = left + width;
         graphics.fill(left, getY(), right, getY() + height, faded(BED, light));
         int ink = faded(MARK, light);
-        KeyGlyph.pixels(graphics, PLUS, left + 3, getY() + 3, ink);
-        KeyGlyph.pixels(graphics, MINUS, left + 3, getY() + height - BUTTON + 5, ink);
+        int plus = getY() + BUTTON / 2;
+        int minus = getY() + height - BUTTON + BUTTON / 2;
+        graphics.fill(left + 3, plus, right - 3, plus + 1, ink);
+        graphics.fill(left + 5, plus - 2, left + 6, plus, ink);
+        graphics.fill(left + 5, plus + 1, left + 6, plus + 3, ink);
+        graphics.fill(left + 3, minus, right - 3, minus + 1, ink);
         boolean overPlus = isHovered() && mouseY < trackTop();
         boolean overMinus = isHovered() && mouseY >= trackBottom();
         if (overPlus || overMinus) {

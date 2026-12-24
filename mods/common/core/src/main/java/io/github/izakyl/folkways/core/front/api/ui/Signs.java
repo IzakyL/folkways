@@ -170,8 +170,7 @@ public final class Signs {
     public static void draw(GuiGraphics graphics, Font font, Laid laid, int x, int y) {
         for (Placed placed : laid.placed()) {
             if (placed instanceof Placed.Glyph glyph) {
-                // Use the shared glyph, or a vocation's optional dark-background variant.
-                UiGlyphs.draw(graphics, onDark(glyph.sprite()), x + glyph.x(), y + glyph.y(), glyph.width(), glyph.height());
+                UiGlyphs.draw(graphics, glyph.sprite(), x + glyph.x(), y + glyph.y(), glyph.width(), glyph.height());
             } else if (placed instanceof Placed.Item item) {
                 drawItem(graphics, item.stack(), x + item.x(), y + item.y());
             } else if (placed instanceof Placed.Text text) {
@@ -183,21 +182,6 @@ public final class Signs {
                 drawCount(graphics, font, count.text(), x + count.x(), y + count.y(), count.color(), 0.0F);
             }
         }
-    }
-
-    private static boolean vocation(ResourceLocation sprite) {
-        return sprite.getPath().startsWith("vocation/") || sprite.getPath().startsWith("vocation_group/");
-    }
-
-    /** A vocation's optional dark-background variant for world cards and HUDs, in its own namespace. */
-    public static ResourceLocation onDark(ResourceLocation sprite) {
-        if (vocation(sprite)) {
-            ResourceLocation twin = sprite.withPrefix("dark/");
-            if (UiGlyphs.size(twin).isPresent()) {
-                return twin;
-            }
-        }
-        return sprite;
     }
 
     // An item drawn as LDLib2's own item icons are: pushed back, lifted by its drawer, and the depth it left cleared,

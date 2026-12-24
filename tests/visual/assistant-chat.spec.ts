@@ -115,7 +115,7 @@ test(`Assistant chat (${locale})`, async ({}, testInfo) => {
       { script: 'print(ls("facilities"))' },
       { script: 'print(gate.state)' },
       { script: 'print(ls("residents"))' },
-      { text: "殖民地有两位居民，但还没有名为“北门”的设施。要我先帮你规划一座吗？" },
+      { text: "聚落有两位居民，但还没有名为“北门”的设施。要我先帮你规划一座吗？" },
     );
     await send("北门现在开着吗？");
     await ready();

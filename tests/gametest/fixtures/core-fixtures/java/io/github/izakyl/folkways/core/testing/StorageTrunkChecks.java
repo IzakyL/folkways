@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.core.testing;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Delivery;
@@ -51,7 +50,7 @@ public final class StorageTrunkChecks {
         Container into = (Container) level.getBlockEntity(helper.absolutePos(destination));
         from.setItem(0, new ItemStack(Items.WHEAT, 32));
         Colony colony = Colonies.mint(level.getServer());
-        WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
+        Levels.first(colony, Vocations.HAULING);
         for (BlockPos pos : List.of(near, far, source, destination)) {
             colony.hold(WaresContent.STORE,
                 new Claimed.Block(WorldPos.of(level, helper.absolutePos(pos)))).orElseThrow();

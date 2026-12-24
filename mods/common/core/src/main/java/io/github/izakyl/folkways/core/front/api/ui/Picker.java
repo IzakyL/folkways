@@ -17,6 +17,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import io.github.izakyl.folkways.core.FolkwaysClientConfig;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.item.api.OptionQuery;
@@ -42,6 +43,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
@@ -126,7 +128,10 @@ public final class Picker {
     private BiConsumer<String, Boolean> folderChanged;
     private Predicate<String> folderMarked;
     private Predicate<String> folderSelectable = prefix -> true;
-    private OptionQuery.Known known = new OptionQuery.Known(Set.of(), Set.of(), Set.of(), Set.of());
+    private final OptionQuery.Syntax syntax = FolkwaysClientConfig.itemSearchSyntax();
+    private final Map<String, String> mods = new LinkedHashMap<>();
+    @Nullable
+    private ItemSearchDetails details;
 
     private final String token;
     private final boolean ticked;
@@ -193,8 +198,9 @@ public final class Picker {
         search.textFieldStyle(style -> style.placeholder(
             Rows.placeholder(Component.translatable("folkways.picker.search"))));
         search.setTextResponder(typed -> searched(typed == null ? "" : typed.trim()));
-        search.style(style -> style.tooltips(List.of("mod", "tag", "id", "and", "or").stream()
-            .map(word -> Component.translatable("folkways.selector.tooltip." + word)).toArray(Component[]::new)));
+        String tip = "folkways.selector.tooltip.";
+        String viewer = syntax.name().toLowerCase(Locale.ROOT);
+        search.style(style -> style.tooltips(Rows.tips(tip + viewer, tip + viewer + ".terms")));
         Tokens.name(search, token + ".search");
         Tokens.name(tree, token + ".tree");
         Tokens.name(results, token + ".results");
@@ -270,18 +276,10 @@ public final class Picker {
         Set<String> wasOpen = opened();
         filled = List.copyOf(filing);
         names.clear();
-        filled.forEach(leaf -> names.put(leaf.key(), leaf.name().getString().toLowerCase(Locale.ROOT)));
-        Set<String> sources = new HashSet<>();
-        Set<String> ids = new HashSet<>();
-        Set<String> tags = new HashSet<>();
-        Set<String> paths = new HashSet<>();
         for (Leaf leaf : filled) {
-            sources.add(leaf.source());
-            ids.add(leaf.key());
-            tags.addAll(leaf.tags());
-            leaf.tags().forEach(tag -> paths.add(tag.substring(tag.indexOf(':') + 1)));
+            names.computeIfAbsent(leaf.key(), key -> leaf.name().getString());
+            mods.computeIfAbsent(leaf.source(), source -> ItemPicker.modName(source).getString());
         }
-        known = new OptionQuery.Known(Set.copyOf(sources), Set.copyOf(ids), Set.copyOf(tags), Set.copyOf(paths));
         folders = IdTree.of(filled.stream().filter(leaf -> !leaf.filed().isEmpty()).toList(), Leaf::filed, compact);
         lay(wasOpen);
     }
@@ -370,21 +368,29 @@ public final class Picker {
         }
     }
 
+    void searchItems() {
+        details = new ItemSearchDetails();
+    }
+
+    OptionQuery parse(String text) {
+        return OptionQuery.parse(text, syntax);
+    }
+
     private List<Leaf> found() {
-        Optional<OptionQuery> asked = OptionQuery.parse(query);
-        // A query not yet whole (a bare # or @) finds nothing rather than everything.
-        if (asked.isEmpty()) {
+        OptionQuery asked = parse(query);
+        if (asked.alternatives().isEmpty()) {
             return List.of();
         }
         Set<String> found = new HashSet<>();
-        String literal = query.toLowerCase(Locale.ROOT);
-        boolean aliases = searchFolders && !known.items().contains(literal)
-            && literal.chars().noneMatch(letter -> "@#*?|".indexOf(letter) >= 0);
+        boolean aliases = searchFolders && asked.alternatives().size() == 1
+            && asked.alternatives().get(0).size() == 1;
+        OptionQuery.Term first = asked.alternatives().get(0).get(0);
+        aliases &= first.field() == OptionQuery.Field.NAME && !first.excluded() && first.regex() == null;
         List<IdTree.Folder<Leaf>> walking = new ArrayList<>(aliases ? folders : List.of());
         while (!walking.isEmpty()) {
             IdTree.Folder<Leaf> folder = walking.remove(walking.size() - 1);
             String name = naming.apply(folder).getString().toLowerCase(Locale.ROOT);
-            if (TextSearch.contains(name, query.toLowerCase(Locale.ROOT))) {
+            if (TextSearch.contains(name, first.value())) {
                 folder.all().forEach(leaf -> found.add(leaf.key()));
             } else {
                 walking.addAll(folder.folders());
@@ -396,9 +402,14 @@ public final class Picker {
                 continue;
             }
             // An option may stand under many tags; its query is still asked only once.
-            if (tested.add(leaf.key()) && asked.get().matches(known, leaf.key(), leaf.source(), leaf.tags(),
-                    names.get(leaf.key()), TextSearch::contains)
-                    || aliases && leaf.filed().toLowerCase(Locale.ROOT).contains(literal)) {
+            if (!tested.add(leaf.key()) && !searchFolders) {
+                continue;
+            }
+            String id = searchFolders ? leaf.key() + "\n" + leaf.filed() : leaf.key();
+            if (asked.matches(id, leaf.source(), mods.get(leaf.source()), leaf.tags(),
+                    names.get(leaf.key()), TextSearch::contains,
+                    () -> details == null ? List.of() : details.tooltip(leaf.icon()),
+                    () -> details == null ? List.of() : details.tabs(leaf.icon()))) {
                 found.add(leaf.key());
             }
         }
@@ -830,7 +841,7 @@ public final class Picker {
     private static Dialog flat(UIElement host, Component title, List<Row> rows, Set<String> current, boolean many,
             String token, Consumer<List<String>> confirmed) {
         Picker picker = new Picker(token, many).outsideClose(token.equals("folkways.choice"))
-            .size(token.equals("folkways.choice") ? 180 : 270, 84 + Math.min(Math.max(rows.size(), 1), 8) * 22);
+            .size(token.equals("folkways.choice") ? wide(rows) : 270, 84 + Math.min(Math.max(rows.size(), 1), 8) * 22);
         picker.fill(rows.stream().map(row -> new Leaf(row.key(), "", row.label(),
             token + (token.equals("folkways.choice") ? ".option." : ".offer.")
                 + row.key().replace("#", "").replace(':', '.').replace('/', '.'),
@@ -838,6 +849,12 @@ public final class Picker {
             row.source(), row.tags())).toList());
         Tokens.name(picker.scroll, token + ".options");
         return picker.open(host, title, current, confirmed);
+    }
+
+    // Wide enough for the longest words, such as the path of a nested group, up to as wide as any picker is.
+    private static float wide(List<Row> rows) {
+        int longest = rows.stream().mapToInt(row -> Minecraft.getInstance().font.width(row.label())).max().orElse(0);
+        return Mth.clamp(longest + 48, 180, 270);
     }
 
     public static void install(IntSupplier depth) {

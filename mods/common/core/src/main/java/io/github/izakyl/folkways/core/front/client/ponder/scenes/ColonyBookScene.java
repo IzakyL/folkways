@@ -25,7 +25,7 @@ public final class ColonyBookScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("colony_book", "A colony is the blocks you take in");
+        scene.title("colony_book", "Starting a colony");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -53,7 +53,7 @@ public final class ColonyBookScene {
 
         scene.overlay()
             .showText(70)
-            .text("Craft a Colony Book from a plain book. It opens your colonies; losing it loses nothing.")
+            .text("Craft a colony book from a book. Losing it won't affect your colonies.")
             .pointAt(ground)
             .attachKeyFrame();
         scene.idle(80);
@@ -62,14 +62,14 @@ public final class ColonyBookScene {
         scene.idle(55);
         scene.overlay()
             .showText(100)
-            .text("Right-click to open the book. With no colony yet, click New Colony to found one.")
+            .text("Open the book and choose New Colony if you don't have one.")
             .pointAt(ground)
             .attachKeyFrame();
         scene.idle(110);
 
         scene.overlay()
             .showText(60)
-            .text("The colony belongs to you, not the book: any Colony Book opens it. Click the title to switch colonies or found another.")
+            .text("Any colony book works. Click the title to switch colonies or found another.")
             .pointAt(ground)
             .attachKeyFrame();
         scene.idle(70);
@@ -79,7 +79,7 @@ public final class ColonyBookScene {
         scene.overlay().showOutline(PonderPalette.GREEN, "storage", chestArea, 70);
         scene.overlay()
             .showText(70)
-            .text("Left-click a chest with the book to add it as storage. Click again to remove it.")
+            .text("A chest taken in becomes a store. Click again to release it.")
             .pointAt(util.vector().blockSurface(chest, Direction.SOUTH))
             .placeNearTarget()
             .attachKeyFrame();
@@ -94,7 +94,7 @@ public final class ColonyBookScene {
         scene.overlay().showOutline(PonderPalette.GREEN, "sites", sites, 90);
         scene.overlay()
             .showText(90)
-            .text("Besides containers, you can take in blocks the colony uses, such as work stations and beds.")
+            .text("Workstations, beds and other useful blocks can join the colony too.")
             .pointAt(util.vector().topOf(table))
             .placeNearTarget()
             .attachKeyFrame();
@@ -105,7 +105,7 @@ public final class ColonyBookScene {
         scene.overlay().showOutline(PonderPalette.RED, "refused", refused, 70);
         scene.overlay()
             .showText(70)
-            .text("Other blocks are refused.")
+            .text("Unsupported blocks can't be taken in.")
             .pointAt(util.vector().blockSurface(log, Direction.WEST))
             .placeNearTarget()
             .attachKeyFrame();
@@ -119,7 +119,7 @@ public final class ColonyBookScene {
         scene.idle(35);
         scene.overlay()
             .showText(80)
-            .text("Creatures work the same way. Click one of your residents to let them go.")
+            .text("Take in creatures the same way; click a resident again to remove them.")
             .pointAt(resident.at().add(0, 1.8, 0))
             .placeNearTarget()
             .attachKeyFrame();
@@ -128,7 +128,7 @@ public final class ColonyBookScene {
         scene.overlay().showOutline(PonderPalette.GREEN, "storage", chestArea.copy().add(sites), 100);
         scene.overlay()
             .showText(100)
-            .text("A colony is not fenced-off land. It is the blocks you took in.")
+            .text("A colony claims individual blocks, not the land around them.")
             .pointAt(ground)
             .attachKeyFrame();
         scene.idle(110);

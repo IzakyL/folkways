@@ -18,8 +18,8 @@ import net.minecraft.network.FriendlyByteBuf;
 public record UnitRequest(long request, UUID colony, UUID unit, Operation operation, List<UUID> residents,
                           int seat, int index, Vehicles.Order order, String weapon, WeaponRules.Rule rule, Optional<VehicleProfile> profile)
     implements PlayPayload {
-    public enum Operation { ROSTER, BOARD, ASSIGN, LEAVE, ORDER, APPEND, CYCLE, WEAPON, RULE, PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, RELEASE_IDLE,
-        ALTITUDE, RELEASE_OWNERSHIP, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET, FACILITY_PARAMETER, FACILITY_CHOICE }
+    public enum Operation { ROSTER, BOARD, LEAVE, RULE, PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, RELEASE_IDLE,
+        RELEASE_OWNERSHIP, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET, FACILITY_QUEUE, FACILITY_PARAMETER, FACILITY_CHOICE, UNLOAD, LOOT, DISBAND }
 
     public static final Type<UnitRequest> TYPE =
         new Type<>(PlatformIds.of("folkways_core", "unit_request"));

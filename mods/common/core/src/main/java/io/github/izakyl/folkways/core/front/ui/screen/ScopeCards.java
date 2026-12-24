@@ -179,7 +179,7 @@ final class ScopeCards {
                 continue;
             }
             CardStatus status = ClientCards.status(id).filter(told -> told.colony().equals(colony)).orElse(null);
-            if (status == scope.drawn) {
+            if (status == scope.drawn || scope.view != null && scope.view.draggingHours()) {
                 continue;
             }
             scope.drawn = status;

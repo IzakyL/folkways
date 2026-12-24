@@ -214,6 +214,7 @@ public final class Overhead {
     static void forget() {
         OverheadTools.leave();
         CardDock.DOCK.reset();
+        ControlMenus.reset();
         eye = null;
         focus = null;
         subject = null;

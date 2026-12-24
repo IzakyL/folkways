@@ -6,7 +6,6 @@ import io.github.izakyl.folkways.core.base.task.ColonyLog;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
@@ -20,6 +19,7 @@ import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -402,8 +402,8 @@ public final class FanSmelterGameTests {
             colony.hold(PersonBody.ID, Claimed.Entity.of(resident)).orElseThrow();
             resident.joinColony(colony.id());
             colony.entered(resident);
-            WorkDefaults.set(colony, PersonBody.ID, WaresContent.CRAFTING, true, 1);
-            WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
+            Levels.first(colony, WaresContent.CRAFTING);
+            Levels.first(colony, Vocations.HAULING);
             colony.hold(WaresContent.STORE, new Claimed.Block(WorldPos.of(level, stockAt))).orElseThrow();
             facilities = DefinedFacilities.of(colony).orElseThrow();
             helper.onEachTick(() -> {

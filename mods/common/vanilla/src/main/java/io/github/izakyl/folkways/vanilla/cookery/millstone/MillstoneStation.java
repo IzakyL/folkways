@@ -5,6 +5,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.MillstoneBloc
 import com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.MillstoneRecipe;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModRecipes;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.IngredientSpecs;
@@ -167,10 +168,10 @@ public final class MillstoneStation implements Appliance {
                     ItemStack stack = mill.getOutputs().getStackInSlot(slot);
                     if (!stack.isEmpty()) { outputs.add(stack.copy()); }
                 }
-                Job job = batch.ready() ? new Job(batch.recipe(), ItemSpec.of(ResourceLocation.withDefaultNamespace("air")), outputs, outputs) : KitchenRecipes.find(level, batch.recipe())
+                Job job = batch.ready() ? new Job(batch.recipe(), ItemSpec.of(PlatformIds.vanilla("air")), outputs, outputs) : KitchenRecipes.find(level, batch.recipe())
                     .filter(holder -> holder.value() instanceof MillstoneRecipe)
                     .flatMap(holder -> Job.of(holder.id(), (MillstoneRecipe) holder.value()))
-                    .orElse(new Job(batch.recipe(), ItemSpec.of(ResourceLocation.withDefaultNamespace("air")), List.of(), outputs));
+                    .orElse(new Job(batch.recipe(), ItemSpec.of(PlatformIds.vanilla("air")), List.of(), outputs));
                 return List.of(new MillstoneWork(colony, at, stances, job,
                     Math.max(1, mill.getInput().getCount()), bookings, changed, batch).recoveryGoal());
             })).orElse(List.of());

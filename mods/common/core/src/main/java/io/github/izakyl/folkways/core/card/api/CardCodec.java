@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.card.api;
 
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
@@ -94,6 +95,7 @@ public final class CardCodec {
                 b.writeBoolean(target.defaultCommand());
                 values(b, target.enabledWhen());
                 values(b, target.arguments());
+                b.writeBoolean(target.throughLiquids());
             } else if (element instanceof Card.Element.Choice choice) {
                 b.writeByte(4);
                 b.writeUtf(choice.param(), TEXT);
@@ -122,6 +124,12 @@ public final class CardCodec {
                 b.writeOptional(flag.icon(), (out, icon) -> out.writeResourceLocation(icon));
                 label(b, flag.label());
                 b.writeBoolean(flag.initial());
+            } else if (element instanceof Card.Element.Hours hours) {
+                b.writeByte(13);
+                b.writeUtf(hours.param(), TEXT);
+                b.writeOptional(hours.icon(), (out, icon) -> out.writeResourceLocation(icon));
+                label(b, hours.label());
+                b.writeUtf(hours.initial().toString(), TEXT);
             } else if (element instanceof Card.Element.Items items) {
                 b.writeByte(8);
                 b.writeUtf(items.param(), TEXT);
@@ -163,7 +171,8 @@ public final class CardCodec {
                 case 1 -> new Card.Element.Toggle(b.readUtf(TEXT), b.readOptional(in -> in.readResourceLocation()));
                 case 2 -> new Card.Element.Readout(b.readUtf(TEXT), b.readEnum(Card.Style.class), label(b));
                 case 3 -> new Card.Element.Target(b.readUtf(TEXT), b.readEnum(Card.Pick.class),
-                    b.readOptional(in -> in.readResourceLocation()), label(b), b.readBoolean(), values(b), values(b));
+                    b.readOptional(in -> in.readResourceLocation()), label(b), b.readBoolean(), values(b), values(b),
+                    b.readBoolean());
                 case 4 -> {
                     String param = b.readUtf(TEXT);
                     var options = strings(b);
@@ -187,6 +196,8 @@ public final class CardCodec {
                 case 9 -> new Card.Element.Lines();
                 case 10 -> new Card.Element.Rows(b.readUtf(TEXT), label(b));
                 case 11 -> new Card.Element.Heading(label(b).orElseThrow(), b.readEnum(Card.Layout.class));
+                case 13 -> new Card.Element.Hours(b.readUtf(TEXT), b.readOptional(in -> in.readResourceLocation()),
+                    label(b), WorkingHours.parse(b.readUtf(TEXT)));
                 case 12 -> new Card.Element.Note(label(b).orElseThrow());
                 default -> throw new IllegalArgumentException("invalid card element");
             });

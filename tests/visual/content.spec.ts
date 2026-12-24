@@ -138,7 +138,7 @@ test("mod items, blocks and creative supply box on camera", async ({}, testInfo)
     await supplyShot(run, client, "supply-all-items", "All items (default), allowlist disabled", box, false, 0);
 
     await clickElement(client, { id: MODE });
-    await pickViaSelector(client, ALLOWLIST, "minecraft:wheat", "*minecraft:wheat");
+    await pickViaSelector(client, ALLOWLIST, "minecraft:wheat", "&minecraft:wheat");
     await supplyShot(run, client, "supply-allowlist-edited", "Allowlist only, one rule before saving", box, true, 1);
 
     await clickElement(client, { id: "folkways.supply.save" });

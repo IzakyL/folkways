@@ -162,6 +162,8 @@ public final class SurvivalCommissions implements Commissioning.Source {
                 effective.putBoolean(key, flag.value());
             } else if (valid instanceof ColonySettings.Value.Count count) {
                 effective.putInt(key, count.value());
+            } else if (valid instanceof ColonySettings.Value.Hours) {
+                throw new IllegalArgumentException("Colony-only setting");
             } else if (valid instanceof ColonySettings.Value.Choice choice) {
                 effective.putString(key, choice.value().toString());
             } else if (valid instanceof ColonySettings.Value.Items items) {

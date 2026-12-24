@@ -61,14 +61,14 @@ final class ConductorSeats {
             new Stances.Seat(seat.vehicleId(), seat.seatIndex()), ref -> Controls.resolve(level, ref)
                 .filter(control -> control instanceof TrainControl train && train.belongsToTrain(cab.train()))
                 .isPresent(),
-            new Post.Demand(Post.Staffing.STANDING), new Conductor(cab, Boarding.seatTicks()));
+            new Post.Demand(Post.Staffing.STANDING), RailContent.trade(), new Conductor(cab, Boarding.seatTicks()));
     }
 
     private record Conductor(Cab cab, int seatTicks) implements Post.Station {
 
         @Override
         public void describe(NodeSpec.Builder spec) {
-            spec.vocation(RailContent.trade()).effort(new WorkEffort.PerTick(1.0D / 20.0D)).doing(RailContent.DRIVING);
+            spec.effort(new WorkEffort.PerTick(1.0D / 20.0D)).doing(RailContent.DRIVING);
         }
 
         @Override
@@ -111,6 +111,14 @@ final class ConductorSeats {
         @Override
         public boolean present(ServerLevel level, Post post, Mob body) {
             return TransitNetworks.get().occupant(level.getServer(), cab.seat()).filter(body.getUUID()::equals).isPresent();
+        }
+
+        // Between stations nobody else could take the train on.
+        @Override
+        public boolean atStoppingPoint(ServerLevel level, Post post, Mob body) {
+            var network = TransitNetworks.get();
+            return network.currentStation(level.getServer(), cab.train()).isPresent()
+                || network.idle(level.getServer(), cab.train());
         }
 
         @Override

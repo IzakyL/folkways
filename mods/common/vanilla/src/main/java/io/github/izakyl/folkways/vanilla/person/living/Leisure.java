@@ -19,6 +19,8 @@ import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
+import io.github.izakyl.folkways.vanilla.pasture.PastureBounds;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.HashMap;
 import java.util.List;
@@ -33,12 +35,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.entity.animal.Wolf;
-import net.minecraft.world.entity.monster.Enemy;
 
 // Reservations live only while actions do. Cancellation and unloading release reservations.
 final class Leisure {
@@ -58,7 +58,7 @@ final class Leisure {
         if (active != null) {
             if (active.cancelled
                     || (!active.restBreak && busyWithImmigration(who, view.level()))
-                    || unsafe(who, view.level(), true)
+                    || unsafe(who, true)
                     || view.level().getGameTime() > active.expires) {
                 cancel(id); return Optional.empty();
             }
@@ -70,7 +70,7 @@ final class Leisure {
         Mood mood = living.mood(id);
         boolean restBreak = mood.leisure < 20 && now >= mood.nextBreak;
         if ((!restBreak && busyWithImmigration(who, view.level()))
-                || now < nextTry.getOrDefault(id, 0L) || unsafe(who, view.level(), false)) {
+                || now < nextTry.getOrDefault(id, 0L) || unsafe(who, false)) {
             return Optional.empty();
         }
         return Optional.of(new Urge(URGE, restBreak ? Urge.SPARE : Urge.IDLE, false,
@@ -81,13 +81,12 @@ final class Leisure {
         return who.body() instanceof ResidentEntity resident && LivingPlatform.busyWithImmigration(level, colony, resident);
     }
 
-    private static boolean unsafe(Worker who, ServerLevel level, boolean underway) {
+    private boolean unsafe(Worker who, boolean underway) {
         if (who.body().getLastHurtByMob() != null
                 && who.body().tickCount - who.body().getLastHurtByMobTimestamp() < 200) { return true; }
         // Stagger ongoing checks; a newly offered activity always checks immediately.
         if (underway && (who.body().tickCount + who.body().getId()) % 20 != 0) { return false; }
-        return !level.getEntitiesOfClass(Mob.class, who.body().getBoundingBox().inflate(10),
-            mob -> mob instanceof Enemy).isEmpty();
+        return ThreatMap.of(colony).nearest(who.body(), 10).isPresent();
     }
 
     static int firstActivity(ServerLevel level) {
@@ -100,6 +99,9 @@ final class Leisure {
         // The urge may have been offered before an activity was selected.
         if (sessions.containsKey(id)) { return new Activity(id, sessions.get(id), level); }
         long now = level.getGameTime();
+        BlockPos from = WorldSpaces.at(who.body()).block(level);
+        // Leisure never opens a pen: whoever is outside stays out, and whoever work left inside strolls there.
+        PastureBounds pastures = PastureBounds.of(colony, view);
         Session selected = null;
         int first = firstActivity(level);
         for (int offset = 0; offset < 2 && selected == null; offset++) {
@@ -114,13 +116,13 @@ final class Leisure {
                             || pet.getHealth() < pet.getMaxHealth() || pets.containsKey(pet.getUUID())
                             || pet.isPassenger()) { continue; }
                     BlockPos at = beside(level, WorldSpaces.at(pet).block(level));
-                    if (at == null) { continue; }
+                    if (at == null || pastures.crossed(from, at)) { continue; }
                     selected = new Session("petting", 400, 20, pet.getUUID(), at, now + 800, restBreak);
                     pets.put(pet.getUUID(), id);
                     break;
                 }
             } else {
-                BlockPos at = walkTo(level, WorldSpaces.at(who.body()).block(level));
+                BlockPos at = walkTo(level, from, pastures);
                 if (at != null) {
                     boolean garden = !level.getBlockState(at.below()).isAir()
                         && BlockPos.betweenClosedStream(at.offset(-2, 0, -2), at.offset(2, 1, 2))
@@ -131,7 +133,7 @@ final class Leisure {
             }
         }
         if (selected == null) {
-            selected = new Session("relaxing", 300, 10, null, WorldSpaces.at(who.body()).block(level), now + 600, restBreak);
+            selected = new Session("relaxing", 300, 10, null, from, now + 600, restBreak);
         }
         positions.put(WorldPos.of(level, selected.at), id);
         sessions.put(id, selected);
@@ -146,10 +148,11 @@ final class Leisure {
         return null;
     }
 
-    private static BlockPos walkTo(ServerLevel level, BlockPos from) {
+    private static BlockPos walkTo(ServerLevel level, BlockPos from, PastureBounds pastures) {
         for (int i = 0; i < 12; i++) {
             BlockPos at = from.offset(level.random.nextInt(13) - 6, level.random.nextInt(3) - 1, level.random.nextInt(13) - 6);
-            if (level.isLoaded(at) && Footing.withFeetAt(level, at) && level.getFluidState(at).isEmpty()) { return at; }
+            if (level.isLoaded(at) && Footing.withFeetAt(level, at) && level.getFluidState(at).isEmpty()
+                    && !pastures.crossed(from, at)) { return at; }
         }
         return null;
     }

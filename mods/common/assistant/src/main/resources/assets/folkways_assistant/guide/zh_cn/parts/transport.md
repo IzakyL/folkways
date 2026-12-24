@@ -1,5 +1,5 @@
 ## `destination/<uuid>`
-<!-- guide:parts/destination/<uuid> -->
+<!-- guide:parts/destination/<uuid> requires=create,astikorcartsredux,superbwarfare -->
 
 让已加载的机械动力列车、AstikorCarts 车或 Superb Warfare 载具前往目的地。
 数据值为整数方块坐标 `[x,y,z]`。机械动力列车还接受非空的精确车站名。后缀标识列车或载具，
@@ -9,7 +9,7 @@
   坐标选择图上最近的车站，同名时按车站 ID 选择。先等之前的导航结束。适配器查找原生路线，
   有运行中的匹配时刻表条目时选择该条目，否则直接开始导航并暂停现有时刻表。
   卸货前用当前车站和导航状态确认到达。
-- AstikorCarts Redux。先用原生方式挂接生物牵引者。操作者须骑在马上，或本身就是牵引生物。
+- AstikorCarts Redux。先用原生方式挂接生物牵引者。牵引生物直接听令，马背上没有骑手也可以。
   给出可达的已加载方块，等车本身到达装卸区。Folkways 向牵引者请求寻路，原生牵引再带动车移动，
   转弯时车会落后。任一实体由玩家操控时拒绝写入。用耕作信号开关犁刀。
 - Superb Warfare。通过 Folkways 载具提供器请求原生移动。值守写入使用完好且未锁定的非固定炮位载具，
@@ -19,19 +19,20 @@
 这些写入均不会预留卸货区。移动后使用最新的载具位置和货物端口。
 
 ## `cargo/<uuid>`
-<!-- guide:parts/cargo/<uuid> -->
+<!-- guide:parts/cargo/<uuid> requires=create,astikorcartsredux -->
 
 向机械动力列车车厢或 AstikorCarts 货车存取物品。
 物品栈和正整数数量，原生容器决定筛选、槽位限制和可用数量。后缀为车厢实体或车辆的 UUID。
 先在装卸区停车，传输指定物品栈并核对实际移动数量，再发车。列车货物可能分布在多个车厢。
+如果设施把物品选点绑定到 `folkways_core:deposit`，选取货物端口三格内的掉落物。居民会把物品搬上车，覆盖该端口的岗位有人值守时则由值守居民在岗位上装货。
 
 - 机械动力车厢有可用槽位时会暴露其挂载物品处理器。原生挂载储存决定哪些方块提供槽位，储罐不提供物品槽。
-  端口随车厢移动，可远程执行。
-- AstikorCarts Redux 通过远程端口访问货车的原生库存。座位与货物端口是独立的。
+  端口随车厢移动。
+- AstikorCarts Redux 通过物品端口访问货车的原生库存。座位与货物端口是独立的。
   没有货物库存的牵引实体（包括犁）没有货物部件。
 
 ## `plowing/<uuid>`
-<!-- guide:parts/plowing/<uuid> -->
+<!-- guide:parts/plowing/<uuid> requires=astikorcartsredux -->
 
 开启或关闭 AstikorCarts Redux 犁的耕作状态。
 在犁旁写入布尔值，反馈读取原生的开关状态。装好工具，开启耕作，再用 `destination/<uuid>`
@@ -39,7 +40,7 @@
 玩家可右键点击犁来切换状态，潜行时右键点击则打开工具槽。
 
 ## `tools/<uuid>`
-<!-- guide:parts/tools/<uuid> -->
+<!-- guide:parts/tools/<uuid> requires=astikorcartsredux -->
 
 向 AstikorCarts Redux 犁的三个原生槽位存取物品。
 在犁旁传输物品栈和正整数数量。原生槽位也接受普通物品，只有具有工具等级的工具才会作用于地面，

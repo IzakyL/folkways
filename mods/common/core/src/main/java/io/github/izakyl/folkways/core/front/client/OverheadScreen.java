@@ -827,6 +827,11 @@ final class OverheadScreen extends OverheadInput {
 
         OverheadTools.renderOverlays(graphics, partialTick);
         handler().ifPresent(handler -> handler.render(graphics, mouseX, mouseY, partialTick));
+        if (ColonyHighlightState.controlling()) {
+            // The marks of what can be worked, and the leads from open menus to theirs, under every window.
+            ControlMenus.leads(graphics);
+            ControlMarks.render(graphics, mouseX, mouseY, !overButton(mouseX, mouseY) && !reserved(mouseX, mouseY));
+        }
         KeyHints.renderOverhead(graphics);
 
         if (laid.building() && !laid.inspecting()) {
@@ -853,7 +858,8 @@ final class OverheadScreen extends OverheadInput {
         placeZoomBar();
         super.render(graphics, mouseX, mouseY, partialTick);
         int bottomInset = handler().map(OverheadTools.Handler::bottomInset).orElse(0);
-        if (!overButton(mouseX, mouseY) && mouseY < height - bottomInset && !reserved(mouseX, mouseY)) {
+        if (!overButton(mouseX, mouseY) && mouseY < height - bottomInset && !reserved(mouseX, mouseY)
+                && !(ColonyHighlightState.controlling() && ControlMarks.at(mouseX, mouseY).isPresent())) {
             HoverCard.render(graphics, minecraft, mouseX, mouseY);
         }
     }
@@ -871,6 +877,7 @@ final class OverheadScreen extends OverheadInput {
         List<ScreenRectangle> areas = new ArrayList<>(handler().map(OverheadTools.Handler::reserved)
             .orElse(List.of()));
         areas.addAll(CardDock.DOCK.covered());
+        areas.addAll(ControlMenus.covered());
         for (int pass = 0; pass < 2; pass++) {
             for (ScreenRectangle area : areas) {
                 if (area.left() < left + ZoomBar.WIDTH + GAP && area.right() > left - GAP
@@ -887,6 +894,7 @@ final class OverheadScreen extends OverheadInput {
         List<ScreenRectangle> areas = new ArrayList<>(handler().map(OverheadTools.Handler::reserved)
             .orElse(List.of()));
         areas.addAll(CardDock.DOCK.covered());
+        areas.addAll(ControlMenus.covered());
         return areas.stream().anyMatch(area -> mouseX >= area.left() && mouseX < area.right()
             && mouseY >= area.top() && mouseY < area.bottom());
     }
@@ -930,6 +938,11 @@ final class OverheadScreen extends OverheadInput {
             }
         }
         if (button != InputConstants.MOUSE_BUTTON_MIDDLE && CardDock.DOCK.pressed(mouseX, mouseY, button)) {
+            return true;
+        }
+        // A click on a mark opens or closes its menu, before the tool's own pick or box.
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && ColonyHighlightState.controlling()
+                && !overButton(mouseX, mouseY) && ControlMarks.press(mouseX, mouseY)) {
             return true;
         }
         if (overButton(mouseX, mouseY)) {
@@ -1136,6 +1149,9 @@ final class OverheadScreen extends OverheadInput {
      */
     private boolean escape() {
         if (CardDock.DOCK.escape()) {
+            return true;
+        }
+        if (ColonyHighlightState.controlling() && ControlMenus.escape()) {
             return true;
         }
         if (HeldPlacement.holding()) {

@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
 import io.github.izakyl.folkways.core.front.engine.net.FolkwaysUiNetworkEvents;
+import io.github.izakyl.folkways.core.front.engine.operation.SettingsDraft;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
 import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
 import io.github.izakyl.folkways.core.front.ui.screen.PageKinds;
@@ -85,9 +86,13 @@ public final class ForgePanel {
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 PanelSession.forget(player);
+                SettingsDraft.left(player);
             }
         });
-        MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> PanelSession.stop(event.getServer()));
+        MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
+            PanelSession.stop(event.getServer());
+            SettingsDraft.stopped();
+        });
         CHANNEL.messageBuilder(View.class, 0, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(View::write).decoder(View::read)
             .consumerMainThread((view, context) -> BookScreen.show(view)).add();

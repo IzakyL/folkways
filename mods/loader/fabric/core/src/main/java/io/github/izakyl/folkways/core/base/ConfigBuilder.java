@@ -135,14 +135,14 @@ public final class ConfigBuilder {
         return value.get();
     }
 
-    public synchronized void save(Supplier<Boolean> option, boolean enabled) {
-        Value<Boolean> value = (Value<Boolean>) option;
-        data.addProperty(value.key, enabled);
+    public synchronized <T> void save(Supplier<T> option, T chosen) {
+        Value<T> value = (Value<T>) option;
+        data.add(value.key, JSON.toJsonTree(chosen));
         try {
             write();
-            value.current = enabled;
+            value.current = chosen;
         } catch (RuntimeException error) {
-            data.addProperty(value.key, value.current);
+            data.add(value.key, JSON.toJsonTree(value.current));
             throw error;
         }
     }
