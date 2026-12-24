@@ -9,44 +9,13 @@ import { tracePath } from "../shared/harness/out-paths";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
 import { SET_GUI_SCALE, setVisualLanguage } from "../shared/capture/ponder";
+import { saveDraft } from "../shared/ui/draft";
 import { clickTab } from "../shared/ui/colony-pages";
 
 const GATHERING = "folkways_core.gathering";
 const FARMING = "folkways_vanilla:farming";
 const HERDING = "folkways_vanilla:herding";
 const GROUPS = ["gathering", "processing", "construction", "transport", "defence"];
-const SPRITES = [
-  "folkways_core:vocation_group/gathering", "folkways_vanilla:vocation/farming", "folkways_vanilla:vocation/fishing",
-  "folkways_vanilla:vocation/herding", "folkways_core:vocation_group/processing", "folkways_vanilla:vocation/crafting",
-  "folkways_core:vocation_group/construction", "folkways_core:vocation/building", "folkways_core:vocation_group/transport",
-  "folkways_core:vocation/hauling", "folkways_vanilla:vocation/dispatching", "folkways_vanilla:vocation/conducting",
-  "folkways_core:vocation_group/defence", "folkways_vanilla:vocation/patrolling", "folkways_vanilla:vocation/damage_control",
-  "folkways_core:vocation/network_service",
-];
-
-// Check actual atlas entries and the shared sprite fallback for the world-card rendering path.
-const ICONS = defineTask<{ sprites: string }, Array<{ id: string; width: number; height: number; dark: string; glyph: boolean }>>({
-  name: "folkways.vocation-groups.icons", side: "client",
-  source: javaTask({ imports: ["net.minecraft.client.Minecraft", "net.minecraft.resources.ResourceLocation",
-    "io.github.izakyl.folkways.core.front.api.ui.Signs", "io.github.izakyl.folkways.core.card.api.notice.Sentence"], body: `
-var mc = Minecraft.getInstance();
-var result = new ArrayList<Map<String, Object>>();
-for (var id : Args.of(ctx).string("sprites").split(",")) {
-    var sprite = ResourceLocation.parse(id);
-    var contents = mc.getGuiSprites().getSprite(sprite).contents();
-    var signs = Signs.of(Sentence.of(Sentence.glyph(sprite)));
-    var dark = Signs.onDark(sprite);
-    var rim = mc.getGuiSprites().getSprite(dark).contents();
-    if (rim.width() != 10 || rim.height() != 10) {
-        throw new IllegalStateException("wrong dark sprite size: " + dark);
-    }
-    result.add(Map.of("id", contents.name().toString(), "width", contents.width(), "height", contents.height(),
-        "dark", dark.toString(), "glyph", signs.size() == 1 && signs.getFirst() instanceof Signs.Sign.Mark));
-}
-return result;
-` }),
-});
-
 // Levels in a few vocations across groups, so the resident's vocation list has headings to show.
 const GROW = defineTask<{ prefix: string }, { uuid: string }>({
   name: "folkways.vocation-groups.grow",
@@ -112,9 +81,6 @@ for (const locale of ["en_us", "zh_cn"]) test(`vocation groups fold the work gri
     const { server, client } = pair;
     await setVisualLanguage(client, locale);
     await client.run(SET_GUI_SCALE, { scale: 1 });
-    expect(await client.run(ICONS, { sprites: SPRITES.join(",") })).toEqual(SPRITES.map(id => ({
-      id, width: 10, height: 10, dark: id, glyph: true,
-    })));
     const grounded = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     const founding = await foundColonyFast(server, client, grounded.name, { origin, residentCount: 3 });
@@ -133,12 +99,17 @@ for (const locale of ["en_us", "zh_cn"]) test(`vocation groups fold the work gri
     // Folded by default: one column per group, and no vocation's own column on show.
     expect(await shows(client, group(first))).toBe(true);
     expect(await shows(client, farming(first))).toBe(false);
-    expect(await text(client, group(first))).toBe("3");
-    await expectHeadings(client, "folkways.resident");
+    // Nobody has set anything of their own, so the cells under the colony's own stand empty, and tell what they follow when pointed at.
+    expect(await text(client, group(first))).toBeFalsy();
+    expect(await text(client, `folkways.resident.group.${GATHERING}.colony`)).toBe("3");
+    await expectHeadings(client, "folkways.resident", locale === "zh_cn");
     await run.shot(client, "01-collapsed", { subject: "Work grid folded: one column per vocation group", worldState: {}, hard: true });
     expect(await run.hover(client, `folkways.resident.open.${GATHERING}`, 15)).toBeTruthy();
     await run.shot(client, "01b-header-tooltip", { subject: "Group heading: name, vocation count and click hint", worldState: {}, hard: true });
     await input.move(client, { x: 0, y: 0 });
+
+    await hoverElement(client, { id: group(first) }, { scrollIntoView: true });
+    await run.shot(client, "01c-followed-tooltip", { subject: "An empty cell tells the values it follows and where they are set, and the source is outlined", worldState: {}, hard: true });
 
     // A resident whose gathering vocations differ shows the group as mixed.
     await server.run(LICENCE, { prefix: first, vocation: HERDING, priority: -3 });
@@ -166,7 +137,7 @@ for (const locale of ["en_us", "zh_cn"]) test(`vocation groups fold the work gri
 
     // A click on a mixed group allows every vocation in it.
     await clickElement(client, { id: group(first) }, { scrollIntoView: true });
-    await tick.sprint(server, 10);
+    await saveDraft(server, client);
     expect((await server.run(LICENCE, { prefix: first, vocation: HERDING, priority: 0 })).allowed).toBe(true);
     await expect.poll(() => text(client, group(first))).toBe("3");
     await input.move(client, { x: 0, y: 0 });
@@ -179,12 +150,8 @@ for (const locale of ["en_us", "zh_cn"]) test(`vocation groups fold the work gri
     await clickElement(client, { id: "folkways.resident.detail.skills" });
     await scrollElementIntoView(client, { id: `folkways.resident.vocation_group.${GATHERING}` });
     await frames(client, 5);
-    const detail = await panelElements(client);
-    const heading = detail.find(element => element.id === `folkways.resident.vocation_group.${GATHERING}`)!;
-    const icon = detail.find(element => element.depth === heading.depth + 1 && element.index > heading.index)!;
-    expect(icon.width, "the detail group's label leaves room for its icon").toBe(10);
     await run.shot(client, "06-detail", { subject: "Resident detail vocation levels under group headings", worldState: {}, hard: true });
-    await clickElement(client, { id: "folkways.resident.back" });
+    await clickElement(client, { id: "folkways.window.close.resident" });
 
   } catch (error) {
     pair?.failing(error);
@@ -194,18 +161,19 @@ for (const locale of ["en_us", "zh_cn"]) test(`vocation groups fold the work gri
   }
 });
 
-async function expectHeadings(client: MinecraftClient, prefix: string) {
+async function expectHeadings(client: MinecraftClient, prefix: string, whole: boolean) {
   const elements = await panelElements(client);
   for (const group of GROUPS) {
     const heading = elements.find(element => element.id === `${prefix}.open.folkways_core.${group}`);
     expect(heading, `${group} heading exists`).toBeTruthy();
+    // English names are longer than the page is wide; the table scrolls sideways to the last of them.
+    if (!whole && !["gathering", "processing", "construction"].includes(group)) continue;
     const box = visibleBox(elements, heading!);
     expect(box, `${group} heading is visible`).toBeTruthy();
-    expect(box!.width).toBe(24);
+    expect(box!.width).toBeGreaterThanOrEqual(24);
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(1280);
     expect(box!.y + box!.height).toBeLessThanOrEqual(720);
-    expect(heading!.text ?? "", "group headings contain icons instead of translated labels").toBe("");
   }
 }
 

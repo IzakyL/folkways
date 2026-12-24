@@ -4,14 +4,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.facility.api.Routines;
 import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
 import io.github.izakyl.folkways.core.front.engine.colony.Residents;
-import io.github.izakyl.folkways.core.resident.api.Participation;
-import io.github.izakyl.folkways.core.resident.api.Participations;
-import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
-import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.script.api.ColonyScripts;
 import io.github.izakyl.folkways.core.state.api.OperationRegistry;
 import io.github.izakyl.folkways.core.state.api.QueryRegistry;
@@ -20,9 +15,6 @@ import io.github.izakyl.folkways.core.state.api.StateRegistry;
 import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import java.util.List;
-import java.util.Set;
-import java.util.LinkedHashSet;
-import io.github.izakyl.folkways.core.facility.api.Operators;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -39,15 +31,8 @@ public final class StateTools {
 
     public static void register(StateRegistry registry) {
         FacilityTools.register(registry);
-        var assignment = ActionTools.fields("id:string", "side:string", "selected:array");
-        assignment.getAsJsonObject("selected").add("items", ActionTools.fields("id:string").get("id"));
-        registry.operations().registerInternal(new OperationRegistry.Spec(QueryRegistry.spec("set_operators",
-            "Set an independent facility or resident whitelist; an empty array allows all.",
-            assignment, "id", "side", "selected"), "settings", false, true), StateTools::operators);
-        registry.register("residents/*/facilities", keys -> uuid(keys, 0),
-            (keys, value) -> assignment("resident", keys.getFirst(), value), null, StateRegistry.Footprint.GLOBAL);
-        registry.register("facilities/*/operators", keys -> { },
-            (keys, value) -> assignment("facility", keys.getFirst(), value), null, StateRegistry.Footprint.GLOBAL);
+        AccessStatePaths.register(registry);
+        LevelStatePaths.register(registry);
         GroundStatePaths.register(registry);
         NodeStatePaths.register(registry);
         FieldStatePaths.register(registry);
@@ -60,11 +45,15 @@ public final class StateTools {
         registry.register("residents/*/work/*", keys -> {
             uuid(keys, 0);
             id(keys, 1);
-        }, (keys, value) -> workOperation("set_work", "resident_id", keys, value), null, StateTools::mergeWork, StateRegistry.Footprint.GLOBAL);
-        registry.register("work_defaults/*/*", keys -> {
-            id(keys, 0);
-            id(keys, 1);
-        }, (keys, value) -> workOperation("set_work_default", "resident_kind", keys, value), null, StateTools::mergeWork, StateRegistry.Footprint.GLOBAL);
+        }, (keys, value) -> workOperation("set_work", arguments("resident_id", keys.getFirst()), keys, value),
+            (keys, value) -> workOperation("set_work", arguments("resident_id", keys.getFirst()), keys, value),
+            StateTools::mergeWork, StateRegistry.Footprint.GLOBAL);
+        for (String level : List.of("resident_groups/*", LevelStatePaths.COLONY)) {
+            StateRegistry.Write write = (keys, value) -> workOperation("set_work_default",
+                arguments("level", keys.size() == 1 ? LevelStatePaths.COLONY : keys.getFirst()), keys, value);
+            registry.register(level + "/work/*", keys -> id(keys, keys.size() - 1), write, write,
+                StateTools::mergeWork, StateRegistry.Footprint.GLOBAL);
+        }
         for (String pattern : List.of("colony", "colony/problems", "residents/*", "residents/*/trace", "residents/*/traits", "residents/*/relationships",
                 "routines/*")) {
             registry.registerRead(pattern, keys -> { });
@@ -106,42 +95,6 @@ public final class StateTools {
         }, (keys, value) -> operation("delete_script", arguments("name", keys.getFirst())), StateRegistry.Footprint.GLOBAL);
         registry.captureWith(StateTools::capture);
         registry.captureReplies(StateTools::captureReplies);
-    }
-
-    private static StateRegistry.Operation assignment(String side, String id, JsonElement value) {
-        JsonObject args = arguments("id", id);
-        args.addProperty("side", side);
-        args.add("selected", value);
-        return operation("set_operators", args);
-    }
-
-    static JsonArray ids(Set<UUID> ids) {
-        JsonArray values = new JsonArray();
-        ids.stream().sorted().forEach(id -> values.add(id.toString()));
-        return values;
-    }
-
-    private static OperationRegistry.Plan operators(StateContext context, JsonObject args) {
-        var colony = context.colony();
-        boolean facility = args.get("side").getAsString().equals("facility");
-        String name = args.get("id").getAsString();
-        UUID id;
-        Set<UUID> selected = new LinkedHashSet<>();
-        try {
-            id = facility ? FacilityTools.find(context, name).orElseThrow().id() : UUID.fromString(name);
-            for (JsonElement value : args.getAsJsonArray("selected")) {
-                selected.add(UUID.fromString(value.getAsString()));
-            }
-        } catch (RuntimeException invalid) {
-            throw new OperationRegistry.Refused("invalid_arguments");
-        }
-        var current = Operators.read(colony);
-        var before = (facility ? current.facilities() : current.residents()).getOrDefault(id, Set.of());
-        return new OperationRegistry.Plan(Component.translatable(
-            facility ? "folkways.operators" : "folkways.operators.facilities"), args, ids(before).toString(),
-            () -> CompletableFuture.completedFuture((facility ? Operators.setFacility(colony, id, selected)
-                : Operators.setResident(colony, id, selected)) ? new ToolReply(args, List.of())
-                : ToolReply.error("invalid_arguments")));
     }
 
     private static OperationRegistry.Plan script(StateContext context, JsonObject args) {
@@ -189,17 +142,24 @@ public final class StateTools {
         });
     }
 
-    private static StateRegistry.Operation workOperation(String name, String target, List<String> keys,
+    // None, as a part or as the whole rule, follows the level above again.
+    private static StateRegistry.Operation workOperation(String name, JsonObject args, List<String> keys,
             JsonElement value) {
-        JsonObject args = object(value);
-        if (args.keySet().stream().anyMatch(key -> !key.equals("allowed") && !key.equals("keenness"))) {
+        JsonObject given = value.isJsonNull() ? new JsonObject() : object(value);
+        if (given.keySet().stream().anyMatch(key -> !key.equals("allowed") && !key.equals("keenness"))) {
             throw new OperationRegistry.Refused("invalid_arguments");
         }
-        if (args.isEmpty()) {
+        if (given.isEmpty() && !value.isJsonNull()) {
             throw new OperationRegistry.Refused("missing_work_change");
         }
-        args.addProperty(target, keys.get(0));
-        args.addProperty("vocation", keys.get(1));
+        for (String part : List.of("allowed", "keenness")) {
+            if (value.isJsonNull() || given.has(part) && given.get(part).isJsonNull()) {
+                args.addProperty("follow_" + part, true);
+            } else if (given.has(part)) {
+                args.add(part, given.get(part));
+            }
+        }
+        args.addProperty("vocation", keys.getLast());
         return operation(name, args);
     }
 
@@ -223,7 +183,7 @@ public final class StateTools {
         return value.getAsJsonObject().deepCopy();
     }
 
-    private static JsonObject arguments(String key, String value) {
+    static JsonObject arguments(String key, String value) {
         JsonObject args = new JsonObject();
         args.addProperty(key, value);
         return args;
@@ -247,9 +207,7 @@ public final class StateTools {
         var colony = context.colony();
         var server = context.server();
         var vocations = Vocations.all();
-        var operators = Operators.read(colony);
-        colony.residents().forEach(resident -> values.put("residents/" + resident.id() + "/facilities",
-            ids(operators.residents().getOrDefault(resident.id(), Set.of()))));
+        AccessStatePaths.capture(context, values);
         Residents.of(colony, server).forEach(body -> {
             String prefix = "residents/" + body.mob().getUUID();
             var name = body.mob().getCustomName();
@@ -257,21 +215,9 @@ public final class StateTools {
             var licences = body.licences();
             for (var vocation : vocations) {
                 licences.trade(vocation).ifPresent(trade -> values.put(prefix + "/work/" + segment(
-                        vocation.id().toString()), work(licences.allows(trade), licences.keennessOf(trade).number())));
+                        vocation.id().toString()), LevelStatePaths.rule(licences.own(trade))));
             }
         });
-        ResidentKinds.ids().stream().filter(kind -> ResidentKinds.of(kind).orElseThrow().workDefaults())
-                .forEach(kind -> {
-                    var defaults = WorkDefaults.of(colony, kind);
-                    for (var vocation : vocations) {
-                        if (Participations.between(kind, Stake.vocation(vocation.id())) != Participation.NONE) {
-                            var rule = defaults.of(vocation.id());
-                            values.put("work_defaults/" + segment(kind.toString()) + "/"
-                                    + segment(vocation.id().toString()),
-                                    work(rule.allowed(), rule.priority().number()));
-                        }
-                    }
-                });
         for (var survey : SurveyReads.surveys(context, new JsonObject()).data().getAsJsonArray("surveys")) {
             values.put("surveys/" + survey.getAsJsonObject().get("id").getAsString(), survey);
         }
@@ -317,12 +263,5 @@ public final class StateTools {
         entry.addProperty("y", point.getY());
         entry.addProperty("z", point.getZ());
         return entry;
-    }
-
-    private static JsonObject work(boolean allowed, int keenness) {
-        JsonObject result = new JsonObject();
-        result.addProperty("allowed", allowed);
-        result.addProperty("keenness", keenness);
-        return result;
     }
 }

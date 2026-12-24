@@ -72,6 +72,7 @@ final class TourFitness {
     private Unassigned.Reason unfit(Crew.Hand hand, UUID id) {
         Set<UUID> bound = new LinkedHashSet<>();
         List<NodeSpec> steps = new ArrayList<>();
+        boolean putsAway = true;
         for (UUID member : weave.group(id)) {
             if (hand.personalOnly() && weave.vertex(member).node().worker().filter(hand.id()::equals).isEmpty()) {
                 return Unassigned.Reason.NO_FREE_HAND;
@@ -85,8 +86,10 @@ final class TourFitness {
                 bound.add(pinned);
             }
             steps.add(weave.vertex(member).spec());
+            putsAway &= weave.vertex(member).node().putsAway();
         }
-        return Fitness.of(hand, new Fitness.Work(steps, bound, 0)).map(unfit -> switch (unfit) {
+        return Fitness.of(hand, new Fitness.Work(steps, bound, 0, putsAway, any -> true)).map(unfit -> switch (unfit) {
+            case OFF_DUTY -> Unassigned.Reason.NO_FREE_HAND;
             case BOUND_ELSEWHERE -> Unassigned.Reason.SAME_WORKER_SPLIT;
             case NO_WAY -> Unassigned.Reason.NO_WAY;
             case NO_LICENCE -> Unassigned.Reason.NO_LICENCE;

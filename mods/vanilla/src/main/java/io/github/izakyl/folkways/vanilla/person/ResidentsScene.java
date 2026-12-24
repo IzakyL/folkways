@@ -97,7 +97,7 @@ public final class ResidentsScene {
 
         scene.overlay()
             .showText(100)
-            .text("Waiting newcomers arrive more slowly in larger colonies. Choose Workforce → Admit one.")
+            .text("Waiting newcomers arrive more slowly in larger colonies. Choose Overview → Admit one.")
             .pointAt(spawnA.add(0.0, 1.5, 0.0))
             .placeNearTarget()
             .attachKeyFrame();
@@ -135,7 +135,7 @@ public final class ResidentsScene {
 
         scene.overlay()
             .showText(100)
-            .text("Newcomers draw from Workforce's Name pool and Look pool; edit either in the resident window.")
+            .text("Newcomers draw from Overview's Name pool and Look pool; edit either in the resident window.")
             .pointAt(residentB.at().add(0.0, 1.8, 0.0))
             .placeNearTarget()
             .attachKeyFrame();

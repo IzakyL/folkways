@@ -155,6 +155,18 @@ public record Post(PostKey key, WorkSite site, Stances stance, Predicate<Control
         default void leave(Mob body) {
         }
 
+        /**
+         * Whether the occupant would leave nothing half done by going now. Until then a need that can wait, the end
+         * of the shift or the post no longer being wanted keeps them in place.
+         */
+        default boolean atStoppingPoint(ServerLevel level, Post post, Mob body) {
+            return true;
+        }
+
+        /** The occupant turned to a need and comes back to the post after. */
+        default void away(Mob body) {
+        }
+
         default Set<ControlRef> retainedControls() {
             return Set.of();
         }

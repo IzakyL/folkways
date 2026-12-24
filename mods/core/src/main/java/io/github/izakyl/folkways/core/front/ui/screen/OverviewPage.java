@@ -14,6 +14,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.front.api.ui.Windows;
 import io.github.izakyl.folkways.core.front.engine.colony.Residents;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -30,13 +31,15 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * The book's first page: a few figures for the colony as a whole, then what needs the player's attention, the
- * modules' problems and the facilities something stands in the way of, each pressed to open its card.
+ * modules' problems and the facilities something stands in the way of, each pressed to open its card; last what keeps
+ * its residents. The colony-wide editors for residents open from here too.
  */
 final class OverviewPage implements Draw {
     private static final int PERIOD = 20;
     private static final int FIGURE_HEIGHT = 26;
 
-    private final BookFacilities.Reader facilities = new BookFacilities.Reader();
+    private final BookFacilities.Reader facilities = new BookFacilities.Reader(false);
+    private final Editors editors = new Editors(ColonyPanel.Page.RESIDENTS);
     private long readAt = -PERIOD;
     private CompoundTag figures = new CompoundTag();
 
@@ -60,7 +63,12 @@ final class OverviewPage implements Draw {
         Tokens.name(calm, "folkways.book.attention.none");
         UIElement attention = Rows.heading(Component.translatable("folkways.book.attention"));
         UIElement content = Rows.page();
-        content.addChildren(strip, attention, sections.build(player, content), troubled, calm);
+        content.addChildren(strip);
+        if (!editors.isEmpty()) {
+            content.addChildren(editors.launchers(player));
+        }
+        content.addChildren(attention, sections.build(player, content), troubled, calm,
+            new PanelSections(ColonyPanel.Page.RESIDENTS).build(player, content));
         ScrollerView scroller = Rows.fills(Rows.box());
         scroller.addScrollViewChild(content);
         UIElement page = Rows.page().addChildren(scroller);
@@ -83,7 +91,7 @@ final class OverviewPage implements Draw {
                 troubled.clearAllChildren();
                 List<BookFacilities.Entry> shown = listing.entries().stream()
                     .filter(BookFacilities.Entry::trouble).toList();
-                shown.forEach(entry -> troubled.addChildren(BookFacilities.row(listing.colony(), entry)));
+                shown.forEach(entry -> troubled.addChildren(BookFacilities.row(listing.colony(), entry, false)));
                 trouble[0] = shown.size();
                 listed.set(Component.literal(Integer.toString(listing.entries().size() + listing.more())));
                 problems.set(Component.literal(Integer.toString(shown.size())));
@@ -97,6 +105,11 @@ final class OverviewPage implements Draw {
             }
         });
         return page;
+    }
+
+    @Override
+    public void windows(Player player, Windows desk) {
+        editors.windows(desk);
     }
 
     @Override

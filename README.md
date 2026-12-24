@@ -23,17 +23,19 @@ versions. Back up your world before trying a nightly build.
 - **Mark the colony's blocks.** Left-click chests, beds and workstations with the Colony Book to take them into the colony.
 - **Rank trades, then let residents plan.** Set priorities on **Workforce**; the colony chooses tasks, supplies and
   the order of work.
+- **Settle things once for many.** File residents and facilities in nested groups. Equipment, working hours, threat
+  response, trades and who may use what can be set for the whole colony, a group or one resident, the nearest winning.
+  Changes wait until you save them, after a look at what they do.
 - **Lay out work areas.** Frame fields, pens and fisheries, choose crops and herd sizes, and draw patrol routes.
 - **Keep chests stocked.** Set an item and a target amount; residents craft, smelt, harvest or haul until it is met.
 - **Build from drawings.** Pick patterns for roads, bridges, walls, docks, mines, railways and more; builders clear
   the site and use the colony's stores.
 - **Paint districts.** Paint residential, farm, forestry, road and wall districts; residents plan and build their
   streets and lots.
-- **Care for residents.** Set working hours for the colony, an equipment profile or an individual resident.
-  Keep hours flexible or drag a time range on a 24-hour timeline.
+- **Care for residents.** Keep working hours flexible or drag a time range on a 24-hour timeline.
   Residents eat at tables and sleep in their own beds.
   They grow better at their trades. Mood, rooms and friendships nudge how fast they work.
-- **Equip and defend.** Choose whether each equipment profile engages or flees threats reported to the colony.
+- **Equip and defend.** Choose who fights and who flees the threats reported to the colony.
   Staff patrol routes and sentry posts, or command residents and golems directly.
 - **Protect and restore buildings.** Damage-control areas put out fires and replace lost blocks from colony stores.
 - **Talk and ask.** With Talk, residents chat about what happened to them; with Assistant, an AI agent powered by a
@@ -99,7 +101,7 @@ Core.
 2. Right-click to open the colony panel and select **New Colony**.
 3. Left-click chests, beds and workstations with the book to take them into the colony.
 4. In Survival, stock food in a registered chest and leave a registered bed free. Newcomers arrive over time; click
-   **Admit one** on **Workforce**. The page lists any unmet requirements.
+   **Admit one** on **Overview**. The page lists any unmet requirements.
 5. Sneak and scroll to switch between selecting objects, selecting an area and drawing a path. To select an area,
    left-click two opposite corners, then right-click and choose **Farm** to open its card.
    Set **Bone meal per day** to let farmers fertilize growing crops, up to a daily limit for that plot.

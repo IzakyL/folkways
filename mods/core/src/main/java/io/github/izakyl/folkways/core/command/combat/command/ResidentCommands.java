@@ -136,6 +136,16 @@ public final class ResidentCommands {
             return step;
         }
 
+        // A replacement has its own urge identity: it safely interrupts even a trip already in
+        // progress.
+        ResourceLocation intent() {
+            return ResourceLocation.fromNamespaceAndPath("folkways_core", "command/" + (mode == Mode.ATTACK ? step : id));
+        }
+
+        public boolean carriedOutBy(ResourceLocation urge) {
+            return intent().equals(urge);
+        }
+
         public Status status() {
             return status;
         }
@@ -404,18 +414,13 @@ public final class ResidentCommands {
         if (order.mode == Mode.ATTACK) {
             order.attackRange = Combatant.get().range(who);
         }
-        // A replacement has its own urge identity: it safely interrupts even a trip already in
-        // progress.
-        ResourceLocation intent =
-            ResourceLocation.fromNamespaceAndPath(
-            "folkways_core", "command/" + (order.mode == Mode.ATTACK ? order.step : order.id));
         double weight = order.mode == Mode.GUARD ? Urge.DIRE - .5 : Urge.DIRE + (order.mode == Mode.RETREAT ? 2 : 1);
         if (order.yieldingToDanger()) {
             weight = Math.min(weight, Urge.DIRE - .5);
         }
         return List.of(
             new Urge(
-            intent,
+            order.intent(),
             weight,
             true,
             () ->

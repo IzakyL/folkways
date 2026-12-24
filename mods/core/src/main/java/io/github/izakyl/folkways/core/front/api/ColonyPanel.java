@@ -10,8 +10,9 @@ import java.util.Optional;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * What a module shows on the colony book's own pages, beside the facilities it holds: problems on the overview, and
- * a section of rows on the residents or stock page (the settler queue, standing orders, parcels on their way). Each
+ * What a module shows on the colony book's own pages, beside the facilities it holds: problems and what
+ * residents need on the overview, and a section of rows on the facilities or stock page (standing orders, parcels on
+ * their way). Each
  * page section is shown as a card of one {@link Card.Element.Rows} list, so its rows' acts come back to {@link #act}.
  * A module's colony-wide settings are its enrollment schema, shown on the settings page as the card of its scope;
  * what a schema cannot hold, such as a reserve set per kind of seed, comes as {@link Page#SETTINGS} rows listed on
@@ -22,6 +23,7 @@ public interface ColonyPanel {
     enum Page {
         /** What needs the player's attention: refusals, stalls, missing supplies. */
         OVERVIEW,
+        /** What the residents as a whole need, such as the settler queue; shown on the overview after its problems. */
         RESIDENTS,
         FACILITIES,
         STOCK,

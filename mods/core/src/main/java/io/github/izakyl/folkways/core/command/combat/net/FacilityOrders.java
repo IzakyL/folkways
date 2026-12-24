@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -202,7 +201,7 @@ public final class FacilityOrders {
                     continue;
                 }
                 units.add(new UnitSnapshot.Unit(facility.id(), UnitSnapshot.Kind.FACILITY,
-                    runtime.map(definition -> definition.title()).orElseGet(() -> Component.literal(facility.name())),
+                    service.shownTitle(facility),
                     CardPlaces.site(level, facility), Optional.of(colony.id()), List.of(), List.of(),
                     new Vehicles.Capabilities(false, Vehicles.Airframe.GROUND, false, List.of()),
                     new Vehicles.Status(0, 0, 0, 0, Map.of(), ""), Map.of(), Map.of(), Optional.empty(),

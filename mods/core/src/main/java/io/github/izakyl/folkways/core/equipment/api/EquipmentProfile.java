@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.equipment.api;
 
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.combat.api.Loadouts;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
@@ -14,12 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /** Named entries are worn; unnamed roots are personal inventory. Only worn parents own child entries. */
-public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolean riding, boolean engage,
-                               WorkingHours shift) {
-
-    public EquipmentProfile(UUID id, String name, List<Entry> entries, boolean riding) {
-        this(id, name, entries, riding, true, WorkingHours.INHERIT);
-    }
+public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolean riding) {
 
     public EquipmentProfile(UUID id, String name, List<Entry> entries) {
         this(id, name, entries, false);
@@ -102,7 +96,6 @@ public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolea
 
     public EquipmentProfile {
         Objects.requireNonNull(id);
-        Objects.requireNonNull(shift);
         name = Objects.requireNonNull(name).strip();
         entries = List.copyOf(entries);
         if (name.isEmpty() || name.length() > 80 || entries.size() > MAX_ENTRIES
@@ -126,7 +119,7 @@ public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolea
     }
 
     public EquipmentProfile renamed(String newName) {
-        return new EquipmentProfile(id, newName, entries, riding, engage, shift);
+        return new EquipmentProfile(id, newName, entries, riding);
     }
 
     public EquipmentProfile with(List<Entry> newEntries) {
@@ -142,19 +135,11 @@ public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolea
             }
         } while (changed);
         return new EquipmentProfile(id, name, newEntries.stream().filter(entry -> !removed.contains(entry.id()))
-            .toList(), riding, engage, shift);
+            .toList(), riding);
     }
 
     public EquipmentProfile riding(boolean enabled) {
-        return new EquipmentProfile(id, name, entries, enabled, engage, shift);
-    }
-
-    public EquipmentProfile engage(boolean enabled) {
-        return new EquipmentProfile(id, name, entries, riding, enabled, shift);
-    }
-
-    public EquipmentProfile shift(WorkingHours selected) {
-        return new EquipmentProfile(id, name, entries, riding, engage, selected);
+        return new EquipmentProfile(id, name, entries, enabled);
     }
 
     /** One display stack per member item of the goods, carrying the goods' component filter. */

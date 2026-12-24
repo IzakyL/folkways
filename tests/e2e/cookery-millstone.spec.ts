@@ -5,6 +5,7 @@ import { clickElement, scrollElementIntoView } from "../ldlib2";
 import { foundColonyFast, foundingBox, optInViaBook, vocationPriority, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { deliverOrderViaCard, filedOrdersAt } from "../shared/colony/membership-optin";
 import { runColonyTask } from "../shared/colony/colony-tasks";
+import { saveDraft } from "../shared/ui/draft";
 import { scrollCellIntoView, wheelCell } from "../shared/ui/site-panel";
 import { showVocationColumn } from "../shared/ui/vocation-groups";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -128,14 +129,14 @@ async function crafting(server: MinecraftServer, client: MinecraftClient, name: 
     let priority = evidence.before as number;
     if ((priority === 0) !== (target === 0)) {
       await clickElement(client, { id: cell }, { scrollIntoView: true });
-      await tick.sprint(server, 5);
+      await saveDraft(server, client);
       priority = await vocationPriority(server, uuid, CRAFTING);
     }
     for (let step = 0; step < 4 && priority !== target && target !== 0; step++) {
       await scrollCellIntoView(server, client, row, cell);
       await scrollElementIntoView(client, { id: cell });
       await wheelCell(server, client, cell, target > priority ? 1 : -1);
-      await tick.sprint(server, 5);
+      await saveDraft(server, client);
       priority = await vocationPriority(server, uuid, CRAFTING);
     }
     evidence.after = priority; expect(priority, "the actual book vocation control reaches the requested state").toBe(target); return evidence;

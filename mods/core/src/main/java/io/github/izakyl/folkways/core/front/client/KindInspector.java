@@ -22,6 +22,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Segments;
+import io.github.izakyl.folkways.core.front.api.ui.Tick;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
@@ -283,10 +284,9 @@ final class KindInspector {
     }
 
     private UIElement flag(Schema.Setting.Flag flag) {
-        Toggle box = new Toggle().noText();
+        Toggle box = Tick.bare();
         box.setOn(settings.flag(flag.key()), false);
         box.setOnToggleChanged(on -> settings = settings.with(flag.key(), new ColonySettings.Value.Flag(on)));
-        box.layout(layout -> layout.flexShrink(0));
         return box;
     }
 

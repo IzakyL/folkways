@@ -165,7 +165,10 @@ final class LineWork {
             if (cart.get().getPulling() != who.body()) {
                 cart.get().setPulling(who.body());
             }
-            return drawnBy(level, state, who) ? Outcome.done() : Outcome.failed(CartRefusal.NOT_HITCHED);
+            if (!drawnBy(level, state, who)) {
+                return Outcome.failed(CartRefusal.NOT_HITCHED);
+            }
+            return Outcome.done();
         }
     }
 
@@ -173,7 +176,7 @@ final class LineWork {
     static final class Drive implements Node {
         private final NodeSpec spec;
         private final LineState state;
-        private final Line.Mark to;
+        final Line.Mark to;
 
         Drive(UUID id, LineState state, Line.Mark to) {
             this.state = state;
@@ -195,16 +198,23 @@ final class LineWork {
 
         @Override
         public Recourse failing(ServerLevel level, RefusalKind why) {
-            if (why == CartRefusal.NOT_HITCHED || state.cart(level).isEmpty() || !readiness(level).isReady()) {
+            Optional<AbstractCargoCart> cart = state.cart(level);
+            if (cart.isEmpty() || !reachable(level)
+                    || why == CartRefusal.NOT_HITCHED && CartLinks.hitched(cart.get())) {
                 return Recourse.FAIL;
             }
+            // A cart left standing is hitched again for the rest of this lap; see CartLines.
             // A transient blocked path must not complete this lap and reverse the line halfway to its station.
             return Recourse.waitFor(20);
         }
 
+        private boolean reachable(ServerLevel level) {
+            return to.at().in(level) && level.isLoaded(to.at().block(level));
+        }
+
         @Override
         public Readiness readiness(ServerLevel level) {
-            return Readiness.of(to.at().in(level) && level.isLoaded(to.at().block(level)));
+            return Readiness.of(reachable(level) && state.cart(level).filter(CartLinks::hitched).isPresent());
         }
 
         @Override

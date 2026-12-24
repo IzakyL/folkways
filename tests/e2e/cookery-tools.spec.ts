@@ -13,6 +13,7 @@ import { newRunId } from "../shared/harness/run-id";
 import { twins, type Stage, type Vec } from "../shared/harness/stage";
 import { aimSouthRack, markSouthRack } from "../shared/cookery/rack";
 import { clickElement } from "../ldlib2";
+import { saveDraft } from "../shared/ui/draft";
 import { scrollCellIntoView } from "../shared/ui/site-panel";
 import { showVocationColumn } from "../shared/ui/vocation-groups";
 import { frames, waitForElement } from "../shared/harness/bw-helpers";
@@ -353,7 +354,7 @@ async function cookingRoles(server: MinecraftServer, client: MinecraftClient, pl
       await scrollCellIntoView(server, client, row, cell);
       await waitForElement(client, { id: cell }, { timeoutMs: 8000 });
       const click = await clickElement(client, { id: cell });
-      await tick.sprint(server, 5); await frames(client, 3);
+      await saveDraft(server, client);
       const after = await vocationPriority(server, resident, vocation);
       expect(after > 0, "the actual Citizens UI enables only crafting and hauling: " + resident + " " + vocation).toBe(enabled);
       changes.push({ resident, vocation, before, after, click });

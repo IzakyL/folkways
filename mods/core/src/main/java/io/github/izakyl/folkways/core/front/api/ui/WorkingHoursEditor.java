@@ -8,11 +8,9 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import io.github.izakyl.folkways.core.resident.api.WorkingHours;
-import java.util.ArrayList;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /** A day's work on a midnight-to-midnight clock. Only the owner of the hours can drag them. */
@@ -22,10 +20,8 @@ public final class WorkingHoursEditor extends UIElement {
     private static final int MINIMUM = WorkingHours.MINIMUM;
     private static final int MAXIMUM = DAY - MINIMUM;
 
-    // Inherited hours keep the colour of work, faded because they cannot be dragged.
-    private static final int INHERITED = Inks.SELECTED & 0xFFFFFF | 0xA0000000;
-
-    private final Segments modes;
+    private final EitherSwitch mode;
+    private final Follow follow;
     private final Label range = Rows.value(Component.empty());
     private final Bar bar = new Bar();
     private final UIElement start = handle();
@@ -37,16 +33,15 @@ public final class WorkingHoursEditor extends UIElement {
 
     private record Drag(UIElement part, float x, WorkingHours original) {}
 
-    public WorkingHoursEditor(String token, boolean allowInherit, Consumer<WorkingHours> save) {
+    /** {@code jump} goes to the level whose hours are followed, or is null where there is no going there. */
+    public WorkingHoursEditor(String token, @Nullable Runnable jump, Consumer<WorkingHours> save) {
         this.save = save;
         layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).flexShrink(0).gapAll(4));
-        var options = new ArrayList<Picker.Row>();
-        if (allowInherit) {
-            options.add(option("inherit"));
-        }
-        options.add(option("flexible"));
-        options.add(option("fixed"));
-        modes = new Segments(token, options, "flexible", this::pick);
+        mode = new EitherSwitch(token + ".mode", Component.translatable("folkways.hours.flexible"),
+            Component.translatable("folkways.hours.fixed"), fixed -> pick(!fixed ? WorkingHours.FLEXIBLE
+                : selected.equals(WorkingHours.INHERIT) && inherited.fixed() ? inherited : WorkingHours.DEFAULT));
+        follow = new Follow(token + ".", following -> pick(following ? WorkingHours.INHERIT : inherited), jump,
+            mode, Rows.spacer());
         Tokens.name(range, token + ".range");
         Tokens.name(bar, token + ".bar");
         Tokens.name(start, token + ".start");
@@ -56,12 +51,8 @@ public final class WorkingHoursEditor extends UIElement {
         bar.addEventListener(UIEvents.MOUSE_DOWN, this::begin);
         bar.addEventListener(UIEvents.DRAG_SOURCE_UPDATE, this::move);
         bar.addEventListener(UIEvents.DRAG_END, this::release);
-        addChildren(Rows.strip().addChildren(modes), range, bar);
-        sync(selected, inherited);
-    }
-
-    private static Picker.Row option(String key) {
-        return new Picker.Row(key, Component.translatable("folkways.hours." + key), ItemStack.EMPTY);
+        addChildren(follow, range, bar);
+        sync(selected, inherited, null);
     }
 
     private static UIElement handle() {
@@ -69,37 +60,43 @@ public final class WorkingHoursEditor extends UIElement {
             .width(6).height(14).marginLeft(-3).top(0));
     }
 
-    private void pick(String mode) {
-        WorkingHours hours = switch (mode) {
-            case "inherit" -> WorkingHours.INHERIT;
-            case "flexible" -> WorkingHours.FLEXIBLE;
-            default -> selected.equals(WorkingHours.INHERIT) && inherited.fixed() ? inherited : WorkingHours.DEFAULT;
-        };
-        sync(hours, inherited);
+    // Shown again by what the server answers; a refused or cancelled change leaves the old hours standing.
+    private void pick(WorkingHours hours) {
+        mark();
         save.accept(hours);
+    }
+
+    private void mark() {
+        boolean following = selected.equals(WorkingHours.INHERIT);
+        mode.mark((following ? inherited : selected).fixed(), false);
+        Follow.still(mode, following);
     }
 
     public boolean dragging() {
         return drag != null;
     }
 
-    public void sync(WorkingHours selected, WorkingHours inherited) {
+    /** {@code above} names the level these hours follow or could; null where there is none. */
+    public void sync(WorkingHours selected, WorkingHours inherited, @Nullable Component above) {
         if (dragging()) {
             return;
         }
         this.inherited = inherited;
         this.selected = selected;
         boolean follow = selected.equals(WorkingHours.INHERIT);
-        modes.mark(follow ? "inherit" : selected.fixed() ? "fixed" : "flexible");
+        mark();
+        if (above == null) {
+            this.follow.hide();
+        } else {
+            this.follow.show(follow, above);
+        }
         WorkingHours shown = follow ? inherited : selected;
-        range.setDisplay(follow || shown.fixed());
+        range.setDisplay(shown.fixed());
         bar.setDisplay(shown.fixed());
         start.setDisplay(selected.fixed());
         end.setDisplay(selected.fixed());
         if (shown.fixed()) {
             show(shown);
-        } else {
-            range.setText(shown.words());
         }
     }
 
@@ -176,7 +173,7 @@ public final class WorkingHoursEditor extends UIElement {
             graphics.fill(x + width * 11 / 48, y + 2, x + width * 37 / 48, y + 12, Inks.BED);
             int left = x + Math.round(width * (float) from / DAY);
             int right = x + Math.round(width * (float) to / DAY);
-            int fill = selected.fixed() ? Inks.SELECTED : INHERITED;
+            int fill = Inks.SELECTED;
             if (from < to) {
                 graphics.fill(left, y + 4, right, y + 10, fill);
             } else {

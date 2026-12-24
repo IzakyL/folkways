@@ -24,6 +24,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
@@ -208,6 +210,7 @@ final class PostRuns {
                     submit(node, this::childEnded);
                     continue;
                 }
+                action.engagedIn = this::serves;
                 if (action.retryAt > level.getGameTime()) {
                     continue;
                 }
@@ -224,6 +227,7 @@ final class PostRuns {
                         if (missing > 0) {
                             var post = action.post(level, resolved).orElseThrow();
                             action.retain(level, post);
+                            action.engage();
                             var handoff = PostHandoff.to(level, owner, posts, post, worker,
                                 new Need(amount.spec(), missing, true));
                             if (handoff.isEmpty()) {
@@ -270,6 +274,11 @@ final class PostRuns {
             if (done.size() == graph.nodes().size()) {
                 finish(Ending.DONE);
             }
+        }
+
+        private boolean serves(PostKey post) {
+            return Stream.concat(writing.values().stream(), written.stream())
+                .anyMatch(action -> action.engaged && post.equals(action.key));
         }
 
         private boolean awaitReading(ScriptAwait node) {
@@ -342,6 +351,8 @@ final class PostRuns {
         private final PostTransfer transfer;
         private final SignalWrite pulse;
         private boolean handedOff;
+        private boolean engaged;
+        private Predicate<PostKey> engagedIn = ignored -> false;
         private long retryAt;
         private Worker recipient;
         private long waiting = -1;
@@ -384,19 +395,46 @@ final class PostRuns {
         }
 
         Optional<Worker> occupant(ServerLevel level, List<Post> resolved) {
-            return post(level, resolved).flatMap(place -> posts.occupant(level, place));
+            return post(level, resolved).filter(place -> !refused(place)).flatMap(place -> posts.occupant(level, place));
+        }
+
+        // Those at the post who are about to go finish the runs they are in, but serve no other.
+        private boolean refused(Post post) {
+            return !started && posts.leaving(post) && !engagedIn.test(key);
+        }
+
+        private void engage() {
+            if (key != null && !engaged) {
+                engaged = true;
+                Runnable before = release;
+                Runnable done = posts.engage(key);
+                release = () -> {
+                    before.run();
+                    done.run();
+                };
+            }
         }
 
         void retain(ServerLevel level, Post post) {
             if (waiting < 0 && post.demand().staffing() == Post.Staffing.ON_DEMAND) {
-                release = posts.request(key);
-                waiting = level.getGameTime();
+                hold(level);
             }
+        }
+
+        private void hold(ServerLevel level) {
+            Runnable before = release;
+            Runnable done = posts.request(key);
+            release = () -> {
+                before.run();
+                done.run();
+            };
+            waiting = level.getGameTime();
         }
 
         boolean tick(ServerLevel level, List<Post> resolved, ReservationPool reservations, Optional<Worker> rider) {
             var post = key == null ? Optional.<Post>empty() : post(level, resolved);
-            var occupant = key == null ? rider : post.flatMap(place -> posts.occupant(level, place));
+            var occupant = key == null ? rider : post.filter(place -> !refused(place))
+                .flatMap(place -> posts.occupant(level, place));
             if (key == null && !started) {
                 recipient = rider.orElseThrow();
             }
@@ -407,6 +445,7 @@ final class PostRuns {
             }
             if (occupant.isPresent()) {
                 started = true;
+                engage();
                 if (transfer != null) {
                     failure = transfer.move(level, occupant.get(), reservations, colony.reservedInputs(level));
                     return false;
@@ -431,8 +470,7 @@ final class PostRuns {
                 return false;
             }
             if (waiting < 0) {
-                release = posts.request(key);
-                waiting = level.getGameTime();
+                hold(level);
             }
             if (level.getGameTime() - waiting >= STAFFING_PATIENCE) {
                 failure = new Routine.Failure(FacilityRefusal.POST_UNAVAILABLE.translationKey(), false);

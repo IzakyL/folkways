@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -26,6 +27,16 @@ final class Beds {
     private final GeometryCache<WorldPos, Boolean> geometry = new GeometryCache<>();
     private final Map<UUID, WorldPos> bedsByResident = new LinkedHashMap<>();
     private final Map<WorldPos, UUID> residentsByBed = new LinkedHashMap<>();
+    // Whom a bed takes. Which facilities the resident may use is about work, and leaves them their bed.
+    private final BiPredicate<UUID, WorldPos> admits;
+
+    Beds() {
+        this((resident, bed) -> true);
+    }
+
+    Beds(BiPredicate<UUID, WorldPos> admits) {
+        this.admits = admits;
+    }
 
     boolean claim(UUID resident, WorldPos bed) {
         UUID heldBy = residentsByBed.get(bed);
@@ -59,6 +70,10 @@ final class Beds {
         boolean moved = false;
         for (WorldPos cell : List.copyOf(residentsByBed.keySet())) {
             if (!belonging.contains(residentsByBed.get(cell))) {
+                moved |= forget(cell);
+                continue;
+            }
+            if (!admits.test(residentsByBed.get(cell), cell)) {
                 moved |= forget(cell);
                 continue;
             }
@@ -103,7 +118,13 @@ final class Beds {
             if (free.isEmpty()) {
                 break;
             }
-            moved |= claim(resident, free.remove(0));
+            for (WorldPos bed : free) {
+                if (admits.test(resident, bed)) {
+                    free.remove(bed);
+                    moved |= claim(resident, bed);
+                    break;
+                }
+            }
         }
         return moved;
     }

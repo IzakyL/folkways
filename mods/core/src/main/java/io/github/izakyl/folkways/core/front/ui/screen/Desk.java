@@ -43,6 +43,8 @@ public final class Desk {
 
     private UIElement launcherStrip;
 
+    private BookDraft draft;
+
     private Runnable onEmpty = () -> { };
 
     private final Map<String, Pane> extensions = new HashMap<>();
@@ -124,9 +126,10 @@ public final class Desk {
             UIElement frame = window.frame();
             var box = new WindowGeometry.Box(frame.getLayoutX(), frame.getLayoutY(),
                 frame.getSizeWidth(), frame.getSizeHeight());
-            window.overlapping(window.isOpen() && desk.windows.stream().anyMatch(other ->
-                other != window && other.isOpen() && other.order() < window.order()
-                    && overlaps(box, other.frame())));
+            List<Window> touching = !window.isOpen() ? List.of() : desk.windows.stream().filter(other ->
+                other != window && other.isOpen() && overlaps(box, other.frame())).toList();
+            window.stacked(touching.stream().anyMatch(other -> other.order() < window.order()),
+                touching.stream().anyMatch(other -> other.order() > window.order()));
         }
     }
 
@@ -155,6 +158,41 @@ public final class Desk {
         return screen != null && of(ModularUI.of(screen)).map(desk -> desk.launch(id)).orElse(false);
     }
 
+    /** The desk an element stands on, if any. */
+    static Optional<Desk> around(UIElement element) {
+        UIElement root = element;
+        while (root.getParent() != null) {
+            root = root.getParent();
+        }
+        WeakReference<Desk> found = DESKS.get(root);
+        return Optional.ofNullable(found).map(WeakReference::get);
+    }
+
+    /** Has the book's draft kept in mind when the player leaves. */
+    void draft(BookDraft draft) {
+        this.draft = draft;
+    }
+
+    Optional<BookDraft> draft() {
+        return Optional.ofNullable(draft);
+    }
+
+    /** The window an element is in, for another to be opened beside it. */
+    Optional<Window> windowOf(UIElement element) {
+        return windows.stream().filter(window -> window.frame().isAncestorOf(element)).findFirst();
+    }
+
+    Optional<Window> find(String id) {
+        return windows.stream().filter(window -> window.id().equals(id)).findFirst();
+    }
+
+    /** Takes a window made for one thing off the desk for good. */
+    void remove(Window window) {
+        windows.remove(window);
+        root.removeChild(window.frame());
+        windowClosed(root);
+    }
+
     public Desk() {
         root.addClass("folkways_desk");
         DeskTextures.installPopups(root);
@@ -177,6 +215,8 @@ public final class Desk {
         window.plate(Window.plateOpacity());
         windows.add(window);
         root.addChildren(window.frame());
+        // A window put up later is laid out after the desk is, and only then lies over others.
+        window.frame().addEventListener(UIEvents.LAYOUT_CHANGED, event -> refreshPlates(root));
         window.nextTo(panel);
         return window;
     }
@@ -266,15 +306,47 @@ public final class Desk {
         return of(ui).isPresent();
     }
 
-    /** Whether a window stands open over the desk's own panel, for Escape to close before the desk itself. */
+    /** Whether a dialog or window stands open over the desk's own panel, for Escape to close before the desk itself. */
     public static boolean floating(ModularUI ui) {
-        return of(ui).flatMap(Desk::topmost).isPresent();
+        return of(ui).filter(desk -> desk.dialog().isPresent() || desk.topmost().isPresent()).isPresent();
     }
 
+    /** Closes what stands foremost: the last dialog or picker opened, which is over every window, then the windows. */
     public static boolean closeTopmost(ModularUI ui) {
-        Optional<Window> top = of(ui).flatMap(Desk::topmost);
+        Optional<Desk> desk = of(ui);
+        Optional<Dialog> dialog = desk.flatMap(Desk::dialog);
+        if (dialog.isPresent()) {
+            dialog.get().close();
+            return true;
+        }
+        Optional<Window> top = desk.flatMap(Desk::topmost);
         top.ifPresent(Window::close);
         return top.isPresent();
+    }
+
+    /** Asks about what is not saved before the screen closes; false when there is nothing to ask. */
+    public static boolean asksToLeave(ModularUI ui) {
+        Optional<Desk> desk = of(ui);
+        Optional<BookDraft> unsaved = desk.flatMap(Desk::draft).filter(BookDraft::dirty);
+        // Asked once: a second press on the same key leaves the question standing.
+        if (unsaved.isPresent() && desk.get().dialog().isEmpty()) {
+            unsaved.get().leave(Desk::leave);
+        }
+        return unsaved.isPresent();
+    }
+
+    /** Closes the book. */
+    static void leave() {
+        var player = Minecraft.getInstance().player;
+        if (player != null) {
+            player.closeContainer();
+        }
+    }
+
+    // Dialogs are put on the desk in the order they open.
+    private Optional<Dialog> dialog() {
+        return root.getChildren().stream().filter(Dialog.class::isInstance).map(Dialog.class::cast)
+            .filter(UIElement::isDisplayed).reduce((below, above) -> above);
     }
 
     private Optional<Window> topmost() {

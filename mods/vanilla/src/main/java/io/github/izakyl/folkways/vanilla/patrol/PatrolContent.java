@@ -7,10 +7,10 @@ import io.github.izakyl.folkways.core.combat.api.Supplies;
 import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Stat;
 import io.github.izakyl.folkways.core.effect.perk.Perk;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.Posts;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.Delegation;
@@ -120,12 +120,13 @@ public final class PatrolContent {
         });
         Posts.register((level, colony) -> colony.service(SentryPosts.ID, SentryPosts.class)
             .map(posts -> posts.posts(level)).orElseGet(List::of));
+        Posts.appoint(SentryPosts.ID, (colony, who, view) -> colony.service(SentryPosts.ID, SentryPosts.class)
+            .map(posts -> posts.appointments(who, view)).orElseGet(List::of));
         declaring.colony(SentryPosts.ID, scope -> {
             scope.activeWhileHeld(SentryPosts.ZONE, SentryPosts.STATION);
             SentryPosts posts = new SentryPosts(scope.colony());
             scope.share(posts);
             scope.tick(posts::tick);
-            scope.urges(posts::urges);
             scope.closed(why -> posts.close());
         });
         declaring.colony(ID, scope -> {
@@ -160,8 +161,10 @@ public final class PatrolContent {
                 ResourceLocation.withDefaultNamespace("bow")).in(Category.DEFENSE))));
     }
 
+    /** Whether the resident takes on reported threats. One without an equipment profile never does. */
     public static boolean defender(Colony colony, UUID resident) {
-        return EquipmentProfiles.of(colony).assigned(resident).map(EquipmentProfile::engage).orElse(false);
+        return EquipmentProfiles.of(colony).assigned(resident).isPresent()
+            && ResidentSettings.read(colony).engage(resident).value();
     }
 
     static Vocation trade() {

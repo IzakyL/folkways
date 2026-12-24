@@ -55,10 +55,15 @@ public final class StateDraft {
         ToolReply reply = facilityRemoved(path) ? null : snapshot.reply(path);
         if (reply != null) {
             JsonObject data = reply.data();
-            if (path.startsWith("residents/") && writes.containsKey(path + "/name")) {
-                data = data.deepCopy();
-                data.add("name", writes.get(path + "/name"));
-                reply = new ToolReply(data, reply.texts(), reply.ghosts());
+            if (path.startsWith("residents/")) {
+                for (String shown : List.of("name", "facilities", "equipment", "hours", "engage")) {
+                    JsonElement staged = writes.get(path + "/" + shown);
+                    if (staged != null) {
+                        data = data.deepCopy();
+                        data.add(shown, staged);
+                        reply = new ToolReply(data, reply.texts(), reply.ghosts());
+                    }
+                }
             }
             return new Reading(data, reply);
         }
@@ -143,7 +148,7 @@ public final class StateDraft {
     public <E extends Exception> TreeSet<String> list(String path, boolean glob, List<String> extraRoots,
             Charge<E> charge) throws E {
         var paths = new TreeSet<String>();
-        paths.addAll(List.of("blocks", "buildings", "builds", "facilities", "nodes", "residents", "routines", "scripts", "surveys", "ways", "work_defaults"));
+        paths.addAll(List.of("blocks", "buildings", "builds", "equipment_profiles", "facilities", "facility_groups", "nodes", "resident_groups", "residents", "routines", "scripts", "surveys", "ways"));
         paths.addAll(extraRoots);
         charge.steps(snapshot.pathCount() + writes.size());
         paths.addAll(snapshot.paths());

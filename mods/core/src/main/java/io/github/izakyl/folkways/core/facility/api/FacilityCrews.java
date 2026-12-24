@@ -94,7 +94,7 @@ final class FacilityCrews {
         @Override
         public Optional<String> leave(ServerLevel level) {
             change(Call.LEFT);
-            posts.resolve(level, entry.facility).forEach(post -> posts.withdraw(post.key()));
+            posts.resolve(level, entry.facility).forEach(post -> posts.dismiss(post.key()));
             return Optional.empty();
         }
 

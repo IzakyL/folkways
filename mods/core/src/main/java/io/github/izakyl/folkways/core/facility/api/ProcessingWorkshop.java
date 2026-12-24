@@ -25,7 +25,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.crafting.RecipeManager;
@@ -196,7 +195,7 @@ final class ProcessingWorkshop {
 
         @Override
         public Optional<FacilityDetails> facilityDetails() {
-            return Optional.of(new FacilityDetails(facility.id(), Component.literal(facility.name()), Optional.empty(),
+            return Optional.of(new FacilityDetails(facility.id(), facilities.shownTitle(facility), Optional.empty(),
                 recipes(Set.of())));
         }
 

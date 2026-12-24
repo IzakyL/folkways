@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core;
 
+import io.github.izakyl.folkways.core.item.api.OptionQuery.Syntax;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class FolkwaysClientConfig {
@@ -10,6 +11,7 @@ public final class FolkwaysClientConfig {
     private static final ModConfigSpec.BooleanValue REMEMBER_DRAWING_SETTINGS;
     private static final ModConfigSpec.BooleanValue OVERLAYS_WITHOUT_BOOK;
     private static final ModConfigSpec.BooleanValue EDGE_SCROLL_CAMERA;
+    private static final ModConfigSpec.EnumValue<Syntax> ITEM_SEARCH_SYNTAX;
 
     public static final ModConfigSpec SPEC;
 
@@ -47,6 +49,10 @@ public final class FolkwaysClientConfig {
             + " frees become the RTS",
             "facility card's grid (Q W E R / A S D F).")
             .define("edgeScrollCamera", false);
+        ITEM_SEARCH_SYNTAX =
+            BUILDER.translation("folkways.settings.item_search_syntax")
+            .comment("Which viewer's search syntax to use in pickers. Saved item rules are unaffected.")
+            .defineEnum("itemSearchSyntax", Syntax.JEI);
         BUILDER.pop();
 
         SPEC = BUILDER.build();
@@ -90,6 +96,15 @@ public final class FolkwaysClientConfig {
 
     public static void edgeScrollCamera(boolean on) {
         EDGE_SCROLL_CAMERA.set(on);
+        SPEC.save();
+    }
+
+    public static Syntax itemSearchSyntax() {
+        return SPEC.isLoaded() ? ITEM_SEARCH_SYNTAX.get() : Syntax.JEI;
+    }
+
+    public static void itemSearchSyntax(Syntax syntax) {
+        ITEM_SEARCH_SYNTAX.set(syntax);
         SPEC.save();
     }
 

@@ -97,5 +97,6 @@ public final class ClientCards {
         TRACKS.clear();
         STATUS.clear();
         WAITING.clear();
+        ClientGroups.forget();
     }
 }

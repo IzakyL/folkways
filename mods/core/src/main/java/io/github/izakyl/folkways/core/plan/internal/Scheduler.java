@@ -123,7 +123,7 @@ public final class Scheduler {
     // was grown: said once for each piece of work and reason, while there is a crew it could have been given to.
     private void tellStructural(Schedule schedule) {
         told.retainAll(schedule.unassigned());
-        if (crew.hands().isEmpty()) {
+        if (crew.onDuty().hands().isEmpty()) {
             return;
         }
         for (Unassigned nobody : schedule.unassigned()) {

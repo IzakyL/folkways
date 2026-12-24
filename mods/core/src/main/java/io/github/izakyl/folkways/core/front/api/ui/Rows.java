@@ -17,6 +17,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.FlexWrap;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -55,6 +56,12 @@ public final class Rows {
     }
 
     // A list: full-width rows parted by a little space, as tall as its rows and no taller.
+    /** A tooltip of short phrases, a line for each line of the words under these keys. */
+    public static Component[] tips(String... keys) {
+        return Arrays.stream(keys).map(key -> Component.translatable(key).getString()).flatMap(String::lines)
+            .map(Component::literal).toArray(Component[]::new);
+    }
+
     public static UIElement table() {
         return new UIElement()
             .layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).gapAll(1))

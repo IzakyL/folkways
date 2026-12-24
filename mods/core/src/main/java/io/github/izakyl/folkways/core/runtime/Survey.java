@@ -75,7 +75,8 @@ final class Survey {
         return one.who().routeKind().equals(other.who().routeKind())
             && one.at().realm().equals(other.at().realm()) && one.packCells() == other.packCells()
             && one.packCapacity() == other.packCapacity() && one.pace() == other.pace()
-            && one.personalOnly() == other.personalOnly() && one.operators().equals(other.operators())
+            && one.personalOnly() == other.personalOnly() && one.duty() == other.duty()
+            && one.operators().equals(other.operators())
             && one.licences().equals(other.licences()) && sameStacks(one.tools(), other.tools())
             && sameStacks(one.cargo(), other.cargo()) && one.toolRules().equals(other.toolRules());
     }
@@ -91,6 +92,7 @@ final class Survey {
     private final Map<UUID, Crew.Hand> hands = new LinkedHashMap<>();
     private Set<UUID> reserved = Set.of();
     private Set<UUID> personalOnly = Set.of();
+    private Map<UUID, Crew.Duty> offDuty = Map.of();
     private final Map<UUID, Long> licencesRead = new HashMap<>();
     private final Map<UUID, List<Equipment.Demand>> equipmentRead = new HashMap<>();
     private final Map<UUID, Boolean> suppliesRead = new HashMap<>();
@@ -124,6 +126,14 @@ final class Survey {
     void personalOnly(Set<UUID> next) {
         rereadChanged(personalOnly, next);
         personalOnly = Set.copyOf(next);
+    }
+
+    /** Residents outside their working hours, who stay in the crew only to put away what they carry. */
+    void offDuty(Map<UUID, Crew.Duty> next) {
+        Set<UUID> known = new LinkedHashSet<>(offDuty.keySet());
+        known.addAll(next.keySet());
+        known.stream().filter(id -> offDuty.get(id) != next.get(id)).forEach(handsOf::add);
+        offDuty = Map.copyOf(next);
     }
 
     private void rereadChanged(Set<UUID> previous, Set<UUID> next) {
@@ -400,12 +410,12 @@ final class Survey {
             tools,
             Optional.empty(),
             kit.cargoIn(contents), KitRules.snapshot(colony.works()), space, personalOnly.contains(resident),
-                operators.permissions(resident)));
+                operators.permissions(resident), offDuty.getOrDefault(resident, Crew.Duty.ON)));
         Crew.Hand current = hands.get(resident);
         if (had != null && !current.cargo().isEmpty() && !sameStacks(had.cargo(), current.cargo())) {
             cargoChanged.accept(resident);
         }
-        seen.accept(body, suppliesRead.getOrDefault(resident, true));
+        seen.accept(body, current.onDuty() && suppliesRead.getOrDefault(resident, true));
         return had == null || !sameHand(had, current) || moved(had.at(), current.at(), ways);
     }
 

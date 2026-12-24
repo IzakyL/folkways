@@ -10,6 +10,7 @@ import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.item.api.ItemQuery;
+import io.github.izakyl.folkways.core.item.api.SearchRule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -68,6 +69,7 @@ public final class ItemPicker {
             }
             worn();
         });
+        picker.searchItems();
         picker.compactFolders(false).searchFolders(false).order(Comparator
             .comparingInt((IdTree.Folder<Picker.Leaf> folder) -> folderOrder(folder.prefix()))
             .thenComparing(IdTree.Folder::prefix)).naming(folder -> {
@@ -229,12 +231,13 @@ public final class ItemPicker {
         Optional<ItemFilter> typed = ruleOf(query);
         int count = typed.map(filter -> coveredBy(Set.of(filter)).size()).orElse(0);
         rule.setText(Component.translatable(TOKEN + ".add_rule", count));
+        rule.style(style -> style.tooltips(!query.isBlank() && typed.isEmpty()
+            ? new Component[] { Component.translatable(TOKEN + ".unsupported_rule") } : new Component[0]));
         rule.setActive(typed.isPresent() && !picked.contains(typed.get()) && count > 0);
     }
 
-    // What a search is kept as: the query it is, an item or a tag when it names just one.
-    private static Optional<ItemFilter> ruleOf(String typed) {
-        return ItemFilter.query(typed);
+    private Optional<ItemFilter> ruleOf(String typed) {
+        return SearchRule.translate(picker.parse(typed), source -> modName(source).getString());
     }
 
     // A rule as it is written, a query like any other, with what it takes in when that is more than one.
@@ -245,11 +248,6 @@ public final class ItemPicker {
         return Component.translatable(TOKEN + ".query", filter.describe(), coveredBy(Set.of(filter)).size());
     }
 
-    private static ItemFilter filterOf(String query) {
-        return ItemFilter.query(query).orElseThrow();
-    }
-
-    // Every item a rule takes in, as the server will read it.
     private static Set<Item> coveredBy(Set<ItemFilter> rules) {
         Set<Item> found = new HashSet<>();
         for (ItemFilter filter : rules) {
@@ -293,7 +291,7 @@ public final class ItemPicker {
         return filters;
     }
 
-    private static Component modName(String namespace) {
+    static Component modName(String namespace) {
         if (namespace.equals(FolkwaysCoreMod.MOD_ID)) {
             return Component.literal("Folkways");
         }

@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
 import io.github.izakyl.folkways.vanilla.world.GeometryCache;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Asking;
@@ -31,7 +32,6 @@ import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import io.github.izakyl.folkways.core.world.api.Fields;
@@ -308,7 +308,7 @@ final class PatrolPresence implements HoldingKind {
             return List.of();
         }
         UUID resident = who.resident().id();
-        boolean working = LivingContent.onDuty(colony, level, resident);
+        boolean working = ResidentSettings.read(colony).onDuty(level, resident);
         if (!working) {
             routeWorkers.remove(resident);
             calls.remove(resident);
@@ -326,7 +326,7 @@ final class PatrolPresence implements HoldingKind {
             order,
             lastWatch.getOrDefault(who.resident().id(), Long.MIN_VALUE),
             squadStandby ? Long.MIN_VALUE : dutyUntil.getOrDefault(who.resident().id(), Long.MIN_VALUE));
-        List<Urge> idle = working ? teams.urges(who) : List.of();
+        List<Urge> idle = teams.urges(who).stream().map(Urge::asWork).toList();
         if (SentryPosts.of(colony).posting(level, resident) && order.isEmpty() && !squadStandby) {
             return idle;
         }

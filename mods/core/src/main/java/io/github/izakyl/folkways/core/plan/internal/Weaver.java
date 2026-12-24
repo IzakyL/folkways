@@ -290,7 +290,7 @@ public final class Weaver {
                     @Override
                     public TransportSnapshot snapshot(ItemSpec goods) {
                         List<TransportSnapshot.Carrier> carriers = new ArrayList<>();
-                        for (Crew.Hand hand : crew.hands()) {
+                        for (Crew.Hand hand : crew.onDuty().hands()) {
                             if (hand.personalOnly()) {
                                 continue;
                             }
@@ -343,10 +343,16 @@ public final class Weaver {
         for (Crew.Hand hand : crew.hands()) {
             hand.holding().filter(node -> !hand.id().equals(holderOf(this.crew, node))).ifPresent(dirty::add);
         }
+        for (Crew.Hand hand : crew.hands()) {
+            if (hand.duty() == Crew.Duty.RETURNING && !hand.cargo().isEmpty() && this.crew.hands().stream()
+                    .noneMatch(was -> was.id().equals(hand.id()) && was.duty() == hand.duty())) {
+                stow(hand.id());
+            }
+        }
         this.crew = crew;
         sizes.clear();
         // A personal delivery uses its recipient's pack even while the resident cannot haul for others.
-        PackSizing recipients = new PackSizing(crew);
+        PackSizing recipients = new PackSizing(crew.onDuty());
         PackSizing haulers = sizing(Set.of());
         this.sizing = (site, needs, trade, limit) ->
             (site instanceof WorkSite.AtEntity ? recipients : haulers).runs(site, needs, trade, limit);
@@ -428,7 +434,8 @@ public final class Weaver {
                 }
             }
         }
-        if (!crew.hands().isEmpty()) {
+        boolean working = !crew.onDuty().hands().isEmpty();
+        if (working || crew.hands().stream().anyMatch(hand -> hand.duty() == Crew.Duty.RETURNING)) {
             List<UUID> due = new ArrayList<>(sprouting);
             sprouting.clear();
             // What comes after other asked work is grown once that work stands; until then it waits its turn.
@@ -439,7 +446,7 @@ public final class Weaver {
                     UUID id = it.next();
                     if (!asked.containsKey(id) || standing(id)) {
                         it.remove();
-                    } else if (comesNext(id)) {
+                    } else if ((working || putsAway(id)) && comesNext(id)) {
                         it.remove();
                         seed(id);
                         grew = true;
@@ -548,6 +555,11 @@ public final class Weaver {
             }
         }
         return true;
+    }
+
+    // Whether what was asked is only a resident giving something back, which is done off duty too.
+    private boolean putsAway(UUID id) {
+        return asked.get(id).work.nodes().stream().allMatch(Node::putsAway);
     }
 
     public void withdraw(ResourceLocation owner, UUID node) {
@@ -962,7 +974,7 @@ public final class Weaver {
     private record Able(UUID id, Island island, boolean personalOnly, ResourceLocation kind, int pack, Set<ResourceLocation> trades,
                         List<ResourceLocation> tools,
                         ToolPolicy toolRules, Set<UUID> carried,
-                        Operators.Permissions operators) {
+                        Operators.Permissions operators, Crew.Duty duty) {
 
         static Able of(Crew.Hand hand, Situation now) {
             Set<ResourceLocation> trades = new LinkedHashSet<>();
@@ -972,12 +984,13 @@ public final class Weaver {
                 hand.tools().stream().map(tool -> BuiltInRegistries.ITEM.getKey(tool.getItem())).toList(),
                 hand.toolRules(), now.workshops().stream()
                     .filter(workshop -> workshop.bearer().filter(hand.id()::equals).isPresent())
-                    .map(Workshop::key).collect(java.util.stream.Collectors.toSet()), hand.operators());
+                    .map(Workshop::key).collect(java.util.stream.Collectors.toSet()), hand.operators(), hand.duty());
         }
     }
 
     // Work in hand stays put. The rest goes back to its source or request if its owners conflict or it no
-    // longer has a hand that can do it. An owner outside the crew keeps the work until they return.
+    // longer has a hand that can do it. An owner outside the crew keeps the work until they return; one off duty is
+    // still in the crew, fit only for clearing its pack, so whatever else it held is let go here.
     private void refit(Collection<UUID> due) {
         Set<UUID> seen = new HashSet<>();
         for (UUID id : due) {
@@ -1005,9 +1018,12 @@ public final class Weaver {
             // reachability changed, keep the booking. deliverBooked checks locality on completion.
             if (pools.values().stream().anyMatch(pool -> !Collections.disjoint(pool.consumers, group))
                     && Fitness.anyone(crew, new Fitness.Work(work.steps(), work.bound(), work.cells(),
-                        hand -> !hand.personalOnly()))) {
+                        work.putsAway(), hand -> !hand.personalOnly()))) {
                 continue;
             }
+            // Goods this frees in the pack of someone off duty are to be put away.
+            crew.hands().stream().filter(hand -> !hand.onDuty() && owners.contains(hand.id()))
+                .forEach(hand -> stow(hand.id()));
             Set<Expansion> grown = new LinkedHashSet<>();
             for (UUID member : group) {
                 grown.add(grownBy.get(member));
@@ -1070,6 +1086,10 @@ public final class Weaver {
             if (fill(edge) > 0) {
                 List<Gap> gaps = List.copyOf(noted.subList(mark, noted.size()));
                 PoolClaims pool = grownBy.get(edge.consumer()).pool;
+                if (pool == null && comingBack(edge.spec())) {
+                    restart(edge.consumer());
+                    continue;
+                }
                 if (pool == null && noted.getLast().why() instanceof Why.Cooling) {
                     gapsOf.put(edge.id(), gaps);
                     resting.add(edge);
@@ -1081,6 +1101,31 @@ public final class Weaver {
             }
         }
         reopened.addAll(resting);
+    }
+
+    // Whether goods an edge wants are on their way back to a store in the pack of someone off duty.
+    private boolean comingBack(ItemSpec spec) {
+        return crew.hands().stream().filter(hand -> !hand.onDuty())
+            .anyMatch(hand -> hand.cargo().stream().anyMatch(stack -> Goods.matches(stack, spec)));
+    }
+
+    // What was asked goes back to waiting, with all that was grown for it taken back.
+    private void restart(UUID node) {
+        Expansion grown = grownBy.get(node);
+        if (grown == null) {
+            return;
+        }
+        if (grown.isRequest()) {
+            undo(grown, Ending.DROPPED);
+            if (asked.containsKey(grown.asked)) {
+                sprouting.add(grown.asked);
+            }
+            return;
+        }
+        for (Edge edge : grown.fed()) {
+            restart(edge.consumer());
+        }
+        undo(grown, Ending.DROPPED);
     }
 
     private void seed(UUID id) {
@@ -1323,7 +1368,7 @@ public final class Weaver {
     }
 
     private PackSizing sizing(Set<Island> scope) {
-        return sizes.computeIfAbsent(scope, area -> new PackSizing(new Crew(crew.hands().stream()
+        return sizes.computeIfAbsent(scope, area -> new PackSizing(new Crew(crew.onDuty().hands().stream()
             .filter(hand -> !hand.personalOnly() && islands.local(hand.at(), area)).toList())));
     }
 
@@ -1332,7 +1377,7 @@ public final class Weaver {
         return costsByIsland.computeIfAbsent(scope, area -> {
             List<Workshop> workshops = costedFor.stream()
                 .filter(workshop -> islands.local(workshop.site().where(), area))
-                .filter(workshop -> workshop.bearer().isEmpty() || crew.hands().stream().anyMatch(hand ->
+                .filter(workshop -> workshop.bearer().isEmpty() || crew.onDuty().hands().stream().anyMatch(hand ->
                     !hand.personalOnly() && workshop.bearer().filter(hand.id()::equals).isPresent()))
                 .toList();
             Costs costs = new Costs(workshops, spec -> drawableIn(area, spec), claims::revision);
@@ -1459,7 +1504,7 @@ public final class Weaver {
         Set<UUID> bound = ownersOf(together(consumer));
         nodes.get(consumer).worker().ifPresent(bound::add);
         List<WorldPos> at = new ArrayList<>();
-        for (Crew.Hand hand : crew.hands()) {
+        for (Crew.Hand hand : crew.onDuty().hands()) {
             if ((bound.isEmpty() || bound.contains(hand.id())) && local(hand, consumer)) {
                 at.add(hand.at());
             }
@@ -1538,7 +1583,7 @@ public final class Weaver {
         }
         // The goods are in the pack already: what it takes is fitness for all of the consumer's group.
         Fitness.Work work = work(together(edge.consumer()), 0);
-        for (Crew.Hand hand : crew.hands()) {
+        for (Crew.Hand hand : crew.onDuty().hands()) {
             if (hand.personalOnly() || !local(hand, edge.consumer())
                     || occupied.contains(hand.id()) || !routed && Fitness.of(hand, work).isPresent()) {
                 continue;
@@ -3099,14 +3144,16 @@ public final class Weaver {
     private Fitness.Work work(Set<UUID> group, long cells) {
         Set<UUID> bound = ownersOf(group);
         List<NodeSpec> steps = new ArrayList<>(group.size());
+        boolean putsAway = true;
         for (UUID id : group) {
             Node node = nodes.get(id);
             if (node != null) {
                 node.worker().ifPresent(bound::add);
                 steps.add(specOf(node));
+                putsAway &= node.putsAway();
             }
         }
-        return new Fitness.Work(steps, bound, cells, hand -> {
+        return new Fitness.Work(steps, bound, cells, putsAway, hand -> {
             for (UUID id : group) {
                 if (nodes.containsKey(id) && !local(hand, id)) {
                     return false;
@@ -3238,7 +3285,7 @@ public final class Weaver {
                 nearest = Math.min(nearest, Transfer.walk(lot.where().pos(), site));
             }
         }
-        for (Crew.Hand hand : crew.hands()) {
+        for (Crew.Hand hand : crew.onDuty().hands()) {
             if (!hand.personalOnly() && islands.local(hand.at(), site.where())
                     && hand.cargo().stream().anyMatch(stack -> Goods.matches(stack, input))) {
                 nearest = Math.min(nearest, Transfer.walk(hand.at(), site));

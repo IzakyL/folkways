@@ -981,7 +981,7 @@ const ZONE = defineTask<Record<string, any>, any>({
   source: javaTask({ imports: [
     "net.minecraft.server.MinecraftServer", "net.minecraft.core.BlockPos", "net.minecraft.resources.ResourceLocation",
     "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.item.api.ItemFilter",
-    "io.github.izakyl.folkways.core.facility.api.Operators",
+    "io.github.izakyl.folkways.core.facility.api.Access", "io.github.izakyl.folkways.core.facility.api.Operators",
     "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings",
     "io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts",
   ], body: `
@@ -1011,7 +1011,7 @@ var zone = ZoneDrafts.zone(level, colony, ResourceLocation.parse(a.string("kind"
     .orElseThrow(() -> new IllegalStateException("Zone refused: " + a.string("kind")));
 var operators = new HashSet<UUID>();
 for (var id : a.strings("operators")) operators.add(UUID.fromString(id));
-boolean assigned = operators.isEmpty() || Operators.setFacility(colony, zone.id(), operators);
+boolean assigned = operators.isEmpty() || Operators.set(colony, zone.id(), true, Optional.of(Access.only(operators, Set.of())));
 return Map.of("zone", zone.id().toString(), "operators", assigned);
 ` }),
 });

@@ -303,5 +303,7 @@ Startup switches for optional integrations live in `config/folkways_core-integra
 
 Client settings live in `config/`: `folkways_core-client.toml`,
 `folkways-windows.properties` and `folkways-drawing-settings.properties`.
+In `folkways_core-client.toml`, `book.itemSearchSyntax` selects JEI (default), EMI, REI or AE2 for picker searches.
+Hover over the search box for the active syntax. Saved item rules keep their meaning when you switch.
 
 Talk's `folkways_talk-client.toml` sets whether AI mode falls back to templates and how long it waits for generation.

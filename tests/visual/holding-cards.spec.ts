@@ -35,10 +35,9 @@ const HOLDINGS = defineTask<{ blocks: string[] }, { cards: Array<{ kind: string;
 var player = ctx.server().getPlayerList().getPlayers().getFirst();
 var level = player.serverLevel();
 var colony = CurrentColony.of(player).orElseThrow();
-// One profile of each threat response, so the patrol card shows both kinds of row.
 var profiles = EquipmentProfiles.of(colony);
 profiles.create("Guards");
-profiles.replace(profiles.create("Lookouts").engage(false));
+profiles.create("Lookouts");
 var start = player.blockPosition().south(7);
 int index = 0;
 for (String block : Args.of(ctx).strings("blocks")) {

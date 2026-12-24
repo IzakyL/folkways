@@ -5,9 +5,12 @@ import io.github.izakyl.folkways.core.card.api.CardCodec;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.CardPlaces;
+import io.github.izakyl.folkways.core.facility.api.FacilityGroups;
+import io.github.izakyl.folkways.core.facility.api.GroupTree;
 import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -42,7 +45,8 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
                          Map<String, Boolean> triggers, List<Reading> readings, Map<String, String> disabled,
                          Set<String> queues, List<String> running, Optional<Operating.Recent> recent, List<Line> lines,
                          Map<String, List<Card.Row>> rows, List<Operating.Overlay> overlays, List<String> markers,
-                         Optional<GlobalPos> site, Optional<Vec3> stands, Optional<Vec3> buildStands)
+                         Optional<GlobalPos> site, Optional<Vec3> stands, Optional<Vec3> buildStands,
+                         Optional<Identity> identity)
     implements CustomPacketPayload {
     public static final Type<CardStatus> TYPE =
         new Type<>(ResourceLocation.fromNamespaceAndPath("folkways_core", "card_status"));
@@ -50,6 +54,44 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         StreamCodec.ofMember(CardStatus::encode, CardStatus::decode);
     static final int MAX = 256;
     private static final int MOST_LINES = 32;
+
+    public record Identity(Component defaultTitle, Component kindName, Optional<String> name, Optional<ResourceLocation> icon,
+                           ResourceLocation shownIcon, Optional<UUID> group, String groupPath) {
+        private static final ResourceLocation LEVER = ResourceLocation.withDefaultNamespace("lever");
+        // The domain counts code points, but the wire limit counts UTF-16 units.
+        private static final int MAX_NAME = FacilityGroups.MAX_NAME * 2;
+        private static final int MAX_PATH = FacilityGroups.MAX_DEPTH * (MAX_NAME + 3) - 3;
+
+        private static Identity of(Colony colony, Operating operating) {
+            ResourceLocation kind = operating.kind();
+            Component kindName = operating instanceof HeldFacilities.Held held
+                ? held.kindName()
+                : Component.translatableWithFallback(
+                    "folkways.book.facilities.kind." + kind.getNamespace() + "." + kind.getPath(), kind.toString());
+            FacilityGroups groups = FacilityGroups.read(colony);
+            var label = Optional.ofNullable(groups.labels().get(operating.id()));
+            var group = groups.groupOf(operating.id()).map(GroupTree.Group::id);
+            return new Identity(operating.title(), kindName, label.flatMap(FacilityGroups.Label::name),
+                label.flatMap(FacilityGroups.Label::icon), operating.shownIcon(colony).orElse(LEVER),
+                group, group.map(groups::path).orElse(""));
+        }
+
+        private void encode(RegistryFriendlyByteBuf b) {
+            ComponentSerialization.STREAM_CODEC.encode(b, defaultTitle);
+            ComponentSerialization.STREAM_CODEC.encode(b, kindName);
+            b.writeOptional(name, (out, text) -> out.writeUtf(text, MAX_NAME));
+            b.writeOptional(icon, (out, id) -> out.writeResourceLocation(id));
+            b.writeResourceLocation(shownIcon);
+            b.writeOptional(group, (out, id) -> out.writeUUID(id));
+            b.writeUtf(groupPath, MAX_PATH);
+        }
+
+        private static Identity decode(RegistryFriendlyByteBuf b) {
+            return new Identity(ComponentSerialization.STREAM_CODEC.decode(b), ComponentSerialization.STREAM_CODEC.decode(b),
+                b.readOptional(in -> in.readUtf(MAX_NAME)), b.readOptional(in -> in.readResourceLocation()),
+                b.readResourceLocation(), b.readOptional(in -> in.readUUID()), b.readUtf(MAX_PATH));
+        }
+    }
 
     /** A reading by name; {@code range} bounds a number when its signal declares one. */
     public record Reading(String name, Optional<Value> value, Optional<double[]> range) {
@@ -95,9 +137,11 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
             elements.add(new Card.Element.Rows("facility_children", Optional.empty()));
             card = card.withElements(elements);
         }
+        Optional<Identity> identity = Optional.empty();
         if (operating.operatorAssignment()) {
+            identity = Optional.of(Identity.of(colony, operating));
             var elementsWithOperators = new ArrayList<>(card.elements());
-            elementsWithOperators.add(new Card.Element.Heading(new Card.Label("folkways.operators", true)));
+            elementsWithOperators.add(new Card.Element.Heading(new Card.Label("folkways.operators.residents.title", true)));
             elementsWithOperators.add(new Card.Element.Rows("operators", Optional.empty()));
             card = card.withElements(elementsWithOperators);
         }
@@ -152,22 +196,12 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
                 case Card.Element.Rows list -> {
                     if (list.source().equals("facility_children")) {
                         rows.put(list.source(), children.stream().map(child -> Card.Row.of(
-                            ItemStack.EMPTY, Line.text(child.title()), List.of())
+                            ItemStack.EMPTY, Line.text(child.shownTitle(colony)), List.of())
                             .with(new Card.Act.Open(child.id(), new Card.Label("folkways.facility.child.open", true))))
                             .toList());
                     } else if (list.source().equals("operators")) {
-                        var selected = operating.operators(colony);
-                        rows.put(list.source(), colony.residents().stream().map(resident -> {
-                            UUID id = resident.id();
-                            Component name = io.github.izakyl.folkways.core.front.engine.colony.Residents
-                                .of(colony, server, id).map(body -> body.mob().getDisplayName())
-                                .orElse(Component.literal(id.toString()));
-                            boolean on = selected.contains(id);
-                            return Card.Row.of(ItemStack.EMPTY, Line.text(name), List.of()).with(new Card.Act.Run(
-                                id.toString(), Map.of("selected", Value.of(!on)),
-                                new Card.Label(on ? "folkways.operators.selected" : "folkways.operators.unselected", true),
-                                Optional.empty()));
-                        }).toList());
+                        // The card's own panel asks for these.
+                        rows.put(list.source(), List.of());
                     } else if (level != null) {
                         rows.put(list.source(), operating.facility().rows(level, list.source(), taken));
                     }
@@ -186,11 +220,12 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         WorldPos at = level == null ? operating.facility().site() : CardPlaces.site(level, operating.facility());
         Optional<GlobalPos> site = level == null || at.equals(WorldPos.of(Level.OVERWORLD, BlockPos.ZERO))
             ? Optional.empty() : Optional.of(GlobalPos.of(level.dimension(), at.block(level)));
-        return new CardStatus(colony.id(), operating.id(), operating.title(), card, operating.parameters(),
+        return new CardStatus(colony.id(), operating.id(), operating.shownTitle(colony), card, operating.parameters(),
             operating.switches(), readings, disabled, queues, operating.running(), operating.recent(),
             lines.subList(0, Math.min(lines.size(), MOST_LINES)), rows, overlays, markers, site,
             site.isEmpty() ? Optional.empty() : CardPlaces.at(level, operating.facility(), Card.Side.CONTROL, Card.Face.CONTROL),
-            site.isEmpty() ? Optional.empty() : CardPlaces.at(level, operating.facility(), Card.Side.BUILD, Card.Face.CONTROL));
+            site.isEmpty() ? Optional.empty() : CardPlaces.at(level, operating.facility(), Card.Side.BUILD, Card.Face.CONTROL),
+            identity);
     }
 
     @Override
@@ -261,6 +296,8 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         b.writeOptional(site, GlobalPos.STREAM_CODEC);
         b.writeOptional(stands, (out, at) -> out.writeVec3(at));
         b.writeOptional(buildStands, (out, at) -> out.writeVec3(at));
+        b.writeBoolean(identity.isPresent());
+        identity.ifPresent(value -> value.encode(b));
     }
 
     private static CardStatus decode(RegistryFriendlyByteBuf b) {
@@ -320,7 +357,7 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         }
         return new CardStatus(colony, facility, title, card, parameters, triggers, readings, disabled, queues, running, recent,
             lines, rows, overlays, markers, b.readOptional(GlobalPos.STREAM_CODEC), b.readOptional(in -> in.readVec3()),
-            b.readOptional(in -> in.readVec3()));
+            b.readOptional(in -> in.readVec3()), b.readBoolean() ? Optional.of(Identity.decode(b)) : Optional.empty());
     }
 
     static int count(RegistryFriendlyByteBuf b) {

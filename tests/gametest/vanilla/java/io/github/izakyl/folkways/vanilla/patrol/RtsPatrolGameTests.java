@@ -137,7 +137,7 @@ public final class RtsPatrolGameTests {
             guard.pack().insert(new ItemStack(Items.IRON_SWORD));
             InventoryObservations.publish(colony, level);
             Worker armed = worker(guard, guard.pack());
-            helper.assertTrue(posts.urges(armed, colony.view(level)).isEmpty(), "direct control suspends post duty");
+            helper.assertTrue(posts.appointments(armed, colony.view(level)).isEmpty(), "direct control suspends post duty");
             helper.assertFalse(colony.service(PatrolContent.ID, PatrolPresence.class).orElseThrow()
                 .urges(armed, colony.view(level)).isEmpty(),
                 "the existing manual guard still acquires an in-leash hostile despite its saved post assignment");

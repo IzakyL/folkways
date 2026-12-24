@@ -117,7 +117,7 @@ test("the looks editor stages its pool until confirm", async ({}, testInfo) => {
     const row = `folkways.pool.looks.look.${look.replace(/[:/]/g, ".")}`;
     const open = async () => {
       await clickElement(client, { id: "folkways.pool.looks.choose" });
-      await typeIntoElement(client, { id: "folkways.pool.looks.search" }, look);
+      await typeIntoElement(client, { id: "folkways.pool.looks.search" }, `&${look}`);
       await frames(client, 3);
     };
     await open();

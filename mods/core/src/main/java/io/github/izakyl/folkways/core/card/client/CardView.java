@@ -25,11 +25,13 @@ import io.github.izakyl.folkways.core.front.api.ui.ItemDrops;
 import io.github.izakyl.folkways.core.front.api.ui.ItemPicker;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Segments;
+import io.github.izakyl.folkways.core.front.api.ui.Tick;
 import io.github.izakyl.folkways.core.front.api.ui.WorkingHoursEditor;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Slot;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.client.ControlMenus;
+import io.github.izakyl.folkways.core.front.ui.screen.FacilityResidents;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -39,7 +41,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.LinkedHashSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -79,8 +80,6 @@ public final class CardView {
     private static final int GOOD = Inks.GOOD;
     private static final int BAD = Inks.BAD;
     private static final int BUSY = Inks.BUSY;
-    private static final int SWITCHED_ON = Inks.GOOD & 0xFFFFFF;
-    private static final int SWITCHED_OFF = Inks.QUIET & 0xFFFFFF;
     private static final int GAP = 2;
     private static final float MIN_WIDTH = 164;
     private static final float MAX_ROW = 320;
@@ -90,6 +89,7 @@ public final class CardView {
     // A section's frame: its padding on either side.
     private static final float FRAME = 8;
     private static final float ROWS_WIDTH = 220;
+    private static final float RESIDENTS_WIDTH = 250;
     private static final int FIGURE = 34;
     private static final int COMPACT_FIGURE = 22;
     // A choice with more options than this offers them in a picker rather than side by side.
@@ -194,6 +194,9 @@ public final class CardView {
     private final int figure;
     private float widest;
     private float estimate;
+    // Who may use the facility, kept from one drawing to the next, and where this drawing has it.
+    private @Nullable FacilityResidents residents;
+    private @Nullable UIElement residentsAt;
     private Runnable[] refusalTick = new Runnable[1];
     private UIElement strip;
     private UIElement table;
@@ -232,10 +235,14 @@ public final class CardView {
     /** The card drawn for this status, in a scroll view named as the card's body. */
     public static CardView of(CardStatus status, Host host) {
         CardView view = new CardView(status, host);
-        view.build();
-        Runnable[] tick = view.refusalTick;
-        view.page.addEventListener(UIEvents.TICK, event -> tick[0].run());
+        view.start();
         return view;
+    }
+
+    private void start() {
+        build();
+        Runnable[] tick = refusalTick;
+        page.addEventListener(UIEvents.TICK, event -> tick[0].run());
     }
 
     /** A card with nothing to draw yet: the words say why. */
@@ -255,7 +262,7 @@ public final class CardView {
         return page;
     }
 
-    /** Redraws from new status, keeping a focused number field attached while its setting still exists. */
+    /** Redraws from new status, keeping what is being typed in attached while it still exists. */
     public CardView refresh(CardStatus latest) {
         if (status == latest) {
             return this;
@@ -265,37 +272,41 @@ public final class CardView {
 
     /** Redraws even when only the host's display inputs have changed. */
     public CardView redraw(CardStatus latest) {
-        CardView next = CardView.of(latest, host);
-        NumberInput editing = numbers.stream().filter(input -> input.field().isFocused()).findFirst().orElse(null);
+        CardView next = new CardView(latest, host);
+        boolean same = status.facility().equals(latest.facility()) && status.colony().equals(latest.colony());
+        next.residents = same ? residents : null;
+        next.start();
         boolean kept = false;
-        if (editing != null && status.facility().equals(latest.facility()) && status.colony().equals(latest.colony())) {
+        NumberInput editing = numbers.stream().filter(input -> input.field().isFocused()).findFirst().orElse(null);
+        if (editing != null && same) {
             for (int i = 0; i < next.numbers.size(); i++) {
                 NumberInput fresh = next.numbers.get(i);
                 if (fresh.number().equals(editing.number())) {
-                    // The field being typed in stays, and so does every element it lies in up to the page; each
-                    // takes the fresh one's children around it.
-                    List<UIElement[]> path = new ArrayList<>();
-                    UIElement old = editing.field();
-                    UIElement drawn = fresh.field();
-                    while (old != null && drawn != null && old != page) {
-                        path.add(new UIElement[] {old.getParent(), drawn.getParent(), old, drawn});
-                        old = old.getParent();
-                        drawn = drawn.getParent();
-                    }
-                    if (old == page && drawn == next.page) {
+                    kept = keep(editing.field(), fresh.field(), next);
+                    if (kept) {
                         if (status != latest) {
                             editing.refreshFrom(fresh);
                         }
-                        path.forEach(step -> replaceChildren(step[0], step[1], step[2], step[3]));
                         next.numbers.set(i, editing);
-                        kept = true;
                     }
                     break;
                 }
             }
+        } else if (residentsAt != null && next.residentsAt != null && next.residents == residents) {
+            kept = keep(residentsAt, next.residentsAt, next);
+            if (kept) {
+                next.residentsAt = residentsAt;
+            }
         }
         if (!kept) {
             replaceChildren(page, next.page, null, null);
+        }
+        if (next.residents != null && next.residentsAt != null && next.residentsAt != next.residents.element()) {
+            UIElement in = next.residentsAt.getParent();
+            int at = in.getChildren().indexOf(next.residentsAt);
+            in.removeChild(next.residentsAt);
+            next.residentsAt = next.residents.element();
+            in.addChildAt(next.residentsAt, at);
         }
         if (host.scrolls()) {
             replaceChildren(footer, next.footer, null, null);
@@ -308,6 +319,22 @@ public final class CardView {
         next.body = body;
         next.frame = frame;
         return next;
+    }
+
+    // An element being typed in stays, and so does every element it lies in up to the page; each takes the fresh one's
+    // children around it. False, with nothing changed, when the two drawings do not hold it in the same place.
+    private boolean keep(UIElement old, UIElement drawn, CardView next) {
+        List<UIElement[]> path = new ArrayList<>();
+        while (old != null && drawn != null && old != page) {
+            path.add(new UIElement[] {old.getParent(), drawn.getParent(), old, drawn});
+            old = old.getParent();
+            drawn = drawn.getParent();
+        }
+        if (old != page || drawn != next.page) {
+            return false;
+        }
+        path.forEach(step -> replaceChildren(step[0], step[1], step[2], step[3]));
+        return true;
     }
 
     private static void replaceChildren(UIElement target, UIElement source, UIElement kept, UIElement replacement) {
@@ -365,6 +392,9 @@ public final class CardView {
             page.addChildren(state());
         }
         page.addChildren(refusal());
+        if (!compact && host.states() && host.quadrant().isEmpty()) {
+            status.identity().ifPresent(identity -> page.addChildren(identity(identity)));
+        }
         into = page;
         List<Card.IndexedElement> elements = shown(status.card(), host);
         // Settings a line each share a column for their names; those laid side by side wear theirs above.
@@ -611,6 +641,39 @@ public final class CardView {
         return line;
     }
 
+    /**
+     * What the facility is under the name in the caption, and the group it is in, with the button that names it, gives
+     * it an icon and files it.
+     */
+    private UIElement identity(CardStatus.Identity identity) {
+        UIElement line = Rows.strip();
+        line.layout(layout -> layout.gapAll(4).flexShrink(0));
+        Tokens.name(line, ID + "identity");
+        Component place = identity.group().isPresent()
+            ? Component.translatable("folkways.groups.in.path", identity.groupPath())
+            : Component.translatable("folkways.groups.none");
+        Label under = Rows.name(place);
+        under.layout(layout -> layout.flexGrow(0).widthPercent(100));
+        under.textStyle(style -> style.textColor(Rows.QUIET));
+        Label what = Rows.name(identity.defaultTitle());
+        what.layout(layout -> layout.flexGrow(0).widthPercent(100));
+        UIElement words = new UIElement();
+        words.layout(layout -> layout.flexDirection(FlexDirection.COLUMN).flexGrow(1).flexShrink(1).minWidth(0)
+            .gapAll(1));
+        words.addChildren(what, under);
+        Button edit = Rows.act();
+        edit.addChildren(Rows.actIcon(new ItemStack(Items.NAME_TAG)));
+        edit.style(style -> style.tooltips(Component.translatable("folkways.groups.edit.facility")));
+        edit.setOnClick(event -> {
+            event.stopPropagation();
+            host.popup(NameEditor.facility(edit, status.colony(), status.facility(), identity));
+        });
+        Tokens.name(edit, ID + "identity.edit");
+        line.addChildren(Rows.icon(GroupList.stack(identity.shownIcon())), words, edit);
+        grow(24 + 5);
+        return line;
+    }
+
     /** A routine as its button or target is labelled, rather than by its id. */
     private Component routineName(String routine) {
         for (Card.Element element : status.card().elements()) {
@@ -733,7 +796,8 @@ public final class CardView {
         Optional<String> disabled = disabled(routine);
         press.setActive(disabled.isEmpty());
         press.style(style -> style.tooltips(named(key, label),
-            disabled.map(CardView::why).orElseGet(() -> Component.translatable(KEY + "button.tip"))));
+            disabled.map(CardView::why).orElseGet(() -> Component.translatable(
+                button.removes() ? "folkways.selection.delete.tip" : KEY + "button.tip"))));
         act(press, slot, () -> send(new CardOrders.Press.Run(index, routine)));
         return press;
     }
@@ -1018,8 +1082,8 @@ public final class CardView {
     }
 
     /**
-     * An on/off setting: its name, then a box ticked while it is on. In a section laid side by side it is a tag of its
-     * own, ticked or crossed, that switches it.
+     * An on/off setting: its name, then a box ticked while it is on. In a section laid side by side the box comes first
+     * and its name after it.
      */
     private void flag(Card.Element.Flag flag, int index) {
         String param = flag.param();
@@ -1028,26 +1092,21 @@ public final class CardView {
         Component tip = Component.translatable(on ? KEY + "value.on" : KEY + "value.off");
         if (side) {
             ItemStack worn = icon(flag.icon(), ItemStack.EMPTY);
-            Component words = Component.literal(on ? "✓ " : "× ").append(title).withColor(on ? SWITCHED_ON : SWITCHED_OFF);
-            Button press = Rows.wearing();
-            press.layout(layout -> layout.widthAuto().height(CommandButton.SIZE).flexShrink(0).gapAll(2)
-                .paddingHorizontal(4));
+            Toggle box = Tick.named(ID + "flag." + param, title,
+                next -> send(new CardOrders.Press.Set(index, param, Value.of(next))));
+            box.setOn(on, false);
+            box.style(style -> style.tooltips(title, tip));
+            UIElement tag = new UIElement();
+            tag.layout(layout -> layout.flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER)
+                .height(CommandButton.SIZE).flexShrink(0).gapAll(2));
             if (!worn.isEmpty()) {
-                press.addChildren(Rows.icon(worn));
+                tag.addChildren(Rows.icon(worn));
             }
-            press.addChildren(Rows.worn(words));
-            press.style(style -> style.tooltips(title, tip));
-            press.setOnClick(event -> {
-                if (event.button == 0) {
-                    send(new CardOrders.Press.Set(index, param, Value.of(!on)));
-                }
-            });
-            Tokens.name(press, ID + "flag." + param);
-            flow(press, 8 + (worn.isEmpty() ? 0 : 18) + Minecraft.getInstance().font.width(words));
+            tag.addChildren(box);
+            flow(tag, (worn.isEmpty() ? 0 : 18) + Tick.width(title));
             return;
         }
-        Toggle box = new Toggle().noText();
-        box.layout(layout -> layout.flexShrink(0));
+        Toggle box = Tick.bare();
         box.setOn(on, false);
         box.setOnToggleChanged(next -> {
             if (next != on) {
@@ -1066,10 +1125,10 @@ public final class CardView {
 
     private void hours(Card.Element.Hours hours, int index) {
         String param = hours.param();
-        WorkingHoursEditor editor = new WorkingHoursEditor(ID + "hours." + param, false,
+        WorkingHoursEditor editor = new WorkingHoursEditor(ID + "hours." + param, null,
             next -> send(new CardOrders.Press.Set(index, param, Card.Element.Hours.encode(next))));
         editor.sync(values.get(param) instanceof Value.Text text ? Card.Element.Hours.decode(text) : hours.initial(),
-            hours.initial());
+            hours.initial(), null);
         editors.add(editor);
         add(Rows.row().addChildren(Rows.icon(icon(hours.icon(), ItemStack.EMPTY)), Rows.name(nameOf(hours))));
         add(editor);
@@ -1228,7 +1287,7 @@ public final class CardView {
         String source = list.source();
         List<Card.Row> rows = status.rows().getOrDefault(source, List.of());
         if (source.equals("operators")) {
-            return operators(index, rows);
+            return operators();
         }
         UIElement shown = Rows.table();
         Tokens.name(shown, ID + "rows." + source);
@@ -1246,36 +1305,17 @@ public final class CardView {
         return shown;
     }
 
-    private UIElement operators(int index, List<Card.Row> rows) {
-        List<Picker.Row> choices = new ArrayList<>();
-        Set<String> selected = new LinkedHashSet<>();
-        for (Card.Row row : rows) {
-            if (!row.acts().isEmpty() && row.acts().getFirst() instanceof Card.Act.Run run
-                    && run.arguments().get("selected") instanceof Value.Bool next) {
-                choices.add(new Picker.Row(run.routine(), CardLines.words(row.title()), row.icon()));
-                if (!next.on()) {
-                    selected.add(run.routine());
-                }
-            }
+    /** Who may use the facility. A redrawn card leaves its place empty for the one that stands. */
+    private UIElement operators() {
+        if (residents == null) {
+            residents = new FacilityResidents(status.colony(), status.facility()).untitled();
+            residentsAt = residents.element();
+        } else {
+            residentsAt = new UIElement();
         }
-        Component title = Component.translatable("folkways.operators");
-        Button press = new Button().setText(Component.translatable(selected.isEmpty()
-            ? "folkways.operators.any" : "folkways.operators.count", selected.size()));
-        Tokens.name(press, ID + "operators.open");
-        press.layout(layout -> layout.widthPercent(100).height(20).flexShrink(0));
-        press.setOnClick(event -> {
-            if (event.button != 0) {
-                return;
-            }
-            event.stopPropagation();
-            host.popup(Picker.openMany(press, title, choices, selected, ID + "operators", picked -> {
-                CompoundTag tag = new CompoundTag();
-                picked.forEach(id -> tag.putBoolean(id, true));
-                send(new CardOrders.Press.Set(index, "operators", new Value.Data(tag)));
-            }));
-        });
-        grow(20 + GAP);
-        return press;
+        widest = Math.max(widest, RESIDENTS_WIDTH);
+        grow(60);
+        return residentsAt;
     }
 
     private UIElement row(String source, int index, int at, Card.Row row) {
@@ -1318,11 +1358,6 @@ public final class CardView {
             press.label(label);
         }
         Tokens.name(press, row + ".act." + number);
-        // An operator already chosen wears a selection mark, as what is switched on does; its press would unselect it.
-        if (source.equals("operators") && act instanceof Card.Act.Run run
-                && run.arguments().get("selected") instanceof Value.Bool next && !next.on()) {
-            press.addClass("folkways_chosen");
-        }
         press.style(style -> style.tooltips(label));
         press.setOnClick(event -> {
             if (event.button != 0) {
@@ -1330,14 +1365,7 @@ public final class CardView {
             }
             event.stopPropagation();
             switch (act) {
-                case Card.Act.Run run -> {
-                    if (source.equals("operators")) {
-                        send(new CardOrders.Press.Set(index, source,
-                            new Value.Text(run.routine() + "/" + ((Value.Bool) run.arguments().get("selected")).on())));
-                    } else {
-                        send(new CardOrders.Press.Act(index, source, at, number));
-                    }
-                }
+                case Card.Act.Run ignored -> send(new CardOrders.Press.Act(index, source, at, number));
                 case Card.Act.Open open -> host.open(status.colony(), open.facility());
             }
         });

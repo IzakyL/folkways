@@ -4,11 +4,18 @@ import io.github.izakyl.folkways.core.build.api.BuildingCompletion;
 import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.facility.api.Access;
+import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -88,12 +95,53 @@ public final class BedFacilityGameTests {
                     sleep.spec().gesture().progress(resident, 0, 20, foot);
                     helper.assertTrue(resident.isSleeping(), "the actual sleep gesture uses the recovered bed");
                     sleep.spec().gesture().release(resident);
-                    helper.assertTrue(held.run(null, HeldFacilities.RELEASE, Map.of()).isEmpty()
+                    helper.assertTrue(held.run(null, HeldFacilities.DELETE, Map.of()).isEmpty()
                         && colony.claim(claim.id()).isEmpty(), "the card's delete operation explicitly removes the bed");
                     helper.succeed();
                 });
             });
         });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void aBedTakesOnlyTheResidentsItIsOpenTo(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var foot = helper.absolutePos(new BlockPos(1, 2, 1));
+        var bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH);
+        level.setBlockAndUpdate(foot, bed.setValue(BedBlock.PART, BedPart.FOOT));
+        level.setBlockAndUpdate(foot.south(), bed.setValue(BedBlock.PART, BedPart.HEAD));
+        var claim = colony.hold(LivingContent.BED, new Claimed.Block(WorldPos.of(level, foot))).orElseThrow();
+        List<ResidentEntity> people = new ArrayList<>();
+        Cleanup.on(helper, () -> {
+            people.forEach(ResidentEntity::discard);
+            colony.raze();
+        });
+        for (int i = 0; i < 2; i++) {
+            var resident = PersonBody.RESIDENT.get().create(level);
+            resident.setNoAi(true);
+            resident.moveTo(foot.east().getCenter());
+            level.addFreshEntity(resident);
+            colony.hold(PersonBody.ID, Claimed.Entity.of(resident)).orElseThrow();
+            people.add(resident);
+        }
+        var living = colony.service(LivingContent.ID, LivingPresence.class).orElseThrow();
+        for (ResidentEntity owner : List.of(people.getLast(), people.getFirst())) {
+            helper.assertTrue(Operators.set(colony, claim.id(), true,
+                Optional.of(Access.only(Set.of(owner.id()), Set.of()))), "the bed takes one resident");
+            living.reconcileBeds(level.getServer());
+            helper.assertValueEqual(living.homes().keySet(), Set.of(owner.id()),
+                "the bed goes to whom it takes, and leaves whom it no longer does");
+        }
+        Operators.set(colony, people.getFirst().id(), false, Optional.of(Access.NONE));
+        living.reconcileBeds(level.getServer());
+        helper.assertValueEqual(living.homes().keySet(), Set.of(people.getFirst().id()),
+            "limiting where residents work leaves them their beds");
+        Operators.set(colony, claim.id(), true, Optional.of(Access.NONE));
+        living.reconcileBeds(level.getServer());
+        helper.assertTrue(living.homes().isEmpty() && LivingContent.arrivalBeds(colony, level.getServer()).isEmpty(),
+            "a bed that takes nobody stays empty and awaits no newcomer");
+        helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

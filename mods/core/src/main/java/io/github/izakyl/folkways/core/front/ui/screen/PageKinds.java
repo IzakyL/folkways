@@ -52,7 +52,7 @@ public final class PageKinds {
 
     public static void registerUi(RegisteringUi event) {
         event.page(OVERVIEW.id(), OverviewPage::new);
-        event.page(CITIZENS.id(), () -> Sectioned.flowing(new ResidentsPage(), ColonyPanel.Page.RESIDENTS));
+        event.page(CITIZENS.id(), ResidentsPage::new);
         event.page(METRICS.id(), () -> new Sectioned(MetricsPage.create(), ColonyPanel.Page.STOCK));
         event.page(FACILITIES.id(), () -> new Sectioned(new FacilitiesPage(), ColonyPanel.Page.FACILITIES));
         event.page(BLUEPRINTS.id(), BlueprintsPage::new);

@@ -35,7 +35,10 @@ colony.withdraw(owner, node);
   zone's presence, construction, damage control…) submits it again. An optional facility UUID names whose work it is.
 - The planner (`core/plan`) combines residents' needs, workshops and nodes into each resident's plan. A node declares
   only its own conditions; it does not know who will do it or in what order.
-- `NodeKinds` registers node types that scripts can create through the `nodes/<name>` state path.
+- `NodeKinds` registers node types that scripts can create through the `nodes/<name>` state path. Each kind says from the
+  world whether the work is still wanted.
+- The planner drops work it cannot go on with and does not bring it back. Whoever wants the work asks again: a source
+  states what it wants now, and `Asking` submits what is missing and withdraws the rest.
 
 ### Controls
 
@@ -75,8 +78,33 @@ affects other systems through contributions.
   missing or wrong it reports an `invalidReason`, submits no nodes and publishes no contributions, but stays
   registered and recovers once the cause is gone. A failed routine is resubmitted and replans from fresh readings.
   Drawn facilities are removed only by explicit deletion on their card, by the AI agent or by a script.
-- **Operators.** Besides the resident's trade, a facility's work must pass two independent UUID whitelists,
-  facility-to-resident and resident-to-facility; an empty list is unrestricted.
+- **Levels.** Residents and facilities are each filed in a tree of groups, like files in folders. A setting is taken
+  from the nearest level that has it: the member, its groups from the inside out, then the whole colony. For residents
+  these are equipment, working hours, threat response and work rules (`ResidentSettings`, with each resident's own work
+  rules in `Licences`); for both sides, the access lists below, which on the facilities' side stop at the groups.
+- **Drafts.** What a player changes about groups, levels, access lists and names in the book waits in a `SettingsDraft`
+  on the server. It keeps the changes and makes them on a `Trial`, a stand-in for the colony that the same rules read, so
+  the pages show the outcome at once. Saving makes them again on the colony as it then is and tells which no longer fit.
+  A facility's own card, the AI agent and scripts change the colony at once.
+- **Operators.** Whether a resident may use a facility is the meeting of three answers: the trade is allowed, the
+  resident's list has the facility and the facility's list has the resident. Each list has a
+  switch: off, it takes everything; on, exactly the members and groups on it, a group standing for all inside it, and
+  nothing when it is empty, which the interface warns of. Posts, patrols and beds choose among those their facility takes.
+- **Work and rest.** Working hours hold for residents of every kind, golems included; where the daylight cycle stands
+  still, everyone stays on duty. Every `Urge` says whether it is work. While a resident is off duty the runtime drops
+  work urges and planned work alike, so a facility need not look at the clock. The resident stays in the planner's crew
+  only to put away what it carries for the colony (`Node.putsAway`), borrowed tools included and whatever step it was
+  meant for: its unfinished work goes to whoever is on duty, and needs that can wait are held back for a limited time.
+  What a resident draws along beyond a single node, such as a hand cart, is a `Tether`: the runtime has it let go on the
+  spot when the resident turns to a need of its own, goes off duty or leaves the colony, as each tether decides.
+- **Posts.** A post (`Post`), such as a train's cab, a vehicle seat, a sentry's footing or a seat named by a facility,
+  keeps its resident: apart from what is addressed to them alone, they get no planned work, and their own needs do not
+  simply take over (`Tenure`). The planner only recruits for a post and is done once somebody is in place; a source can
+  also appoint a resident, who then takes the post directly (`Appointment`). A need suspends the post, which stays
+  theirs, or ends it, and then somebody else is recruited. The end of the shift and a post no longer wanted end it too.
+  All of these wait without a deadline until the post's `Station` is at a stopping point: a train at a station, a vehicle
+  parked with its route done, a facility's run finished. Only danger, dire needs, the player's orders and the loss of
+  the post itself do not wait. A resident back on duty before the stopping point stays.
 - **Shapes and sources.** Players draw facilities as a block, point, route or area (`Claimed`); a `Delegation`
   declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or AI agent
   definitions (`DefinedFacilities`), including those a blueprint adds in `on_built`, from blocks recognized as
@@ -129,8 +157,8 @@ timed at real walking speed, faster on blocks in the `folkways_core:fast_walk` t
 changes retire the edges they affect.
 
 The planner groups work by connected regions of the way graph. Residents work and move goods only within their
-region. A crossing joins regions as soon as it appears. A short grace period keeps a temporary gap from disrupting
-plans. Under squad control, residents fetch personal supplies themselves from the nearest suitable store in their
+region. A store or job with unexplored footings is not ruled out, so that someone sets off and explores them. A crossing
+joins regions as soon as it appears. A short grace period keeps a temporary gap from disrupting plans. Under squad control, residents fetch personal supplies themselves from the nearest suitable store in their
 region. If none has what they need, the need stays unmet.
 
 ### Squads and orders

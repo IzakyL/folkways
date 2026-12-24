@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
 import io.github.izakyl.folkways.core.effect.Effects;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -162,10 +163,10 @@ public final class FearGameTests {
                 "assigning a profile cancels an ongoing escape even for a wounded resident");
             helper.assertTrue(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
                 "a defender does not start a new escape from an attack");
-            profiles.replace(profile.engage(false));
+            Levels.engage(colony, body.id(), false);
             helper.assertFalse(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
-                "a profile set to flee permits an immediate escape");
-            profiles.replace(profile.engage(true));
+                "a resident set to flee may make an immediate escape");
+            Levels.engage(colony, body.id(), true);
             helper.assertTrue(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
                 "switching back to engage cancels the escape");
             profiles.assign(List.of(body.id()), Optional.empty());

@@ -4,7 +4,6 @@ import com.jusipat.astikorcartsredux.entity.AbstractCargoCart;
 import com.jusipat.astikorcartsredux.entity.PlowEntity;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.facility.api.CardPlaces;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
@@ -17,6 +16,7 @@ import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.runtime.VehicleFacilityFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
@@ -70,7 +70,7 @@ public final class CartFacilityGameTests {
         colony.hold(PersonBody.ID, Claimed.Entity.of(resident)).orElseThrow();
         resident.joinColony(colony.id());
         colony.entered(resident);
-        WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
+        Levels.first(colony, Vocations.HAULING);
         var facilities = DefinedFacilities.of(colony).orElseThrow();
         var drop = at.west(2).getBottomCenter();
         var item = new ItemEntity(level, drop.x, drop.y, drop.z, new ItemStack(Items.IRON_INGOT, 3));
@@ -143,7 +143,7 @@ public final class CartFacilityGameTests {
             colony.hold(PersonBody.ID, Claimed.Entity.of(resident)).orElseThrow();
             resident.joinColony(colony.id());
             colony.entered(resident);
-            WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
+            Levels.first(colony, Vocations.HAULING);
         }).thenWaitUntil(() -> helper.assertTrue(item.isRemoved() && cart.isEmpty()
                 && resident.pack().count(Items.IRON_INGOT) == 3,
             "the resident picked up and carried the selected stack: " + resident.position()))

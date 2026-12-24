@@ -1,21 +1,17 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataSource;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.FlexWrap;
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Inlay;
 import io.github.izakyl.folkways.core.front.api.ui.Nook;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
-import io.github.izakyl.folkways.core.front.api.ui.WorkingHoursEditor;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -36,16 +32,7 @@ public final class LivingInlay implements Inlay {
         Tokens.name(page, "folkways.resident.living");
         page.setDisplay(false);
         UIElement details = Rows.page();
-        ShiftRequest request = new ShiftRequest();
-        WorkingHoursEditor hours = new WorkingHoursEditor("folkways.resident.shift", true, request::send);
-        page.addChildren(Rows.heading(Component.translatable("folkways.resident.shift")), hours, details);
-        var binding = DataBindingBuilder.tagC2S(tag -> {
-            if (tag instanceof CompoundTag change) {
-                request.apply(nook, change);
-            }
-        }).build();
-        binding.setRemoteDataSource(IDataSource.of(ignored -> { }, () -> request.outgoing));
-        page.addSyncValue(binding.getSyncValue());
+        page.addChildren(details);
         page.addSyncValue(DataBindingBuilder.tagS2C(() -> nook.subject()
                 .map(LivingContent::reading).orElseGet(CompoundTag::new))
             .onSyncReceived(tag -> {
@@ -53,38 +40,10 @@ public final class LivingInlay implements Inlay {
                 page.setDisplay(read.contains("mood"));
                 details.clearAllChildren();
                 if (read.contains("mood")) {
-                    request.resident = read.getString("resident");
-                    hours.sync(WorkingHours.read(read.getCompound("shift")), WorkingHours.read(read.getCompound("defaultShift")));
                     show(details, read);
                 }
             }).build().getSyncValue());
         return page;
-    }
-
-    private static final class ShiftRequest {
-        private String resident = "";
-        private CompoundTag outgoing = new CompoundTag();
-        private int sequence;
-
-        void send(WorkingHours hours) {
-            outgoing = new CompoundTag();
-            outgoing.putInt("sequence", ++sequence);
-            outgoing.putString("resident", resident);
-            outgoing.put("shift", hours.save());
-        }
-
-        void apply(Nook nook, CompoundTag change) {
-            WorkingHours hours;
-            try {
-                hours = WorkingHours.read(change.getCompound("shift"));
-            } catch (IllegalArgumentException invalid) {
-                return;
-            }
-            // Resolve the authorised selection again in case the player changed residents.
-            nook.subject().filter(body -> body.id().toString().equals(change.getString("resident")))
-                .ifPresent(body -> LivingContent.setShift(body,
-                    hours.equals(WorkingHours.INHERIT) ? Optional.empty() : Optional.of(hours)));
-        }
     }
 
     private static void show(UIElement page, CompoundTag read) {

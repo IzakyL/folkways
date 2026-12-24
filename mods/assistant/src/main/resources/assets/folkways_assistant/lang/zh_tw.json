@@ -87,8 +87,6 @@
   "folkways.assistant.preview.original_name": "原名",
   "folkways.assistant.preview.setting": "%2$s：將「%1$s」設為 %3$s",
   "folkways.assistant.preview.work": "%1$s · %2$s：%3$s，優先順序 %4$s",
-  "folkways.assistant.preview.work_default": "新加入的 %1$s（預設）· %2$s：%3$s，優先順序 %4$s",
-  "folkways.assistant.preview.work_default_change": "新加入的 %1$s（預設）· %2$s：%3$s，優先順序 %4$s → %5$s，優先順序 %6$s",
   "folkways.assistant.preview.work_change": "%1$s · %2$s：%3$s，優先順序 %4$s → %5$s，優先順序 %6$s",
   "folkways.assistant.preview.zone": "在 %2$s 新增%1$s：%3$s → %4$s",
   "folkways.assistant.preview.survey": "允許在 %1$s 沿 %2$s 勘測（左右各 16 格、上下各 32 格；限本次對話）",

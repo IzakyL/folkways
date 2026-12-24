@@ -112,10 +112,14 @@ public final class ConductorPlanningGameTests {
         carriage.setPos(driver.position());
         var seat = new SeatRef(carriage.getUUID(), 0);
         TransitNetwork before = TransitNetworks.get();
+        String[] standingAt = {null};
+        boolean[] idle = {false};
         TransitNetwork network = Proxies.of(TransitNetwork.class, (proxy, method, args) -> switch (method.getName()) {
             case "conductorSeats" -> List.of(seat);
             case "occupant" -> ContraptionSeats.occupant(carriage, seat.seatIndex());
             case "seatPosition" -> Optional.of(at);
+            case "currentStation" -> Optional.ofNullable(standingAt[0]);
+            case "idle" -> idle[0];
             default -> throw new AssertionError("unexpected transit call: " + method.getName());
         });
         try {
@@ -166,6 +170,12 @@ public final class ConductorPlanningGameTests {
             helper.assertTrue(conduct.readiness(level).isReady() && ((io.github.izakyl.folkways.core.work.api.Workload.Continuous) conduct.spec().workload())
                     .holds(level, worker) && conduct.mountedWork(),
                 "the restored driver can conduct while remaining in the seat");
+            helper.assertTrue(conduct.manned() && !conduct.mayLeave(level), "between stations the driver stays");
+            standingAt[0] = "Depot";
+            helper.assertTrue(conduct.mayLeave(level), "at a station the driver may go");
+            standingAt[0] = null;
+            idle[0] = true;
+            helper.assertTrue(conduct.mayLeave(level), "a train standing with nowhere to go needs no driver");
         } finally {
             colony.raze();
             TransitNetworks.install(before);

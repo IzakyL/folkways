@@ -223,7 +223,7 @@ async function editClothing(server: MinecraftServer, client: MinecraftClient, pl
   const opened = await clickElement(client, { id: edit });
   let picked: unknown;
   if (item) {
-    picked = await chooseInSelector(client, item, "*" + item, opened);
+    picked = await chooseInSelector(client, item, `&${item}`, opened);
     await waitForElement(client, { id: "folkways.selector.close" }, { state: "absent", timeoutMs: 8_000 });
   }
   await settlePanel(server, client);

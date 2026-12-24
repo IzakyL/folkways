@@ -113,6 +113,14 @@ final class ConductorSeats {
             return TransitNetworks.get().occupant(level.getServer(), cab.seat()).filter(body.getUUID()::equals).isPresent();
         }
 
+        // Between stations nobody else could take the train on.
+        @Override
+        public boolean atStoppingPoint(ServerLevel level, Post post, Mob body) {
+            var network = TransitNetworks.get();
+            return network.currentStation(level.getServer(), cab.train()).isPresent()
+                || network.idle(level.getServer(), cab.train());
+        }
+
         @Override
         public void leave(Mob body) {
             if (body.level() instanceof ServerLevel level && present(level, null, body)) {

@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.Post;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleBoarding;
+import io.github.izakyl.folkways.core.shell.warfare.VehicleController;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleSeats;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareAmmo;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareDrive;
@@ -150,6 +151,11 @@ final class VehiclePost implements Post.Station {
     @Override
     public boolean present(ServerLevel level, Post post, Mob body) {
         return vehicle.getSeatIndex(body) == seat && VehicleSeats.holds(vehicle, body);
+    }
+
+    @Override
+    public boolean atStoppingPoint(ServerLevel level, Post post, Mob body) {
+        return vehicle.isRemoved() || VehicleController.atRest(vehicle) && VehicleController.of(vehicle).routeFinished();
     }
 
     @Override

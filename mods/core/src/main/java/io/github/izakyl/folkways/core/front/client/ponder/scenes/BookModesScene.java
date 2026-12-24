@@ -167,7 +167,7 @@ public final class BookModesScene {
         scene.idle(45);
         scene.overlay()
             .showText(90)
-            .text("Right-click an existing colony area, route or block for its card; elsewhere, open the book.")
+            .text("Right-click a resident for their settings, or a colony area, route or block for its card; elsewhere, open the book.")
             .pointAt(util.vector().topOf(4, 1, 2))
             .placeNearTarget()
             .attachKeyFrame();

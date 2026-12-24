@@ -370,6 +370,10 @@ public final class DefinedFacilities {
             .findFirst();
     }
 
+    public Component shownTitle(FacilityDefinition facility) {
+        return new DefinedOperating(this, facility).shownTitle(colony);
+    }
+
     public Optional<RuntimeFacilities.RuntimeFacility> runtime(UUID id) {
         return runtime.values().stream().filter(definition -> definition.facility().id().equals(id)).findFirst();
     }
@@ -410,7 +414,7 @@ public final class DefinedFacilities {
                 if (request.stalled != null) {
                     String routine = entry.facility.switches().get(key).trigger().routine();
                     stalls.add(new Stall(site, new Routine.Failure(request.stalled, false), Optional.empty(),
-                        ID, Optional.of(entry.facility.name() + " / " + routine)));
+                        ID, Optional.of(shownTitle(entry.facility).getString() + " / " + routine)));
                 }
             });
         }

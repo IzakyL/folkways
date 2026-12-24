@@ -4,8 +4,7 @@ import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 
-// One rule of an item list: an item, a tag, or a query as it was typed into a search, which stands for every item it
-// finds there.
+// A single item, a tag or a query in the fixed rule language.
 public record ItemFilter(Kind kind, String text) {
 
     public enum Kind {

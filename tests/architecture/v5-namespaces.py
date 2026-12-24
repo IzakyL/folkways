@@ -22,6 +22,11 @@ PATH = r"[a-z0-9_.][a-z0-9_./-]*"
 # seed grassland: its claims, settings, keeps and the resident activities it showed.
 RETIRED = {f"folkways_vanilla:{path}" for path in
            ("cookery_seeds", "gathering_seeds", "keeping_seeds", "restoring_grass", "seed_grass")}
+# Vocations have no icons any more. A saved line that still names one reads as its words instead.
+RETIRED |= {f"folkways_vanilla:{folder}vocation/{vocation}{suffix}"
+            for folder, suffix in (("", ""), ("dark/", ""), ("textures/gui/sprites/", ".png"),
+                                   ("textures/gui/sprites/dark/", ".png"))
+            for vocation in ("conducting", "dispatching")}
 TABLE = Path("mods/core/src/main/java/io/github/izakyl/folkways/core/upgrade/V5_Namespaces.java")
 
 

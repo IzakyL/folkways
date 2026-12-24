@@ -128,7 +128,7 @@ async function allowFuelViaSettings(
   await clickElement(client, { id: scope });
   await waitForPresent(server, client, FUEL_CONTROL);
   expect(textUnder(await panelElements(client), FUEL_CONTROL)).toContain("Coal");
-  await pickViaSelector(client, FUEL_CONTROL, POLICY_FUEL, "*minecraft:oak_planks");
+  await pickViaSelector(client, FUEL_CONTROL, POLICY_FUEL, "&minecraft:oak_planks");
 
   await expect.poll(async () => {
     await tick.sprint(server, 5);

@@ -249,7 +249,7 @@ final class LookCardLayout {
         for (Signs.Placed placed : Signs.lay(font, signs.signs()).placed()) {
             pieces.add(switch (placed) {
                 case Signs.Placed.Glyph glyph ->
-                    new Piece.Icon(glyph.x(), y + glyph.y(), glyph.width(), glyph.height(), Signs.onDark(glyph.sprite()));
+                    new Piece.Icon(glyph.x(), y + glyph.y(), glyph.width(), glyph.height(), glyph.sprite());
                 case Signs.Placed.Item item -> new Piece.Item(item.x(), y + item.y(), ITEM_SIZE, item.stack());
                 case Signs.Placed.Text text -> new Piece.Text(text.x(), y + text.y(), text.text(), text.color());
                 case Signs.Placed.Count count -> new Piece.Count(count.x(), y + count.y(), count.text(), count.color());
@@ -269,7 +269,7 @@ final class LookCardLayout {
         for (Signs.Placed placed : laid.placed()) {
             pieces.add(switch (placed) {
                 case Signs.Placed.Glyph glyph ->
-                    new Piece.Icon(glyph.x(), glyph.y(), glyph.width(), glyph.height(), Signs.onDark(glyph.sprite()));
+                    new Piece.Icon(glyph.x(), glyph.y(), glyph.width(), glyph.height(), glyph.sprite());
                 case Signs.Placed.Item item -> new Piece.Item(item.x(), item.y(), ITEM_SIZE, item.stack());
                 case Signs.Placed.Text text -> new Piece.Text(text.x(), text.y() - lift, text.text(), text.color());
                 case Signs.Placed.Count count -> new Piece.Count(count.x(), count.y(), count.text(), count.color());

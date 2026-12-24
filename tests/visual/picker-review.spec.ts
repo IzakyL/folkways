@@ -245,7 +245,7 @@ test("every picker dialog on camera", async ({}, testInfo) => {
       await click("folkways.card.items.tool");
       await expectPicker("tools");
       await click("folkways.selector.folder.minecraft");
-      await typeIntoElement(client, { id: "folkways.selector.search" }, "@minecraft *_planks");
+      await typeIntoElement(client, { id: "folkways.selector.search" }, "@minecraft &_planks");
       await settle();
     });
 

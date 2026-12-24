@@ -47,7 +47,7 @@ for (const capture of [
       expect(scenes).toEqual(expect.arrayContaining(["folkways_vanilla:tavern", "folkways_vanilla:cookery_pots", "folkways_vanilla:dining"]));
     }
     const selected = scenes.filter(id => scale === 3 ? id === "folkways_vanilla:farming"
-      : locale === "zh_cn" ? ["folkways_vanilla:housing", "folkways_vanilla:dining", "folkways_vanilla:household"].includes(id) : true)
+      : locale === "zh_cn" ? ["folkways_core:book_search", "folkways_vanilla:housing", "folkways_vanilla:dining", "folkways_vanilla:household"].includes(id) : true)
       .filter(id => !only || only.includes(id.split(":")[1]));
     test.skip(only !== undefined && selected.length === 0, `none of ${process.env.PONDER_SCENES} in this capture`);
     expect(selected.length).toBeGreaterThan(0);

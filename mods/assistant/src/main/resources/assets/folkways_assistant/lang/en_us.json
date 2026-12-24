@@ -87,8 +87,6 @@
   "folkways.assistant.preview.original_name": "original name",
   "folkways.assistant.preview.setting": "%2$s: Set %1$s to %3$s",
   "folkways.assistant.preview.work": "%1$s · %2$s: %3$s, priority %4$s",
-  "folkways.assistant.preview.work_default": "Default for %1$s · %2$s: %3$s, priority %4$s",
-  "folkways.assistant.preview.work_default_change": "Default for %1$s · %2$s: %3$s, priority %4$s → %5$s, priority %6$s",
   "folkways.assistant.preview.work_change": "%1$s · %2$s: %3$s, priority %4$s → %5$s, priority %6$s",
   "folkways.assistant.preview.zone": "Create %1$s in %2$s: %3$s → %4$s",
   "folkways.assistant.preview.survey": "Allow surveying in %1$s along %2$s (16 blocks each side, 32 above and below; this conversation only)",

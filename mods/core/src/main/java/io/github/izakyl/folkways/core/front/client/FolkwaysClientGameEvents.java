@@ -176,8 +176,8 @@ public final class FolkwaysClientGameEvents {
     }
 
     /**
-     * A whole shape drawn is handed over, asking what it becomes; otherwise what the colony holds where the book is
-     * aimed opens on its card, and anything else opens the colony's panel. A shape half drawn keeps the use key.
+     * A whole shape drawn is handed over, asking what it becomes; otherwise a resident the book is aimed at opens on
+     * its window, what else the colony holds there on its card, and anything else opens the colony's panel. A shape half drawn keeps the use key.
      */
     private static void useBook(Minecraft minecraft, HeldBook book) {
         if (BookTools.hand() || BookTools.justHanded()) {
@@ -187,10 +187,11 @@ public final class FolkwaysClientGameEvents {
             return;
         }
         Aim aim = Aim.of(minecraft.player);
+        Optional<Integer> entity = aim.entity(minecraft.player).map(hit -> hit.getEntity().getId());
         Optional<BlockPos> block = aim.block(minecraft.player).map(hit -> hit.getBlockPos().immutable());
         Optional<UUID> holding = ZoneSelection.aimedZone(minecraft.player).map(ZoneSnapshot::id)
             .or(() -> PathSelection.aimedPath(minecraft));
-        PacketDistributor.sendToServer(new UseBookPacket(book.colonyId(), block, holding));
+        PacketDistributor.sendToServer(new UseBookPacket(book.colonyId(), entity, block, holding));
     }
 
     private static boolean toggleMember(Minecraft minecraft, HeldBook book) {

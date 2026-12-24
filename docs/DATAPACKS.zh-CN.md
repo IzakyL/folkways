@@ -257,5 +257,7 @@ Folkways 还会读取 `c:foods`、`c:tools` 和 `c:tools/melee_weapon`。
 启动时的可选联动开关位于 `config/folkways_core-integrations.toml`，适用于客户端和服务器（见[模组联动](INTEGRATIONS.zh-CN.md#关闭联动)）。
 
 客户端设置位于 `config/`：`folkways_core-client.toml`、`folkways-windows.properties` 和 `folkways-drawing-settings.properties`。
+在 `folkways_core-client.toml` 中，`book.itemSearchSyntax` 可将选择器的搜索语法设为 JEI（默认）、EMI、REI 或 AE2。
+将鼠标悬停在搜索框上可查看当前语法。切换语法不会改变已保存的物品规则。
 
 Talk 的 `folkways_talk-client.toml` 设置 AI 模式是否回退到模板，以及等待生成的时长。

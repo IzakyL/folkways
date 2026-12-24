@@ -95,7 +95,7 @@ transit（正运往仓库的货物）、space（仓库中的空位）、cargo（
 表示工作已存在，但暂时无法交给任何人。
 
 - `NO_FREE_HAND`：合适的居民都在忙。负载高时属正常；对比工作优先级设置。
-- `NO_LICENCE`：没有居民有该工作许可。检查 `residents/<id>/work/<vocation>`。结构性。
+- `NO_LICENCE`：没有居民有该工作许可。检查 `residents/<id>` 中 `trades` 的 `allowed`。结构性。
 - `NOT_ASSIGNED`：设施或居民的操作人员名单不允许该工作。检查双方名单。结构性。
 - `NO_TOOL`：没有居民带着合适的工具。检查仓库中的工具和装备方案。结构性。
 - `NO_WAY`：没有到工作地点的路线。检查沿途地形、门和闸门。
@@ -125,7 +125,7 @@ transit（正运往仓库的货物）、space（仓库中的空位）、cargo（
 
 用 `help("state")` 查询路径和值格式，用 `ls("facilities")` 列出设施。已纳入的设施与聚落设置都使用
 `facilities/<id or name>/parameters/<key>`。`get(path)` 读取值，`set(path, value)` 暂存更改，
-`delete("facilities/<id>")` 释放已纳入的区域或路径。最终的更改由玩家一次确认。
+`delete("facilities/<id>")` 删除已纳入的区域或路径，不拆除方块。最终的更改由玩家一次确认。
 
 ```python
 id = ls("residents")[0]

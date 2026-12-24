@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.wares;
 import io.github.izakyl.folkways.vanilla.ApproachCache;
 import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.inventory.api.StoreWorkstations;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
@@ -320,8 +321,7 @@ final class WaresPresence implements GhostSource, HoldingKind {
 
     private Optional<Component> usedBy(ServerLevel level, BlockPos at) {
         return StoreAccess.owningPart(level, at).map(id -> {
-            Component name = DefinedFacilities.of(colony).flatMap(facilities -> facilities.facility(id))
-                .<Component>map(facility -> Component.literal(facility.name()))
+            Component name = Operations.find(colony, id).map(facility -> facility.shownTitle(colony))
                 .orElseGet(() -> Component.translatable("folkways.store.facility"));
             return Component.translatable("folkways.store.used_by", name);
         });

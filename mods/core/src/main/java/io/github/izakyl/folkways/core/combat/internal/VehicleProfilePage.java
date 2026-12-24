@@ -157,6 +157,12 @@ public final class VehicleProfilePage implements Draw {
         return Component.translatable(KEY + key);
     }
 
+    private Button danger(String key, Runnable click) {
+        Button button = button(key, click);
+        button.addClass("folkways_danger");
+        return button;
+    }
+
     private Button button(String key, Runnable click) {
         Button button = new Button().setText(text(key)).setOnClick(event -> {
             try {
@@ -246,7 +252,7 @@ public final class VehicleProfilePage implements Draw {
             Tokens.name(item, KEY + "items." + index);
             item.setText(io.github.izakyl.folkways.core.item.api.Goods.display(entry.items()).getHoverName());
             content.addChildren(Rows.strip().addChildren(item, Rows.value(text("target")), target,
-                Rows.value(text("threshold")), threshold, button("remove", () -> {
+                Rows.value(text("threshold")), threshold, danger("remove", () -> {
                     capture();
                     List<VehicleProfile.Stock> stock = new ArrayList<>(draft.stock());
                     stock.remove(index);
@@ -299,7 +305,7 @@ public final class VehicleProfilePage implements Draw {
             draft = new VehicleProfile(UUID.randomUUID(), draft.name(), draft.type(), draft.seats(), draft.equipment(),
                 draft.stock(), draft.energy(), draft.rules());
             send(UnitRequest.Operation.PROFILE_SAVE, draft.id(), Optional.of(draft));
-        }), button("delete", () -> send(UnitRequest.Operation.PROFILE_DELETE, draft.id(), Optional.empty()))));
+        }), danger("delete", () -> send(UnitRequest.Operation.PROFILE_DELETE, draft.id(), Optional.empty()))));
         notice.setText(Component.translatable(shown.getString("result")));
         content.addChildren(notice);
     }

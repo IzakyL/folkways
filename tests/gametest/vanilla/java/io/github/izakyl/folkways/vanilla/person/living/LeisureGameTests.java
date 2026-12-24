@@ -9,6 +9,8 @@ import io.github.izakyl.folkways.core.resident.api.Doing;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.colony.internal.ColonySnapshot;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
+import io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts;
 import io.github.izakyl.folkways.core.plan.internal.PlanningFixture;
 import io.github.izakyl.folkways.core.plan.internal.Shown;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -45,6 +47,8 @@ import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -68,6 +72,52 @@ public final class LeisureGameTests {
             helper.assertValueEqual(Leisure.firstActivity(level), expected, "neutral choice");
             helper.assertValueEqual(level.random.nextLong(), next, "neutral choice preserves random consumption");
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void leisureNeverCrossesThePastureBoundary(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Colony colony = Colonies.mint(level.getServer());
+        LivingPresence living = new LivingPresence(colony);
+        for (BlockPos floor : BlockPos.betweenClosed(new BlockPos(0, 0, 0), new BlockPos(16, 0, 8))) {
+            helper.setBlock(floor, Blocks.STONE);
+        }
+        var pen = new AABB(helper.absolutePos(new BlockPos(6, 0, 0))).minmax(
+            new AABB(helper.absolutePos(new BlockPos(10, 0, 8)))).expandTowards(0, 4, 0);
+        ZoneDrafts.zone(level, colony, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "pasture"),
+            helper.absolutePos(new BlockPos(6, 0, 0)), helper.absolutePos(new BlockPos(10, 0, 8)),
+            ColonySettings.empty().with("animal",
+                new ColonySettings.Value.Choice(ResourceLocation.withDefaultNamespace("sheep")))).orElseThrow();
+        ResidentEntity outside = person(level, helper.absolutePos(new BlockPos(4, 1, 4)));
+        ResidentEntity inside = person(level, helper.absolutePos(new BlockPos(8, 1, 4)));
+        Parrot pet = EntityType.PARROT.create(level);
+        pet.getPersistentData().putUUID("folkways_colony_pet", colony.id());
+        pet.setNoAi(true);
+        pet.moveTo(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 1, 2))));
+        level.addFreshEntity(pet);
+        try {
+            int strolls = 0;
+            boolean petted = false;
+            for (ResidentEntity actor : List.of(outside, inside)) {
+                for (int i = 0; i < 100; i++) {
+                    // A new scheduler each time, free of the last activity's retry delay.
+                    Leisure leisure = new Leisure(colony, living);
+                    Node action = leisure.urge(TestWorker.of(actor).effects(Effects.NONE), colony.view(level))
+                        .orElseThrow().take().get();
+                    BlockPos at = action.spec().site().where().block(level);
+                    helper.assertValueEqual(pen.contains(at.getCenter()), actor == inside, "side of the fence at " + at);
+                    helper.assertTrue(at.getX() <= helper.absolutePos(new BlockPos(10, 0, 0)).getX(),
+                        "no stroll leads through the pasture to its far side");
+                    boolean petting = action.spec().doing().getPath().equals("petting");
+                    helper.assertFalse(petting && actor == outside, "the pet in the pasture is left alone from outside");
+                    petted |= petting;
+                    strolls += at.equals(actor.blockPosition()) ? 0 : 1;
+                    action.ended(level, Ending.DROPPED);
+                }
+            }
+            helper.assertTrue(strolls > 100 && petted, "residents still stroll and play on their own side");
+        } finally { outside.discard(); inside.discard(); pet.discard(); colony.raze(); }
         helper.succeed();
     }
 

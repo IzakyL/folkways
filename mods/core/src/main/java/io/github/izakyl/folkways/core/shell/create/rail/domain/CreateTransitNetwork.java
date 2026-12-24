@@ -206,6 +206,12 @@ public final class CreateTransitNetwork implements TransitNetwork {
         ContraptionSeats.disembark(rider);
     }
 
+    @Override
+    public boolean idle(MinecraftServer server, UUID train) {
+        Train t = railways(server).trains.get(train);
+        return t == null || t.navigation.destination == null && t.speed == 0;
+    }
+
     // The stop on the schedule the train is standing at, named as the schedule names it: the entry it is carrying out
     // first, since one station may answer several entries.
     @Override

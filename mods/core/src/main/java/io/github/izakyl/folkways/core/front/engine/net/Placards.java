@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.front.engine.net;
 
 import io.github.izakyl.folkways.core.front.api.Placard;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
+import io.github.izakyl.folkways.core.facility.api.FacilityGroups;
 import io.netty.handler.codec.DecoderException;
 import java.util.List;
 import java.util.Objects;
@@ -29,7 +30,7 @@ public final class Placards {
      * wrong with it, and is worn in the player's own eyes too.
      */
     public record Note(UUID id, BlockPos site, Optional<Vec3> at, Optional<Vec3> controlAt, List<Line> build, List<Line> control,
-                       boolean warns) {
+                       boolean warns, Optional<String> customName) {
         public Note {
             Objects.requireNonNull(at);
             Objects.requireNonNull(controlAt);
@@ -38,7 +39,7 @@ public final class Placards {
         }
 
         public Note(UUID id, BlockPos site, List<Line> build) {
-            this(id, site, Optional.empty(), Optional.empty(), build, List.of(), false);
+            this(id, site, Optional.empty(), Optional.empty(), build, List.of(), false, Optional.empty());
         }
     }
 
@@ -59,9 +60,10 @@ public final class Placards {
         SyncCodecs.lines(MAX_LINES).encode(b, note.build());
         SyncCodecs.lines(MAX_LINES).encode(b, note.control());
         b.writeBoolean(note.warns());
+        b.writeOptional(note.customName(), (out, name) -> out.writeUtf(name, 2 * FacilityGroups.MAX_NAME));
     }, b -> new Note(b.readUUID(), b.readBlockPos(), b.readOptional(FriendlyByteBuf::readVec3),
         b.readOptional(FriendlyByteBuf::readVec3), SyncCodecs.lines(MAX_LINES).decode(b),
-        SyncCodecs.lines(MAX_LINES).decode(b), b.readBoolean()));
+        SyncCodecs.lines(MAX_LINES).decode(b), b.readBoolean(), b.readOptional(in -> in.readUtf(2 * FacilityGroups.MAX_NAME))));
 
     private Placards() {
     }

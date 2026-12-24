@@ -1,8 +1,8 @@
 package io.github.izakyl.folkways.vanilla.facility;
 
 import io.github.izakyl.folkways.core.colony.api.Claimed;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.item.api.Containers;
+import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.facility.api.Crew;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
@@ -263,7 +263,7 @@ public final class PostGameTests {
         var stock = Containers.at(fixture.level, stockAt).orElseThrow();
         stock.setItem(0, new ItemStack(Items.IRON_INGOT));
         fixture.colony.stores(DefinedFacilities.ID, fixture.level.dimension(), List.of(fixture.door.at(stockAt)));
-        WorkDefaults.set(fixture.colony, PersonBody.ID, Vocations.HAULING, true, 1);
+        Levels.first(fixture.colony, Vocations.HAULING);
         long[] submitted = {-1};
         var run = helper.startSequence().thenWaitUntil(() -> assertStaffed(helper, fixture, service))
             .thenExecute(() -> {

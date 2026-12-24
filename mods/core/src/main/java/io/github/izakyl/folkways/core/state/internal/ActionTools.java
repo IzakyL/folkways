@@ -3,10 +3,10 @@ package io.github.izakyl.folkways.core.state.internal;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
-import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
+import io.github.izakyl.folkways.core.facility.api.GroupTree;
+import io.github.izakyl.folkways.core.facility.api.ResidentGroups;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
@@ -17,12 +17,14 @@ import io.github.izakyl.folkways.core.front.engine.colony.Residents;
 import io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts;
 import io.github.izakyl.folkways.core.front.engine.operation.ResidentChanges;
 import io.github.izakyl.folkways.core.front.engine.operation.SettingChanges;
+import io.github.izakyl.folkways.core.front.engine.operation.WorkLevel;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.Participations;
-import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
 import io.github.izakyl.folkways.core.resident.api.Stake;
+import io.github.izakyl.folkways.core.resident.api.WorkRule;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.state.api.OperationRegistry;
 import io.github.izakyl.folkways.core.state.api.QueryRegistry;
 import io.github.izakyl.folkways.core.state.api.StateContext;
@@ -59,13 +61,17 @@ public final class ActionTools {
         register(registry, "set_setting",
                 "Set a schema setting. Value is a boolean, count, choice id, working hours, or item-query list.",
                 "settings", false, setting, ActionTools::setting, "scope", "key", "value");
-        register(registry, "set_work", "Set a loaded resident's work permission and/or keenness (1 through 4).",
-                "work", false, fields("resident_id:string", "vocation:string", "allowed:boolean", "keenness:integer"),
+        register(registry, "set_work", "Set a loaded resident's own work permission and/or keenness (1 through 4), "
+                        + "or have either follow its groups and the colony.",
+                "work", false, fields("resident_id:string", "vocation:string", "allowed:boolean", "keenness:integer",
+                        "follow_allowed:boolean", "follow_keenness:boolean"),
                 ActionTools::work, "resident_id", "vocation");
-        register(registry, "set_work_default",
-                "Set work defaults for future residents of a kind; existing ones stay as is.",
-                "work", false, fields("resident_kind:string", "vocation:string", "allowed:boolean", "keenness:integer"),
-                ActionTools::workDefault, "resident_kind", "vocation");
+        // It changes every resident under the level at once, so it always asks.
+        registry.register(new OperationRegistry.Spec(QueryRegistry.spec("set_work_default",
+                "Set work permission and/or keenness for all residents that follow a level: colony or a resident group id.",
+                fields("level:string", "vocation:string", "allowed:boolean", "keenness:integer",
+                        "follow_allowed:boolean", "follow_keenness:boolean"), "level", "vocation"),
+                "work", false, true), ActionTools::workDefault);
         register(registry, "rename_resident", "Set a resident's custom display name; empty clears it.",
                 "residents", false, fields("resident_id:string", "name:string"), ActionTools::rename,
                 "resident_id", "name");
@@ -194,48 +200,53 @@ public final class ActionTools {
 
     private static OperationRegistry.Plan work(StateContext context, JsonObject args) {
         Body body = resident(context, args);
-        var vocation = Vocations.of(id(args, "vocation")).orElseThrow(() -> refused("unknown_vocation"));
-        var licences = body.licences();
-        var trade = licences.trade(vocation).orElseThrow(() -> refused("unavailable_vocation"));
-        require(args.has("allowed") || args.has("keenness"), "missing_work_change");
-        boolean allowed = args.has("allowed") ? args.get("allowed").getAsBoolean() : licences.allows(trade);
-        int priority = args.has("keenness") ? integer(args.get("keenness")) : licences.keennessOf(trade).number();
-        Keenness keen = Keenness.ofNumber(priority).orElseThrow(() -> refused("invalid_keenness"));
-        require(allowed || Participations.between(body.kind().id(), Stake.vocation(vocation.id()))
-                != Participation.ALWAYS, "required_vocation");
-        String state = charter(context) + licences.allows(trade) + "/" + licences.keennessOf(trade);
-        boolean different = licences.allows(trade) != allowed || licences.keennessOf(trade) != keen;
-        return plan(context, "set_work", args, state, () -> {
-            if (!different) {
-                return changed(args, false);
-            }
-            ResidentChanges.work(body, vocation, (held, known) -> {
-                held.allow(known, allowed);
-                held.setKeenness(known, keen);
-            });
-            return changed(args);
-        });
+        return work(context, "set_work", args, WorkLevel.of(body), body.id());
     }
 
     private static OperationRegistry.Plan workDefault(StateContext context, JsonObject args) {
-        ResourceLocation kind = id(args, "resident_kind");
-        ResourceLocation vocation = id(args, "vocation");
-        Participation participation = Participations.between(kind, Stake.vocation(vocation));
-        require(ResidentKinds.of(kind).filter(known -> known.workDefaults()).isPresent()
-                && Vocations.of(vocation).isPresent() && participation != Participation.NONE, "unavailable_vocation");
-        require(args.has("allowed") || args.has("keenness"), "missing_work_change");
-        var rule = WorkDefaults.of(context.colony(), kind).of(vocation);
-        boolean allowed = args.has("allowed") ? args.get("allowed").getAsBoolean() : rule.allowed();
-        int priority = args.has("keenness") ? integer(args.get("keenness")) : rule.priority().number();
-        require(Keenness.ofNumber(priority).isPresent(), "invalid_keenness");
-        require(allowed || participation != Participation.ALWAYS, "required_vocation");
-        return plan(context, "set_work_default", args, charter(context) + rule, () -> {
-            if (rule.allowed() == allowed && rule.priority().number() == priority) {
-                return changed(args, false);
+        UUID scope = sharedLevel(args);
+        // A resident's own rules are changed with set_work.
+        require(scope.equals(GroupTree.COLONY)
+                || ResidentGroups.read(context.colony()).groups().containsKey(scope), "invalid_arguments");
+        return work(context, "set_work_default", args, new WorkLevel.Shared(context.colony(), scope), scope);
+    }
+
+    static UUID sharedLevel(JsonObject args) {
+        String level = args.get("level").getAsString();
+        return level.equals(LevelStatePaths.COLONY) ? GroupTree.COLONY : AccessStatePaths.uuid(level);
+    }
+
+    private static OperationRegistry.Plan work(StateContext context, String tool, JsonObject args, WorkLevel level,
+            UUID scope) {
+        var vocation = Vocations.of(id(args, "vocation")).orElseThrow(() -> refused("unknown_vocation"));
+        require(level.takes(vocation), "unavailable_vocation");
+        WorkRule own = level.own(vocation);
+        WorkRule next = changedRule(own, args);
+        require(!(level instanceof WorkLevel.Personal(Body body)) || next.allowed().orElse(true)
+                || Participations.between(body.kind().id(), Stake.vocation(vocation.id()))
+                != Participation.ALWAYS, "required_vocation");
+        String state = charter(context) + own + level.allowed(vocation) + level.priority(vocation);
+        return plan(context, tool, args, state, () -> {
+            if (!own.equals(next)) {
+                level.set(vocation, next);
             }
-            require(WorkDefaults.set(context.colony(), kind, vocation, allowed, priority), "unavailable_vocation");
-            return changed(args);
+            return changed(args, !own.equals(next));
         });
+    }
+
+    /** The rule after the change; what is not mentioned stays. */
+    static WorkRule changedRule(WorkRule own, JsonObject args) {
+        boolean followAllowed = args.has("follow_allowed") && args.get("follow_allowed").getAsBoolean();
+        boolean followKeenness = args.has("follow_keenness") && args.get("follow_keenness").getAsBoolean();
+        require(args.has("allowed") || args.has("keenness") || followAllowed || followKeenness, "missing_work_change");
+        require(!(followAllowed && args.has("allowed")) && !(followKeenness && args.has("keenness")),
+                "invalid_arguments");
+        Optional<Boolean> allowed = followAllowed ? Optional.empty()
+                : args.has("allowed") ? Optional.of(args.get("allowed").getAsBoolean()) : own.allowed();
+        Optional<Keenness> priority = followKeenness ? Optional.empty()
+                : args.has("keenness") ? Optional.of(Keenness.ofNumber(integer(args.get("keenness")))
+                        .orElseThrow(() -> refused("invalid_keenness"))) : own.priority();
+        return new WorkRule(allowed, priority);
     }
 
     private static OperationRegistry.Plan rename(StateContext context, JsonObject args) {

@@ -111,7 +111,7 @@ These mean the plan cannot supply the goods a node needs; `items` lists what is 
 These mean the work exists but nobody can be given it yet.
 
 - `NO_FREE_HAND`: every suitable resident is busy. Normal under load; compare the work priority settings.
-- `NO_LICENCE`: nobody has the work permission. Check `residents/<id>/work/<vocation>`. Structural.
+- `NO_LICENCE`: nobody has the work permission. Check `allowed` under `trades` in `residents/<id>`. Structural.
 - `NOT_ASSIGNED`: facility or resident operator lists exclude the work. Check both lists. Structural.
 - `NO_TOOL`: nobody carries a suitable tool. Check tools in storage and equipment profiles. Structural.
 - `NO_WAY`: no route to the work site. Check terrain, doors and gates on the way.
@@ -144,7 +144,7 @@ in `trace()` like any other work.
 Use `help("state")` for paths and value shapes. List facilities with `ls("facilities")` and use
 `facilities/<id or name>/parameters/<key>` for held facilities and colony settings.
 Read with `get(path)`, stage changes with `set(path, value)`, and use `delete("facilities/<id>")`
-to release a held zone or path. One confirmation covers the final changes.
+to delete a held zone or path; its blocks stay. One confirmation covers the final changes.
 
 ```python
 id = ls("residents")[0]

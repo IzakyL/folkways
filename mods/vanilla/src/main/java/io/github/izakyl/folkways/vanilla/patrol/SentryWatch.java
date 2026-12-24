@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
 import io.github.izakyl.folkways.core.combat.api.WeaponAttack;
 import io.github.izakyl.folkways.core.facility.api.Lease;
 import io.github.izakyl.folkways.core.facility.api.Post;
+import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Seating;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
@@ -25,10 +26,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * One runner owns the watch, its actual weapon and any manned fixed weapon. At a weapon station the watch is the
- * station of a seat post; in a drawn zone it runs as a {@link SentryStand}, ordinary duty work.
- */
+/** One sentry's watch, in a drawn zone or at a weapon station: its own weapon and any fixed weapon it mans. */
 final class SentryWatch implements Post.Station {
     private final SentryPosts posts;
     private final Colony colony;
@@ -41,7 +39,6 @@ final class SentryWatch implements Post.Station {
     private final Stances standing;
     private final UUID fireUnit = UUID.randomUUID();
     private Post post;
-    private SentryStand stand;
     private WeaponAttack weapon;
     private WeaponStations.Manning station;
     private String status = "returning";
@@ -72,17 +69,8 @@ final class SentryWatch implements Post.Station {
         return post;
     }
 
-    void stand(SentryStand stand) {
-        this.stand = stand;
-    }
-
-    /** Ends the watch, whether a post or a stand runs it. */
     void release(Colony colony) {
-        if (stand != null) {
-            stand.stop();
-        } else if (post != null) {
-            io.github.izakyl.folkways.core.facility.api.Posts.of(colony).ifPresent(posts -> posts.release(post));
-        }
+        Posts.of(colony).ifPresent(posts -> posts.release(post));
     }
 
     @Override
@@ -101,6 +89,22 @@ final class SentryWatch implements Post.Station {
 
     Optional<Component> targetName() {
         return Optional.ofNullable(target).filter(Mob::isAlive).map(Mob::getDisplayName);
+    }
+
+    // Drawn zones may overlap, and each sentry has a footing of its own.
+    @Override
+    public Object leaseKey(Post post) {
+        return stationAnchor.isEmpty() ? post.key() : Post.Station.super.leaseKey(post);
+    }
+
+    @Override
+    public boolean atStoppingPoint(ServerLevel level, Post post, Mob body) {
+        return !status.equals("fighting");
+    }
+
+    @Override
+    public void away(Mob body) {
+        leave(body);
     }
 
     @Override

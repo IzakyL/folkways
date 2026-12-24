@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -88,7 +89,7 @@ final class TalkProfilesScreen extends Screen {
                 Component.translatable("folkways.talk.profiles.image_input"), (button, value) -> image = value));
             addRenderableWidget(Button.builder(Component.translatable("folkways.talk.profiles.save"),
                 button -> save(current)).bounds(left, top + ROW * 8, 145, CONTROL_HEIGHT).build());
-            addRenderableWidget(Button.builder(Component.translatable("folkways.talk.profiles.delete"),
+            addRenderableWidget(Button.builder(Component.translatable("folkways.talk.profiles.delete").withStyle(ChatFormatting.RED),
                 button -> delete(current)).bounds(left + 155, top + ROW * 8, 145, CONTROL_HEIGHT).build());
         }
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())

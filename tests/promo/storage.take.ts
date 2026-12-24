@@ -494,12 +494,7 @@ async function movementBackpack(run: Run, pair: PromoPair, s: Stage) {
       await press("folkways.equipment.add_child.1", "add-disc");
       await pick("pigstep", "folkways.selector.result.minecraft.music_disc_pigstep", "disc");
       await sleepMs(1_200);
-      await press("folkways.equipment.assign_residents", "assign");
-      await press("folkways.equipment.resident.0", "resident");
-      const choice = (await panelElements(client).catch(() => [] as any[]))
-        .find((one: any) => typeof one.id === "string" && one.id.startsWith("folkways.equipment.choose.") && !one.id.endsWith(".none"));
-      steps.choice = choice?.id;
-      if (choice) await press(choice.id, "choose");
+      await server.run(ASSIGN, { colony_id: s.colony_id });
       await sleepMs(1_500);
     });
   await client.run(CLOSE, {});
@@ -688,6 +683,21 @@ return n;`,
 });
 
 /** The residents each equipment profile is assigned to. */
+/** Gives the profile just written to one resident; off camera, as the clip is about the profile. */
+const ASSIGN = defineTask<{ colony_id: string }, boolean>({
+  name: "folkways.promo.storage.assign",
+  side: "server",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
+      "io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles"],
+    body: `
+var colony = ColonyGround.of(ctx.server(), UUID.fromString(Args.of(ctx).string("colony_id"))).orElseThrow();
+var profiles = EquipmentProfiles.of(colony);
+profiles.assign(List.of(colony.residents().iterator().next().id()), Optional.of(profiles.all().getFirst().id()));
+return true;`,
+  }),
+});
+
 const ASSIGNED = defineTask<{ colony_id: string }, any>({
   name: "folkways.promo.storage.assigned",
   side: "server",

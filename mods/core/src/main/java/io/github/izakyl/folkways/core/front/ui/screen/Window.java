@@ -17,6 +17,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.front.api.ui.Veil;
 import io.github.izakyl.folkways.core.front.client.IconTooltips;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -34,6 +35,8 @@ public final class Window implements Pane {
     private static final float CLOSE_SIZE = 18f;
 
     private static final float BESIDE_GAP = 6f;
+
+    private static final int EDGE = 0xFF6F7F7A;
 
     private static int raising = 1;
 
@@ -54,6 +57,7 @@ public final class Window implements Pane {
     private Runnable dismissed = () -> {
     };
     private boolean open;
+    private boolean passing;
     private int order;
     private boolean centring = true;
     private boolean automaticPosition = true;
@@ -68,6 +72,7 @@ public final class Window implements Pane {
     private boolean staggerBeside;
     private IGuiTexture dressedPlate;
     private boolean overlapping;
+    private boolean covered;
 
     private Window(String id, Component title, WindowGeometry.Box byDefault,
             float minWidth, float minHeight) {
@@ -227,7 +232,19 @@ public final class Window implements Pane {
         frame.style(style -> style.background(plateTexture(opacity)));
     }
 
-    void overlapping(boolean value) {
+    /**
+     * Has the window stand out from those it lies over, by a line around it, and stand back from those over it, by
+     * fading what it shows. Its plate stays whole: words of one window seen through another would read as neither.
+     */
+    void stacked(boolean over, boolean under) {
+        if (over != overlapping || under != covered) {
+            covered = under;
+            frame.style(style -> style.overlay(over || under ? new Veil(under, over ? EDGE : 0) : IGuiTexture.EMPTY));
+        }
+        overlapping(over);
+    }
+
+    private void overlapping(boolean value) {
         if (overlapping == value) {
             return;
         }
@@ -277,6 +294,9 @@ public final class Window implements Pane {
         centring = false;
         wantedWidth = frame.getSizeWidth();
         wantedHeight = frame.getSizeHeight();
+        if (passing) {
+            return;
+        }
         WindowGeometry.put(id, new WindowGeometry.Box(
             frame.getLayoutX(), frame.getLayoutY(), frame.getSizeWidth(), frame.getSizeHeight()));
     }
@@ -471,6 +491,17 @@ public final class Window implements Pane {
 
     public Window setOnClose(Runnable closed) {
         onClose = closed;
+        return this;
+    }
+
+    /** Has the close button do this in place of closing, for a window that may have something to ask first. */
+    void closing(Runnable asked) {
+        closeButton.setOnClick(event -> asked.run());
+    }
+
+    /** For a window on one thing among many: where the player leaves it is not remembered. */
+    Window passing() {
+        passing = true;
         return this;
     }
 

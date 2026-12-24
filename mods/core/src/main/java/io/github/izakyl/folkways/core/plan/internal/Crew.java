@@ -23,15 +23,36 @@ public record Crew(List<Hand> hands) {
         hands = List.copyOf(hands);
     }
 
+    /** Those at work: whom the plan grows new work for. */
+    public Crew onDuty() {
+        List<Hand> working = hands.stream().filter(Hand::onDuty).toList();
+        return working.size() == hands.size() ? this : new Crew(working);
+    }
+
+    /** What a hand may be given: any work it is fit for, only putting away the goods it carries, or nothing. */
+    public enum Duty {
+        ON,
+        RETURNING,
+        OFF
+    }
+
     public record Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
                        List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
                        List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
-                       Operators.Permissions operators) {
+                       Operators.Permissions operators, Duty duty) {
 
         public Hand {
             licences = List.copyOf(licences);
             tools = tools.stream().map(ItemStack::copy).toList();
             cargo = cargo.stream().map(ItemStack::copy).toList();
+        }
+
+        public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
+                    List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
+                    List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
+                    Operators.Permissions operators) {
+            this(who, at, packCells, packCapacity, pace, licences, tools, holding, cargo, toolRules, space,
+                personalOnly, operators, Duty.ON);
         }
 
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
@@ -74,6 +95,10 @@ public record Crew(List<Hand> hands) {
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
                     List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding) {
             this(who, at, packCells, packCapacity, pace, licences, tools, holding, List.of());
+        }
+
+        public boolean onDuty() {
+            return duty == Duty.ON;
         }
 
         public UUID id() {

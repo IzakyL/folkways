@@ -57,7 +57,7 @@ final class Islands {
     }
 
     // One known stand on another island does not rule out the rest of a job's footings.
-    // Tours checks the individual stand before placing work. Stock still uses the known islands.
+    // Tours checks the individual stand before placing work.
     boolean mayReach(WorldPos at, Collection<Stand> stands, WorldPos fallback) {
         if (stands == null || stands.isEmpty()) {
             return local(at, fallback);
@@ -75,8 +75,13 @@ final class Islands {
         return here == null || scope.isEmpty() || scope.contains(here);
     }
 
+    // Unexplored stands on either side keep the pair open: ruled out, no journey would ever ask to explore them.
     boolean connected(Collection<Stand> from, WorldPos source, Collection<Stand> to, WorldPos destination) {
-        return overlap(at(from, source), at(to, destination));
+        return pending(from) || pending(to) || overlap(at(from, source), at(to, destination));
+    }
+
+    private boolean pending(Collection<Stand> stands) {
+        return stands != null && !stands.isEmpty() && footings(stands).pending();
     }
 
     static boolean overlap(Set<Island> from, Set<Island> to) {

@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.facility.api.Appointment;
 import io.github.izakyl.folkways.core.facility.api.Post;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
@@ -23,7 +24,6 @@ import io.github.izakyl.folkways.core.shell.warfare.VehicleTraffic;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareVehicles;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
-import io.github.izakyl.folkways.core.work.api.Disposition;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -214,6 +214,7 @@ public final class WarfareCrew extends WarfareVehicles {
             scope.tick(supply::tick);
         });
         event.urges(Commands.ORDERS, (colony, who, view) -> urges(who));
+        Posts.appoint(Commands.ORDERS, (colony, who, view) -> appointments(who));
     }
 
     /** An order sends a resident to one seat; it lives only in memory, and a reload leaves the native seats. */
@@ -237,10 +238,19 @@ public final class WarfareCrew extends WarfareVehicles {
 
     private static final Map<UUID, Pick> PICKS = new HashMap<>();
 
+    // Whoever has a seat to be in is kept from other work, also while boarding or away for a need.
     static List<Urge> urges(Worker who) {
-        if (!(who.body().level() instanceof ServerLevel level)) {
-            return List.of();
-        }
+        return who.body().level() instanceof ServerLevel level && ordered(level, who).isPresent()
+            ? List.of(Urge.reserve(ID)) : List.of();
+    }
+
+    static List<Appointment> appointments(Worker who) {
+        return who.body().level() instanceof ServerLevel level
+            ? ordered(level, who).flatMap(pick -> appointment(level, pick, who.body())).stream().toList() : List.of();
+    }
+
+    // The seat the player's order has for the resident, unless the order is over.
+    private static Optional<Pick> ordered(ServerLevel level, Worker who) {
         UUID id = who.resident().id();
         Pick pick = PICKS.get(id);
         if (pick == null) {
@@ -252,16 +262,16 @@ public final class WarfareCrew extends WarfareVehicles {
                 pick.absentSince = level.getGameTime();
             }
             if (level.getGameTime() - pick.absentSince < 200) {
-                return List.of(Urge.reserve(ID));
+                return Optional.of(pick);
             }
             PICKS.remove(id, pick);
-            return List.of();
+            return Optional.empty();
         }
         pick.absentSince = -1;
         if (vehicle.isWreck() || vehicle.isRemoved()) {
             VehicleSeats.clear(vehicle);
             PICKS.remove(id, pick);
-            return List.of();
+            return Optional.empty();
         }
         boolean seated = who.body().getVehicle() == vehicle && vehicle.getSeatIndex(who.body()) == pick.seat;
         pick.boarded |= seated;
@@ -270,39 +280,44 @@ public final class WarfareCrew extends WarfareVehicles {
         if (!seated && (pick.boarded || sitter != null && sitter != who.body()
                 || level.getGameTime() - pick.since >= 1200)) {
             PICKS.remove(id, pick);
-            return List.of();
+            return Optional.empty();
         }
-        return urge(level, vehicle, pick.seat, who.body());
+        return Optional.of(pick);
     }
 
     // An embarked squad's rider found in its berth after a reload takes the berth up again.
-    private static List<Urge> rejoin(ServerLevel level, Worker who) {
+    private static Optional<Pick> rejoin(ServerLevel level, Worker who) {
         if (!(who.body().getVehicle() instanceof VehicleEntity vehicle) || !VehicleSeats.holds(vehicle, who.body())) {
-            return List.of();
+            return Optional.empty();
         }
         int seat = vehicle.getSeatIndex(who.body());
         UUID colony = VehicleSeats.owner(vehicle).orElseThrow();
         if (WarfareVehicles.provider().crewSeat(vehicle, seat) || Colonies.of(level.getServer(), colony)
                 .filter(found -> CrewSelection.embarked(found, who.resident().id(), vehicle.getUUID())).isEmpty()) {
-            return List.of();
+            return Optional.empty();
         }
         Pick pick = new Pick(vehicle.getUUID(), seat, level.getGameTime());
         pick.boarded = true;
         PICKS.put(who.resident().id(), pick);
-        return urge(level, vehicle, seat, who.body());
+        return Optional.of(pick);
     }
 
-    private static List<Urge> urge(ServerLevel level, VehicleEntity vehicle, int seat, Mob body) {
+    private static Optional<Appointment> appointment(ServerLevel level, Pick pick, Mob body) {
+        if (!(level.getEntity(pick.vehicle) instanceof VehicleEntity vehicle)) {
+            return Optional.empty();
+        }
+        int seat = pick.seat;
         boolean crew = WarfareVehicles.provider().crewSeat(vehicle, seat);
         return VehicleSeats.owner(vehicle).flatMap(id -> Colonies.of(level.getServer(), id)).flatMap(Posts::of)
             .map(posts -> {
                 var station = new VehiclePost(vehicle, seat, body, crew,
                     () -> picks(body.getUUID(), vehicle, seat));
                 var intent = ID.withPath(ID.getPath() + "/" + vehicle.getUUID() + "/" + seat);
-                // Keep the passive reservation while boarding or temporarily yielding to a personal urge.
-                return List.of(posts.urge(station.post(level), () -> station.demanded(level), intent, Urge.DIRE,
-                    true, Disposition.END), Urge.reserve(ID));
-            }).orElseGet(List::of);
+                // The player put them aboard, so they crew it at any hour.
+                Post post = station.post(level);
+                return new Appointment(intent, () -> posts.duty(post, () -> station.demanded(level)),
+                    post.demand().priority(), Urge.DIRE, Urge.Hours.ANY);
+            });
     }
 
     /**

@@ -55,7 +55,7 @@ for (const stage of twins()) test(stage.title("creative supplies: configure a re
     evidence.open = await player.useBlock(client, stage.at(source), { face: "south" });
     await waitForElement(client, { id: "folkways.supply.mode" });
     await clickElement(client, { id: "folkways.supply.mode" });
-    evidence.pick = await pickViaSelector(client, "folkways.supply.whitelist", "minecraft:wheat", "*minecraft:wheat");
+    evidence.pick = await pickViaSelector(client, "folkways.supply.whitelist", "minecraft:wheat", "&minecraft:wheat");
     await clickElement(client, { id: "folkways.supply.save" });
     await tick.sprint(server, 10);
     const configured = await world.block(server, stage.at(source), { nbt: true });

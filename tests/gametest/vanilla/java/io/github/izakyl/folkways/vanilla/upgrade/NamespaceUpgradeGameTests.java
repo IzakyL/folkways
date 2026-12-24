@@ -91,7 +91,7 @@ public final class NamespaceUpgradeGameTests {
         helper.assertFalse(keeps.contains("folkways:patrol_loadouts")
             || keeps.contains("folkways_vanilla:patrol_loadouts"), "both old loadout keys are replaced");
         helper.assertValueEqual(keeps.getCompound("folkways_core:equipment"),
-            TagParser.parseTag("{profiles:[],assignments:[]}"), "namespace and equipment migrations compose");
+            TagParser.parseTag("{profiles:[]}"), "namespace and equipment migrations compose");
         helper.assertTrue(keeps.contains("folkways_vanilla:patrol_staffing"), "staffing keeps its namespaced bag");
         helper.succeed();
     }

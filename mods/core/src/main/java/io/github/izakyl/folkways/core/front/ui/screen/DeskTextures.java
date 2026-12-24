@@ -18,6 +18,9 @@ import net.minecraft.client.gui.GuiGraphics;
 
 public final class DeskTextures {
 
+    /** Style class of a page in a popup that holds a form, whose buttons keep their beds unlike a picker's lines. */
+    public static final String FORM = "folkways_form";
+
     private DeskTextures() {
     }
 
@@ -48,8 +51,11 @@ public final class DeskTextures {
         rules.add(button("button.folkways_nav.folkways_selected", 0x306BA88A, 0x406BA88A, 0x206BA88A));
         rules.add(button("button.folkways_chrome", 0, 0x18FFFFFF, 0x0CFFFFFF));
         rules.add(button("dialog button", 0, 0x20FFFFFF, 0x0CFFFFFF));
+        rules.add(button("dialog ." + FORM + " button", 0x14FFFFFF, 0x28FFFFFF, 0x0CFFFFFF));
+        rules.add(button("dialog ." + FORM + " button.folkways_chrome", 0, 0x18FFFFFF, 0x0CFFFFFF));
         rules.add(button(".__dialog_button-container__ button", 0x14FFFFFF, 0x28FFFFFF, 0x0CFFFFFF));
-        for (String selector : List.of("button.folkways_chosen", ".folkways_press.folkways_chosen")) {
+        for (String selector : List.of("button.folkways_chosen", ".folkways_press.folkways_chosen",
+                "dialog ." + FORM + " button.folkways_chosen")) {
             rules.add(selection(selector, Inks.SELECTED));
             rules.add(selection(selector + ".__disabled__", 0xFF62766B));
         }

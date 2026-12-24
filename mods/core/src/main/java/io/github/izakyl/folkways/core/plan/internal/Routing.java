@@ -150,7 +150,7 @@ final class Routing implements Refinement {
             plan.because(Why.NO_WAY);
             return OptionalLong.of(0);
         }
-        if (context.planning().orElseThrow().transports().entries().isEmpty()) {
+        if (context.planning().orElseThrow().transports().entries().isEmpty() || returning(transfer.from(), plan)) {
             return OptionalLong.of(plan.attempt(() -> direct.lay(transfer, plan)));
         }
         if (transfer.to() instanceof To.Feeding feeding && !feeding.edge().carried()
@@ -173,6 +173,12 @@ final class Routing implements Refinement {
         }
         // Keep local hauling available while the trunk is still being priced.
         return OptionalLong.of(plan.attempt(() -> direct.lay(transfer, plan)));
+    }
+
+    // Whoever is off duty puts goods straight away, whatever its trades: a trunk would leave it work beyond that.
+    private static boolean returning(From from, Plan plan) {
+        return from instanceof From.Carried carried && plan.crew().hands().stream()
+            .anyMatch(hand -> hand.id().equals(carried.hand()) && !hand.onDuty());
     }
 
     private static boolean canFallBack(Transfer transfer, Stock stock) {
@@ -416,7 +422,7 @@ final class Routing implements Refinement {
         TransportTravel cached = (kind, from, to, departure) -> routes.computeIfAbsent(new Route(kind, from, to),
             ignored -> view.estimate(kind, from, to, departure));
         List<TransportSnapshot.Carrier> carriers = new ArrayList<>();
-        for (Crew.Hand hand : plan.crew().hands()) {
+        for (Crew.Hand hand : plan.crew().onDuty().hands()) {
             if (hand.personalOnly()) {
                 continue;
             }

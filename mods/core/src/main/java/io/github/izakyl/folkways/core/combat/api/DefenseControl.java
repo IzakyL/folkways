@@ -18,6 +18,9 @@ public interface DefenseControl {
 
         boolean defensiveOnly();
 
+        /** Whether the urge is this order being carried out, rather than a need that breaks into it. */
+        boolean carriedOutBy(ResourceLocation urge);
+
         /** Whether the order keeps personal supplies under squad control between engagements. */
         default boolean squadOrder() {
             return false;
@@ -43,6 +46,11 @@ public interface DefenseControl {
 
     default boolean reserved(UUID resident) {
         return false;
+    }
+
+    /** Whether the player has the resident in hand: under an order, or selected for one. */
+    default boolean commanded(UUID resident) {
+        return current(resident).isPresent() || reserved(resident);
     }
 
     default boolean squadStandby(UUID resident) {

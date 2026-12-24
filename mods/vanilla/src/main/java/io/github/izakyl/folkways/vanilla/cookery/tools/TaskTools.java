@@ -100,8 +100,7 @@ public final class TaskTools {
             }
         }
 
-        pool.leases(colony.id()).forEach(lease ->
-            protect(lease.id(), lease.resident(), List.of(lease.request().tools())));
+        pool.leases(colony.id()).forEach(TaskTools::lent);
         returnObserver = OrderReturns.register(colony.id(), ID, this::promises);
     }
 
@@ -163,7 +162,7 @@ public final class TaskTools {
                     returned(lease);
                     continue;
                 }
-                protect(lease.id(), lease.resident(), List.of(lease.request().tools()));
+                lent(lease);
             }
         }
         persist();
@@ -181,7 +180,7 @@ public final class TaskTools {
             if (!lease.request().node().equals(work.id())) { continue; }
             stock.body(lease.resident()).ifPresent(body -> LoanClothing.recover(this, lease, body));
             if (tool(lease).isEmpty()) { returned(lease); }
-            else { protect(lease.id(), lease.resident(), List.of(lease.request().tools())); }
+            else { lent(lease); }
         }
         persist();
     }
@@ -189,6 +188,12 @@ public final class TaskTools {
     void protect(UUID task, UUID resident, List<ItemSpec> tools) {
         io.github.izakyl.folkways.core.resident.api.TaskTools.keep(task, resident,
             stack -> tools.stream().anyMatch(family -> Goods.matches(stack, family)));
+    }
+
+    // A tool out on loan is to be taken back, by a borrower gone off duty too.
+    private static void lent(KitchenTools.Lease lease) {
+        io.github.izakyl.folkways.core.resident.api.TaskTools.borrow(lease.id(), lease.resident(),
+            stack -> Goods.matches(stack, lease.request().tools()));
     }
 
     void returned(KitchenTools.Lease lease) {
@@ -204,7 +209,7 @@ public final class TaskTools {
 
     void record(KitchenTools.Lease lease, ItemStack tool) {
         borrowed.put(lease.id(), tool.copyWithCount(1));
-        protect(lease.id(), lease.resident(), List.of(lease.request().tools()));
+        lent(lease);
         persist();
     }
 
@@ -413,7 +418,7 @@ public final class TaskTools {
                 continue;
             }
             stock.body(lease.resident()).filter(body -> body.mob().level() == view.level()).ifPresent(body -> {
-                protect(lease.id(), lease.resident(), List.of(lease.request().tools()));
+                lent(lease);
                 recovery.add(Grown.of(new ToolReturn(this, lease, body)));
             });
         }

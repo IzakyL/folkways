@@ -47,7 +47,7 @@ server and every client.
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core, *client only* | Drag items into Folkways filters |
 | [Just Enough Characters](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) [4.5,6) | Core, *client only* | Pinyin search |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core, *client only* | Colony Book aims along its crosshair |
-| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core, *client only* | Distant map in the view from above |
+| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.16) | Core, *client only* | Distant map in the view from above |
 | [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core, *client only* | Its overlays hide in the View from above |
 | [Iris](https://modrinth.com/mod/iris) | Core, *client only* | Zone and path overlays cast no shader shadows |
 
@@ -182,6 +182,8 @@ order; bookings are not saved.
 Draw a path and choose **Cart line**. Each point is a station, up to 16; pick the cart type and **Out and back** or
 **Loop**. The colony makes or takes a cart and sets it at the first station. Hauling residents pull hand carts; supply
 carts need a tamed adult horse from a pasture. The cart stops at every station to load and unload colony deliveries.
+A resident who goes to eat, sleep or off duty leaves the hand cart and its goods standing there; whoever takes it up
+next finishes the lap.
 Routes need wide gateways and room at corners; jumps, drops and climbs are refused, and carts do not ride trains or
 elevators.
 
@@ -282,8 +284,8 @@ gives bigger harvests.
 
 With **Take in** picked, left-click a golem you own to admit it, then click again to release it.
 Golems take trades by kind. Metal golems haul, build and patrol. Dog golems haul and patrol.
-Humanoid golems can also craft, drive trains and dispatch. Golems never eat or sleep, and their
-skills do not grow. They patch themselves up with repair items from their pack.
+Humanoid golems can also craft, drive trains and dispatch. Golems never eat or sleep but keep
+working hours like other residents, and their skills do not grow. They patch themselves up with repair items from their pack.
 
 Lesson: Golems: put your Modular Golems to work.
 
@@ -334,6 +336,7 @@ motions.
 - **JEI / EMI:** drag items from the recipe viewer into Folkways filter and picker slots.
 - **Just Enough Characters:** pinyin search in item and folder pickers, Workforce and Storage.
   If the integration is disabled or incompatible, literal text search still works.
+  Pinyin works with [picker syntax](DATAPACKS.md#config-files) and with name searches on the Workforce and Facilities pages, such as `name:zhang`.
 - **Shoulder Surfing Reloaded:** the Colony Book aims along its third-person crosshair.
 - **AppleSkin:** its overlays are hidden with the health and food bars in the View from above.
 - **Iris:** with a shader pack, Folkways zone and path overlays do not cast shadows.

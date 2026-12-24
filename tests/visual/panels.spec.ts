@@ -1,7 +1,7 @@
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { expect, test } from "@playwright/test";
 import { camera, defineTask, input, javaTask, screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
-import { clickElement, panelElements } from "../ldlib2";
+import { ancestorsOf, clickElement, panelElements } from "../ldlib2";
 import { foundColonyFast, openColonyPanelViaBook, optInViaBook, setBookGesture, waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
 import { cardRows, facilityAt, openBlockCard, openFacilityInBook, waitForPresent } from "../shared/ui/book-cards";
 import { MARK_MEMBERS, runColonyTask } from "../shared/colony/colony-tasks";
@@ -23,7 +23,7 @@ const BOOK_ITEM = "folkways_core:colony_book";
 const TARGET_RESIDENTS = 6;
 // Long enough for residents to take up the work the stocked colony offers, so "Current work" is not all unassigned.
 const SETTLE_TICKS = 200;
-const CITIZEN_ROW = "folkways.resident.row.";
+const CITIZEN_ROW = "folkways.resident.name.";
 const FARMING = "folkways_vanilla.farming";
 const BREAD_RESULT = "folkways.selector.result.minecraft.bread";
 const LOCALES = ["en_us", "zh_cn"] as const;
@@ -245,7 +245,7 @@ test("panels and item models on camera", async ({}, testInfo) => {
     }
 
     if (citizen && (await run.hover(client, citizen))) {
-      await clickElement(client, { id: citizen.replace("resident.row.", "resident.name.") }, { scrollIntoView: true });
+      await clickElement(client, { id: citizen }, { scrollIntoView: true });
       await softly(() => waitForElement(client, { id: "folkways.resident.names.apply" }, { timeoutMs: 8_000 }));
       await safeAction(() => frames(client, 3));
       await run.shot(client, "05-1c-citizen-window", {
@@ -253,22 +253,28 @@ test("panels and item models on camera", async ({}, testInfo) => {
         worldState: { citizen: citizenId, tokens: await tokensOf(client) },
       });
       await run.lint(probe, "window:citizen");
-      await clickElement(client, { id: "folkways.resident.back" });
+      await clickElement(client, { id: "folkways.window.close.resident" });
       await safeAction(() => frames(client, 2));
     }
 
-    // The Residents page opens the colony-wide editors, each in a window beside the book.
-    await clickTab(client, "folkways.tab.residents");
+    // The Overview page opens the colony-wide editors, each in a window beside the book, and lists what residents
+    // need; the Workforce page holds the roster alone.
+    await clickTab(client, "folkways.tab.overview");
     await safeAction(() => frames(client, 3));
-    await run.shot(client, "05-2-residents-editors", {
-      subject: "Residents page: a button for each colony-wide editor (default work, equipment and vehicle profiles, name and look pools) above the roster",
+    await run.shot(client, "05-2-overview-editors", {
+      subject: "Overview page: a button for each colony-wide editor (equipment and vehicle profiles, name and look pools) under the figures",
       worldState: { tokens: await tokensOf(client) }, hard: true,
     });
+    const placed = await panelElements(client);
+    for (const id of ["folkways.book.editors.residents", "folkways.book.sections.residents"]) {
+      const element = placed.find(one => one.id === id);
+      expect(element && ancestorsOf(placed, element).every(parent => parent.displayed !== false), id).toBe(true);
+    }
     await openEditor(client, "folkways_vanilla.looks");
     await clickElement(client, { id: "folkways.pool.looks.choose" });
     await frames(client, 3);
     await run.shot(client, "05-6-person-looks", {
-      subject: "Look pool window: a face and a toggle per entry, with the Residents page still behind it so both can be seen side by side",
+      subject: "Look pool window: a face and a toggle per entry, with the Overview page still behind it so both can be seen side by side",
       worldState: { tokens: await tokensOf(client) },
       hard: true,
     });
@@ -296,13 +302,6 @@ test("panels and item models on camera", async ({}, testInfo) => {
     });
     await run.lint(probe, "window:equipment");
     await closeWindow(server, client, "equipment_entry");
-    await clickElement(client, { id: "folkways.equipment.assign_residents" }, { scrollIntoView: true });
-    await frames(client, 4);
-    await run.shot(client, "05-6d-equipment-residents", {
-      subject: "Equipment profiles: every resident with the profile they wear, each a button choosing another",
-      worldState: { tokens: await tokensOf(client) },
-    });
-    await closeWindow(server, client, "equipment_residents");
     await closeWindow(server, client, "folkways_core.equipment");
 
     await clickTab(client, "folkways.tab.settings");
@@ -322,7 +321,7 @@ test("panels and item models on camera", async ({}, testInfo) => {
       hard: true,
     });
     await run.lint(probe, "page:raze-confirm");
-    await clickElement(client, { id: "folkways.metrics.raze.back" });
+    await clickElement(client, { id: "folkways.metrics.raze.cancel" });
     await safeAction(() => frames(client, 2));
 
     expect((await panelElements(client)).some(element =>
@@ -347,11 +346,11 @@ test("panels and item models on camera", async ({}, testInfo) => {
     await run.lint(probe, "window:selector-tree");
 
     await clickUnverified(client, { id: "folkways.selector.search" });
-    await safeAction(() => input.key(client, { text: "bread" }));
+    await safeAction(() => input.key(client, { text: "&bread" }));
     await safeAction(() => frames(client, 3));
     await run.shot(client, "06-item-selector", {
       subject: "Shared item picker: a search over every item, and the search kept as a rule; every item setting uses it",
-      worldState: { query: "bread", tokens: await tokensOf(client) },
+      worldState: { query: "&bread", tokens: await tokensOf(client) },
     });
     await run.lint(probe, "window:selector");
     await waitForElement(client, { id: BREAD_RESULT }, { timeoutMs: 8_000 });
@@ -433,8 +432,8 @@ test("panels and item models on camera", async ({}, testInfo) => {
     }
     run.expectTaken([
       ...tabs.map((tab) => `page-${tab.name}`),
-      "05-1c-citizen-window", "05-2-residents-editors", "05-6-person-looks", "05-6b-person-names",
-      "05-6c-equipment-entry", "05-6d-equipment-residents", "05-5b-metrics-raze-confirm", "05-8-settings-compost",
+      "05-1c-citizen-window", "05-2-overview-editors", "05-6-person-looks", "05-6b-person-names",
+      "05-6c-equipment-entry", "05-5b-metrics-raze-confirm", "05-8-settings-compost",
       "05-7-settings-tool", "06-item-selector", "06a-item-selector-hover",
       "page-facilities-store-card", "08-container-card", "08c-store-card-orders",
     ]);

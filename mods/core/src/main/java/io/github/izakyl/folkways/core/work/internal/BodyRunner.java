@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.work.internal;
 
+import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.core.resident.api.Balk;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Doing;
@@ -13,6 +14,9 @@ import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Placement;
 import io.github.izakyl.folkways.core.work.api.PreemptReason;
 import io.github.izakyl.folkways.core.work.api.SoftPreempt;
+import io.github.izakyl.folkways.core.work.api.Tenure;
+import io.github.izakyl.folkways.core.work.api.Tether;
+import io.github.izakyl.folkways.core.work.api.Tethers;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.WorkBatch;
 import io.github.izakyl.folkways.core.work.api.WorkHolding;
@@ -27,6 +31,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import org.slf4j.Logger;
@@ -42,7 +47,20 @@ public final class BodyRunner {
 
     private static final long SOFT_DEADLINE_TICKS = 20L;
 
-    private record Own(ResourceLocation urge, Disposition disposition, Urge.Priority priority) {
+    // What the body does outside the plan: an urge of its own, or the post it holds.
+    private record Own(ResourceLocation urge, Disposition disposition, Urge.Priority priority, Posting post) {
+
+        static Own of(Urge urge) {
+            return new Own(urge.id(), urge.disposition(), urge.priority(), null);
+        }
+
+        static Own of(Posting post) {
+            return new Own(post.id(), Disposition.END, Urge.Priority.ORDINARY, post);
+        }
+    }
+
+    /** The post the resident holds, and whether they were appointed to it rather than brought by the plan. */
+    public record Posting(Tenure tenure, ResourceLocation id, boolean appointed) {
     }
 
     private final UUID resident;
@@ -62,7 +80,7 @@ public final class BodyRunner {
     private record Suspended(Node node, Placement placement, WorkHolding holding, Own own) {
     }
 
-    private record Pending(Urge urge, Node node) {
+    private record Pending(Own own, Optional<Urge> urge, Node node) {
     }
 
     private HoldingRegistry.Held held;
@@ -98,11 +116,25 @@ public final class BodyRunner {
 
     // Whether the body is about an urge of its own.
     public boolean ownBusiness() {
-        return own != null;
+        return own != null && own.post() == null;
     }
 
     public Optional<ResourceLocation> ownUrge() {
-        return own == null ? Optional.empty() : Optional.ofNullable(own.urge());
+        return ownBusiness() ? Optional.ofNullable(own.urge()) : Optional.empty();
+    }
+
+    // The post the resident holds or is on the way to, also while a need keeps them from it.
+    public Optional<Posting> posting() {
+        if (own != null && own.post() != null) {
+            return Optional.of(own.post());
+        }
+        return suspended.stream().map(Suspended::own).filter(own -> own != null && own.post() != null)
+            .map(Own::post).findFirst();
+    }
+
+    // Whether the resident is at the post or on the way there, rather than away for a need.
+    public boolean atPost() {
+        return current != null && own != null && own.post() != null;
     }
 
     public boolean runningIdleUrge() {
@@ -110,11 +142,11 @@ public final class BodyRunner {
     }
 
     public Optional<ResourceLocation> reservingUrge() {
-        if (pending != null && pending.urge().priority() != Urge.Priority.IDLE
-                && pending.urge().disposition() == Disposition.END) {
-            return Optional.of(pending.urge().id());
+        if (pending != null && pending.own().post() == null && pending.own().priority() != Urge.Priority.IDLE
+                && pending.own().disposition() == Disposition.END) {
+            return Optional.of(pending.own().urge());
         }
-        return own != null && !runningIdleUrge() && own.disposition() == Disposition.END ? ownUrge() : Optional.empty();
+        return ownBusiness() && !runningIdleUrge() && own.disposition() == Disposition.END ? ownUrge() : Optional.empty();
     }
 
     public boolean executing() {
@@ -208,7 +240,7 @@ public final class BodyRunner {
     }
 
     public Optional<Urge> pendingUrge() {
-        return pending == null ? Optional.empty() : Optional.of(pending.urge());
+        return pending == null ? Optional.empty() : pending.urge();
     }
 
     public void discardPending() {
@@ -222,7 +254,7 @@ public final class BodyRunner {
     // Takes up the route as laid, less the work in hand. A route just as it already stands changes nothing: the
     // runner keeps its pace of polling rather than looking again at once.
     public void follow(List<UUID> given) {
-        boolean personalOnly = reservingUrge().isPresent();
+        boolean personalOnly = reservingUrge().isPresent() || posting().isPresent();
         List<UUID> laid = new ArrayList<>(given.size());
         for (UUID node : given) {
             // A route computed before the urge took over can still arrive.
@@ -243,8 +275,25 @@ public final class BodyRunner {
     }
 
     public void offer(ServerLevel level, Body body, Urge urge, Node doing) {
-        this.own = new Own(urge.id(), urge.disposition(), urge.priority());
+        // Before it sets off: a change to how the resident moves would end a walk already begun.
+        Tethers.turning(body, turn(body, urge.id(), urge.priority()));
+        this.own = Own.of(urge);
         begin(level, body, doing, Placement.NOWHERE);
+    }
+
+    private void offer(ServerLevel level, Body body, Posting post) {
+        Tethers.turning(body, turn(body, post.id(), Urge.Priority.ORDINARY));
+        this.own = Own.of(post);
+        begin(level, body, post.tenure(), Placement.NOWHERE);
+    }
+
+    // By the order itself, not by rank: escaping from drowning outranks orders without being one.
+    private Tether.Turn turn(Body body, ResourceLocation id, Urge.Priority priority) {
+        if (priority == Urge.Priority.IDLE) {
+            return Tether.Turn.PASTIME;
+        }
+        return DefenseControl.of(labor.colony()).current(body.id())
+            .filter(order -> order.carriedOutBy(id)).isPresent() ? Tether.Turn.ORDER : Tether.Turn.NEED;
     }
 
     public boolean tickChecked(ServerLevel level, Body body) {
@@ -268,7 +317,30 @@ public final class BodyRunner {
         busy++;
         boolean yieldingToWork = soft != null && soft.reason() == PreemptReason.WORK;
         advance(level, body, execution.tick(context(level, body)));
+        if (own == null && current instanceof Tenure tenure && tenure.manned()) {
+            hold(level, tenure);
+        }
         return yieldingToWork && current == null;
+    }
+
+    // The plan brought the resident to the post; from here on the post has them, and the plan is done with it.
+    private void hold(ServerLevel level, Tenure tenure) {
+        labor.personal().takenOver(tenure, level);
+        own = Own.of(new Posting(tenure, tenure.spec().owner(), false));
+        route.clear();
+        labor.report(new Event.Manned(tenure.id()));
+    }
+
+    /** Lets the resident go from the post, for good. */
+    public void leavePost(ServerLevel level, Body body, PreemptReason reason) {
+        for (Suspended work : List.copyOf(suspended)) {
+            if (work.own() != null && work.own().post() != null) {
+                endSuspended(level, body, work, Ending.DROPPED, false);
+            }
+        }
+        if (atPost()) {
+            preemptHard(level, body, Disposition.END, reason);
+        }
     }
 
     private HoldingContext context(ServerLevel level, Body body) {
@@ -424,17 +496,25 @@ public final class BodyRunner {
         route.clear();
     }
 
+    /** The resident is no longer of the colony. */
+    public void departed() {
+        abandon();
+        if (lastBody != null) {
+            Tethers.turning(lastBody, Tether.Turn.DEPARTURE);
+        }
+    }
+
     public void cancelNodes(Set<UUID> nodes, Set<UUID> continued) {
         route.removeAll(nodes);
         if (lastBody == null || !(lastBody.mob().level() instanceof ServerLevel level)) {
             return;
         }
         for (Suspended work : List.copyOf(suspended)) {
-            if (continued.contains(work.node().id())) {
+            if (work.own() == null && continued.contains(work.node().id())) {
                 suspended.remove(work);
                 labor.holdings().forgetSuspended(work.node().id());
                 ended(level, lastBody, work.node(), work.placement(), Ending.REPLACED);
-            } else if (nodes.contains(work.node().id())) {
+            } else if (work.own() == null && nodes.contains(work.node().id())) {
                 endSuspended(level, lastBody, work, Ending.REVOKED, false);
             }
         }
@@ -522,20 +602,14 @@ public final class BodyRunner {
             return false;
         }
         Own previous = suspended.peek().own();
-        return previous == null || offered.stream().filter(rest -> rest.id().equals(previous.urge()))
+        return previous == null || previous.post() != null || offered.stream().filter(rest -> rest.id().equals(previous.urge()))
             .allMatch(urge::outranks);
     }
 
     public void takeover(ServerLevel level, Body body, Urge urge, Node node) {
-        pending = new Pending(urge, node);
+        pending = new Pending(Own.of(urge), Optional.of(urge), node);
         if (urge.priority() != Urge.Priority.IDLE && urge.disposition() == Disposition.END) {
-            // Queued nodes are unclaimed. Clearing the route leaves their phases alone.
-            route.clear();
-            for (Suspended work : List.copyOf(suspended)) {
-                if (work.own() == null) {
-                    endSuspended(level, body, work, Ending.DROPPED, true);
-                }
-            }
+            clearWork(level, body);
         }
         if (!executing()) {
             startPending(level, body);
@@ -547,10 +621,34 @@ public final class BodyRunner {
             }
             return;
         }
-        if (urge.urgent()) {
+        // A post is asked before its resident is called away, so by now nothing is left to wait for.
+        if (urge.urgent() || atPost()) {
             preemptHard(level, body, urge.disposition(), PreemptReason.URGE);
         } else {
             requestSoft(level, body, new SoftPreempt(urge.disposition(), PreemptReason.URGE,
+                level.getGameTime() + SOFT_DEADLINE_TICKS));
+        }
+    }
+
+    // Queued nodes are unclaimed. Clearing the route leaves their phases alone.
+    private void clearWork(ServerLevel level, Body body) {
+        route.clear();
+        for (Suspended work : List.copyOf(suspended)) {
+            if (work.own() == null || work.own().post() != null) {
+                endSuspended(level, body, work, Ending.DROPPED, work.own() == null);
+            }
+        }
+    }
+
+    /** Has the resident take a post meant for them, once what they are about can be put down. */
+    public void appoint(ServerLevel level, Body body, Posting post) {
+        discardPending();
+        pending = new Pending(Own.of(post), Optional.empty(), post.tenure());
+        clearWork(level, body);
+        if (!executing()) {
+            startPending(level, body);
+        } else if (soft == null || soft.reason() != PreemptReason.CONTROLLER) {
+            requestSoft(level, body, new SoftPreempt(Disposition.END, PreemptReason.URGE,
                 level.getGameTime() + SOFT_DEADLINE_TICKS));
         }
     }
@@ -566,14 +664,24 @@ public final class BodyRunner {
     }
 
     public void controllerTakeover(ServerLevel level, Body body, boolean ordered) {
-        route.clear();
+        controllerTakeover(level, body, ordered, node -> false);
+    }
+
+    /** Ends the colony work of a resident off duty as a controller would, but for what it may still do. */
+    public void standDown(ServerLevel level, Body body, Predicate<Node> spared) {
+        controllerTakeover(level, body, false, spared);
+    }
+
+    private void controllerTakeover(ServerLevel level, Body body, boolean ordered, Predicate<Node> spared) {
+        // A route computed before the end of the shift can still arrive.
+        route.removeIf(id -> !labor.phases().knows(id) || !spared.test(labor.phases().node(id)));
         for (Suspended work : List.copyOf(suspended)) {
-            if (work.own() == null) {
+            if (work.own() == null && !spared.test(work.node())) {
                 controllerIncident(level, body, work.node());
                 endSuspended(level, body, work, Ending.DROPPED, true);
             }
         }
-        if (inHand().isEmpty()) {
+        if (inHand().filter(spared.negate()).isEmpty()) {
             return;
         }
         if (soft == null || soft.reason() != PreemptReason.CONTROLLER) {
@@ -641,6 +749,9 @@ public final class BodyRunner {
             held = null;
             suspended.push(work);
             execution.suspended(context(level, body), reason);
+            if (current instanceof Tenure tenure) {
+                tenure.away();
+            }
             reset();
         } else {
             Node node = current;
@@ -661,13 +772,17 @@ public final class BodyRunner {
         if (pending == null || execution != null) {
             return;
         }
-        if (pending.urge().priority() == Urge.Priority.IDLE && labor.routedWork().ready(this, level, body)) {
+        if (pending.own().priority() == Urge.Priority.IDLE && labor.routedWork().ready(this, level, body)) {
             discardPending();
             return;
         }
         Pending next = pending;
         pending = null;
-        offer(level, body, next.urge(), next.node());
+        if (next.own().post() != null) {
+            offer(level, body, next.own().post());
+        } else {
+            offer(level, body, next.urge().orElseThrow(), next.node());
+        }
     }
 
     public void resume(ServerLevel level, Body body) {
@@ -692,6 +807,9 @@ public final class BodyRunner {
         own = work.own();
         activeBody = body;
         held = labor.holdings().resume(current.id());
+        if (current instanceof Tenure tenure) {
+            tenure.back(level);
+        }
         execution.resumed(context(level, body));
     }
 
@@ -707,7 +825,7 @@ public final class BodyRunner {
 
     public void cancelMissingUrges(ServerLevel level, Body body, List<Urge> offered) {
         for (Suspended work : List.copyOf(suspended)) {
-            if (work.own() != null
+            if (work.own() != null && work.own().post() == null
                     && offered.stream().noneMatch(urge -> urge.id().equals(work.own().urge()))) {
                 endSuspended(level, body, work, Ending.REVOKED, false);
             }

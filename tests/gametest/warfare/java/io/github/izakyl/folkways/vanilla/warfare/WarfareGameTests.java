@@ -1427,7 +1427,7 @@ public final class WarfareGameTests {
         }
 
         Node node() {
-            Node node = SentryPosts.of(colony).urges(worker(body), colony.view(level)).getFirst().take().get();
+            Node node = SentryPosts.of(colony).appointments(worker(body), colony.view(level)).getFirst().take().get();
             nodes.add(node);
             if (labor == null && colony.claim(zone).orElseThrow().owner().equals(SentryPosts.STATION)) {
                 // Without the labour runner, stand in for its arrival: seated at a turret, beside a mortar.

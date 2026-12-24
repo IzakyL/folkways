@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.combat.weapon;
 
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
@@ -26,7 +27,6 @@ import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -216,7 +216,6 @@ public final class PatrolSupplies {
         mounts.tick(server, profiles());
         Set<UUID> roster = new HashSet<>();
         colony.residents().forEach(resident -> roster.add(resident.id()));
-        profiles().ledger().retain(roster);
         refilling.keySet().retainAll(roster);
         awaitingWeapon.retainAll(roster);
         for (var entry : List.copyOf(asked.entrySet())) {
@@ -310,7 +309,7 @@ public final class PatrolSupplies {
             until = Long.MAX_VALUE;
         }
         boolean authorized = order.map(PatrolSupplies::authorized)
-            .orElse(level.getGameTime() <= until && LivingContent.onDuty(colony, level, body.id()));
+            .orElse(level.getGameTime() <= until && ResidentSettings.read(colony).onDuty(level, body.id()));
         if (!authorized) {
             duties.remove(body.id());
             if (withdraw(body.id())) {
@@ -616,7 +615,7 @@ public final class PatrolSupplies {
     public Component detail(ResidentEntity body) {
         return profiles().assigned(body.id())
             .map(profile -> Component.literal(profile.name()))
-            .orElseGet(() -> Component.translatable("folkways.equipment.none"));
+            .orElseGet(() -> Component.translatable("folkways.level.equipment.none"));
     }
 
     private void report(UUID resident, State state, String reason, long missing) {

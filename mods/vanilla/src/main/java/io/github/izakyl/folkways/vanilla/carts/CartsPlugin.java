@@ -49,6 +49,7 @@ public final class CartsPlugin {
                     "oak_hand_cart")).in(Category.LOGISTICS)))));
         bus.addListener(Declaring.class, event -> {
             event.locomotion(Carting.INSTANCE);
+            event.tether(CartTether.INSTANCE);
             event.colony(OWNER, scope -> {
                 scope.activeWhileHeld(OWNER, LINE);
                 CartPresence presence = new CartPresence(scope.colony(), scope.server());

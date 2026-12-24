@@ -45,7 +45,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为聚落带�
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core，仅客户端 | 把物品拖进 Folkways 的筛选格 |
 | [Just Enough Characters（JEC）](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) [4.5,6) | Core，仅客户端 | 拼音搜索 |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core，仅客户端 | 聚落之书沿其准星瞄准 |
-| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core，*仅客户端* | 俯瞰模式的远景地图 |
+| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.16) | Core，*仅客户端* | 俯瞰模式的远景地图 |
 | [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core，仅客户端 | 俯瞰时隐藏其叠加层 |
 | [Iris](https://modrinth.com/mod/iris) | Core，仅客户端 | 区域和路线标记不投射光影阴影 |
 
@@ -149,6 +149,7 @@ Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道
 
 绘制路径并选择 **马车线路**。每个点都是一个车站，最多 16 个；选择车型，以及 **往返** 或 **环线**。聚落会制作或取用一辆车，放在第一站。
 搬运居民拉手推车；运输车需要从牧场调用一匹驯服的成年马。车辆在每站停靠，装卸聚落的配送货物。
+居民去吃饭、睡觉或下班时，会把手推车连同货物留在原地，之后由接手的居民走完这一圈。
 线路需要宽敞的入口和转角，不能有跳跃、落差或攀爬；马车不会搭乘列车或电梯。
 
 如果设施提供指定目的地的操作，拉车的动物会直接听令。马可以独自拉车，也可以载着居民拉车。
@@ -229,7 +230,7 @@ Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道
 ### 模块化傀儡
 
 选中 **纳入** 后，左键自己拥有的傀儡即可接纳，再次点击则释放。傀儡按种类承担工种：金属傀儡负责搬运、建造和巡逻；
-犬型傀儡负责搬运和巡逻；人形傀儡还能制作、驾驶列车和调度。傀儡不吃不睡，技能不会成长，会用背包里的修复材料自行修补。
+犬型傀儡负责搬运和巡逻；人形傀儡还能制作、驾驶列车和调度。傀儡不吃不睡，但和其他居民一样遵守工作时间，技能不会成长，会用背包里的修复材料自行修补。
 
 教程：傀儡：让你的傀儡为聚落干活。
 
@@ -266,6 +267,7 @@ GeckoLib 让居民可以在 **模型池** 页使用基岩版格式模型；未�
 - **FTB Teams：** 创始人可在 **成员** 页选择 **交给 FTB 队伍管理**。之后成员由队伍管理，队长持有创始人权限，并可收回聚落。
 - **JEI / EMI：** 把配方查看器中的物品拖进 Folkways 的筛选格和选择格。
 - **Just Enough Characters：** 在物品与目录选择器、居民分工和库存页支持拼音搜索。联动关闭或不兼容时，仍可按原文搜索。
+  拼音可与[选择器搜索语法](DATAPACKS.zh-CN.md#配置文件)搭配使用，也可在居民分工和设施页按名称搜索，例如 `name:zhang`。
 - **Shoulder Surfing Reloaded：** 聚落之书沿第三人称准星瞄准。
 - **AppleSkin：** 俯瞰时，其叠加层随生命条和饥饿条一起隐藏。
 - **Iris：** 使用光影包时，Folkways 的区域与路线标记不会投射阴影。

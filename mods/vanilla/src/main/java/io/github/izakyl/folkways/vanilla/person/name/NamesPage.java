@@ -56,6 +56,7 @@ public final class NamesPage implements Draw {
             Button remove = new Button()
                 .setText(Component.translatable("folkways.action.delete"))
                 .setOnServerClick(event -> remove(player, index));
+            remove.addClass("folkways_danger");
             remove.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
             UIElement row = Rows.row().addChildren(name, remove);
             labels.add(name);

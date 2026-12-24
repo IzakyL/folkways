@@ -243,7 +243,9 @@ public final class DistrictGrowthGameTests {
         fixture.helper.assertValueEqual(reached.size(), road.size(), "one connected network");
     }
 
-    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 5000)
+    // Wider than its test cell: in a shared batch its paving reaches the next test and opens gates in that field's fence.
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 5000,
+        batch = "district_residential_plan")
     public static void residentialPlanFilesTogether(GameTestHelper helper) {
         var fixture = new Fixture(helper, 38, 18);
         fixture.road(38, true);

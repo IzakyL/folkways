@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.api.ui;
 
+import com.lowdragmc.lowdraglib2.gui.LDLibFonts;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal;
@@ -11,17 +12,24 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
-import io.github.izakyl.folkways.core.resident.api.Licences;
+import dev.vfyjxf.taffy.style.TaffyPosition;
+import io.github.izakyl.folkways.core.card.api.notice.Notice;
+import io.github.izakyl.folkways.core.front.engine.operation.WorkLevel;
+import io.github.izakyl.folkways.core.resident.api.WorkRule;
 import io.github.izakyl.folkways.core.vocation.api.Keenness;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
@@ -30,17 +38,22 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * The columns of a priority table. Each vocation group stands as one column that sets all of its vocations
  * at once, and one group at a time opens into a column per vocation. Vocations that name no group keep their
- * own columns after the groups. Groups only arrange and bulk-edit: every value still belongs to one vocation.
+ * own columns after the groups. Columns are headed by their names, like any other of the table, each as wide as its
+ * name asks for. Groups only arrange and bulk-edit: every value still belongs to one vocation.
  */
 public final class PriorityTable {
 
     /** A group cell's standing when its vocations do not all stand alike. */
     public static final int MIXED = Integer.MIN_VALUE;
+    /** How high the names of open groups stand above the headings. */
     public static final int GROUP_HEIGHT = 14;
     /** The space between one group's columns and the next, in every row of a priority table. */
     public static final int GROUP_GAP = 4;
     private static final int GROUP_INSET = 1;
     private static final int HEADER_COLOR = Inks.HEADING;
+    private static final int WIDEST = 72;
+    // Around a name.
+    private static final int MARGIN = 4;
 
     /** A run of neighbouring columns in one group; vocations that name no group share one run without a column. */
     public record Run(VocationGroup group, int start, List<Vocation> members) {
@@ -64,8 +77,11 @@ public final class PriorityTable {
     private final List<List<UIElement>> folded = new ArrayList<>();
     private final List<List<UIElement>> unfolded = new ArrayList<>();
     private final List<UIElement> spans = new ArrayList<>();
-    private final List<UIElement> titles = new ArrayList<>();
-    private final List<UIElement> rules = new ArrayList<>();
+    private final Map<Integer, UIElement> heads = new HashMap<>();
+    // How wide each vocation's column is, and each group's while it is folded.
+    private final int[] widths = new int[Vocations.all().size()];
+    private final int[] foldedWidths;
+    private UIElement band;
     private final Map<UIElement, int[]> shown = new IdentityHashMap<>();
     private int open = -1;
     private Runnable resized = () -> { };
@@ -78,6 +94,35 @@ public final class PriorityTable {
             folded.add(new ArrayList<>());
             unfolded.add(new ArrayList<>());
         }
+        foldedWidths = new int[runs.size()];
+        measure();
+    }
+
+    // Only the client has the words, and only it needs the widths.
+    private void measure() {
+        Arrays.fill(widths, PriorityCells.WIDTH);
+        Arrays.fill(foldedWidths, PriorityCells.WIDTH);
+        if (!client) {
+            return;
+        }
+        for (int index = 0; index < runs.size(); index++) {
+            Run run = runs.get(index);
+            int sum = 0;
+            for (int slot = 0; slot < run.members().size(); slot++) {
+                int width = fit(PriorityCells.vocationName(run.members().get(slot).id()));
+                widths[run.start() + slot] = width;
+                sum += width;
+            }
+            if (run.grouped()) {
+                foldedWidths[index] = fit(run.name());
+                // Open, the group's own name stands over its columns.
+                widths[run.start() + run.members().size() - 1] += Math.max(0, foldedWidths[index] - sum);
+            }
+        }
+    }
+
+    private static int fit(Component name) {
+        return Math.clamp(LDLibFonts.font().width(name) + MARGIN, PriorityCells.WIDTH, WIDEST);
     }
 
     public List<Run> columns() {
@@ -101,15 +146,8 @@ public final class PriorityTable {
             boolean opened = index == open;
             folded.get(index).forEach(element -> element.setDisplay(!opened));
             unfolded.get(index).forEach(element -> element.setDisplay(opened));
-            if (runs.get(index).grouped()) {
-                int width = width(index);
-                spans.get(index).layout(layout -> layout.width(width));
-                rules.get(index).layout(layout -> layout.width(width - GROUP_INSET * 2));
-                if (client) {
-                    SignLine.show(titles.get(index), title(index));
-                }
-            }
         }
+        arrange();
         resized.run();
     }
 
@@ -122,32 +160,49 @@ public final class PriorityTable {
         return width;
     }
 
+    /** How much higher the headings are than one line, for the name of the open group. */
+    public int bandHeight() {
+        return open < 0 ? 0 : GROUP_HEIGHT;
+    }
+
     private int width(int run) {
         Run at = runs.get(run);
-        if (!at.grouped()) {
-            return PriorityCells.WIDTH * at.members().size();
+        return at.grouped() && run != open ? foldedWidths[run]
+            : Arrays.stream(widths, at.start(), at.start() + at.members().size()).sum();
+    }
+
+    // An open group is named over its columns, a folded one at the head of its own.
+    private void arrange() {
+        band.setDisplay(open >= 0);
+        for (int index = 0; index < runs.size(); index++) {
+            int width = width(index);
+            spans.get(index).layout(layout -> layout.width(width));
+            if (runs.get(index).grouped()) {
+                String id = Tokens.of(runs.get(index).group().id());
+                boolean opened = index == open;
+                spans.get(index).getChildren().forEach(part -> part.setDisplay(opened));
+                Tokens.name(spans.get(index), prefix + (opened ? ".open." : ".unopened.") + id);
+                Tokens.name(heads.get(index), prefix + (opened ? ".opened." : ".open.") + id);
+            }
         }
-        return PriorityCells.WIDTH * (run == open ? at.members().size() : 1);
     }
 
     private Sentence title(int run) {
-        ResourceLocation group = runs.get(run).group().id();
-        return Sentence.of(Sentence.glyph(group.withPath("vocation_group/" + group.getPath())),
-            Sentence.glyph(ResourceLocation.fromNamespaceAndPath("folkways_core",
-                run == open ? "glyph/unfolded" : "glyph/folded")));
+        return Sentence.of(Sentence.word(new Notice(runs.get(run).group().translationKey(), List.of())),
+            Sentence.glyph(ResourceLocation.fromNamespaceAndPath("folkways_core", "glyph/unfolded")));
     }
 
-    /**
-     * The band above the column headers: each group's icon and disclosure mark head its columns, underlined
-     * so the run reads as one. {@code leading} is the width of whatever stands before the first column.
-     */
-    public UIElement band(float leading) {
-        UIElement band = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.ROW)
+    // A line under a name says it heads a group: over the group's columns while open, else under its own.
+    private static UIElement rule() {
+        return new UIElement().layout(layout -> layout.height(1).flexShrink(0))
+            .style(style -> style.background(new ColorRectTexture(HEADER_COLOR)));
+    }
+
+    /** The band above the headings, with the open group's name over its columns, underlined so they read as one. */
+    public UIElement band() {
+        band = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.ROW)
             .alignItems(AlignItems.FLEX_END).height(GROUP_HEIGHT).flexShrink(0).gapAll(0));
         band.addClass("folkways_vocation_groups");
-        if (leading > 0) {
-            band.addChildren(new UIElement().layout(layout -> layout.width(leading).flexShrink(0)));
-        }
         for (int index = 0; index < runs.size(); index++) {
             if (index > 0) {
                 band.addChildren(gap());
@@ -158,27 +213,19 @@ public final class PriorityTable {
     }
 
     private UIElement span(int index) {
-        Run run = runs.get(index);
-        int width = width(index);
         UIElement span = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
-            .alignItems(AlignItems.CENTER).width(width).height(GROUP_HEIGHT).flexShrink(0));
+            .alignItems(AlignItems.CENTER).height(GROUP_HEIGHT).flexShrink(0));
         spans.add(span);
-        UIElement label = SignLine.of();
-        titles.add(label);
-        UIElement rule = new UIElement();
-        rules.add(rule);
-        if (!run.grouped()) {
+        if (!runs.get(index).grouped()) {
             return span;
         }
+        UIElement label = SignLine.of();
         if (client) {
             SignLine.show(label, title(index));
         }
         label.layout(layout -> layout.height(GROUP_HEIGHT - 1).flexShrink(0));
-        rule.layout(layout -> layout.width(width - GROUP_INSET * 2).height(1).flexShrink(0))
-            .style(style -> style.background(new ColorRectTexture(HEADER_COLOR)));
-        span.addChildren(label, rule);
+        span.addChildren(label, rule().layout(layout -> layout.widthPercent(100).marginHorizontal(GROUP_INSET)));
         toggles(span, index);
-        Tokens.name(span, prefix + ".open." + Tokens.of(run.group().id()));
         return span;
     }
 
@@ -205,10 +252,20 @@ public final class PriorityTable {
                 .withColor(Rows.QUIET);
     }
 
-    /** Only open groups need a second header line, showing each vocation's own icon. */
+    /** The headings: each vocation's name, or a folded group's, which opens it. */
     public UIElement header() {
-        return row(trade -> PriorityCells.header(Vocations.ids().get(trade), client), index ->
-            new UIElement().layout(layout -> layout.width(PriorityCells.WIDTH).height(0).flexShrink(0)));
+        UIElement header = row(trade -> PriorityCells.header(Vocations.ids().get(trade)), index -> {
+            Label name = PriorityCells.heading(runs.get(index).name());
+            name.layout(layout -> layout.widthPercent(100));
+            UIElement head = new UIElement().addChildren(name, rule().layout(layout -> layout
+                .positionType(TaffyPosition.ABSOLUTE).left(GROUP_INSET).right(GROUP_INSET).bottom(3)));
+            head.layout(layout -> layout.height(Rows.ROW_HEIGHT).flexShrink(0));
+            toggles(head, index);
+            heads.put(index, head);
+            return head;
+        }, 0);
+        arrange();
+        return header;
     }
 
     /**
@@ -216,6 +273,10 @@ public final class PriorityTable {
      * {@code group}, given its run. Only the cells of the arrangement on show are displayed.
      */
     public UIElement row(IntFunction<UIElement> trade, IntFunction<UIElement> group) {
+        return row(trade, group, PriorityCells.INSET);
+    }
+
+    private UIElement row(IntFunction<UIElement> trade, IntFunction<UIElement> group, int inset) {
         UIElement cells = PriorityCells.row();
         for (int index = 0; index < runs.size(); index++) {
             if (index > 0) {
@@ -224,12 +285,16 @@ public final class PriorityTable {
             Run run = runs.get(index);
             if (run.grouped()) {
                 UIElement summary = group.apply(index);
+                int width = foldedWidths[index] - inset * 2;
+                summary.layout(layout -> layout.width(width));
                 summary.setDisplay(index != open);
                 folded.get(index).add(summary);
                 cells.addChildren(summary);
             }
             for (int slot = 0; slot < run.members().size(); slot++) {
                 UIElement cell = trade.apply(run.start() + slot);
+                int width = widths[run.start() + slot] - inset * 2;
+                cell.layout(layout -> layout.width(width));
                 if (run.grouped()) {
                     cell.setDisplay(index == open);
                     unfolded.get(index).add(cell);
@@ -240,40 +305,43 @@ public final class PriorityTable {
         return cells;
     }
 
-    /** A cell setting every vocation of a group at once; its tooltip lists how each of them stands. */
-    public Label groupCell(int index) {
+    /**
+     * A cell setting every vocation of a group at once; its tooltip lists how each of them stands, and where
+     * {@code source} says that is set, asked by the vocation's column.
+     */
+    public LevelCell groupCell(int index, IntFunction<Component> source) {
         Run run = runs.get(index);
-        Label cell = new Label();
-        cell.setText(Component.empty());
-        float margin = 3;
-        cell.layout(layout -> layout.width(PriorityCells.WIDTH - 6).height(16).marginHorizontal(margin).flexShrink(0));
-        cell.textStyle(style -> style.textAlignHorizontal(Horizontal.CENTER)
-            .textAlignVertical(Vertical.CENTER).textWrap(TextWrap.HIDE));
-        cell.addClass("folkways_priority");
+        LevelCell cell = new LevelCell();
+        cell.layout(layout -> layout.marginHorizontal(PriorityCells.INSET));
         cell.addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
             HoverTooltips tips = HoverTooltips.empty().append(run.name());
             int[] standings = shown.getOrDefault(cell, new int[0]);
             for (int slot = 0; slot < run.members().size() && slot < standings.length; slot++) {
                 if (standings[slot] != 0) {
                     tips = tips.append(Component.translatable("folkways.vocation_group.member",
-                        PriorityCells.vocationName(run.members().get(slot).id()), PriorityCells.word(standings[slot])));
+                        PriorityCells.vocationName(run.members().get(slot).id()), PriorityCells.word(standings[slot]))
+                        .append(" · ").append(source.apply(run.start() + slot)));
                 }
             }
-            if (summary(standings) == MIXED) {
+            if (cell.getText().getString().equals(PriorityCells.MIXED_WORDS) || summary(standings) == MIXED) {
                 tips = tips.append(Component.translatable("folkways.vocation_group.mixed").withColor(Rows.QUIET));
             }
             event.hoverTooltips = tips.tooltipComponent(new Cues(List.of(
-                Cue.of("folkways.keys.allow_all", Cue.Key.CLICK), Cue.of("folkways.keys.rank_all", Cue.Key.WHEEL)), true));
+                Cue.of("folkways.keys.allow_all", Cue.Key.CLICK), Cue.of("folkways.keys.rank_all", Cue.Key.WHEEL),
+                Cue.of("folkways.keys.follow", Cue.Key.USE)), true));
         });
         cell.addEventListener(UIEvents.MOUSE_WHEEL, UIEvent::stopPropagation);
         return cell;
     }
 
-    /** Shows a group cell for its vocations' standings, in the run's order. */
-    public void show(UIElement cell, int[] standings) {
+    /**
+     * Shows a group cell for its vocations' standings, in the run's order; {@code several} when they are not all set at
+     * one level, which one number could not tell.
+     */
+    public void show(UIElement cell, int[] standings, PriorityCells.Origin origin, boolean several) {
         shown.put(cell, standings.clone());
         if (cell instanceof Label label) {
-            PriorityCells.show(label, summary(standings));
+            PriorityCells.show(label, several ? MIXED : summary(standings), origin);
         }
     }
 
@@ -346,20 +414,32 @@ public final class PriorityTable {
         return Math.clamp(common + Integer.signum(notches), Keenness.FIRST.number(), Keenness.FOURTH.number());
     }
 
-    /** Allows or forbids, as {@link #allowAll} decides, every vocation of the group the resident takes up. */
-    public static void toggle(Licences licences, List<Vocation> members) {
-        List<Licences.Trade> known = members.stream().map(licences::trade).flatMap(Optional::stream).toList();
-        boolean allow = allowAll(known.stream().map(licences::allows).toList());
-        known.forEach(trade -> licences.allow(trade, allow));
+    /** The rules that allow or forbid, as {@link #allowAll} decides, every vocation of the group the level takes up. */
+    public static Map<Vocation, WorkRule> toggled(WorkLevel level, List<Vocation> members) {
+        List<Vocation> known = members.stream().filter(level::takes).toList();
+        boolean allow = allowAll(known.stream().map(level::allowed).toList());
+        return rules(known, vocation -> level.own(vocation).allow(allow));
     }
 
-    /** Gives every vocation of the group the resident takes up the priority {@link #rankAll} decides. */
-    public static void rank(Licences licences, List<Vocation> members, int notches) {
-        List<Licences.Trade> known = members.stream().map(licences::trade).flatMap(Optional::stream).toList();
+    /** The rules that have every vocation of the group follow the level above again. */
+    public static Map<Vocation, WorkRule> followed(WorkLevel level, List<Vocation> members) {
+        return rules(members.stream().filter(level::takes).toList(), vocation -> WorkRule.FOLLOW);
+    }
+
+    private static Map<Vocation, WorkRule> rules(List<Vocation> members, Function<Vocation, WorkRule> rule) {
+        Map<Vocation, WorkRule> rules = new LinkedHashMap<>();
+        members.forEach(vocation -> rules.put(vocation, rule.apply(vocation)));
+        return rules;
+    }
+
+    /** The rules that give every vocation of the group the level takes up the priority {@link #rankAll} decides. */
+    public static Map<Vocation, WorkRule> ranked(WorkLevel level, List<Vocation> members, int notches) {
+        List<Vocation> known = members.stream().filter(level::takes).toList();
         if (known.isEmpty()) {
-            return;
+            return Map.of();
         }
-        int wanted = rankAll(known.stream().map(trade -> licences.keennessOf(trade).number()).toList(), notches);
-        Keenness.ofNumber(wanted).ifPresent(keenness -> known.forEach(trade -> licences.setKeenness(trade, keenness)));
+        int wanted = rankAll(known.stream().map(vocation -> level.priority(vocation).number()).toList(), notches);
+        return Keenness.ofNumber(wanted).map(keenness -> rules(known, vocation -> level.own(vocation).rank(keenness)))
+            .orElseGet(Map::of);
     }
 }

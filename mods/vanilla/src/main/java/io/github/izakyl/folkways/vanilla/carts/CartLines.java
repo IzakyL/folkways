@@ -19,6 +19,7 @@ import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.vanilla.pasture.PastureHorses;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -259,9 +260,17 @@ final class CartLines {
             }
             if (!state.lapUnderWay()) {
                 state.lapNumber++;
-                state.lap = lap(level, line, state, cart.get());
-                state.open.clear();
-                state.open.addAll(state.lap.completions());
+                List<Line.Mark> marks = line.lap(state.lapNumber);
+                begin(level, line, state, cart.get(), state.lapNumber == 0 ? marks.subList(1, marks.size()) : marks);
+            } else if (!CartLinks.hitched(cart.get()) && !state.open.contains(state.lap.nodes().getFirst().id())) {
+                // Its puller left the cart halfway: anyone may take it in hand and draw it on from there. The plan
+                // may hold on to work it dropped, which only asking for the same again replaces.
+                if (!Collections.disjoint(asking.live(), state.open)) {
+                    state.hitches++;
+                }
+                begin(level, line, state, cart.get(), state.lap.nodes().stream()
+                    .filter(node -> state.open.contains(node.id()))
+                    .map(node -> ((LineWork.Drive) node).to).toList());
             }
             goals.add(state.lap.remaining(state.open));
             if (!state.stray(cart.get()).isEmpty()) {
@@ -273,19 +282,20 @@ final class CartLines {
     }
 
     // A hand-cart lap belongs to one hauler. Supply teams never request driving or leading work.
-    private Grown lap(ServerLevel level, Line line, LineState state, AbstractCargoCart cart) {
-        String lap = "lap/" + state.lapNumber + "/";
+    private void begin(ServerLevel level, Line line, LineState state, AbstractCargoCart cart, List<Line.Mark> marks) {
+        String lap = "lap/" + state.lapNumber + "/" + state.hitches + "/";
         List<Node> nodes = new ArrayList<>();
-        List<Line.Mark> marks = line.lap(state.lapNumber);
         nodes.add(new LineWork.Hitch(id(line, lap + "hitch"), level, state, cart));
-        for (int at = state.lapNumber == 0 ? 1 : 0; at < marks.size(); at++) {
-            nodes.add(new LineWork.Drive(id(line, lap + at), state, marks.get(at)));
+        for (int at = 0; at < marks.size(); at++) {
+            nodes.add(new LineWork.Drive(id(line, lap + (marks.size() - at)), state, marks.get(at)));
         }
         List<Before> order = new ArrayList<>();
         for (int at = 1; at < nodes.size(); at++) {
             order.add(new Before(nodes.get(at - 1).id(), nodes.get(at).id()));
         }
-        return new Grown(nodes, order).byOneWorker();
+        state.lap = new Grown(nodes, order).byOneWorker();
+        state.open.clear();
+        state.open.addAll(state.lap.completions());
     }
 
     private static UUID id(Line line, String what) {
@@ -293,7 +303,11 @@ final class CartLines {
     }
 
     private void ended(UUID node, Ending how) {
-        states.values().forEach(state -> state.open.remove(node));
+        // Dropped for want of anyone to do it, as when the only hauler goes off duty, it is still part of the lap and
+        // asked again: ending the lap there would turn the cart round halfway.
+        if (!how.equals(Ending.DROPPED)) {
+            states.values().forEach(state -> state.open.remove(node));
+        }
     }
 
     // The lines of this level whose cart stands ready, as one way of moving goods. The same lines offered again

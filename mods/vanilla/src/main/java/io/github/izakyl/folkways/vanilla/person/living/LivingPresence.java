@@ -3,9 +3,8 @@ package io.github.izakyl.folkways.vanilla.person.living;
 import io.github.izakyl.folkways.core.build.BuildOrders;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.effect.Scope;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
+import io.github.izakyl.folkways.core.facility.api.Operators;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.RoomUses;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
@@ -105,7 +104,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
 
     static final ResourceLocation SLEEP = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sleep");
 
-    private static final Urge OFF_DUTY = Urge.reserve(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "off_duty"));
 
     private static final Notice UNCLAIMED_SAID = new Notice("folkways.page.living.unclaimed", List.of());
     private static final Notice CLAIMED_SAID = new Notice("folkways.housing.claimed", List.of());
@@ -113,7 +111,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     private final Colony colony;
 
     private final Sweep sweep;
-    private final Beds beds = new Beds();
+    private final Beds beds = new Beds(this::admits);
 
     private final Watermark hunger = new Watermark(14, 4, Hunger.REGEN_FOOD_LEVEL);
 
@@ -122,7 +120,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
 
     private final Map<UUID, Hunger> bellies = new LinkedHashMap<>();
 
-    private final Map<UUID, WorkingHours> shifts = new LinkedHashMap<>();
     private final Map<UUID, Rest> wear = new LinkedHashMap<>();
     private final Map<UUID, SleepAction> pendingSleep = new LinkedHashMap<>();
     private final Map<UUID, AwakeTime> awakeTime = new LinkedHashMap<>();
@@ -383,7 +380,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             }
         }
         unwritten |= bellies.keySet().retainAll(belonging);
-        unwritten |= shifts.keySet().retainAll(belonging);
         unwritten |= wear.keySet().retainAll(belonging);
         pendingSleep.keySet().retainAll(belonging);
         awakeTime.keySet().retainAll(belonging);
@@ -694,30 +690,8 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         }
     }
 
-    void setShift(UUID resident, Optional<WorkingHours> shift) {
-        if (shift.isPresent()) {
-            shifts.put(resident, shift.get());
-        } else {
-            shifts.remove(resident);
-        }
-        unwritten = true;
-        write();
-    }
-
-    private WorkingHours inheritedShift(UUID resident) {
-        return EquipmentProfiles.of(colony).assigned(resident)
-            .map(EquipmentProfile::shift)
-            .filter(hours -> !hours.equals(WorkingHours.INHERIT))
-            .orElseGet(() -> Fronts.of(colony).settings(LivingContent.ID).hours(LivingContent.SHIFT.key()));
-    }
-
     private SleepRhythm rhythm(ServerLevel level, UUID resident) {
-        WorkingHours shift = shifts.get(resident);
-        return SleepRhythm.of(level, shift == null ? inheritedShift(resident) : shift);
-    }
-
-    boolean onDuty(ServerLevel level, UUID resident) {
-        return rhythm(level, resident).onDuty();
+        return SleepRhythm.of(level, ResidentSettings.read(colony).hours(resident).value());
     }
 
     public List<Urge> urges(Worker who, ColonyView colony) {
@@ -730,10 +704,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                 dining.drinking(who, colony).ifPresent(felt::add);
             }
             if (felt.isEmpty()) { leisure.urge(who, colony).ifPresent(felt::add); }
-        }
-        // A passive reservation stops colony labour without blocking meals, commands or flight.
-        if (!rhythm.onDuty()) {
-            felt.add(OFF_DUTY);
         }
         return List.copyOf(felt);
     }
@@ -1109,7 +1079,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (why == Closing.RAZED) {
             beds.clear();
             bellies.clear();
-            shifts.clear();
             wear.clear();
             pendingSleep.clear();
             moods.clear();
@@ -1168,8 +1137,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         tag.put("relationships", relationships);
         tag.putInt("mood", (int) mood.value);
         tag.putDouble("speed", Math.round(Mood.speed(mood.value) * 100) / 100.0);
-        tag.put("defaultShift", inheritedShift(resident).save());
-        tag.put("shift", shifts.getOrDefault(resident, WorkingHours.INHERIT).save());
         tag.putInt("fatigue", displayedFatigue(resident, view.level()));
         CompoundTag reasons = new CompoundTag();
         mood.reasons.forEach(reasons::putInt);
@@ -1324,7 +1291,13 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         for (ColonyView view : colony.views(server)) {
             free.addAll(beds.freeMemberBeds(view));
         }
+        // A newcomer is nobody yet, so it can only take a bed open to the whole colony.
+        free.removeIf(bed -> !admits(UUID.randomUUID(), bed));
         return List.copyOf(free);
+    }
+
+    private boolean admits(UUID resident, WorldPos bed) {
+        return colony.claimAt(bed).map(claim -> Operators.read(colony).admits(claim.id(), resident)).orElse(true);
     }
 
     void arrivalBed(UUID resident, WorldPos bed) {
@@ -1350,8 +1323,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             .children("edited_signs", editedSigns, WorldPos::save)
             .children("hunger", bellies.entrySet(),
                 entry -> stamped(entry.getKey(), entry.getValue().save()))
-            .children("shifts", shifts.entrySet(),
-                entry -> Writer.of().uuid("resident", entry.getKey()).blob("shift", entry.getValue().save()).tag())
             .children("rest", wear.entrySet(),
                 entry -> stamped(entry.getKey(), entry.getValue().save()))
             .children("moods", moods.entrySet(), entry -> stamped(entry.getKey(), entry.getValue().save()))
@@ -1387,9 +1358,6 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                 his.load(belly);
                 bellies.put(resident, his);
             });
-        }
-        for (Reader saved : reader.requiredChildren("shifts")) {
-            shifts.put(saved.uuid("resident").orElseThrow(), WorkingHours.read(saved.blob("shift").orElseThrow()));
         }
         for (Reader spent : reader.requiredChildren("rest")) {
             spent.uuid("resident").ifPresent(resident -> {

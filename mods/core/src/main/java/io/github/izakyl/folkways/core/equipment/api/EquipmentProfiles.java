@@ -9,7 +9,7 @@ import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * A colony's equipment profiles and the one profile, if any, each resident follows. Changes are made on the server
+ * A colony's equipment profiles and the one profile, if any, that holds for each resident. Changes are made on the server
  * thread; every resident whose profile changed is announced through {@link EquipmentSuppliers#listen}.
  */
 public interface EquipmentProfiles {
@@ -43,11 +43,8 @@ public interface EquipmentProfiles {
 
     void delete(UUID id);
 
-    /** Validates every resident before changing any; an empty profile clears the assignment. */
+    /** Sets each resident's own choice; empty means none, whatever its groups follow. All are checked before any changes. */
     void assign(Collection<UUID> residents, Optional<UUID> profile);
-
-    /** Forgets the assignments of residents no longer in the roster; Core also does this on its own sweep. */
-    void retain(Collection<UUID> roster);
 
     /** Appends an entry. A weapon also adds its ammunition as a carried entry, unless the profile carries it. */
     EquipmentProfile add(UUID profile, EquipmentProfile.Entry entry);

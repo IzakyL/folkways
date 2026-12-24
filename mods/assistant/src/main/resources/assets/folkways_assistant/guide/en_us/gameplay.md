@@ -1,10 +1,17 @@
 # Gameplay
 
 The Colony Book opens to **Overview**,
-where you can see what needs attention. **Workforce** covers residents, **Stock & orders** covers
+where you can see what needs attention, admit newcomers and open the equipment profiles and the name and look
+pools. **Workforce** groups residents and ranks their trades, **Stock & orders** covers
 supplies and orders, and **Facilities** lists what the colony operates. Filter by kind and select a
 facility to open its card. **Settings** groups colony-wide settings cards under **Colony**, **Industries**
 and **Trade tools**, followed by **Your preferences** and **Advanced**. **Lessons** contains Ponder tutorials.
+
+On **Workforce** and **Facilities** the gear on a line opens what there is to set for the colony or a group: its name,
+icon and place, a new subgroup, deletion, and what its members follow. On Workforce a colored block runs from the group
+that sets a value over everyone who follows it, and an empty cell follows the whole colony. In a window, **Follow**
+and **Set here** choose between the level above and a value of its own. Changes there are not in force until you press
+**Save** at the foot of the book, which lists them first; **Discard** gives them up. Changes on a facility's card apply at once.
 
 Sneak and scroll to choose a kind on the book toolbar. Choose **Take in** and click individual blocks.
 To select an area, left-click opposite corners. To draw a path, left-click points in order. Right-click to finish
@@ -152,16 +159,18 @@ in the multi-select popup and enter one total **Headcount**. Idle residents with
 assigned profile fill it automatically; zero headcount disables it. Sentries still need ranged
 profiles and safe standing capacity. The card shows staffed/desired counts and shortage reasons;
 a blocked route has **Retry route**. Valid incumbents stay, and vacant weapon stations fill
-before zones and routes. Weapon stations require **Engage**. Switching to **Flee** frees the station.
+before zones and routes. Weapon stations take only residents who have an equipment profile and whose **Threat response** is **Fight**.
+Switching to **Flee** frees the station.
 Residents collect their assigned equipment from colony stores.
 The resident card shows their equipment.
 
 Every awake resident reports the enemies it sees to the whole colony. Residents react to reports near them,
 and immediately to a direct attack.
-Set **Threat response** to **Engage** or **Flee** on each equipment profile. Profiles default to engaging,
-and unassigned residents flee. An explicit guard order takes precedence.
-The card marks **Flee** profiles as watchers. They patrol or stand sentry, report enemies and call for help,
-then flee when danger draws near. Only **Engage** members answer calls. The team regroups and resumes its route afterward.
+Set **Threat response** to **Fight** or **Flee** on the **Workforce** page, for the whole colony, a group or one
+resident; the nearest level wins. The default is to fight, but residents without an equipment profile have no weapons
+and flee all the same. An explicit guard order takes precedence.
+Residents set to **Flee** still patrol or stand sentry, report enemies and call for help,
+then flee when danger draws near. Only **Fight** members answer calls. The team regroups and resumes its route afterward.
 Residents who fight choose ranged weapons at range and melee up close or without
 ammo. The RTS combat page displays these assignments.
 Combat gear is independent of production tool lists. Offhand equipment remains
@@ -185,20 +194,32 @@ Operators choose a reachable cell in the first ring beside the hull and board on
 arrival, even without an enemy; mortars operate from beside the weapon. Blocked travel keeps
 the operator claim and retries after the route is cleared.
 
+## Who may use what
+
+A resident may use a facility only if both sides allow it. The resident's side is **Allowed facilities**, on the
+**Facilities** tab of the resident's window, and can also be set for a group of residents or the whole colony. The
+facility's side is **Allowed residents**, on the facility's card, and can also be set for a group of facilities on the
+**Facilities** page. Each level follows the one above until it is set itself; facilities have no level for the whole
+colony. While **Only the facilities below** or **Only the residents below** is not ticked nothing is limited, and the
+list is only prepared. Once ticked, only what is set to **Allow** may be used, and nothing at all when there is none.
+Allowing a group also allows whoever joins it later. Where a line says **Facility denies** or **Resident denies**, the
+other side has to be changed.
+
 ## Rations and food lists
 
 Residents carry three days of food by default and restock when their pack falls
 below one working day. A day's ration is measured in nutrition rather than item
 count, so different foods need different amounts.
 
-Set **Default working hours** under **Settings** → **Industries** → **Food and daily needs**.
-The colony starts on **Flexible**, so residents rest according to fatigue. Under **Working hours**, choose
-**Follow** in an equipment profile to use the colony default, or in a resident’s details to use the profile’s
-hours. Individual settings take priority over the profile, which takes priority over the colony.
+Set **Working hours** on the **Workforce** page: the **Whole colony** line holds for everyone, a group for those in it,
+and a resident can have hours of their own; the nearest level wins. The colony starts on **Flexible**, so residents
+rest according to fatigue. Choose **Follow** on a group or a resident to use the hours of the level above.
 
-Choose **Fixed** to start with 05:30–18:30. Drag either end on the 24-hour timeline to change it, or drag
+Choose **Fixed hours** to start with 05:30–18:30. Drag either end on the 24-hour timeline to change it, or drag
 the whole span to move it. Hours can cross midnight and change in half-hour steps. Leave at least one hour
-each for work and rest. Off duty, residents leave work and sleep if tired and housed. Assign residents with
+each for work and rest. Off duty, residents leave work and sleep if tired and housed. Those at a post first
+finish what would be left half done: a train driver goes on to the next station, a vehicle's crew until it has
+parked at the end of its route. Danger, great hunger or fatigue and your own orders do not wait. Assign residents with
 complementary hours to the same patrol route so they can take turns. When the daylight cycle stops,
 everyone can work and rest according to fatigue.
 
@@ -411,7 +432,7 @@ save the area and open its card. Right-click an existing protected area to reope
 The card contains **Put out fires**, **Restore missing blocks** and **Borrow and refill firefighting tools**. Repairs
 start disabled. Use **Record baseline again** while the whole area is loaded, then enable repairs. This button also records the
 first baseline. Every damage-control area is surveyed, including old saves that previously disabled an area. The card's
-**Release** button deletes the area. To change the footprint, release it and draw a new area with its own
+**Delete** button deletes the area and leaves its blocks alone. To change the footprint, delete it and draw a new area with its own
 baseline. The overhead action bar only saves or discards the drawing.
 
 Protected areas have green outlines. Orange cells mark fires, yellow cells mark missing blocks,

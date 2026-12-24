@@ -6,7 +6,10 @@ import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
+import io.github.izakyl.folkways.core.facility.api.GroupTree;
+import io.github.izakyl.folkways.core.facility.api.Inherited;
+import io.github.izakyl.folkways.core.facility.api.ResidentGroups;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.List;
 import java.util.Map;
@@ -39,24 +42,23 @@ public final class EquipmentLedgerGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void danglingAssignmentsFailInsteadOfDisappearing(GameTestHelper helper) {
+    public static void deletingAProfileSendsItsChoosersBackToTheLevelAbove(GameTestHelper helper) {
         var colony = Colonies.mint(helper.getLevel().getServer());
         try {
-            new ProfileLedger(colony).create("Current");
-            CompoundTag saved = colony.kept(EquipmentProfiles.ID).copy();
-            CompoundTag assignment = new CompoundTag();
-            assignment.putUUID("resident", UUID.randomUUID());
-            assignment.putUUID("profile", UUID.randomUUID());
-            saved.getList("assignments", Tag.TAG_COMPOUND).add(assignment);
-            colony.keep(EquipmentProfiles.ID, saved);
-            boolean rejected = false;
-            try {
-                new ProfileLedger(colony);
-            } catch (IllegalArgumentException expected) {
-                rejected = true;
-            }
-            helper.assertTrue(rejected, "a dangling assignment must fail the profile load");
-            helper.assertValueEqual(colony.kept(EquipmentProfiles.ID), saved, "failed loading preserves the source");
+            var profiles = EquipmentProfiles.of(colony);
+            var kept = profiles.create("Kept");
+            var gone = profiles.create("Gone");
+            UUID crew = ResidentGroups.create(colony, "Crew", Optional.empty(), Optional.empty()).orElseThrow();
+            UUID bare = ResidentGroups.create(colony, "Bare", Optional.empty(), Optional.empty()).orElseThrow();
+            ResidentSettings.edit(colony, GroupTree.COLONY, level -> level.equipment(Optional.of(Optional.of(kept.id()))));
+            ResidentSettings.edit(colony, crew, level -> level.equipment(Optional.of(Optional.of(gone.id()))));
+            ResidentSettings.edit(colony, bare, level -> level.equipment(Optional.of(Optional.empty())));
+            profiles.delete(gone.id());
+            var settings = ResidentSettings.read(colony);
+            helper.assertValueEqual(settings.equipment(crew), new Inherited<>(Optional.of(kept.id()), GroupTree.COLONY),
+                "whoever chose the profile follows again");
+            helper.assertValueEqual(settings.equipment(bare), new Inherited<>(Optional.empty(), bare),
+                "a choice of no profile stays a choice");
         } finally {
             colony.raze();
         }
@@ -84,20 +86,17 @@ public final class EquipmentLedgerGameTests {
             CompoundTag profile = new CompoundTag();
             profile.putUUID("id", UUID.randomUUID());
             profile.putString("name", "Unavailable rifle");
-            profile.putBoolean("engage", true);
-            profile.put("shift", WorkingHours.INHERIT.save());
             profile.put("entries", entries);
             ListTag profiles = new ListTag();
             profiles.add(profile);
             CompoundTag saved = new CompoundTag();
             saved.put("profiles", profiles);
-            saved.put("assignments", new ListTag());
             colony.keep(EquipmentProfiles.ID, saved);
             ProfileLedger ledger = new ProfileLedger(colony);
             EquipmentProfile loaded = ledger.all().getFirst();
             helper.assertFalse(loaded.entries().getFirst().available(),
                 "a missing component codec creates an unavailable entry");
-            ledger.replace(loaded.engage(false).shift(WorkingHours.DEFAULT).renamed("Renamed"));
+            ledger.replace(loaded.renamed("Renamed"));
             ledger.duplicate(loaded.id());
             var rows = colony.kept(EquipmentProfiles.ID).getList("profiles", Tag.TAG_COMPOUND);
             helper.assertValueEqual(rows.size(), 2, "duplicate keeps an independent profile");
@@ -108,8 +107,6 @@ public final class EquipmentLedgerGameTests {
             }
             var reloaded = new ProfileLedger(colony).all();
             helper.assertValueEqual(reloaded.size(), 2, "unavailable component entries load again safely");
-            helper.assertTrue(reloaded.stream().allMatch(copy -> !copy.engage()
-                && copy.shift().equals(WorkingHours.DEFAULT)), "both profiles retain flight and the working hours");
         } finally {
             colony.raze();
         }
@@ -199,16 +196,15 @@ public final class EquipmentLedgerGameTests {
         helper.assertValueEqual(migrated.getCompound("folkways_vanilla:patrol_staffing"), staffing,
             "staffing continues to allow the original profile ids");
         CompoundTag bag = migrated.getCompound("folkways_core:equipment");
-        helper.assertValueEqual(bag.getList("assignments", Tag.TAG_COMPOUND),
-            loadouts.getList("assignments", Tag.TAG_COMPOUND), "assignments survive unchanged");
+        helper.assertFalse(bag.contains("assignments"), "assignments leave the profiles");
         var colony = Colonies.mint(helper.getLevel().getServer());
         try {
             colony.keep(EquipmentProfiles.ID, bag);
+            colony.keep(ResidentSettings.ID, migrated.getCompound(ResidentSettings.ID.toString()));
             ProfileLedger ledger = new ProfileLedger(colony);
             helper.assertValueEqual(ledger.all().size(), 2, "assigned and unassigned profiles survive");
             EquipmentProfile guard = ledger.get(guards).orElseThrow();
             helper.assertValueEqual(guard.name(), "Guards", "profile names survive");
-            helper.assertValueEqual(guard.shift(), WorkingHours.INHERIT, "existing profiles follow colony hours");
             helper.assertValueEqual(guard.entries().stream().map(EquipmentProfile.Entry::id).toList(),
                 loadoutRows.getCompound(0).getList("entries", Tag.TAG_COMPOUND).stream()
                     .filter(row -> !((CompoundTag) row).getString("kind").equals("MOUNT"))

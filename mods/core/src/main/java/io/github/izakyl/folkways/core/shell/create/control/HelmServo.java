@@ -159,7 +159,8 @@ final class HelmServo {
                 if (!flight.take(level, worker)) {
                     return Write.REFUSED;
                 }
-                ACTIVE.put(helm, new Session(flight, service, ref(), post, writer, posts.request(post.key())));
+                ACTIVE.put(helm, new Session(flight, service, ref(), post, writer,
+                    posts.request(post.key()), posts.engage(post.key())));
             }
             flight.aim(target);
             return Write.WRITTEN;
@@ -167,10 +168,11 @@ final class HelmServo {
     }
 
     private record Session(HelmFlight flight, DefinedFacilities service, ControlRef control, Post post, Mob pilot,
-                           Runnable dismiss) {
+                           Runnable dismiss, Runnable landed) {
         void release() {
             flight.release();
             dismiss.run();
+            landed.run();
         }
     }
 

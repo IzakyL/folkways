@@ -173,7 +173,7 @@ public record LoadoutProfile(UUID id, String name, List<Entry> entries) {
         }
         profile.entries().stream().filter(entry -> Entry.of(entry).isEmpty()).forEach(merged::add);
         return new EquipmentProfile(profile.id(), name, merged,
-            entries.stream().anyMatch(entry -> entry.kind() == Kind.MOUNT), profile.engage(), profile.shift());
+            entries.stream().anyMatch(entry -> entry.kind() == Kind.MOUNT));
     }
 
     public boolean accepts(ItemStack stack) {

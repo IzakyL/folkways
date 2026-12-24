@@ -164,7 +164,7 @@ export function zoneKindKey(kind: ZoneKind): string {
 /** A facility's card window, and the parts of it these helpers reach. */
 export const CARD_WINDOW = "folkways.card.window";
 export const CARD_LINES = "folkways.card.lines";
-export const CARD_RELEASE = "folkways.card.button.release";
+export const CARD_DELETE = "folkways.card.button.delete";
 
 /** The card control a zone setting is edited with: a flag's box, a count's field, a choice, an item list. */
 export function zoneSettingToken(edit: ZoneEdit | string): string {
@@ -270,7 +270,7 @@ export async function applyZoneSetting(
     // The setting's button opens the item picker; the item is searched for, picked, and confirmed there.
     const before = cellTextIn(await panelElements(client), token);
     const open = await clickElement(client, { id: token });
-    const picked = await chooseInSelector(client, edit.item, edit.query ?? edit.item, open);
+    const picked = await chooseInSelector(client, edit.item, edit.query ?? `&${edit.item}`, open);
     await waitForElement(client, { id: "folkways.selector.close" }, { state: "absent", timeoutMs: 8_000 });
     await settlePanel(server, client);
     return { key: edit.key, before, after: cellTextIn(await panelElements(client), token), ...picked };

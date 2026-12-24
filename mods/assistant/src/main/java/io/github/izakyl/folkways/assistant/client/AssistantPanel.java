@@ -738,8 +738,11 @@ final class AssistantPanel {
     // Icons are drawn a texel to a unit, so their strokes match the font's.
     static UIElement icon(String name, int size) {
         return new UIElement().layout(layout -> layout.width(size).height(size).flexShrink(0))
-                .style(style -> style.background(SpriteTexture.of(
-                        "folkways_assistant:textures/gui/assistant/" + name + ".png")));
+                .style(style -> style.background(texture(name)));
+    }
+
+    static SpriteTexture texture(String name) {
+        return SpriteTexture.of("folkways_assistant:textures/gui/assistant/" + name + ".png");
     }
 
     static Button button(String key, Runnable action) {

@@ -78,7 +78,8 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
         UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
         return new CardStatus(unit.owner().orElse(new UUID(0, 0)), unit.id(), unit.name(), facility.card(),
             facility.parameters(), facility.triggers(), List.of(), Map.of(), Set.of(), List.of(), Optional.empty(),
-            List.of(), Map.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty());
+            List.of(), Map.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+            Optional.empty());
     }
 
     @Override

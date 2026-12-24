@@ -349,11 +349,15 @@ public final class VehicleCommandGameTests {
         helper.assertValueEqual(Vehicles.altitude(f.vehicle), Vehicles.Altitude.HIGH, "altitude remains persisted");
         helper.assertTrue(VehicleController.drive(f.vehicle, f.vehicle.getEngineInfo()), "restored aircraft drives");
         helper.assertTrue(f.vehicle.getDeltaMovement().horizontalDistance() > 0, "flight does not freeze");
+        var seat = f.station(f.body, 0);
+        helper.assertFalse(seat.atStoppingPoint(f.level, seat.post(f.level), f.body), "nobody steps down in flight");
         restored.cancel();
+        helper.assertFalse(seat.atStoppingPoint(f.level, seat.post(f.level), f.body), "nor before the landing");
         f.vehicle.moveTo(f.start);
         f.vehicle.setOnGround(false);
         f.vehicle.setDeltaMovement(Vec3.ZERO);
         helper.assertTrue(VehicleController.atRest(f.vehicle), "pavement support replaces the ground flag");
+        helper.assertTrue(seat.atStoppingPoint(f.level, seat.post(f.level), f.body), "landed, the crew may go");
         helper.assertTrue(WarfareVehicles.provider().leave(f.vehicle, -1).accepted(), "crew can leave supported hull");
         helper.succeed();
     }
@@ -3203,9 +3207,13 @@ public final class VehicleCommandGameTests {
             return person;
         }
 
-        Node duty(ResidentEntity resident, int seat) {
-            var station = new VehiclePost(vehicle, seat, resident,
+        VehiclePost station(ResidentEntity resident, int seat) {
+            return new VehiclePost(vehicle, seat, resident,
                 WarfareVehicles.provider().crewSeat(vehicle, seat), () -> WarfareCrew.picks(resident.getUUID(), vehicle, seat));
+        }
+
+        Node duty(ResidentEntity resident, int seat) {
+            var station = station(resident, seat);
             return Posts.of(colony).orElseThrow().duty(station.post(level), () -> station.demanded(level));
         }
 

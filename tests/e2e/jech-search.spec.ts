@@ -33,14 +33,13 @@ const MATCHING = defineTask<void, Record<string, boolean>>({
     "io.github.izakyl.folkways.core.front.api.ui.TextSearch",
     "io.github.izakyl.folkways.core.front.ui.screen.RosterQuery",
   ], body: `
-var fields=new RosterQuery.Fields(List.of("name","姓名"),List.of("doing","工作"));
-var entry=new RosterQuery.Entry("张三","正在采矿",List.of(new RosterQuery.Trade(List.of("mining","采矿"),1)));
+var entry=new RosterQuery.Entry("张三","正在采矿",List.of(new RosterQuery.Trade(List.of("mining"),"采矿",1)),List.of());
 return Map.of("full",TextSearch.contains("铁锭","tieding"),"initials",TextSearch.contains("鐵錠","td"),
  "mixed",TextSearch.contains("铁锭","tie锭"),"case",TextSearch.contains("铁锭","TIEDING"),
  "literal",TextSearch.contains("铁锭 Iron Ingot","IRON"),
- "roster",RosterQuery.parse("name=zhangsan doing=caikuang mining=1",fields).test(entry),
- "negated",RosterQuery.parse("-name=zhangsan",fields).test(entry),
- "operators",RosterQuery.parse("name=不存在 | mining<=2",fields).test(entry));
+ "roster",RosterQuery.parse("name:zhangsan doing:caikuang mining:1").test(entry),
+ "negated",RosterQuery.parse("-name:zhangsan").test(entry),
+ "operators",RosterQuery.parse("name:不存在 OR mining:<=2").test(entry));
 ` }),
 });
 const FOLDER = defineTask<void, boolean>({
@@ -151,7 +150,7 @@ for (const { version, config } of variants) test(`display search with JEC ${vers
       await search(client, "folkways.selector.search", query);
       expect(await shown(client, "folkways.selector.result.minecraft.iron_ingot"), query).toBe(installed);
     }
-    for (const query of ["铁锭", "minecraft:iron_ingot", "*_ingot"]) {
+    for (const query of ["铁锭", "&minecraft:iron_ingot", "&_ingot"]) {
       await search(client, "folkways.selector.search", query);
       expect(await shown(client, "folkways.selector.result.minecraft.iron_ingot"), query).toBe(true);
     }
@@ -159,10 +158,10 @@ for (const { version, config } of variants) test(`display search with JEC ${vers
     expect(await shown(client, "folkways.selector.result.minecraft.iron_ingot")).toBe(false);
     await clickElement(client, { id: "folkways.selector.close" });
     await client.run(FOLDER, undefined);
-    for (const query of ["td", "jianzhu", "铁锭", "TEST:BUILD/IRON"]) {
+    for (const query of ["td", "jianzhu", "铁锭", "&TEST:BUILD/IRON"]) {
       await search(client, "folkways.jech.fixture.search", query);
       expect(await shown(client, "folkways.jech.fixture.iron"), query)
-        .toBe(query === "铁锭" || query === "TEST:BUILD/IRON" || installed);
+        .toBe(query === "铁锭" || query === "&TEST:BUILD/IRON" || installed);
       expect(await shown(client, "folkways.jech.fixture.stone"), query).toBe(query === "jianzhu" && installed);
     }
     await clickElement(client, { id: "folkways.jech.fixture.close" });

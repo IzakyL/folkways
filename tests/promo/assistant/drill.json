@@ -270,7 +270,7 @@
           },
           {
             "role": "tool",
-            "content": "{\"prints\":[{\"values\":[{\"at\":{\"frame\":\"{{HULL}}\",\"dimension\":\"minecraft:overworld\",\"x\":2,\"y\":0,\"z\":1},\"dimension\":\"minecraft:overworld\",\"day_time\":4000,\"raining\":false,\"thundering\":false,\"inventory\":[{\"item\":\"folkways_core:colony_book\",\"count\":1,\"name\":\"殖民书\",\"slot\":0}],\"colony_id\":\"{{COLONY}}\",\"capture_tick\":899}],\"sep\":\" \"},{\"values\":[{\"players\":[{\"uuid\":\"b94f1114-19c5-3f72-a994-1564d3c486bd\",\"name\":\"BlockwrightBot\",\"position\":{\"dimension\":\"minecraft:overworld\",\"x\":2.5000000037252903,\"y\":-52.79231131566708,\"z\":119.49999989941716}}],\"limited…"
+            "content": "{\"prints\":[{\"values\":[{\"at\":{\"frame\":\"{{HULL}}\",\"dimension\":\"minecraft:overworld\",\"x\":2,\"y\":0,\"z\":1},\"dimension\":\"minecraft:overworld\",\"day_time\":4000,\"raining\":false,\"thundering\":false,\"inventory\":[{\"item\":\"folkways_core:colony_book\",\"count\":1,\"name\":\"聚落之书\",\"slot\":0}],\"colony_id\":\"{{COLONY}}\",\"capture_tick\":899}],\"sep\":\" \"},{\"values\":[{\"players\":[{\"uuid\":\"b94f1114-19c5-3f72-a994-1564d3c486bd\",\"name\":\"BlockwrightBot\",\"position\":{\"dimension\":\"minecraft:overworld\",\"x\":2.5000000037252903,\"y\":-52.79231131566708,\"z\":119.49999989941716}}],\"limited…"
           }
         ]
       },

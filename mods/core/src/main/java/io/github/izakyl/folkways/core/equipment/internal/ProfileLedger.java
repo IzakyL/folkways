@@ -8,7 +8,8 @@ import io.github.izakyl.folkways.core.combat.api.Loadouts;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
-import io.github.izakyl.folkways.core.resident.api.WorkingHours;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
+import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -27,7 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
- * Colony ledger of immutable profiles and one optional assignment per resident. Saved goods no installed mod can
+ * Colony ledger of immutable profiles; who follows which is a resident setting. Saved goods no installed mod can
  * decode stay in the save unchanged and show as an unavailable item until they are replaced or removed.
  */
 public final class ProfileLedger implements EquipmentProfiles {
@@ -41,7 +42,6 @@ public final class ProfileLedger implements EquipmentProfiles {
     private final CarriedKit carried;
     private final Map<UUID, EquipmentProfile> profiles = new LinkedHashMap<>();
     private final Map<UUID, Long> revisions = new LinkedHashMap<>();
-    private final Map<UUID, UUID> assignments = new LinkedHashMap<>();
 
     ProfileLedger(Colony colony) {
         this.colony = colony;
@@ -70,18 +70,9 @@ public final class ProfileLedger implements EquipmentProfiles {
                         ? Optional.of(Required.uuid(entry, "parent")) : Optional.empty()));
             }
             EquipmentProfile profile = new EquipmentProfile(id, Required.string(row, "name"), entries,
-                row.getBoolean("riding"), Required.flag(row, "engage"),
-                WorkingHours.read(Required.compound(row, "shift")));
+                row.getBoolean("riding"));
             if (profiles.putIfAbsent(profile.id(), profile) != null) {
                 throw new IllegalArgumentException("duplicate equipment profile " + profile.id());
-            }
-        }
-        for (Tag value : Required.list(saved, "assignments", Tag.TAG_COMPOUND)) {
-            CompoundTag row = (CompoundTag) value;
-            UUID profile = Required.uuid(row, "profile");
-            if (!profiles.containsKey(profile)
-                || assignments.putIfAbsent(Required.uuid(row, "resident"), profile) != null) {
-                throw new IllegalArgumentException("invalid equipment assignment for profile " + profile);
             }
         }
     }
@@ -116,13 +107,14 @@ public final class ProfileLedger implements EquipmentProfiles {
 
     @Override
     public Optional<EquipmentProfile> assigned(UUID resident) {
-        return Optional.ofNullable(assignments.get(resident)).flatMap(this::get);
+        return ResidentSettings.read(colony).equipment(resident).value().flatMap(this::get);
     }
 
     @Override
     public List<UUID> residents(UUID profile) {
-        return assignments.entrySet().stream().filter(entry -> entry.getValue().equals(profile))
-            .map(Map.Entry::getKey).toList();
+        ResidentSettings settings = ResidentSettings.read(colony);
+        return colony.residents().stream().map(Resident::id)
+            .filter(id -> settings.equipment(id).value().filter(profile::equals).isPresent()).toList();
     }
 
     private void thread() {
@@ -150,8 +142,7 @@ public final class ProfileLedger implements EquipmentProfiles {
                 unavailableItems.put(new EntryKey(copy.id(), entry.id()), raw.copy());
             }
         }
-        replace(new EquipmentProfile(copy.id(), copy.name(), source.entries(), source.riding(),
-            source.engage(), source.shift()));
+        replace(new EquipmentProfile(copy.id(), copy.name(), source.entries(), source.riding()));
         return get(copy.id()).orElseThrow();
     }
 
@@ -161,7 +152,7 @@ public final class ProfileLedger implements EquipmentProfiles {
         EquipmentProfile previous = get(replacement.id())
             .orElseThrow(() -> new IllegalArgumentException("unknown profile"));
         EquipmentProfile profile = previous.with(replacement.entries()).renamed(replacement.name())
-            .riding(replacement.riding()).engage(replacement.engage()).shift(replacement.shift());
+            .riding(replacement.riding());
         if (previous.equals(profile)) {
             return;
         }
@@ -182,12 +173,12 @@ public final class ProfileLedger implements EquipmentProfiles {
         if (!profiles.containsKey(id)) {
             throw new IllegalArgumentException("unknown profile");
         }
-        List<UUID> removed = residents(id);
-        assignments.values().removeIf(id::equals);
         profiles.remove(id);
         unavailableItems.keySet().removeIf(key -> key.profile().equals(id));
         save();
-        removed.forEach(this::changed);
+        // Whoever chose it follows the level above again.
+        ResidentSettings.editAll(colony, level -> level.equipment()
+            .filter(chosen -> chosen.filter(id::equals).isPresent()).isPresent() ? level.equipment(Optional.empty()) : level);
     }
 
     @Override
@@ -203,20 +194,9 @@ public final class ProfileLedger implements EquipmentProfiles {
                 throw new IllegalArgumentException("resident outside colony");
             }
         }
-        List<UUID> moved = new ArrayList<>();
         for (UUID id : residents) {
-            if (Optional.ofNullable(assignments.get(id)).equals(profile)) {
-                continue;
-            }
-            if (profile.isPresent()) {
-                assignments.put(id, profile.get());
-            } else {
-                assignments.remove(id);
-            }
-            moved.add(id);
+            ResidentSettings.edit(colony, id, level -> level.equipment(Optional.of(profile)));
         }
-        save();
-        moved.forEach(this::changed);
     }
 
     @Override
@@ -243,13 +223,6 @@ public final class ProfileLedger implements EquipmentProfiles {
         return get(id).orElseThrow();
     }
 
-    @Override
-    public void retain(Collection<UUID> residents) {
-        if (assignments.keySet().removeIf(id -> !residents.contains(id))) {
-            save();
-        }
-    }
-
     private void validateLoaded(UUID resident, EquipmentProfile profile) {
         for (var level : ServerLifecycleHooks.getCurrentServer().getAllLevels()) {
             var body = Optional.ofNullable(level.getEntity(resident))
@@ -267,7 +240,7 @@ public final class ProfileLedger implements EquipmentProfiles {
         }
     }
 
-    private void changed(UUID resident) {
+    void changed(UUID resident) {
         carried.invalidate(resident);
         EquipmentSuppliers.changed(colony, resident);
     }
@@ -279,8 +252,6 @@ public final class ProfileLedger implements EquipmentProfiles {
             CompoundTag row = new CompoundTag();
             row.putUUID("id", profile.id());
             row.putString("name", profile.name());
-            row.putBoolean("engage", profile.engage());
-            row.put("shift", profile.shift().save());
             if (profile.riding()) {
                 row.putBoolean("riding", true);
             }
@@ -300,14 +271,6 @@ public final class ProfileLedger implements EquipmentProfiles {
             rows.add(row);
         }
         saved.put("profiles", rows);
-        ListTag assigned = new ListTag();
-        assignments.forEach((resident, profile) -> {
-            CompoundTag row = new CompoundTag();
-            row.putUUID("resident", resident);
-            row.putUUID("profile", profile);
-            assigned.add(row);
-        });
-        saved.put("assignments", assigned);
         colony.keep(ID, saved);
     }
 }

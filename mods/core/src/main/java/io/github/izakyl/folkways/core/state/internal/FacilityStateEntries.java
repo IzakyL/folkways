@@ -62,6 +62,11 @@ public final class FacilityStateEntries {
         public Node node(ServerLevel level) {
             return FacilityStateEntries.node(this, level);
         }
+
+        @Override
+        public boolean wanted(ServerLevel level) {
+            return NodeStatePaths.wanted(level, at, value);
+        }
     }
 
     private FacilityStateEntries() {

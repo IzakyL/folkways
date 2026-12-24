@@ -15,6 +15,7 @@ import java.util.function.Predicate;
 final class Fitness {
 
     enum Unfit {
+        OFF_DUTY,
         BOUND_ELSEWHERE,
         NO_WAY,
         NO_LICENCE,
@@ -24,11 +25,12 @@ final class Fitness {
     }
 
     // `bound` is everyone some step is bound to: more than one, and no one is fit. `cells` is the room the work
-    // needs in the pack at once, none when that is not asked.
-    record Work(List<NodeSpec> steps, Set<UUID> bound, long cells, Predicate<Crew.Hand> local) {
+    // needs in the pack at once, none when that is not asked. `putsAway` says every step only gives back what its
+    // own worker carries. `local` tells whose part of the way graph reaches the work.
+    record Work(List<NodeSpec> steps, Set<UUID> bound, long cells, boolean putsAway, Predicate<Crew.Hand> local) {
 
         Work(List<NodeSpec> steps, Set<UUID> bound, long cells) {
-            this(steps, bound, cells, hand -> true);
+            this(steps, bound, cells, false, hand -> true);
         }
 
         Work {
@@ -46,6 +48,10 @@ final class Fitness {
         }
         if (!work.local().test(hand)) {
             return Optional.of(Unfit.NO_WAY);
+        }
+        if (!hand.onDuty()) {
+            // Clearing its own pack takes no trade: whoever took the goods up can lay them down again.
+            return hand.duty() == Crew.Duty.RETURNING && work.putsAway() ? Optional.empty() : Optional.of(Unfit.OFF_DUTY);
         }
         for (NodeSpec step : work.steps()) {
             if (step.facility().filter(facility -> !hand.operators().allows(facility)).isPresent()) {

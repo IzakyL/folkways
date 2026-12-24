@@ -68,6 +68,7 @@ public final class ColonyHighlightState {
     private static final GhostRenderer OWED = new GhostRenderer();
     private static final List<BlockPos> MEMBERS = new ArrayList<>();
     private static final List<ZoneSnapshot> ZONES = new ArrayList<>();
+    private static final Map<UUID, String> CUSTOM_NAMES = new HashMap<>();
     private static final Map<UUID, List<Line>> NOTES = new HashMap<>();
     /** What each thing's card says while it is worked, from above in control mode. */
     private static final Map<UUID, List<Line>> CONTROL_NOTES = new HashMap<>();
@@ -110,12 +111,14 @@ public final class ColonyHighlightState {
             OWED.show(level, GhostRecipes.show(level, owedGhosts));
         }
         NOTES.clear();
+        CUSTOM_NAMES.clear();
         CONTROL_NOTES.clear();
         WARNS.clear();
         SITES.clear();
         STANDS.clear();
         CONTROL_STANDS.clear();
         packet.notes().forEach(note -> {
+            note.customName().ifPresent(name -> CUSTOM_NAMES.put(note.id(), name));
             NOTES.put(note.id(), note.build());
             CONTROL_NOTES.put(note.id(), note.control());
             if (note.warns()) {
@@ -184,6 +187,7 @@ public final class ColonyHighlightState {
             owedGhosts = List.of();
             GhostRecipes.clear();
             NOTES.clear();
+            CUSTOM_NAMES.clear();
             SITES.clear();
             STANDS.clear();
             CONTROL_STANDS.clear();
@@ -577,7 +581,7 @@ public final class ColonyHighlightState {
             return List.of();
         }
         List<Line> lines = new ArrayList<>();
-        lines.add(Line.told(DelegationNames.told(delegation)));
+        lines.add(Line.told(DelegationNames.told(delegation, Optional.ofNullable(CUSTOM_NAMES.get(id)))));
         lines.addAll(control);
         return lines;
     }
@@ -585,7 +589,7 @@ public final class ColonyHighlightState {
     // What it is, then what has been noted of it.
     private static List<Line> titled(ResourceLocation delegation, UUID id) {
         List<Line> lines = new ArrayList<>();
-        lines.add(Line.told(DelegationNames.told(delegation)));
+        lines.add(Line.told(DelegationNames.told(delegation, Optional.ofNullable(CUSTOM_NAMES.get(id)))));
         lines.addAll(NOTES.getOrDefault(id, List.of()));
         return lines;
     }
@@ -694,6 +698,7 @@ public final class ColonyHighlightState {
         GhostRecipes.clear();
         recipesNeeded = true;
         NOTES.clear();
+        CUSTOM_NAMES.clear();
         CONTROL_NOTES.clear();
         WARNS.clear();
         SITES.clear();

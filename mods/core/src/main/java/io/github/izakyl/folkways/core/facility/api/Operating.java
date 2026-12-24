@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
@@ -37,8 +38,18 @@ public interface Operating {
     Component title();
 
     /** The item it is shown with in lists, such as its delegation's icon. */
-    default Optional<net.minecraft.resources.ResourceLocation> icon() {
+    default Optional<ResourceLocation> icon() {
         return Optional.empty();
+    }
+
+    default Component shownTitle(Colony colony) {
+        var label = FacilityGroups.read(colony).labels().get(id());
+        return label == null ? title() : label.name().<Component>map(Component::literal).orElseGet(this::title);
+    }
+
+    default Optional<ResourceLocation> shownIcon(Colony colony) {
+        var label = FacilityGroups.read(colony).labels().get(id());
+        return label == null ? icon() : label.icon().or(this::icon);
     }
 
     default Card card() {
@@ -47,10 +58,6 @@ public interface Operating {
 
     default boolean operatorAssignment() {
         return true;
-    }
-
-    default java.util.Set<UUID> operators(io.github.izakyl.folkways.core.colony.api.Colony colony) {
-        return Operators.read(colony).facilities().getOrDefault(id(), java.util.Set.of());
     }
 
     /** The level its readings are taken in while it is loaded there. */

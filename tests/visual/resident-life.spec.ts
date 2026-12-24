@@ -10,6 +10,7 @@ import { seedModSettings } from "../shared/harness/mod-settings";
 import { tracePath } from "../shared/harness/out-paths";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
+import { saveDraft } from "../shared/ui/draft";
 import { openCardOf, textUnder } from "../shared/ui/book-cards";
 import { clickTab, openResidentDetail } from "../shared/ui/colony-pages";
 
@@ -67,6 +68,10 @@ about.setAccessible(true);
 var alone = moodClass.getDeclaredMethod("remember", kinds, int.class, long.class);
 alone.setAccessible(true);
 long now = level.getGameTime();
+// They may have struck up a chat while the colony was founded.
+var memories = moodClass.getDeclaredField("memories");
+memories.setAccessible(true);
+for (var person : people) ((List<?>) memories.get(assign.invoke(living, person.getUUID()))).clear();
 var first = assign.invoke(living, people.get(0).getUUID());
 UUID friend = people.get(1).getUUID();
 UUID rival = people.get(2).getUUID();
@@ -107,8 +112,8 @@ var args = Args.of(ctx);
 var colony = ColonyGround.of(ctx.server(), UUID.fromString(args.string("colony"))).orElseThrow();
 var operators = Operators.read(colony);
 return Map.of(
-    "facility", operators.facilities().getOrDefault(UUID.fromString(args.string("facility")), Set.of()).stream().map(UUID::toString).sorted().toList(),
-    "resident", operators.residents().getOrDefault(UUID.fromString(args.string("resident")), Set.of()).stream().map(UUID::toString).sorted().toList());
+    "facility", operators.own(UUID.fromString(args.string("facility")), true).map(access -> access.members()).orElse(Set.of()).stream().map(UUID::toString).sorted().toList(),
+    "resident", operators.own(UUID.fromString(args.string("resident")), false).map(access -> access.members()).orElse(Set.of()).stream().map(UUID::toString).sorted().toList());
 `,
   }),
 });
@@ -137,7 +142,7 @@ return List.of();
 });
 
 const OPERATORS_PICKER = "folkways.card.operators";
-const act = (resident: string) => `${OPERATORS_PICKER}.offer.${resident}`;
+const act = (resident: string) => `${OPERATORS_PICKER}.resident.${resident}`;
 
 test("resident life: traits, relationships, effects and memories; operators from the facility and from the resident", async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);
@@ -260,26 +265,34 @@ test("resident life: traits, relationships, effects and memories; operators from
     await scrollElementIntoView(client, { id: toggle(furnace) });
     await frames(client, 5);
     const before = textUnder(await panelElements(client), "folkways.window.resident");
-    expect(before).toContain("Allowed facilities (leave blank to allow all)");
+    expect(before).not.toContain("Any facility");
     // Each station by its block, not three rows that all read Station.
     for (const name of ["· Furnace", "· Smoker", "· Blast Furnace"]) {
       expect(before, `the facility list names ${name}`).toContain(name);
     }
     await run.shot(client, "05-detail-facilities-unrestricted", {
-      subject: "Resident detail, Facilities: none selected, so any facility; every row offers Select",
+      subject: "Resident detail, Facilities: the list out of force, so any facility; no row is denied",
       worldState: { resident: first }, hard: true,
     });
-    await clickElement(client, { id: toggle(smoker) }, { scrollIntoView: true });
+    await clickElement(client, { id: "folkways.resident.facilities.own" }, { scrollIntoView: true });
+    await tick.sprint(server, 5);
+    await frames(client, 5);
+    await clickElement(client, { id: toggle(smoker) + ".allow" }, { scrollIntoView: true });
+    await saveDraft(server, client);
     await expect.poll(async () => {
       await tick.sprint(server, 3);
       await frames(client, 3);
       return (await server.run(OPERATORS, { colony, facility: smoker, resident: first })).resident;
-    }, { timeout: 8_000, message: "the resident is kept to the smoker" }).toEqual([smoker]);
+    }, { timeout: 8_000, message: "the smoker is listed" }).toEqual([smoker]);
+    await clickElement(client, { id: "folkways.resident.facilities.mode.limited" }, { scrollIntoView: true });
+    await saveDraft(server, client);
+    await tick.sprint(server, 3);
+    await frames(client, 3);
     await scrollElementIntoView(client, { id: toggle(smoker) });
     await input.move(client, { x: 0, y: 0 });
     await frames(client, 8);
     await run.shot(client, "06-detail-facilities-one", {
-      subject: "Resident detail, Facilities: the smoker selected (green line), the rest not",
+      subject: "Resident detail, Facilities: the smoker allowed, the rest denied",
       worldState: { resident: first, selected: [smoker] }, hard: true,
     });
 
@@ -307,13 +320,13 @@ test("resident life: traits, relationships, effects and memories; operators from
 
     // The furnace's card: its operators, none, one, then two chosen.
     await openCardOf(server, client, player, furnace);
-    await scrollElementIntoView(client, { id: OPERATORS_PICKER + ".open" });
+    await scrollElementIntoView(client, { id: OPERATORS_PICKER + ".mode.limited" });
     await input.move(client, { x: 0, y: 0 });
     await frames(client, 5);
     const card = textUnder(await panelElements(client), "folkways.card.window");
     run.note("card-empty", card);
     expect(card).toContain("Allowed residents");
-    expect(card).toContain("Any resident");
+    expect(card).not.toContain("Any resident");
     expect(card).not.toContain("none selected");
     expect((await server.run(OPERATORS, { colony, facility: furnace, resident: first })).facility, "none chosen").toEqual([]);
     await run.shot(client, "08-card-operators-unrestricted", {
@@ -321,9 +334,9 @@ test("resident life: traits, relationships, effects and memories; operators from
       worldState: { facility: furnace }, hard: true,
     });
     const pick = async (resident: string, want: number) => {
-      await clickElement(client, { id: OPERATORS_PICKER + ".open" }, { scrollIntoView: true });
-      await clickElement(client, { id: act(resident) }, { scrollIntoView: true });
-      await clickElement(client, { id: OPERATORS_PICKER + ".confirm" });
+      if (want === 1) await clickElement(client, { id: OPERATORS_PICKER + ".names" }, { scrollIntoView: true });
+      await clickElement(client, { id: act(resident) + ".allow" }, { scrollIntoView: true });
+      if (want === 1) await clickElement(client, { id: OPERATORS_PICKER + ".mode.limited" }, { scrollIntoView: true });
       await expect.poll(async () => {
         await tick.sprint(server, 3);
         await frames(client, 3);
@@ -331,13 +344,13 @@ test("resident life: traits, relationships, effects and memories; operators from
       }, { timeout: 8_000, message: `the furnace admits ${want}` }).toBe(want);
       await tick.sprint(server, 5);
       await frames(client, 5);
-      await scrollElementIntoView(client, { id: OPERATORS_PICKER + ".open" });
+      await scrollElementIntoView(client, { id: OPERATORS_PICKER + ".limit" });
       await input.move(client, { x: 0, y: 0 });
       await frames(client, 5);
     };
     await pick(first, 1);
     await run.shot(client, "09-card-operators-one", {
-      subject: "The furnace's card, Operators: one resident selected, the card shows a selection count",
+      subject: "The furnace's card, Operators: one resident selected, the card says how many it is limited to",
       worldState: { facility: furnace }, hard: true,
     });
     await pick(third, 2);
