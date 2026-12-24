@@ -18,6 +18,7 @@ import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
+import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -197,6 +198,51 @@ public final class LeisureGameTests {
                     "ready work in a work slot is not traded for a short break");
                 h.labor.tick(h.runner, h.level, h.actor);
                 helper.assertValueEqual(h.runner.holding().orElseThrow(), job.id(), "the resident works instead");
+            });
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void workSlotLeisureFallbackYieldsImmediatelyWhenWorkAppears(GameTestHelper helper) {
+        try (RoutedLeisure h = new RoutedLeisure(helper, false)) {
+            clocked(h.level, true, 6000, () -> {
+                LivingPresence living = h.colony.service(LivingContent.ID, LivingPresence.class).orElseThrow();
+                List<Urge> offered = living.urges(TestWorker.of(h.actor), h.view);
+                Urge fallback = offered.stream().filter(urge -> urge.id().equals(Leisure.URGE)).findFirst().orElseThrow();
+                helper.assertValueEqual(fallback.priority(), Urge.Priority.IDLE,
+                    "the work-slot leisure fallback ranks below work");
+                helper.assertFalse(fallback.preempts(), "the work-slot leisure fallback never preempts work");
+
+                h.interrupt(h.actor, h.runner);
+                helper.assertValueEqual(h.runner.ownUrge().orElseThrow(), Leisure.URGE,
+                    "with no work to do the resident starts the leisure fallback");
+                helper.assertTrue(h.runner.runningIdleUrge(), "the fallback is an IDLE urge");
+                for (int i = 0; i < 5; i++) {
+                    h.labor.tick(h.runner, h.level, h.actor);
+                }
+                helper.assertValueEqual(h.runner.ownUrge().orElseThrow(), Leisure.URGE,
+                    "the fallback leisure keeps running while no work is routed");
+                Node leisure = h.runner.interruptedWork().orElseThrow();
+
+                Node job = h.queue(h.actor, h.runner);
+                h.interrupt(h.actor, h.runner);
+                helper.assertTrue(h.runner.softPreempt().isPresent(),
+                    "ready work asks the fallback leisure to yield in the same pass");
+                int ticks = 0;
+                while (h.runner.holding().isEmpty() && ticks < 20) {
+                    ticks++;
+                    h.labor.tick(h.runner, h.level, h.actor);
+                }
+                helper.assertTrue(ticks <= 1, "work starts on the first tick after it appears, took " + ticks);
+                helper.assertValueEqual(h.runner.holding().orElseThrow(), job.id(), "the work is in hand");
+                helper.assertTrue(h.runner.ownUrge().isEmpty(), "the fallback leisure ended as the work began");
+                helper.assertFalse(h.runner.runningIdleUrge(), "no idle urge remains");
+                helper.assertTrue(h.runner.softPreempt().isEmpty(), "the yield completed within the tick");
+                helper.assertFalse(h.runner.interruptedWork().filter(leisure::equals).isPresent(),
+                    "the leisure action was dropped, not kept alongside the work");
+                helper.assertTrue(h.runner.suspendedNodes().stream().noneMatch(node -> node.id().equals(leisure.id())),
+                    "the fallback leisure was not suspended behind the work");
             });
         }
         helper.succeed();

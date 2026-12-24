@@ -85,9 +85,23 @@ public final class ScheduleGate {
             .flatMap(found -> now(colony, level, found));
     }
 
+    /**
+     * Whether a daily action of this class may run right now. A scheduled slot only permits its own class:
+     * work in a work slot, leisure in a leisure slot, sleep in a sleep slot. A colony with no day clock, or a
+     * resident no schedule covers, still permits every class as before.
+     */
+    public static boolean permits(Colony colony, ServerLevel level, Resident resident, ScheduleKind action) {
+        return now(colony, level, resident).map(slot -> slot == action).orElse(true);
+    }
+
     /** Whether work may be offered to this resident right now. */
     public static boolean workTime(Colony colony, ServerLevel level, Resident resident) {
-        return now(colony, level, resident).map(kind -> kind == ScheduleKind.WORK).orElse(true);
+        return permits(colony, level, resident, ScheduleKind.WORK);
+    }
+
+    /** Whether a leisure action may run for this resident right now. */
+    public static boolean leisureTime(Colony colony, ServerLevel level, Resident resident) {
+        return permits(colony, level, resident, ScheduleKind.LEISURE);
     }
 
     /** Whether a schedule is in force for this resident right now: a day clock and a resident it covers. */

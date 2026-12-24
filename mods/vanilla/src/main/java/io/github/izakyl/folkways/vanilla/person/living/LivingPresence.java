@@ -754,9 +754,11 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         boolean member = this.colony.residents().contains(who.resident());
         switch (slot.get()) {
             case WORK -> {
-                // Work is on offer and nothing else may cut into it: a meal, a drink and a stroll wait at the
-                // back as a fallback, which the runtime takes only while no work is ready, and only a critical
-                // hunger may interrupt.
+                // Work comes first: the planned pipeline, kept to work slots by ScheduleGate.workTime, offers the
+                // resident's work. A meal and a drink remain survival valves waiting behind work. With no work
+                // ready the registered leisure fallback keeps the resident from standing idle; it is an IDLE urge
+                // that never preempts, so the runtime withholds it whenever work is ready and yields it as soon
+                // as work appears, turning to the job at once.
                 Optional<Urge> meal = eating(who, colony);
                 if (meal.isPresent()) {
                     felt.add(starving(who) ? meal.get() : asFallback(meal.get()));
@@ -770,6 +772,10 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                 }
             }
             case LEISURE -> {
+                // A leisure slot takes leisure actions only: the registered leisure actions in LeisureActions,
+                // with eating and drinking as survival valves while they are needed. Leisure.urge never withholds
+                // a scheduled leisure action, and its registry always has the relaxing fallback, so the slot
+                // cannot fall through to no action.
                 eating(who, colony).ifPresent(felt::add);
                 if (felt.isEmpty() && member) {
                     dining.drinking(who, colony).ifPresent(felt::add);

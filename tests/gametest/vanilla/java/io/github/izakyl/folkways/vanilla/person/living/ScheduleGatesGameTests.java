@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.schedule.api.ScheduleKind;
 import io.github.izakyl.folkways.core.schedule.api.SchedulePlan;
 import io.github.izakyl.folkways.core.testing.DayClock;
 import io.github.izakyl.folkways.core.testing.TestWorker;
+import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -26,6 +27,7 @@ import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -71,6 +73,11 @@ public final class ScheduleGatesGameTests {
                     .orElseThrow(), ScheduleKind.WORK, "06:00 is a work slot");
                 helper.assertTrue(fixture.sleep(work).isEmpty(), "no sleep is asked for at 06:00");
                 helper.assertFalse(work.stream().anyMatch(Urge::reservation), "a work slot keeps the resident in labour");
+                Optional<Urge> idle = fixture.urge(work, Leisure.URGE);
+                helper.assertTrue(idle.isPresent(), "a work slot with no work offers its leisure fallback");
+                helper.assertValueEqual(idle.get().priority(), Urge.Priority.IDLE,
+                    "the work-slot leisure fallback ranks below work");
+                helper.assertFalse(idle.get().preempts(), "the work-slot leisure fallback never preempts work");
 
                 List<Urge> leisure = fixture.settled(14400);
                 helper.assertValueEqual(ScheduleGate.now(fixture.colony, fixture.level, fixture.body.resident())
@@ -200,7 +207,7 @@ public final class ScheduleGatesGameTests {
         helper.succeed();
     }
 
-    // Acceptance 9.4: a fallback walk or meal ends at the slot boundary like any other activity.
+    // Acceptance 9.4: a fallback walk ends at the slot boundary like any other activity.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void aFallbackEndsAtTheSlotBoundary(GameTestHelper helper) {
         atHour(helper, () -> {
@@ -335,6 +342,10 @@ public final class ScheduleGatesGameTests {
                 Urge stroll = fixture.urge(fixture.settled(14400), Leisure.URGE).orElseThrow();
                 helper.assertValueEqual(stroll.id(), Leisure.URGE, "leisure is the existing urge");
                 Node activity = stroll.take().get();
+                // A leisure action may choose a spot away from where the resident stands; start the resident there
+                // so the activity's own holding begins immediately instead of depending on a random walk target.
+                BlockPos site = activity.spec().site().cell();
+                fixture.body.mob().moveTo(site.getX() + 0.5, site.getY(), site.getZ() + 0.5);
                 helper.assertTrue(labor.execution().personal().ready(activity, fixture.level), "the activity is ready");
                 double before = fixture.living.mood(fixture.body.id()).leisure;
                 runner.offer(fixture.level, fixture.body, stroll, activity);
@@ -346,6 +357,28 @@ public final class ScheduleGatesGameTests {
             } finally {
                 runner.abandon();
                 labor.close();
+                fixture.close();
+            }
+        });
+        helper.succeed();
+    }
+
+    // A leisure slot never falls through: even after an activity ends into its retry cooldown, the slot offers
+    // another registered leisure action at once.
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void leisureSlotAlwaysOffersALeisureAction(GameTestHelper helper) {
+        atHour(helper, () -> {
+            Fixture fixture = new Fixture(helper, 20, 0);
+            try {
+                Urge first = fixture.urge(fixture.settled(14400), Leisure.URGE).orElseThrow();
+                Node finished = first.take().get();
+                finished.ended(fixture.level, Ending.DROPPED);
+                Urge next = fixture.urge(fixture.offers(), Leisure.URGE).orElseThrow();
+                Node activity = next.take().get();
+                String path = activity.spec().doing().getPath();
+                helper.assertTrue(Set.of("petting", "strolling", "relaxing").contains(path),
+                    "leisure offers a registered leisure action: " + path);
+            } finally {
                 fixture.close();
             }
         });
