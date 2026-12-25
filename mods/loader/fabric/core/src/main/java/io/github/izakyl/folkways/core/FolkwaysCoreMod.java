@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core;
 
+import io.github.izakyl.folkways.core.store.StoreContent;
+import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.base.GameRuntime;
 import io.github.izakyl.folkways.core.base.PlatformEvent;
 import io.github.izakyl.folkways.core.base.PlatformModEvent;
@@ -86,6 +88,7 @@ public final class FolkwaysCoreMod implements ModInitializer {
         FabricStorage.install();
         CoreBootstrap.installWork();
         CoreBootstrap.installWorld();
+        CoreBootstrap.installCombat();
         FolkwaysAttachments.register();
         ColonyMembership.install();
         FrontLifecycle.install();
@@ -98,6 +101,8 @@ public final class FolkwaysCoreMod implements ModInitializer {
         InventoryEvents.install();
         StdBallistics.install();
         PlatformModEvent.listen(Declaring.class, CoreBootstrap::declare);
+        PlatformModEvent.listen(Registering.class, StoreContent::enroll);
+        PlatformModEvent.listen(RegisteringUi.class, StoreContent::outline);
 
         // Fabric has no separate common setup phase. Complete all extension registrations
         // before opening the shared declaration and enrollment ledgers.
@@ -114,7 +119,7 @@ public final class FolkwaysCoreMod implements ModInitializer {
         });
         ServerPlayConnectionEvents.JOIN.register((connection, sender, server) ->
             ColonyRegistry.get(server).rejectPlayer(connection.player));
-        PlayerChoice.install();
+        PlayerChoice.install(FolkwaysAttachments::persistent);
         PlatformEvent.listen(LaborIncident.class, DebugHistory::incident);
         ServerLifecycleEvents.SERVER_STARTED.register(server -> CoreBootstrap.start(server, labor));
         ServerTickEvents.END_SERVER_TICK.register(labor::onServerTick);

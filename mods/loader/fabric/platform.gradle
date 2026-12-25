@@ -270,6 +270,7 @@ configure(platformMods) { mod ->
                     }
                     if (!missing.contains("createbigcannons")) it.mixins.add("folkways-core-cbc.mixins.json")
                     if (!modern) it.mixins.add("folkways-network-fabric.mixins.json")
+                    if (mod.minecraft_version != "1.20.1") it.mixins.add("folkways-core-combat.mixins.json")
                     if (!missing.contains("sable")) hooks.add("${shell}.structure.SableIntegration")
                     if (!missing.contains("ae2")) hooks.add("${shell}.ae2.FabricNetworks")
                     if (!missing.contains("refinedstorage")) hooks.add("${shell}.rs2.FabricNetworks")

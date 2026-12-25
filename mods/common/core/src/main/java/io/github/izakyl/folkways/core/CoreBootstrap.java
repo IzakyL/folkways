@@ -12,7 +12,11 @@ import io.github.izakyl.folkways.core.colony.internal.ColonyMemberWrites;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRuntime;
 import io.github.izakyl.folkways.core.colony.internal.Contributions;
 import io.github.izakyl.folkways.core.colony.internal.WorkDecoratorRegistry;
+import io.github.izakyl.folkways.core.combat.api.Combatant;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
+import io.github.izakyl.folkways.core.combat.api.LoadoutRegistry;
+import io.github.izakyl.folkways.core.combat.weapon.api.ArmedCombatant;
+import io.github.izakyl.folkways.core.combat.weapon.api.PersonalWeapons;
 import io.github.izakyl.folkways.core.command.combat.net.CombatNetwork;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
@@ -51,6 +55,7 @@ import io.github.izakyl.folkways.core.state.api.StateRegistry;
 import io.github.izakyl.folkways.core.state.internal.ActionTools;
 import io.github.izakyl.folkways.core.state.internal.ReadTools;
 import io.github.izakyl.folkways.core.state.internal.StateTools;
+import io.github.izakyl.folkways.core.store.StoreContent;
 import io.github.izakyl.folkways.core.travel.api.Passages;
 import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
 import io.github.izakyl.folkways.core.travel.internal.PathfindingLoad;
@@ -65,6 +70,7 @@ import io.github.izakyl.folkways.core.work.internal.Hands;
 import io.github.izakyl.folkways.core.work.internal.HaulWork;
 import io.github.izakyl.folkways.core.work.internal.KitRuleRegistry;
 import io.github.izakyl.folkways.core.work.internal.PickUp;
+import io.github.izakyl.folkways.core.work.support.walk.WalkSetup;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.internal.LocalGrounds;
 import java.util.List;
@@ -118,6 +124,13 @@ final class CoreBootstrap {
         MobFitting.install();
     }
 
+    static void installCombat() {
+        WalkSetup.install();
+        PersonalWeapons.install();
+        LoadoutRegistry.install();
+        Combatant.install(new ArmedCombatant());
+    }
+
     static void installFacilities() {
         VanillaRecipes.install();
         FacilitySetup.install();
@@ -132,13 +145,15 @@ final class CoreBootstrap {
 
     static void declare(Declaring event) {
         event.colony(FireControl.ID, FireControl::install);
-        declareRides(event);
+        declareBasics(event);
         event.vocation(HaulWork.SPEC.ordered(0).grouped(VocationGroup.TRANSPORT));
         event.vocation(VocationSpec.of(Vocations.NETWORK_SERVICE)
             .grouped(VocationGroup.TRANSPORT).ordered(10).allowedByDefault(false));
     }
 
-    static void declareRides(Declaring event) {
+    static void declareBasics(Declaring event) {
+        WalkSetup.declare(event);
+        StoreContent.declare(event);
         event.passage(new FacilityRidePassage(body -> new Hands(body, Placement.NOWHERE, ignored -> { }, List::of)));
     }
 
@@ -186,6 +201,7 @@ final class CoreBootstrap {
         ColonyMemberWrites.forgetServer();
         TaskToolLoans.INSTANCE.clear();
         ColonyRuntime.closeAll(server);
+        WalkSetup.forgetServer();
         PathfindingLoad.forgetServer();
         TickBudget.forgetServer();
     }

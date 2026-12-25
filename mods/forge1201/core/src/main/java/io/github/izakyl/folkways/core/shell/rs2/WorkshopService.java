@@ -5,6 +5,7 @@ import com.refinedmods.refinedstorage.api.util.Action;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
+import io.github.izakyl.folkways.core.colony.api.PackPlans;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.shell.crafting.ColonyRecipes;
@@ -13,7 +14,6 @@ import io.github.izakyl.folkways.core.shell.crafting.NetworkBuffers;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkDeviceSettings;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkExtensions;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkSweep;
-import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -105,8 +105,8 @@ final class WorkshopService implements ColonyPanel {
         changed.forEach(network -> network.getCraftingManager().invalidate());
     }
 
-    List<Amount> keeps(UUID resident) {
-        return buffers == null ? List.of() : buffers.keeps(resident);
+    List<PackPlans.Planned> planned(UUID resident) {
+        return buffers == null ? List.of() : buffers.planned(resident);
     }
 
     @Override

@@ -3,28 +3,22 @@ package io.github.izakyl.folkways.vanilla.wares;
 import io.github.izakyl.folkways.vanilla.ApproachCache;
 import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
-import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.inventory.api.StoreWorkstations;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.KitProviders;
 
-import io.github.izakyl.folkways.vanilla.ApproachCache;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.colony.api.Sweep;
-import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
-import io.github.izakyl.folkways.core.inventory.api.port.Usability;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.inventory.api.port.StoreAccess;
-import net.minecraft.ChatFormatting;
-import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.item.api.BlockNames;
-import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.api.GhostSource;
@@ -43,7 +37,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -127,7 +120,7 @@ final class WaresPresence implements GhostSource, HoldingKind {
                 standing.add(at);
                 upkeep(level, host, at, state, fuel, cold, stranded);
             }
-            for (BlockPos pos : view.blocks(WaresContent.STORE)) {
+            for (BlockPos pos : view.blocks(ColonyStores.ID)) {
                 if (StoreAccess.unavailable(level, pos)) {
                     continue;
                 }
@@ -158,7 +151,7 @@ final class WaresPresence implements GhostSource, HoldingKind {
                     if (host == null || !host.stances().equals(footings.get())) {
                         host = new PackCraftHost(at, block, capability, footings.get(), world ->
                             !StoreAccess.unavailable(world, at.block(world))
-                                && colony.claims(WaresContent.STORE).stream()
+                                && colony.claims(ColonyStores.ID).stream()
                                 .anyMatch(claim -> claim.what().singleCell().filter(at::equals).isPresent())
                                 && StoreWorkstations.at(world, at.block(world)).contains(capability));
                         storeStations.put(key, host);
@@ -243,7 +236,7 @@ final class WaresPresence implements GhostSource, HoldingKind {
         upkeep.clear();
     }
 
-    // A cooker looked at tells its load and fuel turning and how far through it is; a store, what it holds most of.
+    // A cooker looked at tells its load and fuel turning and how far through it is.
     @Override
     public List<Line> lines(Held held, ColonyView view) {
         return statusLines(held.site().block(view.level()), view);
@@ -260,80 +253,10 @@ final class WaresPresence implements GhostSource, HoldingKind {
             Hearths.progress(level, at).ifPresent(lines::add);
             return List.copyOf(lines);
         }
-        BlockPos anchor = Containers.anchor(level, at);
-        if (!view.blocks(WaresContent.STORE).contains(anchor) || StoreAccess.attached(level, anchor)) {
-            return List.of();
-        }
-        Optional<Component> part = usedBy(level, anchor);
-        if (part.isPresent()) {
-            return List.of(Line.text(part.get()));
-        }
-        WorldPos where = WorldPos.of(level, anchor);
-        var port = StoreAccess.at(level, anchor);
-        InventorySnapshot snapshot = colony.inventory().snapshot();
-        List<Line> lines = new ArrayList<>();
-        Optional<List<WorldPos>> members = port.flatMap(value -> value.proxyMembers());
-        if (members.isPresent()) {
-            // An access point holds nothing itself: it tells what its members hold together, each counted once.
-            if (StoreAccess.usability(level, port.get()) instanceof Usability.Unusable unusable) {
-                lines.add(unusable(unusable));
-            } else {
-                lines.add(Line.text(Component.translatable("folkways.store.proxy.members", members.get().size())));
-            }
-            Map<Stash, InventorySnapshot.Store> held = new LinkedHashMap<>();
-            boolean pending = false;
-            for (WorldPos member : members.get()) {
-                var store = snapshot.store(member);
-                if (store.isPresent() && StoreContents.known(store.get())) {
-                    held.putIfAbsent(store.get().stash(), store.get());
-                } else {
-                    pending = true;
-                }
-            }
-            if (!held.isEmpty() || !pending && StoreAccess.usability(level, port.get()).usable()) {
-                lines.add(StoreContents.of(held.values()));
-            } else if (pending && StoreAccess.usability(level, port.get()).usable()) {
-                lines.add(Line.text(Component.translatable("folkways.settlers.checking_stock")));
-            }
-            return List.copyOf(lines);
-        }
-        var observed = snapshot.store(where);
-        if (observed.isEmpty() || observed.get().state() != InventorySnapshot.State.OBSERVED) {
-            colony.inventory().ensureObserved(Stash.at(where));
-        }
-        Usability usability = observed.map(InventorySnapshot.Store::usability)
-            .or(() -> port.map(value -> StoreAccess.usability(level, value))).orElse(Usability.USABLE);
-        if (usability instanceof Usability.Unusable unusable) {
-            lines.add(unusable(unusable));
-        }
-        boolean known = observed.filter(StoreContents::known).isPresent();
-        if (known && (usability.usable() || !observed.get().entries().isEmpty())) {
-            lines.add(StoreContents.of(List.of(observed.get())));
-        } else if (!known && usability.usable()) {
-            lines.add(Line.text(Component.translatable("folkways.settlers.checking_stock")));
-        }
-        for (StoreWorkstations.Capability capability : StoreWorkstations.at(level, anchor)) {
-            lines.add(Line.text(Component.translatable("folkways.wares.store_workstation",
-                capability.station().getName())));
-        }
-        return List.copyOf(lines);
+        return List.of();
     }
 
-    private Optional<Component> usedBy(ServerLevel level, BlockPos at) {
-        return StoreAccess.owningPart(level, at).map(id -> {
-            Component name = Operations.find(colony, id).map(facility -> facility.shownTitle(colony))
-                .orElseGet(() -> Component.translatable("folkways.store.facility"));
-            return Component.translatable("folkways.store.used_by", name);
-        });
-    }
-
-    private static Line unusable(Usability.Unusable unusable) {
-        return Line.text(Component.translatable("folkways.store.unusable", unusable.reason())
-            .withStyle(ChatFormatting.GRAY));
-    }
-
-    // Over every cooker and every store, a card naming it with what its own look card tells, the store's box taking in
-    // both halves of a double chest.
+    // Over every cooker, a card naming it with what its own look card tells.
     @Override
     public List<Placard> placards(ColonyView view) {
         ServerLevel level = view.level();
@@ -344,25 +267,18 @@ final class WaresPresence implements GhostSource, HoldingKind {
                 continue;
             }
             BlockPos at = cell.block(level);
-            placards.add(placard(level, at, at, statusLines(at, view)));
-        }
-        for (BlockPos anchor : view.blocks(WaresContent.STORE)) {
-            if (!level.isLoaded(anchor) || StoreAccess.attached(level, anchor)) {
-                continue;
-            }
-            placards.add(placard(level, anchor, WaresContent.otherHalf(level, anchor, level.getBlockState(anchor))
-                .orElse(anchor), statusLines(anchor, view)));
+            placards.add(placard(level, at, statusLines(at, view)));
         }
         return List.copyOf(placards);
     }
 
-    private static Placard placard(ServerLevel level, BlockPos min, BlockPos max, List<Line> told) {
+    private static Placard placard(ServerLevel level, BlockPos at, List<Line> told) {
         List<Line> lines = new ArrayList<>();
-        lines.add(Line.text(BlockNames.at(level, min)));
+        lines.add(Line.text(BlockNames.at(level, at)));
         lines.addAll(told);
-        UUID id = UUID.nameUUIDFromBytes(("folkways_vanilla:wares/" + level.dimension().location() + "/" + min.asLong())
+        UUID id = UUID.nameUUIDFromBytes(("folkways_vanilla:wares/" + level.dimension().location() + "/" + at.asLong())
             .getBytes(StandardCharsets.UTF_8));
-        return new Placard(id, new Placard.Outline.Box(min, max), lines);
+        return new Placard(id, new Placard.Outline.Box(at, at), lines);
     }
 
     private Optional<ItemSpec> fuel() {

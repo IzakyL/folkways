@@ -100,7 +100,7 @@ if (project.name == "vanilla") {
         filesMatching(["folkways-vanilla-person.mixins.json", "folkways-person-fabric.mixins.json"]) {
             // FontManager now invalidates both glyph caches before closing old font sets.
             filter { line ->
-                line.replace('"ProjectileWeaponInvoker"', '"ProjectileWeaponInvoker", "HorseOwnerAccessor"')
+                line.replace('"mixins": []', '"mixins": ["HorseOwnerAccessor"]')
                     .replace('"FontManagerMixin"', "")
             }
         }

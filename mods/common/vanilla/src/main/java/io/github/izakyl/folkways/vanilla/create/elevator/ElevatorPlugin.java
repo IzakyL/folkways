@@ -8,7 +8,7 @@ import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.shell.create.elevator.CabinMovement;
 import io.github.izakyl.folkways.core.shell.create.elevator.CreateElevatorNetwork;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentNodeEvaluator;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 

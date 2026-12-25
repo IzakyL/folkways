@@ -27,8 +27,6 @@ final class PatrolCombat {
 
     static void install() {
         Combatant.install(new VanillaCombatant());
-        ResidentWeapons.install();
-        LoadoutRegistry.install();
         MountGear.install();
         ThreatIndex.install();
         EquipmentSuppliers.register(PatrolGear.ID, new PatrolGear());

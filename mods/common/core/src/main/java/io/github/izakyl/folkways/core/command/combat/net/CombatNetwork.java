@@ -27,6 +27,8 @@ public final class CombatNetwork {
             CombatPackets::handle);
         channel.toServer(CombatWaypointPacket.TYPE, CombatWaypointPacket.STREAM_CODEC,
             (packet, player) -> CombatPackets.handle(player, packet));
+        channel.toServer(CombatFollowPacket.TYPE, CombatFollowPacket.STREAM_CODEC,
+            (packet, player) -> CombatPackets.handle(player, packet));
         channel.toClient(CombatWaypointReply.TYPE, CombatWaypointReply.STREAM_CODEC,
             CombatPackets::handle);
         channel.toServer(RequestRoster.TYPE, RequestRoster.STREAM_CODEC,

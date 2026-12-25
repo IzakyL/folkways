@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.front.engine.colony.MemberToggle;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -145,7 +146,7 @@ public final class StorageLaborGameTests {
             helper.assertTrue(MemberToggle.toggleAt(level, colony, helper.absolutePos(source),
                 FakePlayerFactory.getMinecraft(level)).refusal().isEmpty(), "the book enrolls the native store");
             helper.assertTrue(colony.claimAt(WorldPos.of(level, helper.absolutePos(source)))
-                .filter(claim -> claim.owner().equals(WaresContent.STORE)).isPresent(),
+                .filter(claim -> claim.owner().equals(ColonyStores.ID)).isPresent(),
                 "the upgraded container needs only a STORE claim");
             helper.assertTrue(colony.claims(WaresContent.STATION).isEmpty(), "no separate workstation is enrolled");
             Class<?> presence = Class.forName("io.github.izakyl.folkways.vanilla.wares.WaresPresence");

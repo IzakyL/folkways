@@ -37,7 +37,7 @@ public final class NamespaceUpgradeTest {
 
     @Test
     public void versionFourRewritesOnlyDeclaredIdsOnEverySurface() {
-        assertEquals(11, DataVersion.CURRENT);
+        assertEquals(12, DataVersion.CURRENT);
         for (Surface surface : Surface.values()) {
             CompoundTag raw = new CompoundTag();
             raw.putInt("folkways_carving:resolution", 8);
@@ -95,6 +95,28 @@ public final class NamespaceUpgradeTest {
         assertEquals("#folkways_core:golem | folkways_vanilla:torii | folkways_carving:tor*", item.getString("query"));
         assertEquals("folkways_core:mend", NamespaceIds.current("folkways:mend"));
         assertEquals("folkways_vanilla:rotunda", NamespaceIds.current("folkways_chiselsandbits:rotunda"));
+    }
+
+    @Test
+    public void storesMoveToCoreOnEverySurface() {
+        for (Surface surface : Surface.values()) {
+            CompoundTag raw = new CompoundTag();
+            CompoundTag claim = new CompoundTag();
+            claim.putString("owner", "folkways_vanilla:store");
+            ListTag claims = new ListTag();
+            claims.add(claim);
+            raw.put("claims", claims);
+            raw.put("folkways_vanilla:store", new CompoundTag());
+            raw.putString("station", "folkways_vanilla:station");
+
+            Upgrades.upgrade(surface, raw, 11);
+
+            assertEquals("folkways_core:store", claim.getString("owner"));
+            assertTrue(raw.contains("folkways_core:store"));
+            assertFalse(raw.contains("folkways_vanilla:store"));
+            assertEquals("folkways_vanilla:station", raw.getString("station"));
+        }
+        assertEquals("folkways_core:store", NamespaceIds.current("folkways_vanilla:store"));
     }
 
     @Test

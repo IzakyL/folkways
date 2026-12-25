@@ -10,7 +10,7 @@ import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.person.walk.Walking;
+import io.github.izakyl.folkways.core.work.support.walk.Walking;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;

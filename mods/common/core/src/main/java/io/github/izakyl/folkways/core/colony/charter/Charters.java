@@ -95,8 +95,14 @@ public final class Charters {
     }
 
     public static Colony found(ServerPlayer player, String name) {
-        Colony colony = Colonies.mint(player.getServer());
-        keep(colony, Charter.founded(name, player.getUUID()));
+        return found(player.getServer(), name, Optional.of(player.getUUID()));
+    }
+
+    public static Colony found(MinecraftServer server, String typed, Optional<UUID> founder) {
+        String name = Charter.nameFrom(typed).orElseThrow(() ->
+            new IllegalArgumentException("A colony's name is at most " + Charter.MAX_NAME + " characters: " + typed));
+        Colony colony = Colonies.mint(server);
+        keep(colony, Charter.founded(name, founder));
         return colony;
     }
 
@@ -134,11 +140,11 @@ public final class Charters {
         if (!charter.member(by)) {
             return Optional.of(CharterRefusal.NOT_MEMBER);
         }
-        String name = typed.trim();
-        if (name.isEmpty() || name.length() > Charter.MAX_NAME) {
+        Optional<String> name = Charter.nameFrom(typed).filter(given -> !given.isEmpty());
+        if (name.isEmpty()) {
             return Optional.of(CharterRefusal.BAD_NAME);
         }
-        keep(colony, charter.named(name));
+        keep(colony, charter.named(name.get()));
         return Optional.empty();
     }
 
@@ -172,10 +178,19 @@ public final class Charters {
         if (charter.invitation(by).isEmpty() || Colonies.razed(server, colony.id())) {
             return Optional.of(CharterRefusal.NOT_INVITED);
         }
+        return admit(server, colony, by);
+    }
+
+    // Takes the player in without asking them or a keeper; the colonies they already keep stay theirs.
+    public static Optional<CharterRefusal> admit(MinecraftServer server, Colony colony, UUID player) {
+        Charter charter = of(server, colony);
+        if (charter.member(player)) {
+            return Optional.of(CharterRefusal.ALREADY_MEMBER);
+        }
         if (charter.team().isPresent()) {
             return Optional.of(CharterRefusal.KEPT_BY_TEAM);
         }
-        change(server, colony, charter, charter.with(by));
+        change(server, colony, charter, charter.with(player));
         return Optional.empty();
     }
 

@@ -1,7 +1,10 @@
 // All loaders ship the same modules and bundle the same interpreter.
 ["core", "vanilla", "airline", "assistant", "talk"].each { name ->
     include ":$name"
-    project(":$name").projectDir = new File(platformDirectory, name)
+    def directory = new File(platformDirectory, name)
+    // Git keeps no empty directory for a module whose sources are all shared, and Gradle needs one.
+    directory.mkdirs()
+    project(":$name").projectDir = directory
 }
 include ":starlarkRuntime"
 project(":starlarkRuntime").projectDir = new File(platformDirectory.parentFile, "common/core/starlark-runtime")

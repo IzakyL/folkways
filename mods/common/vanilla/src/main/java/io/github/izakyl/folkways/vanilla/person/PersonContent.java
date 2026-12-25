@@ -23,7 +23,6 @@ import io.github.izakyl.folkways.vanilla.person.look.LooksPage;
 import io.github.izakyl.folkways.vanilla.person.name.NamesPage;
 import io.github.izakyl.folkways.vanilla.person.ride.Riding;
 import io.github.izakyl.folkways.vanilla.person.walk.BreathingPresence;
-import io.github.izakyl.folkways.vanilla.person.walk.Walking;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
@@ -37,7 +36,6 @@ public final class PersonContent {
     private static final ResourceLocation LOOKS = PlatformIds.of("folkways_vanilla", "looks");
 
     public static void declare(Declaring declaring) {
-        declaring.locomotion(Walking.INSTANCE);
         declaring.locomotion(Riding.INSTANCE);
         declaring.colony(ID, scope -> {
             PersonPresence state = new PersonPresence(scope.colony());

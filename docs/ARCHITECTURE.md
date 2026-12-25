@@ -189,6 +189,20 @@ A gameplay module declares its per-colony scope through `Declaring.colony`, opti
 uses it (`ColonyContext.activeWhileHeld`, `activeWhileKept`, `activeWhileStores`, `activeWhileLicensed`). A dormant
 scope keeps a readable shared service but does no work; stopping withdraws its work and publications.
 
+### Colonies started by an add-on
+
+Folkways starts no colony by itself. `Founding` in `core/colony/api` lets an add-on or modpack mod set up its own
+opening; when, where, for whom and with what supplies is up to that mod:
+
+```java
+Colony colony = Founding.found(server, name, founder);  // founder may be empty: nobody keeps the colony yet
+Founding.admit(server, colony, player);                 // a member without an invitation; the first founds it
+Founding.enroll(colony, resident);                      // a loaded resident of any kind that can join
+```
+
+A colony with no members already works. Joining one never costs a player the colonies they keep, and one handed to a
+team admits nobody except through the team. The mod remembers the colony's id so that it starts it only once.
+
 ## Systems built on the foundations
 
 ### Travel and the way graph
@@ -198,10 +212,29 @@ and `Roaming` explores and prunes. Facility contributions add hop edges and chan
 timed at real walking speed, faster on blocks in the `folkways_core:fast_walk` tag, so residents prefer paving; block
 changes retire the edges they affect.
 
+Walking on foot (`Walking` in `core/work/support/walk`) belongs to Core, so every resident kind can name it. Riding,
+carts and the search for air stay in Vanilla. `Legwork` is where a module says which trade a doing's walking trains.
+
 The planner groups work by connected regions of the way graph. Residents work and move goods only within their
 region. A store or job with unexplored footings is not ruled out, so that someone sets off and explores them. A crossing
 joins regions as soon as it appears. A short grace period keeps a temporary gap from disrupting plans. Under squad control, residents fetch personal supplies themselves from the nearest suitable store in their
 region. If none has what they need, the need stays unmet.
+
+### Stores
+
+A colony's stores are the containers it holds under `ColonyStores.ID`. `core/store` registers them: it offers each
+usable one to the planner and shows what it holds, and `core/inventory` does the observing and the transfers. Any
+resident that hauls can use them, whichever modules are installed. Gameplay modules build on the same stores: Vanilla
+crafts at a store with a workstation upgrade and keeps stock orders per store.
+
+What a resident carries falls into three parts, told apart by count and never by pack cell, so one stack may hold some
+of each. Nothing about it is saved on the items or the pack:
+
+- **Kept**: one tool of each kind its trades use, its equipment profile, rations and whatever else a `PackKeeps` rule
+  names. `Kit` counts these; they stay on the resident, and most are fetched when missing.
+- **Planned**: goods the planner's `Claims` hold for work ahead, which uses them up, delivers them or takes them back.
+  Tools on loan and AE2/RS2 batches are claimed the same way, from their own saved ledgers.
+- **The rest**: loot, by-products, spare tools. Other work may claim them, and an idle resident puts them in a store.
 
 ### Squads and orders
 
@@ -213,6 +246,20 @@ A squad takes one order at a time. `GroupCommand` tracks each member's progress 
 member cannot hold up the others at a waypoint. `AreaLoot` assigns each target to one member at a time.
 When the order ends, the squad stands by and the card can show the reason (`EndReason`).
 
+Orders belong to the resident's UUID, not to the entity that happened to receive them. `ResidentCommands` looks the
+entity up again after a chunk reload or any other replacement in the same dimension, and the order goes on. A destination
+in another dimension is out of reach, so a transferred member drops its old order and holds where it is set down.
+`UnitGroups` treats every arrival alike, whether by drop pod, vehicle, portal or another mod's shuttle. Members left
+behind carry on, and a player's orders reach the part of the squad in the player's dimension. Add-ons can call
+`CrewSelection.arriving` in `core/command/api` to name a landing place for a list of residents. Orders are not saved.
+
+A Follow order is anchored to an entity: by default the player who gives it, otherwise a named player, resident or
+vehicle. `SquadAnchor` finds the ground around the anchor, and `GroupCommand` moves members only when the anchor has gone
+some distance. They stop to defend themselves and then catch up on foot. While the anchor is dead, offline or in another
+dimension, they hold where they are, then resume once it is back in their dimension. The player's own shortcut, slot 0,
+lists the residents following that player. Any other order replaces Follow, and it ends when the player loses authority
+over the colony.
+
 ### Construction and drawings
 
 `core/build` turns a drawing into blocks. Drawings are blueprints (captured or uploaded structures) and patterns:
@@ -221,6 +268,8 @@ live under Vanilla's `folkways/pattern/`. `BuildOrders` and `BuildSite` break a 
 `CreativePrinting` places blocks directly in Creative mode. Damage control (`MaintenanceOrders`) repairs against a
 recorded baseline, and a finished construction gets a damage control zone by default. `Buildings` keeps a light record
 of each finished construction for its drawing's `on_built` script, whose changes can be undone and rerun.
+Add-ons call `StandingBuildings.adopt` (`core/build/api`) to record a structure that already stands, such as one placed
+by worldgen, against its blueprint and run that script. Finding the structure and choosing the colony are up to them.
 
 ### Ship controls
 
@@ -260,9 +309,9 @@ can update incrementally instead of rescanning. Changes that are not block write
 ### Resident effects and mood
 
 Resident numbers change through `Effects`, a ledger of modifiers that each name their source. Mood, opinions and
-relationship standings are derived from current situations and remembered experiences; only experiences, family ties
-and two trait IDs are saved. Talk only renders these outcomes, drawing on recent events that domains record in
-Core's in-memory `ColonyTopics` log.
+relationship standings are derived from current situations and remembered experiences; only experiences, the housing
+of the last sleep, family ties and two trait IDs are saved. Talk only renders these outcomes, drawing on recent events
+that domains record in Core's in-memory `ColonyTopics` log.
 
 ### State tree and scripts
 
@@ -292,14 +341,30 @@ interface Step {                 // e.g. core/upgrade/V5_Facilities
 Renamed registry ids use NeoForge aliases, and item components are normalized by their codecs. Data without a version
 stamp is treated as current, so commands and templates are never migrated by accident.
 
+## Residents and weapons
+
+- A resident's `ResidentKind` is keyed by its entity type. Ask the kind, through its participations, what a resident
+  takes part in; a body's class says only what the body can do. An add-on can register its own entity type with
+  Vanilla's `ResidentEntity` as its body and declare a kind under that type's id; without needs (the `living` urge) it
+  has no moods, relationships or traits. It registers its own renderer, attributes and Epic Fight patch.
+- `WeaponHands` is what a body needs to fight with a weapon: it moves a real item from the pack into the main hand,
+  owns the running attack and puts the weapon back. A body also answers there which weapons it can wield, whether it
+  fights bare-handed and whether it can crew a weapon station. A kind with only a plain `Body` cannot use weapons.
+- `PersonalWeapons` in `core/combat/weapon` chooses, draws and fires; `Weapons` and `Loadouts` hold the adapters.
+  `Combatant` is where gameplay joins in: Vanilla installs its own `ArmedCombatant` with mounts, fear, threats and pets.
+- A golem's main hand is its own until Folkways draws a weapon. Its own item then waits in a saved attachment and comes
+  back whenever the fight ends, a player interacts with the golem, or it dies, leaves the colony or is loaded again.
+
 ## Module roles
 
-- **Core holds the engine**: every mechanism above, with no specific gameplay content, plus every third-party adapter
-  under `core.shell.<mod>`. Adapters answer *how* (ports, controls, how a weapon fires) and never register trades,
-  zones or work.
-- **Vanilla holds resident gameplay**: trades, work, holding kinds, prefab facilities, built-in patterns and district
-  kinds, and the gameplay half of each integration under `vanilla.<mod>`, loaded only when the target mod is.
+- **Core holds the engine**: every mechanism above, including stores and walking, with no specific gameplay
+  content, plus every third-party adapter under `core.shell.<mod>`. Adapters answer *how* (ports, controls, how a
+  weapon fires) and never register trades, zones or work.
+- **Vanilla holds resident gameplay**: trades, work such as crafting and cooking, holding kinds, prefab facilities,
+  built-in patterns and district kinds, and the gameplay half of each integration under `vanilla.<mod>`, loaded only
+  when the target mod is.
 - An adapter lives on the layer of the thing it adapts. Core cannot depend on Vanilla, so adapters for human residents
-  stay in Vanilla; golems have no needs and live in Core. AE2 and RS2 are an exception and live entirely in Core.
+  stay in Vanilla; golems have no needs and live in Core, with their weapons. AE2 and RS2 are
+  an exception and live entirely in Core.
 - **Extensions** (Airline, Assistant, Talk) build their gameplay on Core's APIs. Only independent gameplay gets its own
   mod. Integrations are optional dependencies; Core checks their versions at startup and disables an unsupported one.

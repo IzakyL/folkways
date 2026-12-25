@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.colony.api.Equipment;
 import io.github.izakyl.folkways.core.colony.api.Sweep;
 import io.github.izakyl.folkways.core.combat.api.Combatant;
 import io.github.izakyl.folkways.core.combat.api.Loadouts;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentKits;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
@@ -40,6 +41,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -59,6 +61,7 @@ public final class CarriedKit {
     private final Sweep sweep;
     private final Map<EntryKey, Node> asked = new LinkedHashMap<>();
     private final Set<EntryKey> refilling = new HashSet<>();
+    private final Set<UUID> awaitingWeapon = new HashSet<>();
 
     CarriedKit(Colony colony, ProfileLedger profiles) {
         this.colony = colony;
@@ -70,7 +73,20 @@ public final class CarriedKit {
     void invalidate(UUID resident) {
         asked.keySet().removeIf(key -> key.resident().equals(resident));
         refilling.removeIf(key -> key.resident().equals(resident));
+        awaitingWeapon.remove(resident);
         sweep.nudge();
+    }
+
+    void awaitWeapon(UUID resident) {
+        awaitingWeapon.add(resident);
+    }
+
+    boolean awaitingWeapon(UUID resident) {
+        return awaitingWeapon.contains(resident);
+    }
+
+    void weaponReady(UUID resident) {
+        awaitingWeapon.remove(resident);
     }
 
     void tick(MinecraftServer server) {
@@ -81,6 +97,7 @@ public final class CarriedKit {
         List<UUID> roster = colony.residents().stream().map(resident -> resident.id()).toList();
         asked.keySet().removeIf(key -> !roster.contains(key.resident()));
         refilling.removeIf(key -> !roster.contains(key.resident()));
+        awaitingWeapon.retainAll(roster);
         for (ColonyView view : colony.views(server)) {
             for (var resident : view.residents()) {
                 Optional<Body> loaded = Optional.ofNullable(view.level().getEntity(resident.id())).flatMap(Bodies::of);
@@ -180,6 +197,14 @@ public final class CarriedKit {
         return List.copyOf(kept);
     }
 
+    /** The names of the profile's weapons this body cannot fight with, when there are any. */
+    static Optional<Component> unusable(Body body, EquipmentProfile profile) {
+        MutableComponent names = Component.empty();
+        profile.unusable(body).forEach(entry -> names.append(names.getSiblings().isEmpty() ? "" : ", ")
+            .append(EquipmentProfile.samples(entry.items()).get(0).getHoverName()));
+        return names.getSiblings().isEmpty() ? Optional.empty() : Optional.of(names);
+    }
+
     static Map<UUID, Integer> deficits(Body body, List<EquipmentProfile.Entry> entries) {
         Map<UUID, Integer> missing = new LinkedHashMap<>();
         var physical = EquipmentKits.profile(body).map(profile -> EquipmentKits.parts(body, profile)).orElse(Map.of());
@@ -226,12 +251,31 @@ public final class CarriedKit {
         return Map.copyOf(missing);
     }
 
-    void reconcile(Body body) {
-        List<EquipmentProfile.Entry> entries = entries(profiles.assigned(body.id()));
-        InstalledItems.reconcile(body, profiles.assigned(body.id()).orElseGet(() ->
-            new EquipmentProfile(body.id(), "Unassigned", List.of())));
+    private List<EquipmentProfile.Entry> usable(Body body) {
+        List<EquipmentProfile.Entry> unusable = profiles.assigned(body.id())
+            .map(profile -> profile.unusable(body)).orElse(List.of());
+        return entries(profiles.assigned(body.id())).stream().filter(entry -> !unusable.contains(entry)).toList();
+    }
+
+    private void wear(Body body, List<EquipmentProfile.Entry> entries) {
         Equipment.reconcile(colony, body);
         NamedEquipment.reconcile(body, entries);
+    }
+
+    // What has just been fetched goes on at once instead of waiting for the next sweep.
+    private void fetched(ServerLevel level, UUID resident) {
+        Optional.ofNullable(level.getEntity(resident)).flatMap(Bodies::of).filter(body -> body.mob().isAlive())
+            .ifPresent(body -> {
+                wear(body, usable(body));
+                body.refreshEffects();
+            });
+    }
+
+    void reconcile(Body body) {
+        List<EquipmentProfile.Entry> entries = usable(body);
+        InstalledItems.reconcile(body, profiles.assigned(body.id()).orElseGet(() ->
+            new EquipmentProfile(body.id(), "Unassigned", List.of())));
+        wear(body, entries);
         Map<UUID, Integer> deficits = deficits(body, entries);
         body.refreshEffects();
         for (EquipmentProfile.Entry entry : entries) {
@@ -244,6 +288,9 @@ public final class CarriedKit {
             }
         }
         asked.keySet().removeIf(key -> key.resident().equals(body.id()) && !refilling.contains(key));
+        if (refilling.stream().noneMatch(key -> key.resident().equals(body.id()))) {
+            awaitingWeapon.remove(body.id());
+        }
         List<ItemSpec> awaitingAmmunition = entries.stream().filter(entry -> entry.parent().isEmpty()
                 && deficits.get(entry.id()) > 0).flatMap(entry -> EquipmentProfile.samples(entry.items()).stream())
             .flatMap(stack -> Loadouts.using(stack).flatMap(provider -> provider.ammunition(stack)).stream()).toList();
@@ -317,10 +364,12 @@ public final class CarriedKit {
 
     private Node receipt(Body body, EquipmentProfile.Entry entry, int count, EntryKey key) {
         if (entry.parent().isEmpty()) {
+            ServerLevel level = (ServerLevel) body.mob().level();
             // A pack delivery accounts for stock already in the pack, including protected personal goods.
             return new Delivery(NodeSpec.of(UUID.randomUUID(), EquipmentProfiles.ID, WorkSite.on(body.mob()),
                 Stances.WHEREVER, Workload.Once.of(1)).doing(EquipmentProfiles.ID, entry.items()).done(),
-                new Need(planned(body, entry), count, true), supplied -> { });
+                new Need(planned(body, entry), count, true),
+                supplied -> fetched(level, body.id()));
         }
         UUID profile = profiles.assigned(body.id()).orElseThrow().id();
         long revision = profiles.revision(profile);
@@ -414,6 +463,9 @@ public final class CarriedKit {
         List<Detail> lines = new ArrayList<>();
         profiles.assigned(body.id()).ifPresent(profile -> lines.add(
             Detail.line(Component.translatable("folkways.equipment.profile", profile.name()))));
+        profiles.assigned(body.id()).flatMap(profile -> unusable(body, profile)).ifPresent(weapons -> lines.add(
+            Detail.line(Component.translatable("folkways.equipment.cannot_wield", body.mob().getDisplayName(), weapons)
+                .withStyle(style -> style.withColor(Inks.BAD)))));
         for (var group : io.github.izakyl.folkways.core.equipment.api.GearSlots.groups()) {
             List<ItemStack> stacks = GearSlots.in(group.id()).stream().map(gear -> gear.worn(body))
                 .filter(stack -> !stack.isEmpty()).map(ItemStack::copy).toList();

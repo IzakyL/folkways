@@ -14,7 +14,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
-import net.minecraft.world.phys.Vec3;
+import javax.annotation.Nullable;
+import net.minecraft.world.level.Level;
 
 public final class UnitGroup {
     public enum Phase {
@@ -32,7 +33,8 @@ public final class UnitGroup {
         DIRECT,
         ATTACK_MOVE,
         ATTACK,
-        STOP
+        STOP,
+        FOLLOW
     }
 
     public enum EndReason {
@@ -106,6 +108,13 @@ public final class UnitGroup {
         return ground;
     }
 
+    /** The ground members an order given in this level reaches. The others stay in the squad and hold where they are. */
+    public Set<UUID> groundMembers(Level level) {
+        var ground = new LinkedHashSet<>(groundMembers());
+        ground.removeIf(id -> owner.elsewhere(id, level));
+        return ground;
+    }
+
     public Optional<UUID> aboard() {
         return aboard != null ? Optional.of(aboard) : pods.values().stream().findFirst();
     }
@@ -168,8 +177,8 @@ public final class UnitGroup {
         command.suspend(member);
     }
 
-    void holdHere(Body body) {
-        command.holdHere(body);
+    void arrived(Body body, @Nullable WorldPos landing) {
+        command.arrived(body, landing);
     }
 
     public Phase phase() {
@@ -255,23 +264,13 @@ public final class UnitGroup {
         remember(intent.formation());
     }
 
-    public void retreat(Deployment intent) {
-        replace(next -> next.retreat(intent));
-        remember(intent.formation());
-    }
-
     public void patrol(List<Deployment> route) {
         replace(next -> next.patrol(route));
         remember(route.get(0).formation());
     }
 
-    public void gather(WorldPos center, Vec3 front) {
-        replace(next -> next.gather(center, front));
-        remember(new Deployment.Formation(2));
-    }
-
-    void startAttack(List<ResidentCommands.Order> attacks) {
-        replace(next -> next.startAttack(attacks));
+    void startAttack(List<Body> bodies, List<ResidentCommands.Order> attacks) {
+        replace(next -> next.startAttack(bodies, attacks));
     }
 
     void stop(List<Body> bodies) {
@@ -280,6 +279,20 @@ public final class UnitGroup {
 
     void startPoints(PointRoute route) {
         replace(next -> next.startPoints(route));
+    }
+
+    void startFollow(SquadAnchor anchor, List<Body> bodies) {
+        replace(next -> next.startFollow(anchor, bodies));
+    }
+
+    /** The entity the squad is following, if that is its order. */
+    public Optional<UUID> following() {
+        return command.anchor().map(SquadAnchor::target);
+    }
+
+    boolean escorts(UUID player) {
+        return command.anchor().filter(anchor -> anchor.target().equals(player) && anchor.commander().equals(player))
+            .isPresent();
     }
 
     boolean hasPointQueue() {

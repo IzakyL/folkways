@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "io.github.izakyl.folkways.core.combat.weapon.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ProjectileWeaponInvoker"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

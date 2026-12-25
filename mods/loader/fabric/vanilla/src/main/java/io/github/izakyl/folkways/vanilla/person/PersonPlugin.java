@@ -25,7 +25,6 @@ import io.github.izakyl.folkways.vanilla.person.name.NamePool;
 import io.github.izakyl.folkways.vanilla.person.name.ResidentNames;
 import io.github.izakyl.folkways.vanilla.person.trait.Trait;
 import io.github.izakyl.folkways.vanilla.person.trait.Traits;
-import io.github.izakyl.folkways.vanilla.person.walk.Doorways;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.registry.DynamicRegistries;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -43,7 +42,6 @@ public final class PersonPlugin {
         PersonBody.register();
         MoodParticles.register();
         LivingEvents.register();
-        WorldEvents.onLeave(Doorways::onLeaveLevel);
         PlatformModEvent.listen(Declaring.class, PersonContent::declare);
         PlatformModEvent.listen(Relating.class, PersonContent::relate);
         PlatformModEvent.listen(Registering.class, PersonContent::enroll);
@@ -72,7 +70,6 @@ public final class PersonPlugin {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> ResidentModels.forgetServer());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             ResidentModels.forgetServer();
-            Doorways.forgetServer();
         });
     }
 }

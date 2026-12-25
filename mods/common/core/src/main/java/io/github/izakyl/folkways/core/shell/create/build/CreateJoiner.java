@@ -62,17 +62,7 @@ final class CreateJoiner implements Joints.Joiner {
         }
         SchematicLevel drawing = new SchematicLevel(BlockPos.ZERO, level);
         cells.forEach((at, state) -> drawing.setBlock(at, state, 0));
-        Player hands = new Player(drawing, BlockPos.ZERO, 0, HANDS) {
-            @Override
-            public boolean isSpectator() {
-                return false;
-            }
-
-            @Override
-            public boolean isCreative() {
-                return false;
-            }
-        };
+        Player hands = new Draughtsman(drawing);
         List<ItemStack> costs = new ArrayList<>();
         for (Joint joint : joints) {
             BlockPos from = joint.from();
@@ -173,5 +163,22 @@ final class CreateJoiner implements Joints.Joiner {
             made.add(new ItemStack(item, Math.min(max, left)));
         }
         return made;
+    }
+
+    // Named, as an anonymous class copies Player's parameter names, which some mapped jars repeat.
+    private static final class Draughtsman extends Player {
+        private Draughtsman(SchematicLevel drawing) {
+            super(drawing, BlockPos.ZERO, 0, HANDS);
+        }
+
+        @Override
+        public boolean isSpectator() {
+            return false;
+        }
+
+        @Override
+        public boolean isCreative() {
+            return false;
+        }
     }
 }

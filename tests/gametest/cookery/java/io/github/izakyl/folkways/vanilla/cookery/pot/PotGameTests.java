@@ -188,7 +188,7 @@ public final class PotGameTests {
                 net.minecraft.world.level.ChunkPos.getZ(chunk), false));
         };
         helper.runAtTickTime(145, cleanup);
-        var walking = new io.github.izakyl.folkways.vanilla.person.walk.OnFoot(0.6D, CookeryRefusal.STATION_CHANGED);
+        var walking = new io.github.izakyl.folkways.core.work.support.walk.OnFoot(0.6D, CookeryRefusal.STATION_CHANGED);
         walking.setOut(rig.level, rig.body, rig.stances.cells());
         helper.succeedWhen(() -> {
             var result = walking.step(rig.level, rig.body, rig.stances.cells());

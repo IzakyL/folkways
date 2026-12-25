@@ -19,6 +19,7 @@ const KEEP_STICKS = defineTask<{ colony: string; input: Vec; output: Vec; table:
       "io.github.izakyl.folkways.core.world.api.WorldPos",
       "io.github.izakyl.folkways.vanilla.orders.Orders",
       "io.github.izakyl.folkways.vanilla.wares.WaresContent",
+      "io.github.izakyl.folkways.core.store.api.ColonyStores",
       "net.minecraft.core.BlockPos",
       "net.minecraft.world.item.Items",
     ],
@@ -36,8 +37,8 @@ var home = Colonies.of(ctx.server(), UUID.fromString(args.string("colony"))).orE
 var input = WorldPos.of(level, block(args.value("input")));
 var output = WorldPos.of(level, block(args.value("output")));
 var table = WorldPos.of(level, block(args.value("table")));
-home.hold(WaresContent.STORE, new Claimed.Block(input)).orElseThrow();
-home.hold(WaresContent.STORE, new Claimed.Block(output)).orElseThrow();
+home.hold(ColonyStores.ID, new Claimed.Block(input)).orElseThrow();
+home.hold(ColonyStores.ID, new Claimed.Block(output)).orElseThrow();
 home.hold(WaresContent.STATION, new Claimed.Block(table)).orElseThrow();
 return !Orders.keep(home, level, output, ItemSpec.of(Items.STICK), 4).refused();
 `,

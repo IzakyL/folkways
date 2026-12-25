@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.resident.api;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.world.item.ItemStack;
@@ -18,6 +19,8 @@ public final class TaskTools {
         boolean holds(UUID resident, ItemStack stack);
 
         boolean owes(UUID resident);
+
+        Optional<UUID> loanOf(UUID resident, ItemStack stack);
     }
 
     private static Access access;
@@ -41,6 +44,11 @@ public final class TaskTools {
     /** Whether the resident still has a borrowed tool to take back, in its pack or worn. */
     public static boolean owes(UUID resident) {
         return access.owes(resident);
+    }
+
+    /** The loan under which the resident has this tool and is to take it back. */
+    public static Optional<UUID> loanOf(UUID resident, ItemStack stack) {
+        return access.loanOf(resident, stack);
     }
 
     public static void release(UUID task) {

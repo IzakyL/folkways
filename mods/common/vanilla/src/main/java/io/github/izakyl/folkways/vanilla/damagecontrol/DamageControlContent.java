@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
+import io.github.izakyl.folkways.core.work.support.walk.Legwork;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
@@ -44,6 +45,8 @@ public final class DamageControlContent {
     }
 
     public static void declare(Declaring event) {
+        // Suppression includes picking up and carrying a connected hose; both legs must be walked.
+        Legwork.walkThroughout(EXTINGUISHING);
         event.vocation(new VocationSpec(ID, List.of(), List.of())
             .ordered(200).grouped(VocationGroup.DEFENCE));
         event.colony(ID, scope -> {

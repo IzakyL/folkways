@@ -85,6 +85,9 @@ final class UnitWindow {
 
         void stop();
 
+        /** Have the selected residents follow this player. */
+        void follow();
+
         /** Whether a plain right-click on the ground attack-moves rather than moves. */
         boolean attackMoveDefault();
 

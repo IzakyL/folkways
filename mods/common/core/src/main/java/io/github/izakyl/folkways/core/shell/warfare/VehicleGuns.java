@@ -151,7 +151,7 @@ public final class VehicleGuns {
     }
 
     public boolean engage(int seat, Mob body, Entity target, BooleanSupplier authorized) {
-        if (!(body instanceof WeaponHands) || !target.isAlive()) {
+        if (WeaponHands.of(body).isEmpty() || !target.isAlive()) {
             return false;
         }
         body.setTarget(null);

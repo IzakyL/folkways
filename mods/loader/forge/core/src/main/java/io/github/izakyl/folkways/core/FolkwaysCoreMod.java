@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core;
 
+import io.github.izakyl.folkways.core.store.StoreContent;
 import io.github.izakyl.folkways.core.base.FolkwaysMixinPlugin;
 import io.github.izakyl.folkways.core.base.Ledger;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
@@ -132,10 +133,13 @@ public final class FolkwaysCoreMod {
         BlockWatch.install();
         LocalGrounds.install();
         ColonyWays.install();
+        CoreBootstrap.installCombat();
         FolkwaysAttachments.register();
         ForgeDeclarations.install(bus);
         StdBallistics.install();
         bus.addListener(this::declare);
+        bus.addListener(StoreContent::enroll);
+        bus.addListener(StoreContent::outline);
         RtsIntegration.install(bus);
         EquipmentIntegration.install(bus);
         var mods = ModList.get();
@@ -212,7 +216,7 @@ public final class FolkwaysCoreMod {
 
     private void declare(Declaring event) {
         event.colony(FireControl.ID, FireControl::install);
-        CoreBootstrap.declareRides(event);
+        CoreBootstrap.declareBasics(event);
         event.vocation(VocationSpec.of(Vocations.NETWORK_SERVICE)
             .grouped(VocationGroup.TRANSPORT).ordered(10).allowedByDefault(false));
     }

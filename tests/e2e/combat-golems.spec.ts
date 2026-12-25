@@ -74,7 +74,7 @@ test("real Modular Golems retain humanoid and barehanded combat, and recover nat
         expect(reading.alive).toBe(true);
         expect(reading.bound).toBe(true);
         expect(reading.hasNativeTarget, "native targeting stays under the colony's control").toBe(false);
-        expect(reading.swords, "the actual tool stays unique in the real pack").toBe(1);
+        expect(reading.swords, "the actual weapon stays unique between the pack and the hand").toBe(1);
         if (reading.actualAttacker && reading.targetHealth < reading.targetMaxHealth) { hit = reading; break; }
       }
       expect(hit, `${kind}: real golem failed to hurt the real attacker; ${JSON.stringify(readings.at(-1))}`).toBeDefined();
@@ -152,6 +152,8 @@ for (int slot = 0; slot < body.pack().getContainerSize(); slot++) {
   var stack = body.pack().getItem(slot);
   if (stack.is(Items.IRON_SWORD)) { swords += stack.getCount(); damage += stack.getDamageValue(); }
 }
+// A drawn weapon is the pack's own, moved to the hand.
+if (golem.getMainHandItem().is(Items.IRON_SWORD)) { swords++; damage += golem.getMainHandItem().getDamageValue(); }
 return Map.ofEntries(Map.entry("className", golem.getClass().getName()), Map.entry("kind", body.kind().id().toString()),
   Map.entry("alive", golem.isAlive()), Map.entry("health", golem.getHealth()),
   Map.entry("targetHealth", target.getHealth()), Map.entry("targetMaxHealth", target.getMaxHealth()),
@@ -159,7 +161,7 @@ return Map.ofEntries(Map.entry("className", golem.getClass().getName()), Map.ent
   Map.entry("fighting", body.doing().map(doing -> doing.what().getPath().equals("fighting")).orElse(false)),
   Map.entry("doing", body.doing().toString()), Map.entry("targetGoals", golem.targetSelector.getAvailableGoals().size()),
   Map.entry("nativeGoals", golem.goalSelector.getAvailableGoals().stream().filter(wrapped ->
-    !wrapped.getGoal().getClass().getName().equals("io.github.izakyl.folkways.vanilla.person.walk.OpenDoorwayGoal")).count()),
+    !wrapped.getGoal().getClass().getName().equals("io.github.izakyl.folkways.core.work.support.walk.OpenDoorwayGoal")).count()),
   Map.entry("hasNativeTarget", golem.getTarget() != null),
   Map.entry("swords", swords), Map.entry("swordDamage", damage), Map.entry("bound", body.colonyId().isPresent()));
 ` }),

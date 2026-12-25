@@ -140,7 +140,7 @@ export const PERSON_KIND = "folkways_vanilla:resident";
 
 // Whom a held block is held for: the delegation the book would hand it over under.
 export const HELD = {
-  store: "folkways_vanilla:store",
+  store: "folkways_core:store",
   station: "folkways_vanilla:station",
   bed: "folkways_vanilla:bed",
 } as const;

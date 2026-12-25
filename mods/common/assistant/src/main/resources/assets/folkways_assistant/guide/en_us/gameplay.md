@@ -281,9 +281,14 @@ improvement.
 
 Furnishing categories are storage, textiles, decoration, tables and lighting; duplicates of
 one category do not count again. Crafting tables, furnaces and similar stations
-count as production equipment. A resident without a bed receives −12. Room
-surveys are bounded to 1,024 floor cells, 32 blocks from the bed and a roof within
-12 blocks above; unloaded or oversized rooms wait for inspection. Block edits
+count as production equipment. Housing mood comes from the bedroom of the last
+sleep and goes with the resident everywhere, other dimensions included, until the
+next one: assigning, improving or losing a bed counts from the next sleep. Sleep cut
+short before a quarter of its time changes nothing. New residents start neutral; one
+who wears out completely without a bed receives −12.
+
+Room surveys are bounded to 1,024 floor cells, 32 blocks from the bed and a roof
+within 12 blocks above; unloaded or oversized rooms wait for inspection. Block edits
 refresh nearby surveys, and periodic inspection catches command and machine
 changes. Empty signs inside a room or attached to its walls automatically display
 the occupants’ names. Player edits are preserved, and owned nameplates are cleared

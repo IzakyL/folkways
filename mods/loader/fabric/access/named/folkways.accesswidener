@@ -3,6 +3,7 @@ accessWidener v2 named
 accessible field net/minecraft/world/entity/Mob goalSelector Lnet/minecraft/world/entity/ai/goal/GoalSelector;
 accessible field net/minecraft/world/entity/Mob targetSelector Lnet/minecraft/world/entity/ai/goal/GoalSelector;
 accessible method net/minecraft/world/entity/player/Player closeContainer ()V
+accessible field net/minecraft/world/level/block/FenceGateBlock type Lnet/minecraft/world/level/block/state/properties/WoodType;
 accessible field net/minecraft/client/gui/screens/Screen renderables Ljava/util/List;
 
 # HorseNavigation keeps wide horses centred on the paths evaluated for their rider.

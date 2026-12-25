@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.shell.rs2;
 
-import io.github.izakyl.folkways.core.colony.api.PackKeeps;
+import io.github.izakyl.folkways.core.colony.api.PackPlans;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
@@ -28,8 +28,8 @@ public final class Rs2Integration {
                 colony.service(OWNER, NetworkPresence.class).map(presence -> presence.crafting.service));
         });
         bus.addListener((Declaring event) -> {
-            PackKeeps.add((colony, body) -> colony.service(OWNER, NetworkPresence.class)
-                .map(presence -> presence.crafting.service.keeps(body.id())).orElse(List.of()));
+            PackPlans.add((colony, body) -> colony.service(OWNER, NetworkPresence.class)
+                .map(presence -> presence.crafting.service.planned(body.id())).orElse(List.of()));
             Ports.registerItem(OWNER, Ports.SPECIFIC, (level, pos) -> Rs2Devices.at(level, pos).map(port -> port));
             StoreAccess.registerLocalRules((level, pos) -> Rs2Devices.at(level, pos).isPresent());
             event.colony(OWNER, scope -> {

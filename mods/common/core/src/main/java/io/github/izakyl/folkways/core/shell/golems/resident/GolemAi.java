@@ -41,6 +41,8 @@ final class GolemAi {
     }
 
     static void hold(AbstractGolemEntity<?, ?> golem) {
+        // A golem swaps its hand for a backup weapon once this runs out, which could put away a drawn one.
+        golem.inventoryTick = Math.max(golem.inventoryTick, 2);
         if (golem.getTarget() != null) {
             golem.setTarget(null);
         }

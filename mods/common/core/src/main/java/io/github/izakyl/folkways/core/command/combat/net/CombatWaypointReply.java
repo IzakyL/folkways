@@ -26,7 +26,8 @@ public record CombatWaypointReply(
         MOVE,
         ATTACK,
         WAYPOINT,
-        STOP
+        STOP,
+        FOLLOW
     }
 
     public static final Type<CombatWaypointReply> TYPE =

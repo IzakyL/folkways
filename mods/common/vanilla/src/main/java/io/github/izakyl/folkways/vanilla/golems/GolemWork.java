@@ -21,6 +21,7 @@ public final class GolemWork {
         for (ResourceLocation kind : List.of(GolemKindIds.METAL, GolemKindIds.HUMANOID, GolemKindIds.DOG)) {
             relating.participation(kind, Stake.urge(id("fear")), Participation.ALWAYS);
             relating.participation(kind, Stake.urge(id("patrol")), Participation.ALWAYS);
+            relating.participation(kind, Stake.urge(id("sentry_posts")), Participation.ALWAYS);
             relating.participation(kind, Stake.vocation(patrolling), Participation.OPTIONAL);
         }
         relating.participation(GolemKindIds.METAL, Stake.vocation(BuildContent.VOCATION), Participation.OPTIONAL);

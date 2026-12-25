@@ -18,7 +18,6 @@ import io.github.izakyl.folkways.vanilla.person.name.NamePool;
 import io.github.izakyl.folkways.vanilla.person.name.ResidentNames;
 import io.github.izakyl.folkways.vanilla.person.trait.Trait;
 import io.github.izakyl.folkways.vanilla.person.trait.Traits;
-import io.github.izakyl.folkways.vanilla.person.walk.Doorways;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.common.MinecraftForge;
@@ -63,8 +62,6 @@ public final class PersonPlugin {
         });
         MinecraftForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> ResidentModels.forgetServer());
         MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> ResidentModels.forgetServer());
-        MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> Doorways.forgetServer());
-        WorldEvents.onLeave(Doorways::onLeaveLevel);
         if (FMLEnvironment.dist.isClient()) {
             PersonClient.install(modBus);
         }

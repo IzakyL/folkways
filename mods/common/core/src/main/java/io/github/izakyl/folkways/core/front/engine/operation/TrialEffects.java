@@ -3,6 +3,8 @@ package io.github.izakyl.folkways.core.front.engine.operation;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.facility.api.Trial;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
+import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.engine.colony.Residents;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -31,6 +33,7 @@ public final class TrialEffects {
             .orElse(WorkRule.FOLLOW));
         List<Component> lines = new ArrayList<>();
         line(lines, "equipment", effects.equipment());
+        misarmed(colony, server, trial).ifPresent(lines::add);
         line(lines, "hours", effects.hours());
         line(lines, "engage", effects.engage());
         line(lines, "work", effects.work());
@@ -52,6 +55,28 @@ public final class TrialEffects {
         if (!names.isEmpty()) {
             lines.add(Component.translatable("folkways.effects." + key, SettingsDiff.names(names)).withStyle(ink -> ink.withColor(Inks.BAD & 0xFFFFFF)));
         }
+    }
+
+    /** Names the loaded residents whose new equipment profile holds weapons they cannot use. */
+    public static Optional<Component> misarmed(Colony colony, MinecraftServer server, Trial trial) {
+        EquipmentProfiles profiles = colony.service(EquipmentProfiles.ID, EquipmentProfiles.class).orElse(null);
+        if (profiles == null) {
+            return Optional.empty();
+        }
+        ResidentSettings before = ResidentSettings.read(colony);
+        ResidentSettings after = ResidentSettings.read(trial);
+        List<Component> names = new ArrayList<>();
+        for (var resident : colony.residents()) {
+            Optional<UUID> chosen = after.equipment(resident.id()).value();
+            if (!chosen.equals(before.equipment(resident.id()).value())
+                && chosen.flatMap(profiles::get).flatMap(profile -> Residents.of(colony, server, resident.id())
+                    .filter(body -> !profile.unusable(body).isEmpty())).isPresent()) {
+                names.add(Residents.name(trial, server, resident.id()));
+            }
+        }
+        List<Component> lines = new ArrayList<>();
+        named(lines, "misarmed", names);
+        return lines.stream().findFirst();
     }
 
     private static void line(List<Component> lines, String key, int residents, Object... more) {

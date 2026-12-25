@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.vanilla;
 
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
-import io.github.izakyl.folkways.core.resident.api.PathProbes;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.vanilla.carts.CartEvents;
 import io.github.izakyl.folkways.vanilla.chiselsandbits.CandBPatterns;
@@ -13,7 +12,6 @@ import io.github.izakyl.folkways.vanilla.golems.GolemWork;
 import io.github.izakyl.folkways.vanilla.person.ForgeImmigration;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.vanilla.person.Workshops;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
 import io.github.izakyl.folkways.vanilla.tacz.TaczResidentIntegration;
 import io.github.izakyl.folkways.vanilla.toms.TomsOrdersPlugin;
 import io.github.izakyl.folkways.vanilla.upgrade.VanillaUpgrades;
@@ -49,7 +47,6 @@ public final class FolkwaysVanillaMod {
         bus.addListener((ModConfigEvent.Loading event) -> regrant(event));
         bus.addListener((ModConfigEvent.Reloading event) -> regrant(event));
         VanillaUpgrades.register();
-        PathProbes.install(ResidentPathNavigation::new);
         FacilityEngagements.install();
         if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
             bus.addListener(GolemWork::relate);

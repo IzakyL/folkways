@@ -4,7 +4,6 @@ import io.github.izakyl.folkways.core.base.persist.upgrade.Step;
 import io.github.izakyl.folkways.core.base.persist.upgrade.Surface;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 
 /**
  * Vehicle crews are no longer pinned to seats. A hull's `folkways_core:vehicle_crew` keeps its `owner` and home airport
@@ -28,7 +27,7 @@ public final class V10_VehicleSeats implements Step {
     public void apply(CompoundTag raw) {
         CompoundTag persistent = raw.getCompound("NeoForgeData");
         persistent.remove(SEAT);
-        if (persistent.contains(CREW, Tag.TAG_COMPOUND)) {
+        if (persistent.contains(CREW, CompoundTag.TAG_COMPOUND)) {
             CompoundTag crew = persistent.getCompound(CREW);
             for (String key : List.copyOf(crew.getAllKeys())) {
                 if (key.matches("seat\\d+")) {

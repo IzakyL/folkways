@@ -1,8 +1,11 @@
 package io.github.izakyl.folkways.core.base;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
@@ -40,6 +43,11 @@ public final class NeoForgePlatform {
 
     public static <T> AttachmentType.Builder<Optional<T>> optionalAttachment(Codec<Optional<T>> codec) {
         return AttachmentType.<Optional<T>>builder(Optional::empty).serialize(codec.fieldOf("value"), Optional::isPresent);
+    }
+
+    /** An attachment saved while it is worth saving. */
+    public static <T> AttachmentType.Builder<T> attachment(Supplier<T> fresh, MapCodec<T> codec, Predicate<T> saved) {
+        return AttachmentType.builder(fresh).serialize(codec, saved);
     }
 
     static void sendToServer(CustomPacketPayload payload) {

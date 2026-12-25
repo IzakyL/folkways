@@ -5,7 +5,6 @@ import io.github.izakyl.folkways.core.base.PlatformModEvent;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.front.api.Registering;
-import io.github.izakyl.folkways.core.resident.api.PathProbes;
 import io.github.izakyl.folkways.vanilla.combat.FacilityEngagements;
 import io.github.izakyl.folkways.vanilla.combat.NativeHostility;
 import io.github.izakyl.folkways.vanilla.compost.CompostContent;
@@ -18,7 +17,6 @@ import io.github.izakyl.folkways.vanilla.orders.OrdersContent;
 import io.github.izakyl.folkways.vanilla.pasture.PastureContent;
 import io.github.izakyl.folkways.vanilla.patrol.PatrolPlugin;
 import io.github.izakyl.folkways.vanilla.person.PersonPlugin;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
 import io.github.izakyl.folkways.vanilla.supply.SupplyContent;
 import io.github.izakyl.folkways.vanilla.upgrade.VanillaUpgrades;
 import io.github.izakyl.folkways.vanilla.wares.WaresBlockEntities;
@@ -33,7 +31,6 @@ public final class FolkwaysVanillaMod implements ModInitializer {
     @Override
     public void onInitialize() {
         VanillaUpgrades.register();
-        PathProbes.install(ResidentPathNavigation::new);
         FacilityEngagements.install();
         PersonPlugin.install();
         WaresBlockEntities.register();

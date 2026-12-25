@@ -29,7 +29,7 @@ final class TaczWeaponAdapter implements WeaponAdapter {
 
     @Override
     public boolean usable(Worker worker, ItemStack stack) {
-        return worker.body() instanceof WeaponHands
+        return WeaponHands.of(worker.body()).isPresent()
             && accepts(stack)
             && (TaczGuns.loaded(stack) > 0 || hasAmmo(worker, stack));
     }
@@ -60,8 +60,8 @@ final class TaczWeaponAdapter implements WeaponAdapter {
 
     @Override
     public Optional<WeaponAttack> open(Worker worker, ItemStack selected) {
-        if (!(worker.body() instanceof WeaponHands body)
-            || body.hasActiveAttack() || body.weaponDrawn()
+        WeaponHands body = WeaponHands.of(worker.body()).orElse(null);
+        if (body == null || body.hasActiveAttack() || body.weaponDrawn()
             || worker.pack() != body.pack()
             || !body.mob().isAlive()
             || body.mob().isRemoved()

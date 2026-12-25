@@ -4,7 +4,7 @@ import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.Schema;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 
@@ -44,7 +44,7 @@ public final class OrdersContent {
     }
 
     public static void enroll(Registering registering) {
-        registering.holding(WaresContent.STORE, colony -> colony.service(ID, OrdersPresence.class).map(state -> state));
+        registering.holding(ColonyStores.ID, colony -> colony.service(ID, OrdersPresence.class).map(state -> state));
         registering.panel(ID, colony -> colony.service(ID, OrdersPresence.class).map(state -> state));
     }
 

@@ -54,7 +54,7 @@ jobs:
       matrix:
         include:
           - label: core
-            suites: core core-cookery
+            suites: core core-no-vanilla core-cookery
           - label: vanilla
             suites: vanilla cookery-base
           - label: cookery
@@ -64,7 +64,7 @@ jobs:
           - label: create
             suites: create firefighting create-aeronautics
           - label: golems
-            suites: golems
+            suites: golems golems-no-vanilla
           - label: firearms
             suites: tacz warfare
           - label: carving

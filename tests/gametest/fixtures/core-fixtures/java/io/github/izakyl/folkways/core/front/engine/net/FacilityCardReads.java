@@ -11,11 +11,11 @@ import io.github.izakyl.folkways.core.front.engine.colony.ColonyLooks;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyMetrics;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySites;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Purity;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,7 +64,7 @@ public final class FacilityCardReads {
             }
             var chest = (ChestBlockEntity) level.getBlockEntity(blocks.getFirst());
             chest.setLootTable(BuiltInLootTables.SIMPLE_DUNGEON, 101L);
-            colony.stores(WaresContent.ID, level.dimension(), List.of(WorldPos.of(level, blocks.getFirst())));
+            colony.stores(ColonyStores.ID, level.dimension(), List.of(WorldPos.of(level, blocks.getFirst())));
             var front = ColonyFront.of(colony);
             int zone = 0;
             for (var declaration : Enrollments.delegations()) {

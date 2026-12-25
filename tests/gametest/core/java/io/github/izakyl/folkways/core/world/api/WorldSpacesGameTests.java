@@ -5,7 +5,7 @@ import io.github.izakyl.folkways.core.inventory.internal.Stores;
 import io.github.izakyl.folkways.core.testing.TestFrame;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.support.WorkStances;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentNodeEvaluator;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import net.minecraft.core.BlockPos;

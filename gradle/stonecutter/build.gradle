@@ -126,6 +126,7 @@ if (modern) {
         "NbtUtils.createUUID(task)": "new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(task))",
         "NbtUtils.loadUUID(task)": "net.minecraft.core.UUIDUtil.uuidFromIntArray(((net.minecraft.nbt.IntArrayTag) task).getAsIntArray())",
         "((AbstractCookingRecipe) recipe).getCookingTime()": "((AbstractCookingRecipe) recipe).cookingTime()",
+        "NbtUtils.createUUID(UUID.fromString(member))": "new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(UUID.fromString(member)))",
         "NbtUtils.createUUID(value)": "new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(value))",
         "most.getAsLong(), least.getAsLong()": "most.longValue(), least.longValue()",
         "uuid(text.getAsString())": "uuid(text.value())",
@@ -148,6 +149,8 @@ if (modern) {
         "choice.getAsString()": "choice.value()",
         "Tag::getAsString": "nbtValue -> nbtValue.asString().orElseThrow()",
         "each.getAsString()": "each.asString().orElseThrow()",
+        "keenness.getInt(vocation)": "keenness.getIntOr(vocation, 0)",
+        "vocation.getAsString()": "vocation.asString().orElseThrow()",
         "TagParser.parseTag(": "TagParser.parseCompoundFully(",
         "SharedConstants.getCurrentVersion().getDataVersion().getVersion()":
             "SharedConstants.getCurrentVersion().dataVersion().version()",
@@ -286,7 +289,7 @@ if (modern) {
     def types = [BYTE: 'Byte', INT: 'Int', LONG: 'Long', INT_ARRAY: 'IntArray',
                  LONG_ARRAY: 'LongArray', BYTE_ARRAY: 'ByteArray', STRING: 'String', COMPOUND: 'Compound', LIST: 'List']
     types.each { id, type ->
-        migrations[/\b${receiver}\.contains\(${field}, (?:net\.minecraft\.nbt\.)?Tag\.TAG_${id}\)/] =
+        migrations[/\b${receiver}\.contains\(${field}, (?:net\.minecraft\.nbt\.)?(?:Compound)?Tag\.TAG_${id}\)/] =
             '($1.get($2) instanceof net.minecraft.nbt.' + type + 'Tag)'
     }
     migrations.each { pattern, replacement ->

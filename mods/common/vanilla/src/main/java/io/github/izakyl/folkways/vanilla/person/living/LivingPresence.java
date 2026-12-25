@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.person.living;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.build.BuildOrders;
@@ -279,7 +280,8 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             return;
         }
         for (ResidentEntity peer : level.getEntitiesOfClass(ResidentEntity.class, person.getBoundingBox().inflate(6),
-                other -> other != person && other.isAlive() && other.colonyId().equals(person.colonyId())
+                other -> other != person && other.isAlive() && LivingContent.looksAfter(other.kind())
+                    && other.colonyId().equals(person.colonyId())
                     && other.activeTrade().equals(person.activeTrade())
                     && other.activeWork().filter(active -> active.doing().equals(work.doing()) && active.facility().equals(work.facility())).isPresent())) {
             assignMood(person.id()).remember(Mood.Kind.WORKED_TOGETHER, peer.id(), 4, level.getGameTime());
@@ -288,13 +290,20 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         }
     }
 
-    void witnessed(ResidentEntity person, boolean died) {
+    /** Whoever sees the resident now remembers it once the answer is run. */
+    Runnable witnesses(ResidentEntity person, boolean died) {
         if (!(person.level() instanceof ServerLevel level)) {
-            return;
+            return () -> { };
         }
-        for (ResidentEntity peer : level.getEntitiesOfClass(ResidentEntity.class, person.getBoundingBox().inflate(12),
-                other -> other != person && other.isAlive() && other.colonyId().equals(person.colonyId())
-                    && other.hasLineOfSight(person))) {
+        List<ResidentEntity> peers = level.getEntitiesOfClass(ResidentEntity.class,
+            person.getBoundingBox().inflate(12), other -> other != person && other.isAlive()
+                && LivingContent.looksAfter(other.kind()) && other.colonyId().equals(person.colonyId())
+                && other.hasLineOfSight(person));
+        return () -> remember(level, peers, person, died);
+    }
+
+    private void remember(ServerLevel level, List<ResidentEntity> peers, ResidentEntity person, boolean died) {
+        for (ResidentEntity peer : peers) {
             var relation = Relationships.read(this, level, peer.id(), person.id());
             if (relation.opinion() >= 20 || !relation.family().isEmpty()) {
                 assignMood(peer.id()).remember(died ? Mood.Kind.SAW_DIE : Mood.Kind.SAW_HURT, person.id(),
@@ -317,8 +326,13 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         return rooms.roomAt(level, at);
     }
 
-    Optional<HousingRooms.Room> bedroom(ServerLevel level, UUID resident) {
-        return bedFor(resident).filter(at -> at.in(level)).map(at -> rooms.request(level, at.block(level)));
+    // The resident may be in another dimension than their bed.
+    Optional<HousingRooms.Room> bedroom(MinecraftServer server, UUID resident) {
+        return bedFor(resident).flatMap(at -> at.level(server).map(level -> rooms.request(level, at.block(level))));
+    }
+
+    Mood.Lodging lodging(ServerLevel level, BlockPos bed) {
+        return new Mood.Lodging(Optional.of(rooms.request(level, bed).grade()), rooms.homeComfort(level, bed));
     }
 
     Optional<Component> lastWork(UUID resident) {
@@ -363,7 +377,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                 areas.put(use, BuildOrders.excavations(colony, level));
             }
         }
-        rooms.refreshSpaces(level, areas, view.blocks(WaresContent.STORE));
+        rooms.refreshSpaces(level, areas, view.blocks(ColonyStores.ID));
     }
 
     void refresh(MinecraftServer server) {
@@ -588,8 +602,12 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                     autoFeed(living, his, level);
                     step(living, his, level, naturalRegen);
                     Mood mood = assignMood(resident.id());
-                    Optional<WorldPos> bed = bedFor(resident.id()).filter(at -> at.in(level));
-                    int home = bed.isEmpty() ? -12 : rooms.request(level, bed.get().block(level)).grade().mood;
+                    int fatigue = tirednessOf(resident.id()).orElse(Rest.RESTED);
+                    // Nobody lies down without a bed, so wearing out for want of one stands for the missed sleep.
+                    if (fatigue >= Rest.SPENT && bedFor(resident.id()).isEmpty()) {
+                        mood.lodging = Optional.of(Mood.Lodging.BEDLESS);
+                    }
+                    int home = mood.lodging.map(Mood.Lodging::mood).orElse(0);
                     if (living.getLastHurtByMob() != null
                             && living.tickCount - living.getLastHurtByMobTimestamp() < VITALS_INTERVAL) {
                         mood.attacked(level.getGameTime());
@@ -597,10 +615,10 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                     }
                     double safety = Fields.value(level, Fields.SAFETY, living.blockPosition());
                     boolean rain = level.isRainingAt(living.blockPosition());
-                    int environment = (int) Math.round(bed.map(at -> rooms.homeComfort(level, at.block(level)))
+                    int environment = (int) Math.round(mood.lodging.filter(last -> last.bedroom().isPresent()).map(Mood.Lodging::comfort)
                         .orElseGet(() -> Fields.value(level, Fields.COMFORT, living.blockPosition())));
                     Effects traits = view.effectsOf(resident);
-                    int shift = mood.step(level.getGameTime(), his.foodLevel(), tirednessOf(resident.id()).orElse(Rest.RESTED),
+                    int shift = mood.step(level.getGameTime(), his.foodLevel(), fatigue,
                         home, safety, rain, traits.value(Stats.DISCOMFORT), Wards.comfort(level, living.blockPosition()), environment,
                         traitWeight(level, resident.id(), "safety"), traitWeight(level, resident.id(), "comfort"),
                         traitWeight(level, resident.id(), "fine_meal"),
@@ -974,19 +992,22 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     }
 
     boolean slept(UUID resident, int ticks, ServerLevel level) {
-        return slept(resident, ticks, level, true);
+        return slept(resident, ticks, level, true, bedFor(resident).filter(at -> at.in(level))
+            .map(at -> lodging(level, at.block(level))).orElse(Mood.Lodging.BEDLESS));
     }
 
-    boolean slept(UUID resident, long ticks, ServerLevel level, boolean restorative) {
+    // A sleep too short to restore anyone leaves the last one's impression standing.
+    boolean slept(UUID resident, long ticks, ServerLevel level, boolean restorative, Mood.Lodging lodging) {
         Rest tired = wear.get(resident);
         if (tired == null) {
             return false;
         }
         tired.sleep(ticks * restRate(resident, level));
         if (restorative) {
-            String grade = bedroom(level, resident).map(room -> room.grade().name().toLowerCase(java.util.Locale.ROOT))
-                .orElse("");
-            assignMood(resident).remember(Mood.Kind.RESTED, grade, 4, level.getGameTime());
+            String grade = lodging.bedroom().map(room -> room.name().toLowerCase(java.util.Locale.ROOT)).orElse("");
+            Mood mood = assignMood(resident);
+            mood.lodging = Optional.of(lodging);
+            mood.remember(Mood.Kind.RESTED, grade, 4, level.getGameTime());
         }
         unwritten = true;
         write();
@@ -1159,11 +1180,14 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             }
             tag.put("explanation", details);
         });
-        bedFor(resident).filter(at -> at.in(view.level())).ifPresent(at -> {
-            HousingRooms.Room room = rooms.get(view.level(), at.block(view.level()));
+        mood.lodging.ifPresent(last -> tag.put("slept", Pages.text(view.level().registryAccess(), last.bedroom()
+            .map(grade -> Component.translatable("folkways.mood.housing.slept", grade.title()))
+            .orElseGet(() -> Component.translatable("folkways.mood.housing.slept.no_bed")))));
+        bedFor(resident).ifPresent(at -> at.level(view.level().getServer()).ifPresent(level -> {
+            HousingRooms.Room room = rooms.get(level, at.block(level));
             tag.put("room", Pages.text(view.level().registryAccess(), room.description()));
             tag.put("advice", Pages.text(view.level().registryAccess(), room.advice()));
-        });
+        }));
         return tag;
     }
 

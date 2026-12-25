@@ -12,7 +12,7 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
-import io.github.izakyl.folkways.vanilla.person.walk.OnFoot;
+import io.github.izakyl.folkways.core.work.support.walk.OnFoot;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;

@@ -91,4 +91,25 @@ public final class PackGameTests {
             "personal items keep their cells when reserving room for unknown drops");
         helper.succeed();
     }
+
+    @GameTest(template = TEMPLATE, templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void aCellMayHoldBothKeptGoodsAndCargo(GameTestHelper helper) {
+        Pack pack = new ResidentPack(3);
+        pack.setItem(0, new ItemStack(Items.BREAD, 60));
+        var bread = Goods.specOf(pack.getItem(0));
+        var stone = Goods.specOf(new ItemStack(Items.STONE));
+        PackSpace space = PackSpace.of(pack, List.of(new ItemStack(Items.BREAD, 50)));
+
+        helper.assertTrue(space.size() == 2 && space.free() == 2, "a cell with kept goods is not a cell for cargo");
+        helper.assertValueEqual(space.capacity(bread), 54L + 2 * 64, "but takes more of the same goods");
+        helper.assertValueEqual(space.capacity(stone), 2L * 64, "and nothing else");
+        helper.assertTrue(space.fits(List.of(List.of(new Amount(bread, 4)), Leaves.room(2))),
+            "topping it up costs no empty cell");
+        helper.assertFalse(space.fits(List.of(List.of(new Amount(bread, 5)), Leaves.room(2))), "beyond a stack it does");
+        helper.assertFalse(space.fits(List.of(List.of(new Amount(bread, -50)), Leaves.room(3))),
+            "the kept goods still hold the cell once the cargo has left it");
+        helper.assertTrue(space.fits(List.of(List.of(new Amount(bread, -50)), List.of(new Amount(bread, 54)),
+            Leaves.room(2))), "and its room can be used again");
+        helper.succeed();
+    }
 }

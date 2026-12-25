@@ -45,7 +45,7 @@ const MAID = "touhou_little_maid:maid/geckolib/winefox";
 const MAID_LOOK = "folkways.looks.look.touhou_little_maid.maid.geckolib.winefox";
 const MAID_FOLDER = "folkways.looks.folder.touhou_little_maid.maid";
 const MAID_SUB = "folkways.looks.folder.touhou_little_maid.maid.geckolib";
-const SWEEP_STORES = "folkways.sweep.kind.folkways_vanilla.store";
+const SWEEP_STORES = "folkways.sweep.kind.folkways_core.store";
 const SWEEP_STATIONS = "folkways.sweep.kind.folkways_vanilla.station";
 const SWEEP_TAKE = "folkways.sweep.take";
 // Nothing else in the take yields bricks, so the colony's stores back home hold none to carry instead.

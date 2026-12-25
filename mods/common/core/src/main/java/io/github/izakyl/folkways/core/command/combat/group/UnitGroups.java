@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,9 +23,12 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
 
 /** Colony-owned actual membership; player shortcut selections belong to the RTS client. */
 public final class UnitGroups {
@@ -36,6 +40,9 @@ public final class UnitGroups {
     private final Map<UUID, UnitGroup> groups = new LinkedHashMap<>();
     private final Map<UUID, UnitGroup> membership = new LinkedHashMap<>();
     private final Map<UUID, Map<String, WeaponRules.Rule>> residentRules = new LinkedHashMap<>();
+    // The dimension each member last stood in on its own feet, and where a transfer said it would set the member down.
+    private final Map<UUID, ResourceKey<Level>> places = new HashMap<>();
+    private final Map<UUID, WorldPos> landings = new HashMap<>();
 
     public Map<String, WeaponRules.Rule> weaponRules(UUID resident) {
         return residentRules.getOrDefault(resident, Map.of());
@@ -156,7 +163,7 @@ public final class UnitGroups {
         Set<UUID> selected = people.stream().map(Body::id).collect(Collectors.toSet());
         if (existing != null
             && existing.hasPointQueue()
-            && existing.groundMembers().equals(selected)
+            && existing.groundMembers(people.get(0).mob().level()).equals(selected)
             && people.stream().allMatch(body -> membership.get(body.id()) == existing)) {
             if (existing.attackMove() != attackMove) {
                 throw new IllegalArgumentException("an appended point must inherit the route's movement mode");
@@ -173,7 +180,7 @@ public final class UnitGroups {
     public UnitGroup attackSelection(List<Body> residents, Entity target, ServerPlayer commander) {
         requireServerThread();
         List<Body> people = selection(residents);
-        return apply(people, group -> group.startAttack(commands.attack(people, target, commander)));
+        return apply(people, group -> group.startAttack(people, commands.attack(people, target, commander)));
     }
 
     /** Stop each selected member at its current position. */
@@ -217,7 +224,8 @@ public final class UnitGroups {
         return Optional.ofNullable(group)
             .filter(
             existing ->
-                (groundOrder ? existing.groundMembers() : existing.members).equals(selected)
+                (groundOrder ? existing.groundMembers(people.get(0).mob().level()) : existing.members)
+                    .equals(selected)
                     && people.stream().allMatch(body -> membership.get(body.id()) == existing));
     }
 
@@ -264,6 +272,37 @@ public final class UnitGroups {
         return true;
     }
 
+    /** Keep the selection around an entity until another order replaces this one. */
+    public UnitGroup followSelection(List<Body> residents, Entity target, ServerPlayer commander) {
+        requireServerThread();
+        List<Body> people = selection(residents);
+        var anchor = new SquadAnchor(target.getUUID(), commander.getUUID());
+        return apply(people, group -> group.startFollow(anchor, people));
+    }
+
+    /** The members of every squad this player has following them. */
+    public Set<UUID> escort(UUID player) {
+        requireServerThread();
+        return groups.values().stream().filter(group -> group.escorts(player))
+            .flatMap(group -> group.groundMembers().stream()).collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /** End the escort of these residents. A squad only partly named goes on without them. */
+    public void dismissEscort(UUID player, Set<UUID> residents) {
+        requireServerThread();
+        for (UnitGroup group : List.copyOf(groups.values())) {
+            if (!group.escorts(player)) continue;
+            var dismissed = new LinkedHashSet<>(group.members);
+            dismissed.retainAll(residents);
+            if (dismissed.isEmpty()) continue;
+            if (dismissed.containsAll(group.groundMembers())) {
+                group.release();
+            } else {
+                dismissed.forEach(member -> remove(group, member));
+            }
+        }
+    }
+
     /**
      * The selection rides a vehicle as one squad: an exact existing squad keeps its identity, a partial one becomes a
      * new squad in the formation its first member's squad held. Commands end; membership and the vehicle are kept.
@@ -287,7 +326,7 @@ public final class UnitGroups {
     public void landed(UUID resident, UUID vehicle) {
         ofResident(resident).ifPresent(group -> {
             if (group.pods.remove(resident, vehicle)) {
-                loaded(resident).ifPresent(group::holdHere);
+                loaded(resident).ifPresent(body -> arrive(group, body));
                 save();
             }
         });
@@ -313,8 +352,62 @@ public final class UnitGroups {
     public void disembarked(UnitGroup group) {
         requireGroup(group);
         group.aboard = null;
-        group.members.stream().map(this::loaded).flatMap(Optional::stream).forEach(group::holdHere);
+        group.members.stream().map(this::loaded).flatMap(Optional::stream).forEach(body -> arrive(group, body));
         save();
+    }
+
+    /**
+     * Squad members a transfer sets down near a place, now or once they get there. Those already in that place's
+     * level and off their vehicle settle at once; the others when they appear in it.
+     */
+    public void arriving(Collection<UUID> residents, WorldPos destination) {
+        requireServerThread();
+        for (UUID resident : residents) {
+            ofResident(resident).ifPresent(group -> {
+                landings.put(resident, destination);
+                loaded(resident).filter(body -> !riding(body) && destination.in(body.mob().level()))
+                    .ifPresent(body -> arrive(group, body));
+            });
+        }
+    }
+
+    /** Every way of being set down ends here: a pod, a vehicle, or anything that moves a member between dimensions. */
+    private void arrive(UnitGroup group, Body body) {
+        places.put(body.id(), body.mob().level().dimension());
+        group.arrived(body, landings.remove(body.id()));
+    }
+
+    /** A member that turns up in another dimension has been transferred, whatever did it. */
+    private void checkTransfers(UnitGroup group) {
+        for (UUID member : List.copyOf(group.members)) {
+            if (!group.pods.containsKey(member)) {
+                loaded(member).filter(body -> !riding(body)).ifPresent(body -> {
+                    var landing = landings.get(member);
+                    if (inTransit(body) || landing != null && landing.in(body.mob().level())) {
+                        arrive(group, body);
+                    } else {
+                        places.put(member, body.mob().level().dimension());
+                    }
+                });
+            }
+        }
+    }
+
+    /** In another dimension but not set down there yet. */
+    boolean inTransit(Body body) {
+        var before = places.get(body.id());
+        return before != null && before != body.mob().level().dimension();
+    }
+
+    boolean elsewhere(UUID member, Level level) {
+        return loaded(member).map(body -> body.mob().level() != level)
+            .orElseGet(() -> places.getOrDefault(member, level.dimension()) != level.dimension());
+    }
+
+    // A saddle is no transfer: a mounted member stands on its mount's feet.
+    private static boolean riding(Body body) {
+        Entity vehicle = body.mob().getVehicle();
+        return vehicle != null && !(vehicle instanceof LivingEntity);
     }
 
     private static Optional<Deployment.Formation> formation(Reader saved) {
@@ -397,6 +490,8 @@ public final class UnitGroups {
 
     void tick(MinecraftServer ignored) {
         Set<UUID> roster = roster();
+        places.keySet().retainAll(membership.keySet());
+        landings.keySet().retainAll(membership.keySet());
         for (UnitGroup group : List.copyOf(groups.values())) {
             for (UUID member : List.copyOf(group.members)) {
                 if (!roster.contains(member)) {
@@ -407,6 +502,7 @@ public final class UnitGroups {
                 if (!group.pods.isEmpty()) {
                     checkPods(group);
                 }
+                checkTransfers(group);
                 group.tick();
             }
         }
@@ -416,6 +512,8 @@ public final class UnitGroups {
         groups.values().forEach(UnitGroup::release);
         groups.clear();
         membership.clear();
+        places.clear();
+        landings.clear();
     }
 
     void save() {

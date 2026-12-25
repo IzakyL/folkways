@@ -31,15 +31,15 @@ public final class V11_WorkRules implements Step {
             return;
         }
         CompoundTag rules = new CompoundTag();
-        for (Tag each : old.getList("withheld", Tag.TAG_STRING)) {
-            rule(rules, each.getAsString()).putBoolean("allowed", false);
+        for (Tag vocation : old.getList("withheld", Tag.TAG_STRING)) {
+            rule(rules, vocation.getAsString()).putBoolean("allowed", false);
         }
-        for (Tag each : old.getList("enabled", Tag.TAG_STRING)) {
-            rule(rules, each.getAsString()).putBoolean("allowed", true);
+        for (Tag vocation : old.getList("enabled", Tag.TAG_STRING)) {
+            rule(rules, vocation.getAsString()).putBoolean("allowed", true);
         }
         CompoundTag keenness = old.getCompound("keenness");
-        for (String key : keenness.getAllKeys()) {
-            rule(rules, key).putInt("priority", keenness.getInt(key));
+        for (String vocation : keenness.getAllKeys()) {
+            rule(rules, vocation).putInt("priority", keenness.getInt(vocation));
         }
         CompoundTag next = new CompoundTag();
         next.put("rules", rules);

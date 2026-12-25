@@ -26,6 +26,7 @@ import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.Participations;
 import io.github.izakyl.folkways.core.resident.api.Resident;
+import io.github.izakyl.folkways.core.resident.api.ResidentKind;
 import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.WorkExertion;
@@ -111,8 +112,7 @@ public final class LivingContent {
         if (!(body.mob().level() instanceof ServerLevel level)) {
             return Effects.NONE;
         }
-        return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-            .flatMap(colony -> colony.service(ID, LivingPresence.class))
+        return living(body, level)
             .map(living -> living.effects(body.id(), level, body.mob().blockPosition())).orElse(Effects.NONE);
     }
 
@@ -120,8 +120,7 @@ public final class LivingContent {
         if (!(body.mob().level() instanceof ServerLevel level)) {
             return Optional.empty();
         }
-        return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-            .flatMap(colony -> colony.service(ID, LivingPresence.class))
+        return living(body, level)
             .map(living -> living.mood(body.id()).explanation());
     }
 
@@ -129,8 +128,7 @@ public final class LivingContent {
         if (!(body.mob().level() instanceof ServerLevel level)) {
             return Optional.empty();
         }
-        return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-            .flatMap(colony -> colony.service(ID, LivingPresence.class)).map(living -> {
+        return living(body, level).map(living -> {
                 var result = new com.google.gson.JsonObject();
                 result.add("relationships", new com.google.gson.Gson().toJsonTree(living.relationships(level, body.id())));
                 return result;
@@ -140,8 +138,7 @@ public final class LivingContent {
     public static void completedWork(io.github.izakyl.folkways.vanilla.person.ResidentEntity person,
             Body.WorkIdentity work) {
         if (person.level() instanceof ServerLevel level) {
-            person.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-                .flatMap(colony -> colony.service(ID, LivingPresence.class))
+            living(person, level)
                 .ifPresent(living -> living.completedWork(person, work));
         }
     }
@@ -151,7 +148,7 @@ public final class LivingContent {
             return;
         }
         if (entity instanceof io.github.izakyl.folkways.vanilla.person.ResidentEntity person) {
-            witnessed(person, false);
+            living(person, level).ifPresent(living -> living.witnesses(person, false).run());
             if (source.getEntity() instanceof Monster monster) {
                 person.colonyId().flatMap(id -> Colonies.of(level.getServer(), id)).ifPresent(colony ->
                     ColonyTopics.record(colony, level, PlatformIds.of("folkways_vanilla", "monster_attack"),
@@ -185,12 +182,10 @@ public final class LivingContent {
         }
     }
 
-    public static void witnessed(io.github.izakyl.folkways.vanilla.person.ResidentEntity person, boolean died) {
-        if (person.level() instanceof ServerLevel level) {
-            person.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-                .flatMap(colony -> colony.service(ID, LivingPresence.class))
-                .ifPresent(living -> living.witnessed(person, died));
-        }
+    /** Who sees the resident now; run it for them to remember that they saw it die. */
+    public static Runnable witnesses(io.github.izakyl.folkways.vanilla.person.ResidentEntity person) {
+        return person.level() instanceof ServerLevel level
+            ? living(person, level).map(living -> living.witnesses(person, true)).orElse(() -> { }) : () -> { };
     }
 
     public static CompoundTag reading(Body body) {
@@ -310,7 +305,22 @@ public final class LivingContent {
     }
 
     static boolean looksAfter(Resident resident) {
-        return Participations.between(resident.kind(), Stake.urge(ID)) != Participation.NONE;
+        return looksAfter(resident.kind());
+    }
+
+    /** Whether residents of this kind have needs, moods and relationships. */
+    public static boolean looksAfter(ResidentKind kind) {
+        return looksAfter(kind.id());
+    }
+
+    private static boolean looksAfter(ResourceLocation kind) {
+        return Participations.between(kind, Stake.urge(ID)) != Participation.NONE;
+    }
+
+    private static Optional<LivingPresence> living(Body body, ServerLevel level) {
+        return !looksAfter(body.kind()) ? Optional.empty()
+            : body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
+                .flatMap(colony -> colony.service(ID, LivingPresence.class));
     }
 
     private static List<ItemFilter> vanilla(String... items) {

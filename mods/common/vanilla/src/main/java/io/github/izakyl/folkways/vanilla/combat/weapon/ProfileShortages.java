@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.combat.weapon;
 
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.combat.api.WeaponHands;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.inventory.api.StoreRule;
@@ -12,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
@@ -39,10 +41,10 @@ public record ProfileShortages(
         Set<UUID> previewHorses = new LinkedHashSet<>();
         List<UUID> members = supplies.profiles().residents(profile.id());
         for (UUID member : members) {
-            ResidentEntity body = null;
+            WeaponHands body = null;
             for (ServerLevel level : server.getAllLevels()) {
-                if (level.getEntity(member) instanceof ResidentEntity person) {
-                    body = person;
+                body = WeaponHands.of(level.getEntity(member)).orElse(null);
+                if (body != null) {
                     break;
                 }
             }
@@ -58,12 +60,14 @@ public record ProfileShortages(
                 complete = false;
                 continue;
             }
-            Map<UUID, Integer> deficits = supplies.observedDeficits(body, profile, resident);
+            Map<UUID, Integer> deficits = new LinkedHashMap<>(supplies.observedDeficits(body, profile, resident));
+            Set<UUID> unusable = supplies.unusable(body, profile);
+            unusable.forEach(entry -> deficits.put(entry, 0));
             boolean needsHorse = profile.entries().stream().anyMatch(entry -> entry.kind() == LoadoutProfile.Kind.MOUNT)
                 && !supplies.mounts().assigned(member);
             if (needsHorse) {
                 missingHorses++;
-                var free = PastureHorses.available(colony, (ServerLevel) body.level()).stream()
+                var free = PastureHorses.available(colony, (ServerLevel) body.mob().level()).stream()
                     .filter(horse -> !previewHorses.contains(horse.getUUID())).findFirst();
                 if (free.isEmpty()) {
                     unavailableHorses++;
@@ -71,7 +75,7 @@ public record ProfileShortages(
                     previewHorses.add(free.get().getUUID());
                 }
             }
-            ResidentEntity loaded = body;
+            WeaponHands loaded = body;
             boolean blocked =
                 profile.entries().stream()
                 .filter(entry -> entry.kind() == LoadoutProfile.Kind.ARMOR)
@@ -81,14 +85,15 @@ public record ProfileShortages(
                         && !resident.equipment().get(entry.slot().orElseThrow()).stackCopy().isEmpty()
                         && !entry.matches(resident.equipment().get(entry.slot().orElseThrow()).stackCopy()))
                 || profile.entries().stream().filter(entry -> entry.kind() == LoadoutProfile.Kind.HORSE_ARMOR)
-                    .anyMatch(entry -> ResidentMounts.horse(loaded).filter(horse ->
+                    .anyMatch(entry -> Optional.of(loaded.mob()).filter(ResidentEntity.class::isInstance)
+                        .map(ResidentEntity.class::cast).flatMap(ResidentMounts::horse).filter(horse ->
                         !MountEquipment.armor(horse).isEmpty()
                             && !entry.matches(MountEquipment.armor(horse)))
                         .isPresent());
-            if (needsHorse || blocked || deficits.values().stream().anyMatch(count -> count > 0)) {
+            if (needsHorse || blocked || !unusable.isEmpty() || deficits.values().stream().anyMatch(count -> count > 0)) {
                 incomplete.add(member);
             }
-            ServerLevel level = (ServerLevel) body.level();
+            ServerLevel level = (ServerLevel) body.mob().level();
             if (supplies.unresolvedReservations(level, snapshot)) {
                 complete = false;
             }

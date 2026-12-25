@@ -104,7 +104,7 @@ public final class ThreatMap {
             + Bodies.of(observer).map(body -> body instanceof ResidentEntity resident
                 ? resident.abilities() : body.effects())
                 .map(effects -> effects.value(PatrolContent.ALERT_RANGE)).orElse(0.0);
-        double magnification = observer instanceof ResidentEntity body && ObservationGear.assigned(body)
+        double magnification = Bodies.of(observer).filter(ObservationGear::assigned).isPresent()
             ? FolkwaysVanillaConfig.observationSightMultiplier() : 1;
         return new Vision(base, magnification);
     }

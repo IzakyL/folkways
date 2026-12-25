@@ -16,6 +16,8 @@ import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.facility.api.ResidentGroups;
 import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
+import io.github.izakyl.folkways.core.facility.api.Trial;
+import io.github.izakyl.folkways.core.front.engine.operation.TrialEffects;
 import io.github.izakyl.folkways.core.resident.api.WorkRule;
 import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.state.api.OperationRegistry;
@@ -382,6 +384,11 @@ final class LevelStatePaths {
                 AccessStatePaths.changed(summary, what,
                     chosenWords(context, scope, false, own.equipment(), above, words),
                     chosenWords(context, scope, false, chosen, above, words));
+                refuseUnfit(context, scope, chosen);
+                Trial trial = new Trial(colony);
+                ResidentSettings.edit(trial, scope, level -> level.equipment(chosen));
+                TrialEffects.misarmed(colony, context.server(), trial)
+                    .ifPresent(line -> summary.append("\n").append(line));
                 apply = () -> {
                     if (chosen.isPresent() && ResidentGroups.assignable(colony, scope)) {
                         // Checks a loaded resident against the profile, as the equipment page does.
@@ -416,6 +423,18 @@ final class LevelStatePaths {
             default -> throw invalid();
         }
         return AccessStatePaths.plan(summary, args, own(settings, scope, name).toString(), apply);
+    }
+
+    // One resident's own choice is refused with the reason; a group's is only explained, as others in it may manage.
+    private static void refuseUnfit(StateContext context, UUID scope, Optional<Optional<UUID>> chosen) {
+        Colony colony = context.colony();
+        if (!ResidentGroups.assignable(colony, scope)) {
+            return;
+        }
+        chosen.flatMap(profile -> profile).flatMap(id -> EquipmentProfiles.of(colony).get(id))
+            .flatMap(profile -> EquipmentProfiles.of(colony).misfit(scope, profile)).ifPresent(reason -> {
+                throw new OperationRegistry.Refused("unusable_weapon", reason);
+            });
     }
 
     private static Optional<UUID> profile(Colony colony, JsonElement value) {

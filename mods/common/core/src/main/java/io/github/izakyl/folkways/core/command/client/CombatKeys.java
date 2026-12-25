@@ -15,6 +15,7 @@ public final class CombatKeys {
     public static final KeyMapping ATTACK = mapping("attack_move", GLFW.GLFW_KEY_G);
     public static final KeyMapping MOVE = mapping("move", GLFW.GLFW_KEY_M);
     public static final KeyMapping STOP = mapping("stop", GLFW.GLFW_KEY_H);
+    public static final KeyMapping FOLLOW = mapping("follow", GLFW.GLFW_KEY_L);
     public static final KeyMapping BOARD = mapping("board", GLFW.GLFW_KEY_B);
     public static final KeyMapping DISEMBARK = mapping("disembark", GLFW.GLFW_KEY_N);
     public static final KeyMapping DETAILS = mapping("details", GLFW.GLFW_KEY_I);
@@ -33,7 +34,7 @@ public final class CombatKeys {
     /** Each command-card button's key, by the button's token; a key presses its button when the card shows it. */
     public static final Map<String, KeyMapping> CARD = cards();
     public static final List<KeyMapping> ALL = java.util.stream.Stream.of(java.util.stream.Stream.of(ATTACK,
-        MOVE, STOP, BOARD, DISEMBARK, DETAILS, RELEASE), FACILITY.stream(),
+        MOVE, STOP, FOLLOW, BOARD, DISEMBARK, DETAILS, RELEASE), FACILITY.stream(),
         FACILITY_GRID.stream()).flatMap(each -> each).toList();
 
     private CombatKeys() {
@@ -46,6 +47,7 @@ public final class CombatKeys {
         keys.put("move", MOVE);
         keys.put("attack", ATTACK);
         keys.put("stop", STOP);
+        keys.put("follow", FOLLOW);
         keys.put("details", DETAILS);
         return java.util.Collections.unmodifiableMap(keys);
     }

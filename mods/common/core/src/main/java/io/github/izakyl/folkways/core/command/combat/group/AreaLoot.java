@@ -79,6 +79,8 @@ final class AreaLoot {
     private final Set<BlockPos> reserved = new HashSet<>();
     private final Set<BlockPos> exhausted = new HashSet<>();
     private final Map<UUID, Map<BlockPos, Failure>> failures = new HashMap<>();
+    // Containers someone had no room for, and the members who opened them to find that out.
+    private final Map<BlockPos, Set<UUID>> crowdedOut = new HashMap<>();
 
     private record Stop(BlockPos target, WorldPos footing) {}
     private record Failure(BlockPos from, BlockPos footing, boolean retried) {}
@@ -98,7 +100,6 @@ final class AreaLoot {
         var current = assignments.get(body.id());
         if (current != null) return Optional.of(current.footing());
         if (body.mob().level() != level) return Optional.empty();
-        boolean room = hasSpace(body);
         var here = body.mob().blockPosition();
         var failed = failures.getOrDefault(body.id(), Map.of());
         var threats = new ArrayList<BlockPos>();
@@ -117,8 +118,9 @@ final class AreaLoot {
                         // Even without another stop to move us away, try mining from a different side once.
                         if (deferred) retry.add(pos);
                         else threats.add(pos);
-                    } else if (!deferred && room && entity instanceof Container) {
-                        containers.add(pos);
+                    } else if (entity instanceof Container box) {
+                        if (!mayTake(body, pos, box)) crowdedOut.computeIfAbsent(pos, ignored -> new HashSet<>());
+                        else if (!deferred) containers.add(pos);
                     }
                 });
             }
@@ -249,7 +251,16 @@ final class AreaLoot {
             Container contents = personal
                 ? commander().flatMap(player -> PersonalLoot.open(target, player)).orElse(null)
                 : box;
-            if (contents == null || !collect(body, contents) || personal && contents.isEmpty()) {
+            if (contents == null) {
+                exhausted.add(pos);
+                return;
+            }
+            boolean collected = collect(body, contents);
+            if (contents.isEmpty()) {
+                if (personal || !collected) exhausted.add(pos);
+            } else if (!fits(body, contents)) {
+                crowdedOut.computeIfAbsent(pos, ignored -> new HashSet<>()).add(body.id());
+            } else if (!collected) {
                 exhausted.add(pos);
             }
         }
@@ -266,14 +277,33 @@ final class AreaLoot {
         loot.removeAllItems().forEach(stack -> Block.popResource(level, stop, stack));
     }
 
+    /** The packs are full when nothing more could go in, or when goods stayed behind that no member had room for. */
     boolean full(List<Body> squad) {
-        return squad.stream().noneMatch(this::hasSpace);
+        if (squad.stream().noneMatch(this::hasSpace)) return true;
+        var excluded = excluded();
+        return crowdedOut.keySet().stream().filter(pos -> !exhausted.contains(pos))
+            .anyMatch(pos -> source(pos, excluded).filter(entity -> entity instanceof Container box
+                && squad.stream().noneMatch(body -> mayTake(body, pos, box))).isPresent());
     }
 
+    /** Room for something: an empty cell, or a stack that can still grow. What a closed container holds decides the rest. */
     private boolean hasSpace(Body body) {
         var pack = body.pack();
-        for (int slot = 0; slot < pack.ownCells(); slot++) {
-            if (pack.getItem(slot).isEmpty()) return true;
+        for (int slot = 0; slot < pack.getContainerSize(); slot++) {
+            var stack = pack.getItem(slot);
+            if (stack.isEmpty() || stack.getCount() < pack.slotLimit(slot, stack)) return true;
+        }
+        return false;
+    }
+
+    private boolean mayTake(Body body, BlockPos pos, Container box) {
+        return hasSpace(body) && !crowdedOut.getOrDefault(pos, Set.of()).contains(body.id())
+            && (box instanceof BlockEntity entity && personal(entity) || !Containers.known(box) || fits(body, box));
+    }
+
+    private static boolean fits(Body body, Container contents) {
+        for (int index = 0; index < contents.getContainerSize(); index++) {
+            if (body.pack().room(contents.getItem(index)) > 0) return true;
         }
         return false;
     }
@@ -323,19 +353,16 @@ final class AreaLoot {
         return Optional.empty();
     }
 
-    /** Use empty pack cells to leave the squad's provisions untouched. */
-    private boolean collect(Body body, Container source) {
-        var pack = body.pack();
+    /** Finds go in like any goods. What the resident is to keep is counted, not told apart by cell. */
+    private static boolean collect(Body body, Container source) {
         boolean collected = false;
-        int slot = 0;
         for (int index = 0; index < source.getContainerSize(); index++) {
-            var stack = source.getItem(index);
-            if (stack.isEmpty()) continue;
-            while (slot < pack.ownCells() && !pack.getItem(slot).isEmpty()) slot++;
-            if (slot >= pack.ownCells()) break;
-            var moved = source.removeItem(index, pack.slotLimit(slot, stack));
+            int room = body.pack().room(source.getItem(index));
+            if (room == 0) continue;
+            var moved = source.removeItem(index, room);
             if (moved.isEmpty()) continue;
-            pack.setItem(slot++, moved);
+            var rest = body.pack().insert(moved);
+            if (!rest.isEmpty()) body.mob().spawnAtLocation(rest);
             collected = true;
         }
         if (collected) source.setChanged();

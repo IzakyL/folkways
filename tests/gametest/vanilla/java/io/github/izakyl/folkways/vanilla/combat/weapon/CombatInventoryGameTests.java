@@ -69,7 +69,7 @@ public final class CombatInventoryGameTests {
             remove.run();
             body.discard();
         });
-        var walk = new io.github.izakyl.folkways.vanilla.person.walk.OnFoot(1,
+        var walk = new io.github.izakyl.folkways.core.work.support.walk.OnFoot(1,
             () -> "folkways.refusal.unreachable");
         var goals = java.util.Set.of(WorldPos.of(level, feet.offset(7, 0, 0)));
         walk.setOut(level, body, goals);

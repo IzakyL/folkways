@@ -3,5 +3,5 @@
   "package": "io.github.izakyl.folkways.vanilla.person.mixin",
   "compatibilityLevel": "JAVA_${javaVersion}",
   "client": ["cast.FishingRodCastMixin", "cast.RodLayers"],
-  "mixins": ["PathNavigationMixin", "ProjectileWeaponInvoker"]
+  "mixins": []
 }

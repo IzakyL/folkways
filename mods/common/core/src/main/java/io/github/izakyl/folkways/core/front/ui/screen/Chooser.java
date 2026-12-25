@@ -165,12 +165,12 @@ final class Chooser {
     }
 
     private static void found(ServerPlayer serverPlayer, String typed) {
-        String name = typed.trim();
-        if (name.length() > Charter.MAX_NAME) {
+        Optional<String> name = Charter.nameFrom(typed);
+        if (name.isEmpty()) {
             serverPlayer.displayClientMessage(Component.translatable(CharterRefusal.BAD_NAME.translationKey()), true);
             return;
         }
-        Colony colony = Charters.found(serverPlayer, name);
+        Colony colony = Charters.found(serverPlayer, name.get());
         CurrentColony.choose(serverPlayer, colony);
         ColonyShell.reopen(serverPlayer);
     }

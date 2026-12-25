@@ -4,7 +4,6 @@ import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.front.api.Registering;
-import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.neoforged.bus.api.IEventBus;
@@ -22,7 +21,6 @@ public final class WaresPlugin {
         NeoForge.EVENT_BUS.addListener(DefinedFacilities.CoverageChanged.class, WaresContent::coverageChanged);
         modBus.addListener(Declaring.class, WaresContent::declare);
         modBus.addListener(Registering.class, WaresContent::enroll);
-        modBus.addListener(RegisteringUi.class, event -> event.outline(WaresContent::otherHalf));
         if (ModBootstrap.client()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(WorkshopScene::declare));
         }

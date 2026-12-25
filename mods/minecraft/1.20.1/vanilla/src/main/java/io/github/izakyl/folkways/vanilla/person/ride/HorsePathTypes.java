@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.ride;
 
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentNodeEvaluator;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;

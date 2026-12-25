@@ -62,7 +62,7 @@ for(var view:colony.views(server)){
     one.put("x",at.getX());one.put("y",at.getY());one.put("z",at.getZ());
     cells.add(one);
   }
-  for(var pos:view.blocks(ResourceLocation.parse("folkways_vanilla:store")))
+  for(var pos:view.blocks(ResourceLocation.parse("folkways_core:store")))
     if(view.level().getBlockEntity(pos) instanceof Container chest)
       for(int i=0;i<chest.getContainerSize();i++){var stack=chest.getItem(i);if(stack.is(item))stock+=stack.getCount();}
 }

@@ -308,8 +308,8 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     await testInfo.attach("waypoints", { path: routeShot, contentType: "image/png" });
 
     const keys = await client.run(KEY_SETTINGS, { stop: letterCode(72) });
-    expect(keys.codes).toEqual([71, 77, 72, 66, 78, 73, 74, ...FACILITY_KEYS].map(letterCode));
-    expect(keys.categories).toEqual(Array(7 + FACILITY_KEYS.length).fill(combat.expectedCategory));
+    expect(keys.codes).toEqual([71, 77, 72, 76, 66, 78, 73, 74, ...FACILITY_KEYS].map(letterCode));
+    expect(keys.categories).toEqual(Array(8 + FACILITY_KEYS.length).fill(combat.expectedCategory));
     expect(keys.hintBindings.filter(Boolean)).toEqual(["key.folkways.rts.release_control"]);
     expect((await client.run(READ_CLIENT)).buttons.some(hit =>
       ["ATTACK_MOVE", "STOP", "RELEASE"].includes(hit.kind))).toBe(false);
@@ -435,7 +435,7 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     expectMode(modeReturn.client, false);
     routeRequest = (await client.run(READ_CLIENT)).route.request;
     const rebound = await client.run(KEY_SETTINGS, { stop: letterCode(75) });
-    expect(rebound.codes).toEqual([71, 77, 75, 66, 78, 73, 74, ...FACILITY_KEYS].map(letterCode));
+    expect(rebound.codes).toEqual([71, 77, 75, 76, 66, 78, 73, 74, ...FACILITY_KEYS].map(letterCode));
     expect(rebound.hintBindings.filter(Boolean)).toEqual(["key.folkways.rts.release_control"]);
     await input.key(client, { keyCode: 72 });
     expect((await client.run(READ_CLIENT)).route.request, "old H binding must stop issuing commands").toBe(routeRequest);

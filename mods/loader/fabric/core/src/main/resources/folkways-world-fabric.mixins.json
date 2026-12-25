@@ -14,7 +14,8 @@
     "BlockChangesMixin",
     "PlayerPlacementMixin",
     "ExplosionDamageMixin",
-    "ResidentTickMixin"
+    "ResidentTickMixin",
+    "PathNavigationMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

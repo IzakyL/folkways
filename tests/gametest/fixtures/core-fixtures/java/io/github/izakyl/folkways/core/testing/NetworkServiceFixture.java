@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.plan.api.Produce;
 import io.github.izakyl.folkways.core.plan.api.Refinement;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.Need;
@@ -80,7 +81,7 @@ public final class NetworkServiceFixture {
         }
         colony = Colonies.mint(level.getServer());
         for (BlockPos terminal : terminals) {
-            colony.hold(WaresContent.STORE, new Claimed.Block(
+            colony.hold(ColonyStores.ID, new Claimed.Block(
                 WorldPos.of(level, helper.absolutePos(terminal)))).orElseThrow();
         }
         var stores = new ArrayList<>(terminals.stream()
@@ -98,7 +99,7 @@ public final class NetworkServiceFixture {
             level.setBlockAndUpdate(fuelStore, Blocks.CHEST.defaultBlockState());
             ((Container) level.getBlockEntity(fuelStore)).setItem(0, new ItemStack(Items.COAL));
             WorldPos fuelAt = WorldPos.of(level, fuelStore);
-            colony.hold(WaresContent.STORE, new Claimed.Block(fuelAt)).orElseThrow();
+            colony.hold(ColonyStores.ID, new Claimed.Block(fuelAt)).orElseThrow();
             stores.add(fuelAt);
         } else {
             level.setBlockAndUpdate(station, Blocks.CRAFTING_TABLE.defaultBlockState());

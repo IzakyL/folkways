@@ -121,8 +121,7 @@ public final class V11_ResidentSettings implements Step {
                 list.putBoolean("limited", true);
                 ListTag members = new ListTag();
                 for (String member : lists.getCompound(scope).getAllKeys()) {
-                    UUID value = UUID.fromString(member);
-                    members.add(NbtUtils.createUUID(value));
+                    members.add(NbtUtils.createUUID(UUID.fromString(member)));
                 }
                 list.put("members", members);
                 converted.add(list);

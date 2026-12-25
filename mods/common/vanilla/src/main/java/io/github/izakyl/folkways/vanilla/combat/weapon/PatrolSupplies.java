@@ -28,6 +28,8 @@ import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.core.combat.api.WeaponHands;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.nio.charset.StandardCharsets;
@@ -43,6 +45,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -74,7 +77,7 @@ public final class PatrolSupplies {
     public record Status(State state, String reason, long missing) {
     }
 
-    record Authority(ResidentEntity body, DefenseControl.Order order, long duty, long until, long revision) {
+    record Authority(WeaponHands body, DefenseControl.Order order, long duty, long until, long revision) {
     }
 
     // One entry asked of the planner: its goal is stated unchanged until it ends, and asked afresh after if still short.
@@ -93,7 +96,6 @@ public final class PatrolSupplies {
     private final Map<UUID, Status> statuses = new HashMap<>();
     private final Map<UUID, Asked> asked = new HashMap<>();
     private final Set<UUID> underway = new HashSet<>();
-    private final Set<UUID> awaitingWeapon = new HashSet<>();
 
     public PatrolSupplies(Colony colony) {
         this(colony, () -> { });
@@ -121,16 +123,6 @@ public final class PatrolSupplies {
     public void clear(Body body) {
         validate(body);
         profiles().assign(List.of(body.id()), Optional.empty());
-    }
-
-    void weaponFailed(UUID resident) {
-        if (profiles().assigned(resident).isPresent()) {
-            awaitingWeapon.add(resident);
-        }
-    }
-
-    boolean awaitingWeapon(UUID resident) {
-        return awaitingWeapon.contains(resident);
     }
 
     public Status status(UUID resident) {
@@ -177,13 +169,13 @@ public final class PatrolSupplies {
     private void validate(Body body) {
         if (!(body.mob().level() instanceof ServerLevel level)
             || !level.getServer().isSameThread()
-            || !(body.mob() instanceof ResidentEntity)
+            || WeaponHands.of(body.mob()).isEmpty()
             || !body.mob().isAlive()
             || body.mob().isRemoved()
             || body.colonyId().filter(colony.id()::equals).isEmpty()
             || colony.claimOf(body.id()).isEmpty()) {
             throw new IllegalArgumentException(
-                "patrol loadouts require a loaded person held by this colony on its server"
+                "patrol loadouts require a loaded resident with weapon hands, held by this colony on its server"
                 + " thread");
         }
     }
@@ -193,14 +185,13 @@ public final class PatrolSupplies {
         revisions.merge(resident, 1L, Long::sum);
         withdraw(resident);
         refilling.remove(resident);
-        awaitingWeapon.remove(resident);
         statuses.put(resident, new Status(State.CANCELLED, "profile changed", 0));
         var server = GameRuntime.currentServer();
         for (ServerLevel level : server.getAllLevels()) {
-            if (level.getEntity(resident) instanceof ResidentEntity body) {
+            WeaponHands.of(level.getEntity(resident)).ifPresent(body -> {
                 body.stopCombat();
-                mounts.reconcile(level, body, profiles().assigned(resident));
-            }
+                mount(level, body);
+            });
         }
     }
 
@@ -219,12 +210,11 @@ public final class PatrolSupplies {
         Set<UUID> roster = new HashSet<>();
         colony.residents().forEach(resident -> roster.add(resident.id()));
         refilling.keySet().retainAll(roster);
-        awaitingWeapon.retainAll(roster);
         for (var entry : List.copyOf(asked.entrySet())) {
             Authority authority = entry.getValue().authority();
             if (!valid(authority)
-                || !(authority.body().level() instanceof ServerLevel level)
-                || level.getEntity(entry.getKey()) != authority.body()) {
+                || !(authority.body().mob().level() instanceof ServerLevel level)
+                || level.getEntity(entry.getKey()) != authority.body().mob()) {
                 withdraw(entry.getKey());
                 report(entry.getKey(), State.CANCELLED, "resident or order left", 0);
             }
@@ -247,11 +237,10 @@ public final class PatrolSupplies {
         statuses.clear();
         duties.clear();
         refilling.clear();
-        awaitingWeapon.clear();
     }
 
     public List<Amount> keeps(Body body) {
-        if (!(body.mob() instanceof ResidentEntity)) {
+        if (WeaponHands.of(body.mob()).isEmpty()) {
             return List.of();
         }
         InventorySnapshot.Resident resident = colony.inventory().snapshot().residents().get(body.id());
@@ -296,10 +285,11 @@ public final class PatrolSupplies {
 
     // Withdraw outstanding requests when the resident may no longer resupply.
     public void resupply(Worker who, Optional<? extends DefenseControl.Order> order, long duty, long until) {
-        if (!(who.body() instanceof ResidentEntity body) || !(body.level() instanceof ServerLevel level)) {
+        WeaponHands body = WeaponHands.of(who.body()).orElse(null);
+        if (body == null || !(who.body().level() instanceof ServerLevel level)) {
             return;
         }
-        mounts.reconcile(level, body, profiles().assigned(body.id()));
+        mount(level, body);
         if (profiles().assigned(body.id()).isEmpty()) {
             withdraw(body.id());
             return;
@@ -346,7 +336,10 @@ public final class PatrolSupplies {
             }
             return;
         }
-        LoadoutProfile profile = profiles().assigned(body.id()).orElseThrow();
+        LoadoutProfile whole = profiles().assigned(body.id()).orElseThrow();
+        Set<UUID> unusable = unusable(body, whole);
+        LoadoutProfile profile = unusable.isEmpty() ? whole : new LoadoutProfile(whole.id(), whole.name(),
+            whole.entries().stream().filter(entry -> !unusable.contains(entry.id())).toList());
         for (LoadoutProfile.Entry entry : profile.entries()) {
             if (!entry.available()) {
                 withdraw(body.id());
@@ -354,8 +347,8 @@ public final class PatrolSupplies {
                 return;
             }
             if (entry.kind() == LoadoutProfile.Kind.ARMOR
-                && !body.getItemBySlot(entry.slot().orElseThrow()).isEmpty()
-                && !entry.matches(body.getItemBySlot(entry.slot().orElseThrow()))
+                && !body.mob().getItemBySlot(entry.slot().orElseThrow()).isEmpty()
+                && !entry.matches(body.mob().getItemBySlot(entry.slot().orElseThrow()))
                 && !Equipment.managed(body, entry.slot().orElseThrow())) {
                 report(body.id(), State.BLOCKED, "armor slot occupied", 1);
                 return;
@@ -383,7 +376,7 @@ public final class PatrolSupplies {
                 underway.add(body.id());
             }
             if (!personalMissing) {
-                awaitingWeapon.remove(body.id());
+                profiles().ledger().weaponReady(body.id());
             }
             if (profile.entries().stream().anyMatch(entry -> entry.kind() == LoadoutProfile.Kind.MOUNT)
                     && !mounts.assigned(body.id())) {
@@ -403,7 +396,7 @@ public final class PatrolSupplies {
         Map<UUID, Ask> asks = current == null ? new LinkedHashMap<>() : current.asks();
         boolean differs = current == null || !asks.keySet().equals(wanted.keySet());
         asks.keySet().retainAll(wanted.keySet());
-        WorkSite into = new WorkSite.AtEntity(body.id(), WorldSpaces.at(body));
+        WorkSite into = new WorkSite.AtEntity(body.id(), WorldSpaces.at(body.mob()));
         for (LoadoutProfile.Entry entry : profile.entries()) {
             Integer missing = wanted.get(entry.id());
             if (missing != null && !asks.containsKey(entry.id())) {
@@ -463,15 +456,22 @@ public final class PatrolSupplies {
             .toList();
     }
 
+    // Only people ride for their profile.
+    private void mount(ServerLevel level, WeaponHands body) {
+        if (body.mob() instanceof ResidentEntity person) {
+            mounts.reconcile(level, person, profiles().assigned(person.id()));
+        }
+    }
+
     private static boolean mount(LoadoutProfile.Entry entry) {
         return entry.kind() == LoadoutProfile.Kind.MOUNT || entry.kind() == LoadoutProfile.Kind.HORSE_ARMOR;
     }
 
     boolean valid(Authority authority) {
-        ResidentEntity body = authority.body();
-        if (!(body.level() instanceof ServerLevel level)
-            || !body.isAlive()
-            || body.isRemoved()
+        WeaponHands body = authority.body();
+        if (!(body.mob().level() instanceof ServerLevel level)
+            || !body.mob().isAlive()
+            || body.mob().isRemoved()
             || body.colonyId().filter(colony.id()::equals).isEmpty()
             || colony.claimOf(body.id()).isEmpty()
             || revisions.getOrDefault(body.id(), 0L) != authority.revision()) {
@@ -518,8 +518,14 @@ public final class PatrolSupplies {
         }
     }
 
+    /** The entries for weapons this body cannot fight with, which nobody should fetch for it. */
+    Set<UUID> unusable(WeaponHands body, LoadoutProfile profile) {
+        return profiles().ledger().get(profile.id()).stream()
+            .flatMap(kit -> kit.unusable(body).stream()).map(EquipmentProfile.Entry::id).collect(Collectors.toSet());
+    }
+
     // Entries refilled now and how many each is short: an entry starts below its threshold and keeps on until full.
-    private Map<UUID, Integer> wanted(ResidentEntity body, LoadoutProfile profile, Map<UUID, Integer> deficits) {
+    private Map<UUID, Integer> wanted(WeaponHands body, LoadoutProfile profile, Map<UUID, Integer> deficits) {
         Set<UUID> active = refilling.computeIfAbsent(body.id(), ignored -> new HashSet<>());
         Map<UUID, Integer> wanted = new LinkedHashMap<>();
         for (LoadoutProfile.Entry entry : profile.entries()) {
@@ -538,24 +544,25 @@ public final class PatrolSupplies {
         return wanted;
     }
 
-    Map<UUID, Integer> observedDeficits(ResidentEntity body, LoadoutProfile profile,
+    Map<UUID, Integer> observedDeficits(WeaponHands body, LoadoutProfile profile,
                                        InventorySnapshot.Resident resident) {
         List<ItemStack> carried = new ArrayList<>(resident.pack().stream().map(SlotSnapshot::stackCopy).toList());
         if (body.weaponDrawn()) {
-            carried.add(body.getMainHandItem().copy());
+            carried.add(body.mob().getMainHandItem().copy());
         }
         return allocate(profile, carried, slot -> resident.equipment().containsKey(slot)
             ? resident.equipment().get(slot).stackCopy() : ItemStack.EMPTY, kind -> tack(body, kind));
     }
 
     /** Allocate each physical unit once, in profile order, including matching loaded ammunition. */
-    public Map<UUID, Integer> deficits(ResidentEntity body, LoadoutProfile profile) {
+    public Map<UUID, Integer> deficits(WeaponHands body, LoadoutProfile profile) {
         List<ItemStack> carried = new ArrayList<>(ResidentWeapons.carried(body));
-        return allocate(profile, carried, body::getItemBySlot, kind -> tack(body, kind));
+        return allocate(profile, carried, body.mob()::getItemBySlot, kind -> tack(body, kind));
     }
 
-    private static ItemStack tack(ResidentEntity body, LoadoutProfile.Kind kind) {
-        return ResidentMounts.horse(body).map(horse -> kind == LoadoutProfile.Kind.MOUNT
+    private static ItemStack tack(WeaponHands body, LoadoutProfile.Kind kind) {
+        return Optional.of(body.mob()).filter(ResidentEntity.class::isInstance).map(ResidentEntity.class::cast)
+            .flatMap(ResidentMounts::horse).map(horse -> kind == LoadoutProfile.Kind.MOUNT
             ? horse.getSlot(400).get() : MountEquipment.armor(horse)).orElse(ItemStack.EMPTY);
     }
 
@@ -614,7 +621,7 @@ public final class PatrolSupplies {
         return Collections.unmodifiableMap(missing);
     }
 
-    public Component detail(ResidentEntity body) {
+    public Component detail(Body body) {
         return profiles().assigned(body.id())
             .map(profile -> Component.literal(profile.name()))
             .orElseGet(() -> Component.translatable("folkways.level.equipment.none"));

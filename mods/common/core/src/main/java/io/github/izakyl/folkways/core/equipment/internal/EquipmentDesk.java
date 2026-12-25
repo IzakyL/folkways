@@ -120,6 +120,8 @@ final class EquipmentDesk {
         } catch (IllegalArgumentException | IllegalStateException | NoSuchElementException rejected) {
             if (rejected instanceof EquipmentKits.Refused refused) {
                 message = text("refused", refused.problem().reason());
+            } else if (rejected instanceof EquipmentProfiles.Unfit unfit) {
+                message = text("refused", unfit.reason());
             } else if (message == null) {
                 message = text("rejected");
             }

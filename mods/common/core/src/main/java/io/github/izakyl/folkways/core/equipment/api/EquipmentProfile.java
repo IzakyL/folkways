@@ -1,8 +1,10 @@
 package io.github.izakyl.folkways.core.equipment.api;
 
 import io.github.izakyl.folkways.core.combat.api.Loadouts;
+import io.github.izakyl.folkways.core.combat.api.WeaponHands;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
+import io.github.izakyl.folkways.core.resident.api.Body;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -116,6 +118,13 @@ public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolea
 
     public List<Entry> carried() {
         return entries.stream().filter(entry -> !entry.slotted() && entry.parent().isEmpty()).toList();
+    }
+
+    /** The weapons in the profile this body cannot fight with, so it neither fetches nor draws them. */
+    public List<Entry> unusable(Body body) {
+        Optional<WeaponHands> hands = WeaponHands.of(body.mob());
+        return entries.stream().filter(entry -> entry.weapon() && samples(entry.items()).stream()
+            .noneMatch(stack -> hands.filter(held -> held.wields(stack)).isPresent())).toList();
     }
 
     public EquipmentProfile renamed(String newName) {

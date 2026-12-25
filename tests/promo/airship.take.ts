@@ -499,7 +499,7 @@ for(var resident:colony.residents()){
     "doing",body.doing().map(Object::toString).orElse("idle"),
     "pack",body.pack().contents().stream().map(Object::toString).toList()));
 }
-for(var view:colony.views(server))for(var pos:view.blocks(ResourceLocation.parse("folkways_vanilla:store")))if(level.getBlockEntity(pos) instanceof Container chest)
+for(var view:colony.views(server))for(var pos:view.blocks(ResourceLocation.parse("folkways_core:store")))if(level.getBlockEntity(pos) instanceof Container chest)
   for(int i=0;i<chest.getContainerSize();i++){var stack=chest.getItem(i);if(stack.is(Items.OAK_PLANKS))planks+=stack.getCount();if(stack.is(Items.STICK))sticks+=stack.getCount();if(stack.is(Items.COOKED_BEEF))cooked+=stack.getCount();if(stack.is(Items.WHEAT))wheat+=stack.getCount();}
 var said=new LinkedHashMap<String,Object>();
 said.put("ok",true);said.put("aboard",aboard);said.put("workers",workers);said.put("planks",planks);said.put("sticks",sticks);

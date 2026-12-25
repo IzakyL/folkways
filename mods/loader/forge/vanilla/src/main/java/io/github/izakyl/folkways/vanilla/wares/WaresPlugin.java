@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.vanilla.wares;
 
-import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.common.MinecraftForge;
@@ -19,7 +18,6 @@ public final class WaresPlugin {
         MinecraftForge.EVENT_BUS.addListener(WaresContent::coverageChanged);
         modBus.addListener(WaresContent::declare);
         modBus.addListener(WaresContent::enroll);
-        modBus.addListener((RegisteringUi event) -> event.outline(WaresContent::otherHalf));
         if (FMLEnvironment.dist.isClient()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(WorkshopScene::declare));
         }

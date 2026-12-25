@@ -1,5 +1,8 @@
 package io.github.izakyl.folkways.core;
 
+import io.github.izakyl.folkways.core.store.StoreContent;
+import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
+import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.base.FolkwaysMixinPlugin;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.base.persist.upgrade.ConfigRenames;
@@ -87,9 +90,12 @@ public abstract class CoreLifecycle {
         RtsIntegration.install(modBus);
         EquipmentIntegration.install(modBus);
         CoreBootstrap.installFacilities();
+        CoreBootstrap.installCombat();
         modBus.addListener(FacilitySetup::declare);
         StdBallistics.install();
         modBus.addListener(Declaring.class, CoreBootstrap::declare);
+        modBus.addListener(Registering.class, StoreContent::enroll);
+        modBus.addListener(RegisteringUi.class, StoreContent::outline);
         modBus.addListener(FMLCommonSetupEvent.class, CoreLifecycle::openDeclarations);
         modBus.addListener(CoreLifecycle::reportDegradedMixins);
         modBus.addListener(LoosePack::addPackFinder);

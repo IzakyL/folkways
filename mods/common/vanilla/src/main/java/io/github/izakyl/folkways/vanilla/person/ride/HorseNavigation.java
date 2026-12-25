@@ -2,8 +2,8 @@ package io.github.izakyl.folkways.vanilla.person.ride;
 
 import io.github.izakyl.folkways.core.resident.api.MobControls;
 import io.github.izakyl.folkways.core.world.api.ClimbableBlocks;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentNodeEvaluator;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentPathNavigation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;

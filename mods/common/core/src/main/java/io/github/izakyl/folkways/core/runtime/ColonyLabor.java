@@ -444,7 +444,7 @@ public final class ColonyLabor implements WorkListener {
         }
         if (runner.rested()) {
             survey.read(runner.resident());
-            if (!Kit.of(works, body).cargoIn(body).isEmpty()) {
+            if (!Kit.of(works, body).looseIn(body).isEmpty()) {
                 inbox.raise(new Message.Idle(runner.resident()));
             }
         }

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.golems;
 
+import io.github.izakyl.folkways.core.extension.api.Relating;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.shell.golems.domain.GolemContent;
@@ -15,11 +16,13 @@ public final class GolemPlugin {
     }
 
     public static void install(IEventBus modBus) {
+        Golems.register();
         modBus.addListener((Declaring event) -> {
             Golems.install();
             GolemContent.declare(event);
             GolemKinds.declare(event);
         });
+        modBus.addListener((Relating event) -> GolemKinds.relate(event));
         modBus.addListener((Registering event) -> {
             GolemContent.enroll(event);
             GolemKinds.enroll(event);

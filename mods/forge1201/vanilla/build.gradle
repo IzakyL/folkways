@@ -10,7 +10,7 @@ mixin {
     add sourceSets.main, "folkways_vanilla.refmap.json"
 }
 apply from: rootProject.file("mixins.gradle")
-registerMixins(["folkways-vanilla-wares.mixins.json"], ["folkways_vanilla.mixins.json", "folkways-vanilla-person.mixins.json"])
+registerMixins(["folkways-vanilla-wares.mixins.json"], ["folkways_vanilla.mixins.json"])
 
 apply from: "toms.gradle"
 apply from: "gecko.gradle"

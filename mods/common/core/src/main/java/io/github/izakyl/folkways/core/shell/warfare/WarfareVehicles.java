@@ -264,35 +264,33 @@ public class WarfareVehicles implements Vehicles.Provider {
         if (vehicle.getLocked()) {
             return Vehicles.Result.refused("unavailable");
         }
-        var squads = CrewSelection.aboard(colony, vehicle.getUUID());
-        if (squads.isEmpty()) {
+        var passengers = CrewSelection.aboard(colony, vehicle.getUUID());
+        if (passengers.isEmpty()) {
             return Vehicles.Result.refused("no_passengers");
         }
         List<BlockPos> footings = new ArrayList<>(VehicleBoarding.footings(vehicle));
-        for (var squad : squads) {
-            for (UUID member : squad.members()) {
-                if (!(level.getEntity(member) instanceof Mob body) || body.getVehicle() != vehicle) {
-                    continue;
-                }
-                int seat = vehicle.getSeatIndex(body);
-                Vec3 at = vehicle.dismount(body);
-                Optional<BlockPos> footing = footings.stream()
-                    .min(Comparator.comparingDouble(pos -> VehicleBoarding.world(vehicle, pos).distanceToSqr(at)));
-                body.stopRiding();
-                if (footing.isPresent()) {
-                    footings.remove(footing.orElseThrow());
-                    Vec3 feet = VehicleBoarding.world(vehicle, footing.orElseThrow());
-                    body.teleportTo(feet.x, feet.y, feet.z);
-                } else {
-                    body.teleportTo(at.x, at.y, at.z);
-                }
-                body.setTarget(null);
-                if (seat >= 0) {
-                    unpicked(vehicle, seat);
-                }
+        for (UUID member : passengers) {
+            if (!(level.getEntity(member) instanceof Mob body) || body.getVehicle() != vehicle) {
+                continue;
             }
-            CrewSelection.disembarked(colony, squad);
+            int seat = vehicle.getSeatIndex(body);
+            Vec3 at = vehicle.dismount(body);
+            Optional<BlockPos> footing = footings.stream()
+                .min(Comparator.comparingDouble(pos -> VehicleBoarding.world(vehicle, pos).distanceToSqr(at)));
+            body.stopRiding();
+            if (footing.isPresent()) {
+                footings.remove(footing.orElseThrow());
+                Vec3 feet = VehicleBoarding.world(vehicle, footing.orElseThrow());
+                body.teleportTo(feet.x, feet.y, feet.z);
+            } else {
+                body.teleportTo(at.x, at.y, at.z);
+            }
+            body.setTarget(null);
+            if (seat >= 0) {
+                unpicked(vehicle, seat);
+            }
         }
+        CrewSelection.disembarked(colony, vehicle.getUUID());
         return Vehicles.Result.success();
     }
 

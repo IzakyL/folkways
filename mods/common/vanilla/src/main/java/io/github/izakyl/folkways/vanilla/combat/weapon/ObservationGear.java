@@ -2,7 +2,7 @@ package io.github.izakyl.folkways.vanilla.combat.weapon;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import io.github.izakyl.folkways.core.resident.api.Body;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -24,8 +24,8 @@ public final class ObservationGear {
             .map(id -> new ItemStack(BuiltInRegistries.ITEM.get(id))).toList();
     }
 
-    public static boolean assigned(ResidentEntity body) {
-        if (!(body.level() instanceof ServerLevel level)) {
+    public static boolean assigned(Body body) {
+        if (!(body.mob().level() instanceof ServerLevel level)) {
             return false;
         }
         return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))

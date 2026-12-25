@@ -539,6 +539,7 @@ public final class UnitGroupGameTests {
         group.patrol(List.of(scene.line(8), scene.line(18)));
         Body previous = people.getFirst();
         AtomicReference<Body> returned = new AtomicReference<>();
+        AtomicReference<ResidentCommands.Order> order = new AtomicReference<>();
         helper.startSequence()
             .thenWaitUntil(
             () ->
@@ -550,9 +551,10 @@ public final class UnitGroupGameTests {
                 CompoundTag saved = new CompoundTag();
                 previous.mob().save(saved);
                 previous.mob().remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                order.set(old);
                 helper.assertTrue(
-                    old.status() == ResidentCommands.Status.RELEASED,
-                    "unload releases the old entity's transient order");
+                    old.status() == ResidentCommands.Status.MOVING,
+                    "an unload leaves the order waiting for the resident");
                 Body replacement =
                     (Body) EntityType.loadEntityRecursive(saved, scene.level, entity -> entity);
                 returned.set(replacement);
@@ -561,6 +563,8 @@ public final class UnitGroupGameTests {
                 helper.assertTrue(
                     replacement.id().equals(previous.id()) && replacement.mob() != previous.mob(),
                     "the replacement has the same persistent resident identity and a distinct entity instance");
+                helper.assertTrue(scene.commands.current(previous.id()).orElseThrow() == order.get(),
+                    "the order belongs to the resident, not to the entity that was replaced");
             })
             .thenWaitUntil(
             () -> {
@@ -575,11 +579,10 @@ public final class UnitGroupGameTests {
                     scene.commands
                     .current(returned.get().id())
                     .filter(
-                    order ->
-                        order.mode() == ResidentCommands.Mode.GUARD
-                            && order.boundTo(returned.get()))
+                    current ->
+                        current.mode() == ResidentCommands.Mode.GUARD)
                     .isPresent(),
-                    "the replacement entity owns a fresh guard order");
+                    "the replacement entity still has its guard order");
             })
             .thenWaitUntil(() -> helper.assertTrue(scene.holdingAtX(group, returned.get(), 18),
                 "the replacement reaches the next patrol stop"))
@@ -828,8 +831,7 @@ public final class UnitGroupGameTests {
         boolean holding(UnitGroup group, Body body) {
             var destination = group.destinations().get(body.id());
             return destination != null && Reach.standingAt(body.mob().position(), destination.block(level))
-                && commands.current(body.id()).filter(order -> order.boundTo(body)
-                    && order.mode() == ResidentCommands.Mode.GUARD
+                && commands.current(body.id()).filter(order -> order.mode() == ResidentCommands.Mode.GUARD
                     && order.status() == ResidentCommands.Status.HOLDING).isPresent();
         }
 

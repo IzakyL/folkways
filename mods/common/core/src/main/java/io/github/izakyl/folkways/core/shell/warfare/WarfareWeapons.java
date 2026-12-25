@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -76,9 +77,13 @@ public final class WarfareWeapons {
     }
 
     public static void ticked(Entity entity) {
-        if (!(entity instanceof WeaponHands body) || body.mob().level().isClientSide()) {
+        if (entity.level().isClientSide() || !(entity instanceof Mob mob)) {
             return;
         }
+        WeaponHands.of(mob).ifPresent(WarfareWeapons::tick);
+    }
+
+    private static void tick(WeaponHands body) {
         boolean changed = false;
         for (int slot = 0; slot < body.pack().getContainerSize(); slot++) {
             changed |= tick(body, body.pack().getItem(slot));

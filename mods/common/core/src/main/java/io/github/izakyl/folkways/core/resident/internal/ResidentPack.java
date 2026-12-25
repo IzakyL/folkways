@@ -212,6 +212,21 @@ public final class ResidentPack implements Pack {
     }
 
     @Override
+    public int room(ItemStack stack) {
+        if (assign != null) {
+            Pack current = existing.get();
+            if (current != null) {
+                return current.room(stack);
+            }
+        }
+        ItemStack rest = stack.copy();
+        for (int slot = 0; slot < getContainerSize() && !rest.isEmpty(); slot++) {
+            rest = insertSlot(slot, rest, true);
+        }
+        return stack.getCount() - rest.getCount();
+    }
+
+    @Override
     public int plannableCells(Predicate<Item> tool) {
         Pack current = existing == null ? null : existing.get();
         if (current != null) {

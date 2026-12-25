@@ -19,7 +19,7 @@ public final class MountedMelee {
         return ResidentMounts.riding(body) ? EXTRA_REACH : 0;
     }
 
-    static boolean hit(Mob body, LivingEntity target) {
+    public static boolean hit(Mob body, LivingEntity target) {
         // Measure travel this tick: native delta movement has already been reduced by ground drag.
         double charge = ResidentMounts.horse(body).filter(horse -> body.getVehicle() == horse)
             .map(horse -> Math.min(1, Math.hypot(horse.getX() - horse.xo, horse.getZ() - horse.zo)

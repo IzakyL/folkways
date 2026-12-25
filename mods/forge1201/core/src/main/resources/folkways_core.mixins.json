@@ -15,6 +15,7 @@
         "accessor.BackpackInventoryProviderAccessor",
         "BlockEntityMemberMixin",
         "LevelMixin",
+        "PathNavigationMixin",
         "FenceGateSounds",
         "BlockStateInterestMixin",
         "BlockWatchChunkCacheMixin",

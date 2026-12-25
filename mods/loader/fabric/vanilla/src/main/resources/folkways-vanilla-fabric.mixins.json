@@ -3,5 +3,5 @@
   "package": "io.github.izakyl.folkways.vanilla.mixin",
   "compatibilityLevel": "JAVA_${javaVersion}",
   "client": ["TerminalBounds"],
-  "mixins": ["GateTypeAccessor", "CropGrowthMixin", "CombatTrackerMixin", "NightSkipMixin"]
+  "mixins": ["CropGrowthMixin", "CombatTrackerMixin", "NightSkipMixin"]
 }

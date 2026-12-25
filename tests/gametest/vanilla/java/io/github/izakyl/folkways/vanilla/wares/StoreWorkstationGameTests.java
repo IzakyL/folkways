@@ -14,6 +14,7 @@ import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.plan.api.Produce;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -79,7 +80,7 @@ public final class StoreWorkstationGameTests {
         DECLARED.put(store, Set.of(StoreWorkstations.Capability.CRAFTING));
         presence.refresh(level.getServer());
         helper.assertTrue(workshops(colony, helper).isEmpty(), "a declaration alone does not enroll a store");
-        colony.hold(WaresContent.STORE, new Claimed.Block(store)).orElseThrow();
+        colony.hold(ColonyStores.ID, new Claimed.Block(store)).orElseThrow();
         presence.refresh(level.getServer());
         helper.assertTrue(Facilities.ownerOf(level, store).filter(ContainerFacility.class::isInstance).isPresent(),
             "the pack workstation remains a container facility");
@@ -153,7 +154,7 @@ public final class StoreWorkstationGameTests {
             DECLARED.remove(store);
             colony.raze();
         });
-        colony.hold(WaresContent.STORE, new Claimed.Block(store)).orElseThrow();
+        colony.hold(ColonyStores.ID, new Claimed.Block(store)).orElseThrow();
         for (var entry : Map.of(4, Blocks.CRAFTING_TABLE, 6, Blocks.STONECUTTER, 8, Blocks.SMITHING_TABLE).entrySet()) {
             BlockPos at = helper.absolutePos(new BlockPos(entry.getKey(), 1, 2));
             level.setBlockAndUpdate(at, entry.getValue().defaultBlockState());
@@ -198,7 +199,7 @@ public final class StoreWorkstationGameTests {
             DECLARED.remove(store);
             colony.raze();
         });
-        colony.hold(WaresContent.STORE, new Claimed.Block(store)).orElseThrow();
+        colony.hold(ColonyStores.ID, new Claimed.Block(store)).orElseThrow();
         DECLARED.put(store, Set.of(StoreWorkstations.Capability.CRAFTING));
         var presence = colony.service(WaresContent.ID, WaresPresence.class).orElseThrow();
         presence.refresh(level.getServer());

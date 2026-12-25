@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.vanilla.carts;
 
 import io.github.izakyl.folkways.core.shell.carts.CartClearance;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentNodeEvaluator;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.pathfinder.PathType;

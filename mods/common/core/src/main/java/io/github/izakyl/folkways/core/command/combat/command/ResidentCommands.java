@@ -8,10 +8,13 @@ import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.core.combat.api.Supplies;
 import io.github.izakyl.folkways.core.combat.api.Targets;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
+import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.command.combat.net.SelectionOrders;
 import io.github.izakyl.folkways.core.work.api.Ending;
+import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.Disposition;
 import io.github.izakyl.folkways.core.work.api.Urge;
@@ -26,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -33,6 +37,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /** Server-side orders executed exclusively by Core's existing labour runner. */
@@ -72,7 +77,10 @@ public final class ResidentCommands {
     /** A handle can release only its own order, including after a replacement was issued. */
     public final class Order implements AutoCloseable, DefenseControl.Order {
         private final UUID id = UUID.randomUUID();
-        private final Body body;
+        private final UUID resident;
+        private final ResourceKey<Level> dimension;
+        // The entity last seen for the resident. A reload replaces it without ending the order.
+        private Body body;
         private final WorldPos destination;
         private final Mode mode;
         private final Optional<Vec3> facing;
@@ -87,12 +95,15 @@ public final class ResidentCommands {
         private boolean yielded;
         private boolean deliberateGuard;
         private boolean dangerRetreat;
+        private boolean hurried;
         private volatile AttackEnd attackEnd = AttackEnd.NONE;
         private volatile Status status = Status.MOVING;
         private volatile RefusalKind failure;
 
         private Order(Body body, WorldPos destination, Mode mode, Optional<Vec3> facing) {
             this.body = body;
+            resident = body.id();
+            dimension = body.mob().level().dimension();
             this.destination = destination;
             this.mode = mode;
             this.facing = facing;
@@ -103,7 +114,7 @@ public final class ResidentCommands {
         }
 
         public UUID resident() {
-            return body.id();
+            return resident;
         }
 
         public WorldPos destination() {
@@ -180,11 +191,6 @@ public final class ResidentCommands {
                 || Combatant.get().engaged(body));
         }
 
-        /** A reloaded entity with the same resident UUID needs a fresh transient order. */
-        public boolean boundTo(Body candidate) {
-            return body.mob() == candidate.mob();
-        }
-
         /** A short, renewed combat lease; never survives a cancelled or replaced order. */
         public boolean engaged() {
             return (mode == Mode.GUARD || defensiveOnly())
@@ -210,6 +216,17 @@ public final class ResidentCommands {
             return this;
         }
 
+        /** Travel at a run, to catch up with a squad that has moved on. */
+        public Order hurry() {
+            requireServerThread();
+            hurried = true;
+            return this;
+        }
+
+        boolean hurried() {
+            return hurried || mode == Mode.RETREAT;
+        }
+
         public Optional<RefusalKind> failure() {
             return Optional.ofNullable(failure);
         }
@@ -218,6 +235,8 @@ public final class ResidentCommands {
             release(this);
         }
     }
+
+    private static final int ATTACK_TICKS = 600;
 
     private final Colony colony;
     private final MinecraftServer server;
@@ -405,11 +424,11 @@ public final class ResidentCommands {
 
     List<Urge> urges(Worker who) {
         Order order = active.get(who.resident().id());
-        if (order == null || Vehicles.carried(order.body) || !active(order)) {
+        if (order == null || !active(order) || Vehicles.carried(order.body)) {
             return List.of();
         }
         // The planner borrows an ordinary guard's runner for its supply route.
-        if (order.guarding() && Supplies.of(colony).underway(order.resident())) {
+        if (order.guarding() && (Supplies.of(colony).underway(order.resident()) || supplying(who))) {
             return List.of();
         }
         if (order.mode == Mode.ATTACK) {
@@ -429,6 +448,11 @@ public final class ResidentCommands {
                     ? new AttackNode(this, order, who)
                     : new CommandNode(this, order),
             priority(order)).withPreemption(Disposition.END));
+    }
+
+    private boolean supplying(Worker who) {
+        return colony.service(EquipmentProfiles.ID, EquipmentProfiles.class).filter(profiles ->
+            profiles.supplying(who.resident().id(), who.route().stream().map(Node::id).toList())).isPresent();
     }
 
     Urge.Priority priority(Order order) {
@@ -486,7 +510,7 @@ public final class ResidentCommands {
     boolean active(Order order) {
         boolean activeNow =
             active.get(order.resident()) == order
-            && valid(order.body)
+            && valid(order)
             && (order.mode != Mode.ATTACK || attackTarget(order).isPresent());
         if (activeNow
             && order.status == Status.HOLDING
@@ -520,7 +544,8 @@ public final class ResidentCommands {
     }
 
     void ended(Order order, Ending how) {
-        if (how instanceof Ending.Failed failed && active.remove(order.resident(), order)) {
+        if (how instanceof Ending.Failed failed && present(order).isPresent()
+            && active.remove(order.resident(), order)) {
             order.failure = failed.why();
             if (order.mode == Mode.ATTACK) {
                 AttackEnd why = attackInvalidation(order);
@@ -549,12 +574,22 @@ public final class ResidentCommands {
 
     void tick(MinecraftServer ignored) {
         for (Order order : List.copyOf(active.values())) {
-            if (Vehicles.carried(order.body) && valid(order.body)) {
+            if (present(order).isEmpty() && colony.claimOf(order.resident()).isPresent()) {
+                // Unloaded, or between two entities. An attack still runs out; other orders wait.
+                if (order.mode != Mode.ATTACK) {
+                    order.movingSince++;
+                } else if (server.overworld().getGameTime() - order.movingSince >= ATTACK_TICKS) {
+                    order.attackEnd = AttackEnd.TIMED_OUT;
+                    release(order);
+                }
+                continue;
+            }
+            if (Vehicles.carried(order.body) && valid(order)) {
                 // Flight and time waiting for launch do not count against a ground order.
                 order.movingSince++;
                 continue;
             }
-            if (!valid(order.body) || order.mode == Mode.ATTACK && attackTarget(order).isEmpty()) {
+            if (!valid(order) || order.mode == Mode.ATTACK && attackTarget(order).isEmpty()) {
                 release(order);
             } else if (order.mode == Mode.ATTACK) {
                 // A moving target replaces only this runner's short approach step, never starts
@@ -598,6 +633,43 @@ public final class ResidentCommands {
         active.clear();
     }
 
+    /** The entity that is the resident now, looked up again once the one last seen is gone. */
+    private Optional<Body> present(Order order) {
+        if (!order.body.mob().isRemoved()) {
+            return Optional.of(order.body);
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            Entity entity = level.getEntity(order.resident);
+            Optional<Body> found = entity == null || entity.isRemoved() ? Optional.empty() : Bodies.of(entity);
+            if (found.isPresent()) {
+                order.body = found.get();
+                order.step = UUID.randomUUID();
+                return found;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Whether the resident is here to carry the order out. Another dimension is out of its reach for good. */
+    private boolean valid(Order order) {
+        return present(order).filter(body -> body.mob().level().dimension() == order.dimension && valid(body)).isPresent();
+    }
+
+    /** An entity leaving its level ends the order only by death: the resident may be back as another entity. */
+    void left(Body body) {
+        requireServerThread();
+        Order order = active.get(body.id());
+        if (order == null || order.body.mob() != body.mob()) {
+            return;
+        }
+        if (CommandContent.defeated(body.mob())) {
+            release(order);
+        } else if (order.status == Status.HOLDING) {
+            order.status = Status.MOVING;
+            order.movingSince = server.overworld().getGameTime();
+        }
+    }
+
     private boolean valid(Body body) {
         return body.mob().level() instanceof ServerLevel level
             && level.getServer() == server
@@ -618,10 +690,10 @@ public final class ResidentCommands {
     }
 
     private AttackEnd attackInvalidation(Order order) {
-        if (!valid(order.body)) {
+        if (!valid(order)) {
             return AttackEnd.CANCELLED;
         }
-        if (server.overworld().getGameTime() - order.movingSince >= 600) {
+        if (server.overworld().getGameTime() - order.movingSince >= ATTACK_TICKS) {
             return AttackEnd.TIMED_OUT;
         }
         ServerPlayer commander = server.getPlayerList().getPlayer(order.commander);
