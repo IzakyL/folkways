@@ -102,13 +102,13 @@ target.moveTo(a.integer("x") + 12.5, a.integer("y"), a.integer("z") + 6.5);
 return true;` }) });
 
 export const STOP_AUTONOMY = defineTask<Scene, boolean>({ name: "folkways.epicfight.acceptance.disable-engagement", side: "server", source: javaTask({
-  imports: [...IMPORTS, "io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles"], body: `
+  imports: [...IMPORTS, "io.github.izakyl.folkways.core.facility.api.ResidentSettings"], body: `
 var a = Args.of(ctx);
 var server = (MinecraftServer)ctx.server();
 var colony = Colonies.of(server, UUID.fromString(a.string("colony"))).orElseThrow();
-var profiles = EquipmentProfiles.of(colony);
-var profile = profiles.assigned(UUID.fromString(a.string("resident"))).orElseThrow();
-profiles.replace(profile.engage(false));
+var resident = UUID.fromString(a.string("resident"));
+if (!ResidentSettings.edit(colony, resident, level -> level.engage(Optional.of(false))))
+  throw new IllegalStateException("the resident's settings were not changed");
 return true;` }) });
 
 export const CLEANUP = defineTask<Scene, boolean>({ name: "folkways.epicfight.acceptance.cleanup", side: "server", source: javaTask({ imports: IMPORTS, body: `
