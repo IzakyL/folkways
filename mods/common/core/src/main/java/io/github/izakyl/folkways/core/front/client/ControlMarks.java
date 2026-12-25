@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.base.client.ClientFrames;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Signs.Sign;
@@ -185,7 +186,7 @@ public final class ControlMarks {
             return;
         }
         Camera view = minecraft.gameRenderer.getMainCamera();
-        Quaternionf toView = new Quaternionf(view.rotation()).conjugate();
+        Quaternionf toView = ClientFrames.facing(view).conjugate();
         int width = minecraft.getWindow().getGuiScaledWidth();
         int height = minecraft.getWindow().getGuiScaledHeight();
         float pixelsX = width / (screen[2] - screen[0]);

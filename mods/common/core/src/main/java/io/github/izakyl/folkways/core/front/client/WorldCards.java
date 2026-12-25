@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexSorting;
+import io.github.izakyl.folkways.core.base.client.ClientFrames;
 import io.github.izakyl.folkways.core.card.client.CardWindow;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
@@ -129,7 +130,7 @@ final class WorldCards {
         queued.sort(Comparator.comparingDouble(Queued::distanceSqr));
 
         Camera view = minecraft.gameRenderer.getMainCamera();
-        Quaternionf toView = new Quaternionf(view.rotation()).conjugate();
+        Quaternionf toView = ClientFrames.facing(view).conjugate();
         // The flattened view from above is seen from farther back than its camera stands.
         Vec3 eye = Overhead.virtualPosition(minecraft, view);
         Map<String, CardBackdrop.Ink> inks = new HashMap<>();
@@ -398,7 +399,7 @@ final class WorldCards {
 
         poseStack.pushPose();
         poseStack.translate(anchor.x, anchor.y, anchor.z);
-        poseStack.mulPose(minecraft.gameRenderer.getMainCamera().rotation());
+        poseStack.mulPose(ClientFrames.facing(minecraft.gameRenderer.getMainCamera()));
         poseStack.scale(scale, -scale, scale);
         if (look.tail()) {
             poseStack.translate(0.0F, -TAIL_HEIGHT - PAD_Y, 0.0F);

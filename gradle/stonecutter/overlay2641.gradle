@@ -10,8 +10,8 @@ def replacements = [
         "graphics.pose().translate(panelLeft + 4, panelTop + 4 - scroll)",
     "net.minecraft.util.Mth.clamp(": "Math.clamp(",
     "Mth.clamp(": "Math.clamp(",
-    ".mulPose(minecraft.gameRenderer.getMainCamera().rotation())": ".rotate(minecraft.gameRenderer.getMainCamera().rotation())",
-    ".mulPose(minecraft.gameRenderer.mainCamera().rotation())": ".rotate(minecraft.gameRenderer.mainCamera().rotation())",
+    ".mulPose(ClientFrames.facing(minecraft.gameRenderer.getMainCamera()))": ".rotate(ClientFrames.facing(minecraft.gameRenderer.getMainCamera()))",
+    ".mulPose(ClientFrames.facing(minecraft.gameRenderer.mainCamera()))": ".rotate(ClientFrames.facing(minecraft.gameRenderer.mainCamera()))",
     "minecraft.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth()":
         "minecraft.mouseHandler.getScaledXPos(window)",
     "minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight()":

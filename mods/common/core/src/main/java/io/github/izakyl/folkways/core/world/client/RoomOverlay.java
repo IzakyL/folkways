@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.world.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.izakyl.folkways.core.base.client.ClientFrames;
 import io.github.izakyl.folkways.core.front.client.LineVertices;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.front.client.ShadowPass;
@@ -149,7 +150,7 @@ final class RoomOverlay {
         Minecraft minecraft = Minecraft.getInstance();
         pose.pushPose();
         pose.translate(at.x, at.y, at.z);
-        pose.mulPose(minecraft.gameRenderer.getMainCamera().rotation());
+        pose.mulPose(ClientFrames.facing(minecraft.gameRenderer.getMainCamera()));
         pose.scale(scale, -scale, scale);
         // What the room is for, and under it its grade in the grade's own tint.
         line(pose, buffers, font, room.room().use().getVisualOrderText(), -font.lineHeight, 0xFFFFFFFF);

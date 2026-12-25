@@ -13,6 +13,7 @@ const order = defineTask({
       "io.github.izakyl.folkways.core.item.api.ItemSpec",
       "io.github.izakyl.folkways.core.world.api.WorldPos",
       "io.github.izakyl.folkways.vanilla.orders.Orders",
+      "io.github.izakyl.folkways.core.store.api.ColonyStores",
       "io.github.izakyl.folkways.vanilla.wares.WaresContent",
       "net.minecraft.core.BlockPos",
       "net.minecraft.world.item.Items",
@@ -23,8 +24,8 @@ var home = Colonies.all(ctx.server()).get(0);
 var input = WorldPos.of(level, new BlockPos(2, -60, 2));
 var output = WorldPos.of(level, new BlockPos(7, -60, 2));
 var table = WorldPos.of(level, new BlockPos(2, -60, 3));
-home.hold(WaresContent.STORE, new Claimed.Block(input)).orElseThrow();
-home.hold(WaresContent.STORE, new Claimed.Block(output)).orElseThrow();
+home.hold(ColonyStores.ID, new Claimed.Block(input)).orElseThrow();
+home.hold(ColonyStores.ID, new Claimed.Block(output)).orElseThrow();
 home.hold(WaresContent.STATION, new Claimed.Block(table)).orElseThrow();
 return !Orders.keep(home, level, output, ItemSpec.of(Items.STICK), 4).refused();
 `,
