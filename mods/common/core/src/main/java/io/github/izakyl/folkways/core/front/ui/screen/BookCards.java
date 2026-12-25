@@ -63,7 +63,7 @@ public final class BookCards {
         }
     };
 
-    private record Wanted(UUID colony, List<UUID> facilities) {
+    private record Wanted(UIElement shownBy, UUID colony, List<UUID> facilities) {
     }
 
     private BookCards() {
@@ -96,7 +96,12 @@ public final class BookCards {
 
     /** Asks for these cards while {@code shownBy} is in sight; an empty list asks for none. */
     static void want(UIElement shownBy, UUID colony, List<UUID> facilities) {
-        WANTED.put(shownBy, new Wanted(colony, List.copyOf(facilities)));
+        want(shownBy, shownBy, colony, facilities);
+    }
+
+    /** The same for {@code asking}, one of several elements that ask apart under one {@code shownBy}. */
+    static void want(UIElement asking, UIElement shownBy, UUID colony, List<UUID> facilities) {
+        WANTED.put(asking, new Wanted(shownBy, colony, List.copyOf(facilities)));
     }
 
     /** Shows the facility's card in the book's card window, or in a window of its own outside the book. */
@@ -135,8 +140,8 @@ public final class BookCards {
             CardWindow.fit(window, holder, pane, ColonyShell.CARD_WIDTH, ColonyShell.CARD_HEIGHT);
             pane.facility().ifPresent(facility -> wanted.put(facility, pane.colony().orElseThrow()));
         }
-        WANTED.forEach((element, asked) -> {
-            if (shown(element)) {
+        WANTED.values().forEach(asked -> {
+            if (shown(asked.shownBy())) {
                 for (UUID facility : asked.facilities()) {
                     if (wanted.size() < MOST) {
                         wanted.putIfAbsent(facility, asked.colony());

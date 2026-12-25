@@ -55,6 +55,6 @@ public final class CommandContent {
         Bodies.of(target).ifPresent(body -> body.colonyId()
             .flatMap(id -> Colonies.of(level.getServer(), id))
             .flatMap(colony -> colony.service(ID, ResidentCommands.class))
-            .ifPresent(commands -> commands.release(body.id())));
+            .ifPresent(commands -> commands.left(body)));
     }
 }

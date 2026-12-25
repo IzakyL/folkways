@@ -2,7 +2,7 @@ package io.github.izakyl.folkways.vanilla.warfare.mixin;
 
 import com.atsuishio.superbwarfare.entity.vehicle.Fh77bwEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.ArtilleryEntity;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import io.github.izakyl.folkways.core.combat.api.WeaponHands;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,7 +18,7 @@ public abstract class ArtilleryAimMixin {
     private Entity folkways$authoritativeResidentAim(ArtilleryEntity artillery, int seat) {
         Entity controller = artillery.getNthEntity(seat);
         if (artillery.level().isClientSide() && artillery instanceof Fh77bwEntity
-            && controller instanceof ResidentEntity) {
+            && WeaponHands.of(controller).isPresent()) {
             return null;
         }
         return controller;

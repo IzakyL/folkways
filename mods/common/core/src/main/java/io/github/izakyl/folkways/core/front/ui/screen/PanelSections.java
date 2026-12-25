@@ -145,7 +145,7 @@ final class PanelSections {
                 element.addChildren(section.element);
             });
         }
-        BookCards.want(host, colony, new ArrayList<>(sections.keySet()));
+        BookCards.want(element, host, colony, new ArrayList<>(sections.keySet()));
         draw();
     }
 

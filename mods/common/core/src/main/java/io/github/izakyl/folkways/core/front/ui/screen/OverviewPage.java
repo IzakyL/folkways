@@ -48,6 +48,7 @@ final class OverviewPage implements Draw {
     public void connect(PanelSession session) {
         new PanelSections(ColonyPanel.Page.OVERVIEW).connect(session);
         new PanelSections(ColonyPanel.Page.RESIDENTS).connect(session);
+        editors.connect(session);
         // The colony as it is, where the facilities page shows it with the draft.
         BookFacilities.Reader facilities = new BookFacilities.Reader(false);
         session.watch(FACILITIES, () -> facilities.tag(session.player()));

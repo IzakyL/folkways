@@ -50,35 +50,7 @@ final class FacilitiesPage implements Draw {
     // The draft the marks on the page were drawn from.
     private long drafted;
 
-    private final GroupDrag drag = new GroupDrag(TOKEN, GroupScope.FACILITY, "folkways.groups.", new GroupDrag.Page() {
-        @Override
-        public UUID colony() {
-            return listing.colony();
-        }
-
-        @Override
-        public GroupList groups() {
-            return listing.groups();
-        }
-
-        @Override
-        public Map<UUID, Optional<UUID>> members() {
-            Map<UUID, Optional<UUID>> members = new LinkedHashMap<>();
-            listing.entries().forEach(entry -> members.put(entry.id(), entry.in()));
-            return members;
-        }
-
-        @Override
-        public ScrollerView scroller() {
-            return scroller;
-        }
-
-        @Override
-        public void show() {
-            FacilitiesPage.this.show();
-        }
-    });
-
+    private GroupDrag drag;
     private ScrollerView scroller;
     private UIElement table;
     private Label groupless;
@@ -92,8 +64,41 @@ final class FacilitiesPage implements Draw {
         session.watch(BookFacilities.SNAPSHOT, () -> reader.tag(session.player()));
     }
 
+    // Made while drawing: a server connects the page without the toolkit its controls are made of.
+    private GroupDrag dragging() {
+        return new GroupDrag(TOKEN, GroupScope.FACILITY, "folkways.groups.", new GroupDrag.Page() {
+            @Override
+            public UUID colony() {
+                return listing.colony();
+            }
+
+            @Override
+            public GroupList groups() {
+                return listing.groups();
+            }
+
+            @Override
+            public Map<UUID, Optional<UUID>> members() {
+                Map<UUID, Optional<UUID>> members = new LinkedHashMap<>();
+                listing.entries().forEach(entry -> members.put(entry.id(), entry.in()));
+                return members;
+            }
+
+            @Override
+            public ScrollerView scroller() {
+                return scroller;
+            }
+
+            @Override
+            public void show() {
+                FacilitiesPage.this.show();
+            }
+        });
+    }
+
     @Override
     public UIElement build(Player player) {
+        drag = dragging();
         TextField search = new TextField();
         search.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
         search.textFieldStyle(style -> style.placeholder(

@@ -1718,11 +1718,17 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                         previous = pixel;
                     }
                     if (line.endsAtMark()) {
-                        projection.point(line.points().get(line.points().size() - 1)).ifPresent(at -> {
-                            outline(graphics, new CombatProjection.Rect(at.x() - 5, at.y() - 5, at.x() + 5,
-                                at.y() + 5), PATH);
-                            outline(graphics, new CombatProjection.Rect(at.x() - 1, at.y() - 1, at.x() + 1,
-                                at.y() + 1), PATH);
+                        Vec3 end = line.points().get(line.points().size() - 1);
+                        if (i >= firstMarker && line.points().size() == 1) {
+                            end = ClientCards.marker(card, card.markers().get(i - firstMarker), end);
+                        }
+                        projection.point(end).ifPresent(at -> {
+                            // Moved by the pose, so a marker in motion does not step from one GUI pixel to the next.
+                            graphics.pose().pushPose();
+                            graphics.pose().translate((float) at.x(), (float) at.y(), 0);
+                            outline(graphics, new CombatProjection.Rect(-5, -5, 5, 5), PATH);
+                            outline(graphics, new CombatProjection.Rect(-1, -1, 1, 1), PATH);
+                            graphics.pose().popPose();
                         });
                     }
                 }

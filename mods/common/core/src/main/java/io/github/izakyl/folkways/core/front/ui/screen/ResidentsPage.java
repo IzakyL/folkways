@@ -193,38 +193,7 @@ public final class ResidentsPage implements Draw {
     private final Map<Between, UIElement> between = new HashMap<>();
     // Groups folded while a search holds them all open.
     private final Set<String> shut = new HashSet<>();
-    private final GroupDrag drag = new GroupDrag(TOKEN, GroupScope.RESIDENT, "folkways.groups.residents.",
-        new GroupDrag.Page() {
-            @Override
-            public UUID colony() {
-                return colony;
-            }
-
-            @Override
-            public GroupList groups() {
-                return groups;
-            }
-
-            @Override
-            public Map<UUID, Optional<UUID>> members() {
-                Map<UUID, Optional<UUID>> members = new HashMap<>();
-                for (int index = 0; index < roster.size(); index++) {
-                    CompoundTag entry = roster.getCompound(index);
-                    members.put(UUID.fromString(entry.getString(ID)), in(entry));
-                }
-                return members;
-            }
-
-            @Override
-            public ScrollerView scroller() {
-                return around().orElseThrow(() -> new IllegalStateException("the roster lies in no scroll view"));
-            }
-
-            @Override
-            public void show() {
-                showRoster();
-            }
-        });
+    private GroupDrag drag;
     private HolderLookup.Provider registries;
     private CompoundTag told = new CompoundTag();
     private Tag packed = new CompoundTag();
@@ -235,9 +204,8 @@ public final class ResidentsPage implements Draw {
     private Pane detail;
     private boolean detailShown;
     private UIElement tracks;
-    private final AccessPanel facilities = new AccessPanel(GroupScope.RESIDENT, "folkways.resident.facilities.",
-        "folkways.resident.facility.", this::jump, this::send);
-    private final LevelSettings settings = new LevelSettings("folkways.resident.settings.", this::jump, this::send);
+    private AccessPanel facilities;
+    private LevelSettings settings;
     private UIElement tracksHeading;
     private UIElement sharedHeading;
     private Perks sharedPerks;
@@ -288,9 +256,49 @@ public final class ResidentsPage implements Draw {
         });
     }
 
+    // Made while drawing: a server connects the page without the toolkit its controls are made of.
+    private GroupDrag dragging() {
+        return new GroupDrag(TOKEN, GroupScope.RESIDENT, "folkways.groups.residents.",
+            new GroupDrag.Page() {
+                @Override
+                public UUID colony() {
+                    return colony;
+                }
+
+                @Override
+                public GroupList groups() {
+                    return groups;
+                }
+
+                @Override
+                public Map<UUID, Optional<UUID>> members() {
+                    Map<UUID, Optional<UUID>> members = new HashMap<>();
+                    for (int index = 0; index < roster.size(); index++) {
+                        CompoundTag entry = roster.getCompound(index);
+                        members.put(UUID.fromString(entry.getString(ID)), in(entry));
+                    }
+                    return members;
+                }
+
+                @Override
+                public ScrollerView scroller() {
+                    return around().orElseThrow(() -> new IllegalStateException("the roster lies in no scroll view"));
+                }
+
+                @Override
+                public void show() {
+                    showRoster();
+                }
+            });
+    }
+
     @Override
     public UIElement build(Player player) {
         registries = player.level().registryAccess();
+        drag = dragging();
+        facilities = new AccessPanel(GroupScope.RESIDENT, "folkways.resident.facilities.",
+            "folkways.resident.facility.", this::jump, this::send);
+        settings = new LevelSettings("folkways.resident.settings.", this::jump, this::send);
         columns = new PriorityTable("folkways.resident", player.level().isClientSide());
         table = new UIElement()
             .layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthAuto().gapAll(0))
