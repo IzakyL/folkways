@@ -105,7 +105,7 @@ async function checkTools({ server, client }: E2EPair) {
   await tick.sprint(server, 20);
   await client.settle({ barrier: true, requireNoScreen: false });
   const labels = await buttonLabels(client);
-  for (const label of ["Residential", "Farm", "Forestry", "Road", "Paint", "Erase", "Auto damage control"]) {
+  for (const label of ["Residential", "Farm", "Forestry", "Road", "Paint", "Erase", "Auto repair"]) {
     expect(labels).toContain(label);
   }
   expect(labels).not.toContain("Complete immediately");
