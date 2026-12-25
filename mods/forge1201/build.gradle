@@ -22,7 +22,14 @@ configure(platformMods) {
     apply from: rootProject.file("../../gradle/shared-mod.gradle")
     apply from: rootProject.file("../minecraft/1.20.1/resources.gradle")
 
-    legacyForge { version = "${project.minecraft_version}-47.4.10" }
+    legacyForge {
+        enable {
+            forgeVersion = "${project.minecraft_version}-47.4.10"
+            // The plugin skips recompiling the game on CI. That jar calls every parameter "o", which javac
+            // copies into the constructors of anonymous subclasses and then rejects as duplicates.
+            disableRecompilation = false
+        }
+    }
     tasks.withType(JavaCompile).configureEach {
         options.compilerArgs.addAll(["-Xmaxerrs", "3000"])
     }
