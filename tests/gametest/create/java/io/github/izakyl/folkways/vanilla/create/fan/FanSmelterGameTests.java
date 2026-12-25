@@ -18,6 +18,7 @@ import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -404,7 +405,7 @@ public final class FanSmelterGameTests {
             colony.entered(resident);
             Levels.first(colony, WaresContent.CRAFTING);
             Levels.first(colony, Vocations.HAULING);
-            colony.hold(WaresContent.STORE, new Claimed.Block(WorldPos.of(level, stockAt))).orElseThrow();
+            colony.hold(ColonyStores.ID, new Claimed.Block(WorldPos.of(level, stockAt))).orElseThrow();
             facilities = DefinedFacilities.of(colony).orElseThrow();
             helper.onEachTick(() -> {
                 if (running) {
@@ -475,7 +476,7 @@ public final class FanSmelterGameTests {
 
         void order(BlockPos into, int count) {
             var claim = colony.claimAt(WorldPos.of(level, into))
-                .or(() -> colony.hold(WaresContent.STORE, new Claimed.Block(WorldPos.of(level, into)))).orElseThrow();
+                .or(() -> colony.hold(ColonyStores.ID, new Claimed.Block(WorldPos.of(level, into)))).orElseThrow();
             var held = HeldFacilities.find(colony, claim.id()).orElseThrow();
             helper.assertTrue(held.setParameter("item", new Value.Items(List.of(ItemFilter.item(
                 ResourceLocation.withDefaultNamespace("iron_ingot"))))).isEmpty(), "order iron ingots");

@@ -17,7 +17,7 @@ import io.github.izakyl.folkways.core.travel.internal.graph.WayGraphDebug.Point;
 import io.github.izakyl.folkways.core.travel.internal.graph.WayGraphDebug.PointKind;
 import io.github.izakyl.folkways.core.travel.internal.graph.WayGraphDebug.Snapshot;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.person.walk.Walking;
+import io.github.izakyl.folkways.core.work.support.walk.Walking;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;

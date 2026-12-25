@@ -4,10 +4,7 @@
   "package": "io.github.izakyl.folkways.vanilla.person.mixin",
   "plugin": "io.github.izakyl.folkways.vanilla.person.mixin.PersonMixinPlugin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
-    "PathNavigationMixin",
-    "ProjectileWeaponInvoker"
-  ],
+  "mixins": [],
   "injectors": {
     "defaultRequire": 0
   },

@@ -2,17 +2,27 @@ package io.github.izakyl.folkways.core.equipment.internal;
 
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.PackPlans;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
+import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Delivery;
+import io.github.izakyl.folkways.core.resident.api.TaskTools;
 import io.github.izakyl.folkways.core.resident.internal.BodyState;
+import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
+import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -20,6 +30,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -150,5 +161,95 @@ public final class KitGameTests {
             colony.raze();
         }
         helper.succeed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1200)
+    public static void fetchedArmorIsWornOnArrival(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var chest = helper.absolutePos(new BlockPos(10, 1, 7));
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        Containers.at(level, chest).orElseThrow().setItem(0, new ItemStack(Items.IRON_HELMET));
+        colony.hold(ColonyStores.ID, new Claimed.Block(WorldPos.of(level, chest))).orElseThrow();
+        var body = PersonBody.RESIDENT.get().create(level);
+        body.moveTo(helper.absolutePos(new BlockPos(4, 1, 7)).getBottomCenter());
+        level.addFreshEntity(body);
+        colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
+        body.joinColony(colony.id());
+        var labor = new LaborFixture(colony, level);
+        Cleanup.on(helper, () -> {
+            labor.close();
+            body.discard();
+            colony.raze();
+        });
+        var profiles = (ProfileLedger) EquipmentProfiles.of(colony);
+        var profile = profiles.create("Helmet");
+        profiles.put(profile.id(), GearSlots.HEAD, ItemSpec.of(Items.IRON_HELMET));
+        profiles.assign(List.of(body.id()), Optional.of(profile.id()));
+        helper.onEachTick(() -> {
+            profiles.carried().tick(level.getServer());
+            labor.tick();
+            helper.assertValueEqual(body.pack().count(Items.IRON_HELMET), 0, "helmets left lying in the pack");
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(body.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.IRON_HELMET),
+                "the helmet from the store is worn");
+            helper.assertTrue(profiles.carried().goals(colony.view(level)).isEmpty(), "and no longer asked for");
+        });
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1200)
+    public static void plannedGoodsStayUntilTheirWorkIsOver(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var chest = helper.absolutePos(new BlockPos(10, 1, 7));
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        var store = Containers.at(level, chest).orElseThrow();
+        colony.hold(ColonyStores.ID, new Claimed.Block(WorldPos.of(level, chest))).orElseThrow();
+        var body = PersonBody.RESIDENT.get().create(level);
+        body.moveTo(helper.absolutePos(new BlockPos(4, 1, 7)).getBottomCenter());
+        level.addFreshEntity(body);
+        colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
+        body.joinColony(colony.id());
+        UUID batch = UUID.randomUUID();
+        UUID loan = UUID.randomUUID();
+        var open = new AtomicBoolean(true);
+        var labor = new LaborFixture(colony, level);
+        Cleanup.on(helper, () -> {
+            labor.close();
+            open.set(false);
+            TaskTools.release(loan);
+            body.discard();
+            colony.raze();
+        });
+        body.pack().setItem(0, new ItemStack(Items.EMERALD, 64));
+        body.pack().setItem(1, new ItemStack(Items.SPYGLASS));
+        PackPlans.add((asking, one) -> open.get() && one.id().equals(body.id())
+            ? List.of(new PackPlans.Planned(batch, ItemSpec.of(Items.EMERALD), 40)) : List.of());
+        TaskTools.borrow(loan, body.id(), stack -> stack.is(Items.SPYGLASS));
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertValueEqual(store.countItem(Items.EMERALD), 24,
+                "emeralds put away beyond those a batch has claimed"))
+            .thenExecuteFor(60, () -> {
+                helper.assertValueEqual(body.pack().count(Items.EMERALD), 40, "emeralds left for the batch");
+                helper.assertValueEqual(body.pack().count(Items.SPYGLASS), 1, "the borrowed tool still carried");
+            })
+            .thenExecute(() -> {
+                open.set(false);
+                TaskTools.release(loan);
+                body.pack().setItem(5, new ItemStack(Items.DIRT));
+            })
+            .thenWaitUntil(() -> {
+                helper.assertValueEqual(store.countItem(Items.EMERALD), 64, "all emeralds put away afterwards");
+                helper.assertValueEqual(store.countItem(Items.SPYGLASS), 1, "the released tool put away");
+            })
+            .thenSucceed();
     }
 }

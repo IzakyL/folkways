@@ -5,6 +5,7 @@ import com.refinedmods.refinedstorage.api.autocrafting.task.Task;
 import com.refinedmods.refinedstorage.api.network.Network;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.PackPlans;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -188,8 +189,8 @@ public final class Providers implements NetworkExtensions.Attachment<NetworkPort
         }
     }
 
-    List<Amount> keeps(UUID resident) {
-        return buffers == null ? List.of() : buffers.keeps(resident);
+    List<PackPlans.Planned> planned(UUID resident) {
+        return buffers == null ? List.of() : buffers.planned(resident);
     }
 
     @Override

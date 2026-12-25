@@ -16,6 +16,7 @@ import io.github.izakyl.folkways.core.plan.internal.Crew;
 import io.github.izakyl.folkways.core.plan.internal.Message;
 import io.github.izakyl.folkways.core.plan.internal.PlanningFixture;
 import io.github.izakyl.folkways.core.plan.internal.Stock;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Proxies;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
@@ -25,7 +26,6 @@ import io.github.izakyl.folkways.core.work.api.VanillaSchematics;
 import io.github.izakyl.folkways.core.work.internal.Commit;
 import io.github.izakyl.folkways.core.work.internal.TransferNode;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -126,7 +126,7 @@ public final class ContainerConstructionGameTests {
             f.place(f.at, Blocks.BARREL.defaultBlockState());
             f.contents(f.at).setItem(0, new ItemStack(Items.DIAMOND, 7));
             WorldPos at = WorldPos.of(f.level, f.at);
-            UUID holding = f.real.hold(WaresContent.STORE, new Claimed.Block(at)).orElseThrow().id();
+            UUID holding = f.real.hold(ColonyStores.ID, new Claimed.Block(at)).orElseThrow().id();
             f.file(Map.of(f.at, Blocks.AIR.defaultBlockState()));
             helper.assertTrue(f.real.claim(holding).isPresent(), "the store is still held before its block goes");
             helper.assertFalse(StoreRule.takes(f.real.storeRules(at)),
@@ -144,7 +144,7 @@ public final class ContainerConstructionGameTests {
             helper.assertTrue(f.real.claimAt(at).isEmpty(), "a fresh barrel does not inherit the released registration");
             helper.assertFalse(f.real.storesIn(f.level.dimension()).contains(at), "the unclaimed barrel is not offered");
             helper.assertTrue(f.real.inventory().snapshot().store(at).isEmpty(), "the unclaimed barrel is not in inventory");
-            f.real.hold(WaresContent.STORE, new Claimed.Block(at)).orElseThrow();
+            f.real.hold(ColonyStores.ID, new Claimed.Block(at)).orElseThrow();
             helper.assertTrue(f.real.storesIn(f.level.dimension()).contains(at), "explicit registration offers the store");
             helper.assertTrue(f.real.inventory().snapshot().store(at).isPresent(), "the newly held store is in inventory");
         }
@@ -318,7 +318,7 @@ public final class ContainerConstructionGameTests {
             Container original = f.contents(f.at);
             original.setItem(0, new ItemStack(Items.DIAMOND, 7));
             WorldPos at = WorldPos.of(f.level, f.at);
-            UUID holding = f.real.hold(WaresContent.STORE, new Claimed.Block(at)).orElseThrow().id();
+            UUID holding = f.real.hold(ColonyStores.ID, new Claimed.Block(at)).orElseThrow().id();
             f.file(Map.of(f.at, Blocks.CHEST.defaultBlockState(), f.at.east(2), Blocks.DIRT.defaultBlockState()));
             helper.assertTrue(f.deliveries().isEmpty(), "completed cells produce no collection work");
             f.finish();
@@ -380,7 +380,7 @@ public final class ContainerConstructionGameTests {
             place(storeAt, Blocks.BARREL.defaultBlockState());
             store = contents(storeAt);
             real = Colonies.mint(level.getServer());
-            real.hold(WaresContent.STORE, new Claimed.Block(WorldPos.of(level, storeAt))).orElseThrow();
+            real.hold(ColonyStores.ID, new Claimed.Block(WorldPos.of(level, storeAt))).orElseThrow();
             Colony colony = Proxies.of(Colony.class, (proxy, method, args) -> {
                 if (method.getName().equals("submit")) {
                     Grown work = (Grown) args[2];

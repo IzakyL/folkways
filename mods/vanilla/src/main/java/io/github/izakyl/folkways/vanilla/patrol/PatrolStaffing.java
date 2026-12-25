@@ -13,7 +13,6 @@ import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -267,7 +266,7 @@ public final class PatrolStaffing {
         }
         Optional<ZoneView> zone = SentryPosts.of(colony).zone(level, target);
         if (zone.isPresent()) {
-            if (!(body.get().mob() instanceof ResidentEntity)) {
+            if (!SentryPosts.supports(body.get().mob(), station(target), assigned.get())) {
                 return "unsupported_kind";
             }
             if (!station(target) && !assigned.get().hasRanged()) {

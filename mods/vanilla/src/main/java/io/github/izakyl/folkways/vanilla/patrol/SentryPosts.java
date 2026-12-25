@@ -28,13 +28,15 @@ import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
+import io.github.izakyl.folkways.core.combat.api.WeaponHands;
+import io.github.izakyl.folkways.core.resident.api.Bodies;
+import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.WeaponStations;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -48,6 +50,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -183,6 +186,12 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
         return LoadoutProfiles.of(colony).assigned(resident).filter(LoadoutProfile::hasRanged).isPresent();
     }
 
+    /** Whether a body can do a post's work: crew a station, or shoot with a ranged weapon its profile gives it. */
+    static boolean supports(Entity body, boolean station, LoadoutProfile profile) {
+        return WeaponHands.of(body).filter(hands -> station ? hands.mansWeapons()
+            : !profile.hasRanged() || profile.hasRanged(hands::wields)).isPresent();
+    }
+
     public String status(ServerLevel level, UUID resident, ZoneView zone) {
         PatrolStaffing staffing = PatrolStaffing.of(colony);
         if (LoadoutProfiles.of(colony).assigned(resident).filter(profile -> zone.delegation().equals(STATION)
@@ -195,10 +204,13 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
         if (!zone.delegation().equals(STATION) && !ranged(resident)) {
             return "ranged_required";
         }
-        if (level.getEntity(resident) != null && !(level.getEntity(resident) instanceof ResidentEntity)) {
+        Entity present = level.getEntity(resident);
+        if (present != null && !supports(present, zone.delegation().equals(STATION),
+                LoadoutProfiles.of(colony).assigned(resident).orElseThrow())) {
             return "unsupported_kind";
         }
-        if (!(level.getEntity(resident) instanceof ResidentEntity body) || !body.isAlive() || body.isRemoved()) {
+        Body body = Bodies.of(present).orElse(null);
+        if (body == null || !body.mob().isAlive() || body.mob().isRemoved()) {
             return "unloaded";
         }
         if (body.licences().of(Vocations.required(PatrolContent.VOCATION)).isEmpty()) {
@@ -396,7 +408,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
             }
             double radius = FolkwaysVanillaConfig.maximumSightRadius();
             BlockPos center = cells.get(stance);
-            if (view.level().getEntity(posted.get(index)) instanceof ResidentEntity body) {
+            if (view.level().getEntity(posted.get(index)) instanceof Mob body) {
                 radius = ThreatMap.maximumSight(body);
                 if (Lease.ownsSeat(body)) {
                     center = WorldSpaces.storage(view.level(), WorldSpaces.at(body)).orElse(body.blockPosition());

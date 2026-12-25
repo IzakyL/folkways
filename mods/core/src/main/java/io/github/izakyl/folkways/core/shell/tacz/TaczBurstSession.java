@@ -10,24 +10,24 @@ import net.minecraft.world.item.ItemStack;
 /** Binds native delayed burst tasks to the resident's current gun loan. */
 public final class TaczBurstSession {
 
-    private static final Map<WeaponHands, TaczWeaponAttack> ACTIVE = new IdentityHashMap<>();
+    private static final Map<LivingEntity, TaczWeaponAttack> ACTIVE = new IdentityHashMap<>();
 
     private TaczBurstSession() {
     }
 
-    static void claim(WeaponHands body, TaczWeaponAttack attack) {
+    static void claim(LivingEntity body, TaczWeaponAttack attack) {
         ACTIVE.put(body, attack);
     }
 
-    static void release(WeaponHands body, TaczWeaponAttack attack) {
+    static void release(LivingEntity body, TaczWeaponAttack attack) {
         ACTIVE.remove(body, attack);
     }
 
     public static BooleanSupplier capture(LivingEntity shooter, ItemStack gun, BooleanSupplier task) {
-        if (!(shooter instanceof WeaponHands body)) {
+        if (WeaponHands.of(shooter).isEmpty()) {
             return task;
         }
-        TaczWeaponAttack loan = ACTIVE.get(body);
-        return () -> loan != null && ACTIVE.get(body) == loan && loan.burstActive() && task.getAsBoolean();
+        TaczWeaponAttack loan = ACTIVE.get(shooter);
+        return () -> loan != null && ACTIVE.get(shooter) == loan && loan.burstActive() && task.getAsBoolean();
     }
 }

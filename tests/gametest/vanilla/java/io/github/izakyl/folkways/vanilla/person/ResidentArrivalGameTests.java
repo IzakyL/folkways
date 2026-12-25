@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.facility.api.GroupTree;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.resident.api.WorkRule;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Keenness;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
@@ -26,7 +27,6 @@ import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import io.github.izakyl.folkways.vanilla.person.living.LivingNeed;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLooks;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -82,7 +82,7 @@ public final class ResidentArrivalGameTests {
         creative.setPos(Vec3.atBottomCenterOf(chest.above()));
         try {
             level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
-            var store = colony.hold(WaresContent.STORE, new Claimed.Block(WorldPos.of(level, chest))).orElseThrow();
+            var store = colony.hold(ColonyStores.ID, new Claimed.Block(WorldPos.of(level, chest))).orElseThrow();
             var presence = colony.service(PersonContent.ID, PersonPresence.class).orElseThrow();
             helper.assertValueEqual(presence.waiting(), 0, "nobody is waiting");
             var button = (Card.Act.Run) presence.rows(ColonyPanel.Page.RESIDENTS, colony.view(level))

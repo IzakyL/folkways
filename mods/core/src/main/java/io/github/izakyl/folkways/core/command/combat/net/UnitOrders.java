@@ -198,7 +198,7 @@ public final class UnitOrders {
         residents.stream().map(resident -> UnitGroups.of(colony).ofResident(resident.id()))
             .flatMap(Optional::stream).distinct()
             .forEach(group -> {
-                var ground = group.groundMembers();
+                var ground = group.groundMembers(player.serverLevel());
                 if (ground.isEmpty()) return;
                 var people = group.members().stream().map(id -> player.serverLevel().getEntity(id))
                     .filter(Objects::nonNull).flatMap(entity -> Bodies.of(entity).stream()).toList();

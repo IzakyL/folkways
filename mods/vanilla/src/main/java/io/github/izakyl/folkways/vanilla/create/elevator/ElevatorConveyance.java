@@ -8,7 +8,7 @@ import io.github.izakyl.folkways.core.shell.create.elevator.ElevatorApproach;
 import io.github.izakyl.folkways.core.shell.create.transport.PassengerLanding;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentMoveControl;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentMoveControl;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.server.level.ServerLevel;

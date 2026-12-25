@@ -25,8 +25,6 @@ import io.github.izakyl.folkways.vanilla.person.name.NamesPage;
 import io.github.izakyl.folkways.vanilla.person.name.ResidentNames;
 import io.github.izakyl.folkways.vanilla.person.ride.Riding;
 import io.github.izakyl.folkways.vanilla.person.walk.BreathingPresence;
-import io.github.izakyl.folkways.vanilla.person.walk.Doorways;
-import io.github.izakyl.folkways.vanilla.person.walk.Walking;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -47,7 +45,6 @@ public final class PersonPlugin {
         MoodSparks.register(modBus);
         modBus.addListener(PersonBody::createAttributes);
         modBus.addListener(Declaring.class, event -> {
-            event.locomotion(Walking.INSTANCE);
             event.locomotion(Riding.INSTANCE);
             PersonContent.declare(event);
             PersonBody.declare(event);
@@ -86,8 +83,6 @@ public final class PersonPlugin {
         NeoForge.EVENT_BUS.addListener(ResidentModelPackets::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> ResidentModels.forgetServer());
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ResidentModels.forgetServer());
-        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Doorways.forgetServer());
-        NeoForge.EVENT_BUS.addListener(Doorways::onLeaveLevel);
         if (FMLEnvironment.dist.isClient()) {
             PersonClient.install(modBus);
         }

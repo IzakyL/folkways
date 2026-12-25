@@ -11,7 +11,7 @@ import io.github.izakyl.folkways.core.testing.AsyncWait;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.vanilla.DistrictGrowthGameTests.Fixture;
-import io.github.izakyl.folkways.vanilla.person.walk.Walking;
+import io.github.izakyl.folkways.core.work.support.walk.Walking;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;

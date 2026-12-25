@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.build;
 
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.colony.api.PackKeeps;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
 import io.github.izakyl.folkways.core.item.api.Containers;
@@ -40,6 +39,7 @@ import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.support.Leaves;
+import io.github.izakyl.folkways.core.work.internal.Kit;
 import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.facility.api.FacilityChanges;
 import io.github.izakyl.folkways.core.world.api.Closures;
@@ -762,26 +762,21 @@ final class BuildSite {
                 && (!FolkwaysConfig.simpleConstruction() || Breathable.canStay(body, body.blockPosition()));
         }
 
-        private void deposit(Worker who) {
-            Container pack = who.pack();
-            // What the resident keeps for themselves stays with them, whatever this turn brought.
-            List<Amount> keeps = new ArrayList<>(asks.colony().flatMap(colony -> Bodies.of(who.body())
-                .map(body -> PackKeeps.of(colony, body))).orElse(List.of()));
-            List<ItemStack> cargo = new ArrayList<>();
+        private static List<ItemStack> stacksIn(Container pack) {
+            List<ItemStack> stacks = new ArrayList<>();
             for (int slot = 0; slot < pack.getContainerSize(); slot++) {
-                ItemStack stack = pack.getItem(slot).copy();
-                for (int at = 0; at < keeps.size() && !stack.isEmpty(); at++) {
-                    Amount kept = keeps.get(at);
-                    if (kept.count() > 0 && Goods.matches(stack, kept.spec())) {
-                        int spared = (int) Math.min(stack.getCount(), kept.count());
-                        stack.shrink(spared);
-                        keeps.set(at, new Amount(kept.spec(), kept.count() - spared));
-                    }
-                }
-                if (!stack.isEmpty()) {
-                    cargo.add(stack);
+                if (!pack.getItem(slot).isEmpty()) {
+                    stacks.add(pack.getItem(slot).copy());
                 }
             }
+            return stacks;
+        }
+
+        private void deposit(Worker who) {
+            Container pack = who.pack();
+            // What the resident keeps and what other work has in the pack stay there, whatever this turn brought.
+            List<ItemStack> cargo = asks.colony().flatMap(colony -> Bodies.of(who.body())
+                .map(body -> Kit.of(colony, body).looseIn(body))).orElseGet(() -> stacksIn(pack));
             if (brought.isEmpty() || cargo.stream().noneMatch(BuildSite::material)) {
                 return;
             }

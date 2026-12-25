@@ -27,7 +27,7 @@ const GROW = defineTask<{ uuid: string }, { ok: boolean }>({
   source: javaTask({
     imports: ["net.minecraft.server.MinecraftServer", "net.minecraft.resources.ResourceLocation", "net.minecraft.util.RandomSource",
       "io.github.izakyl.folkways.core.resident.api.Body", "io.github.izakyl.folkways.core.colony.api.Colonies",
-      "io.github.izakyl.folkways.vanilla.person.living.LivingContent"],
+      "io.github.izakyl.folkways.core.world.api.HousingRooms", "io.github.izakyl.folkways.vanilla.person.living.LivingContent"],
     body: `
 var level = ((MinecraftServer)ctx.server()).overworld();
 var body = (Body)level.getEntity(UUID.fromString(Args.of(ctx).string("uuid")));
@@ -55,6 +55,13 @@ attacked.invoke(mood, now);
 var value = mood.getClass().getDeclaredField("value");
 value.setAccessible(true);
 value.setDouble(mood, 72);
+// Later vitals judge the housing by the last sleep.
+var lodgingClass = Class.forName("io.github.izakyl.folkways.vanilla.person.living.Mood$Lodging");
+var lodging = lodgingClass.getDeclaredConstructor(Optional.class, double.class);
+lodging.setAccessible(true);
+var last = mood.getClass().getDeclaredField("lodging");
+last.setAccessible(true);
+last.set(mood, Optional.of(lodging.newInstance(Optional.of(HousingRooms.Grade.FINE), 0.0)));
 step.invoke(mood, now, 20, 0, 6, 0.0, false);
 return Map.of("ok", LivingContent.reading(body).getCompound("reasons").getInt("housing") == 6);
 `,

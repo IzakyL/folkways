@@ -14,9 +14,7 @@ import io.github.izakyl.folkways.core.command.combat.net.FacilityOrders;
 import io.github.izakyl.folkways.core.command.combat.net.SelectionOrders;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
-import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Realm;
-import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,12 +26,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 
 /** Transient, server-authoritative selection and shortcut ownership. All access belongs to the server thread. */
 public final class CombatSelectionOwnership {
@@ -83,17 +79,6 @@ public final class CombatSelectionOwnership {
         }
     }
 
-    private record PlayerGuard(ResidentCommands commands, ResidentCommands.Order order) implements TrackedControl {
-
-        public boolean current(UUID resident) {
-            return commands.current(resident).filter(current -> current == order).isPresent();
-        }
-
-        public void release(UUID resident) {
-            order.close();
-        }
-    }
-
     private static final class Context {
         final ServerPlayer player;
         final ServerLevel level;
@@ -105,8 +90,6 @@ public final class CombatSelectionOwnership {
         // Facilities are shared: selecting one claims nothing, so they never enter `owners`.
         final Set<UUID> facilities = new LinkedHashSet<>();
         final Map<UUID, TrackedControl> controls = new LinkedHashMap<>();
-        WorldPos guardAnchor;
-        long nextGuardUpdate;
         long until;
         boolean suspended;
 
@@ -195,30 +178,59 @@ public final class CombatSelectionOwnership {
         Context context = context(player);
         Set<UUID> group = context.groups.get(slot);
         Set<UUID> requested = slot == PLAYER_GROUP ? context.selection.stream()
-            .filter(context.bodies::containsKey).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new))
+            .filter(id -> context.bodies.containsKey(id) && !Vehicles.carried(context.bodies.get(id)))
+            .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new))
             : Set.copyOf(context.selection);
         Set<UUID> next = group.equals(requested) ? Set.of() : requested;
+        if (slot == PLAYER_GROUP) {
+            return escort(context, next);
+        }
         if (!group.equals(next)) {
-            if (slot == PLAYER_GROUP && !next.isEmpty()) {
-                // Escort orders take over from this selection's previous squad order.
-                UnitGroups.of(colony).form(next.stream().map(context.bodies::get).toList()).release();
-            }
             group.clear();
             group.addAll(next);
-            if (slot == PLAYER_GROUP) {
-                context.guardAnchor = null;
-                for (UUID id : List.copyOf(context.controls.keySet())) {
-                    if (!group.contains(id) && context.controls.get(id) instanceof PlayerGuard guard) {
-                        context.controls.remove(id);
-                        guard.release(id);
-                    }
-                }
-            }
             changed(player.getUUID());
         }
         reconcile(context);
         activate(context);
         return true;
+    }
+
+    /** The player's own shortcut is the Follow order: binding it gives the order, and unbinding ends it. */
+    private boolean escort(Context context, Set<UUID> next) {
+        UnitGroups groups = UnitGroups.of(colony);
+        UUID player = context.player.getUUID();
+        if (!next.isEmpty()) {
+            try {
+                trackGroup(context.player, groups.followSelection(
+                    next.stream().map(context.bodies::get).toList(), context.player, context.player));
+            } catch (IllegalArgumentException | IllegalStateException rejected) {
+                return false;
+            }
+        }
+        Set<UUID> dismissed = new LinkedHashSet<>(context.groups.get(PLAYER_GROUP));
+        dismissed.removeAll(next);
+        groups.dismissEscort(player, dismissed);
+        syncEscort(context);
+        activate(context);
+        return true;
+    }
+
+    /** Show in the player's own shortcut exactly those who are following them. */
+    private void syncEscort(Context context) {
+        Set<UUID> escort = context.groups.get(PLAYER_GROUP);
+        Set<UUID> next = new LinkedHashSet<>();
+        for (UUID id : UnitGroups.of(colony).escort(context.player.getUUID())) {
+            body(context.player, id).filter(found -> claimable(context.player, found)).ifPresent(found -> {
+                next.add(id);
+                context.bodies.put(id, found);
+            });
+        }
+        if (!escort.equals(next)) {
+            escort.clear();
+            escort.addAll(next);
+            changed(context.player.getUUID());
+            reconcile(context);
+        }
     }
 
     public boolean recallGroup(ServerPlayer player, int slot) {
@@ -300,9 +312,9 @@ public final class CombatSelectionOwnership {
             return false;
         }
         context.selection.removeAll(selected);
-        if (context.groups.get(PLAYER_GROUP).removeAll(selected)) {
-            context.guardAnchor = null;
-        }
+        Set<UUID> dismissed = new LinkedHashSet<>(context.groups.get(PLAYER_GROUP));
+        dismissed.retainAll(selected);
+        UnitGroups.of(colony).dismissEscort(player.getUUID(), dismissed);
         context.groups.forEach(group -> group.removeAll(selected));
         changed(player.getUUID());
         reconcile(context);
@@ -358,7 +370,7 @@ public final class CombatSelectionOwnership {
         requireThread();
         prune();
         Context context = contexts.get(player.getUUID());
-        var members = group.groundMembers();
+        var members = group.groundMembers(player.serverLevel());
         UUID command = group.commandId().orElse(null);
         if (context == null
             || !authorized(player)
@@ -374,15 +386,13 @@ public final class CombatSelectionOwnership {
                     .isEmpty())) {
             throw new IllegalArgumentException("RTS group is not controlled by this session");
         }
-        if (context.groups.get(PLAYER_GROUP).removeAll(members)) {
-            changed(player.getUUID());
-        }
         if (command == null) {
             members.forEach(context.controls::remove);
         } else {
             TrackedControl control = new GroupControl(group, command);
             members.forEach(id -> context.controls.put(id, control));
         }
+        syncEscort(context);
         activate(context);
     }
 
@@ -405,9 +415,6 @@ public final class CombatSelectionOwnership {
                     .filter(current -> current == order)
                     .isEmpty())) {
             throw new IllegalArgumentException("RTS attacks are not controlled by this session");
-        }
-        if (context.groups.get(PLAYER_GROUP).removeAll(orders.stream().map(ResidentCommands.Order::resident).toList())) {
-            changed(player.getUUID());
         }
         orders.forEach(
             order -> context.controls.put(order.resident(), new AttackControl(ResidentCommands.of(colony), order)));
@@ -504,8 +511,7 @@ public final class CombatSelectionOwnership {
         context.facilities.retainAll(members);
         members.stream().filter(id -> !context.facilities.contains(id)).forEach(id -> owners.put(id, player));
         for (UUID id : List.copyOf(context.controls.keySet())) {
-            if (!members.contains(id) || context.controls.get(id) instanceof PlayerGuard
-                    && !context.groups.get(PLAYER_GROUP).contains(id)) {
+            if (!members.contains(id)) {
                 context.controls.remove(id).release(id);
             }
         }
@@ -559,9 +565,6 @@ public final class CombatSelectionOwnership {
         }
         TrackedControl control = context.controls.remove(resident);
         context.selection.remove(resident);
-        if (context.groups.get(PLAYER_GROUP).remove(resident)) {
-            context.guardAnchor = null;
-        }
         context.groups.forEach(group -> group.remove(resident));
         context.bodies.remove(resident);
         context.vehicles.remove(resident);
@@ -603,8 +606,10 @@ public final class CombatSelectionOwnership {
                 }
                 if (!valid(context)) {
                     // Authority loss ends the tracked generation, preserving membership for the new keeper.
+                    // A following squad checks authority itself: it waits out its player's death or absence.
                     context.controls.forEach((resident, control) -> {
-                        if (control instanceof GroupControl tracked && tracked.current(resident)) {
+                        if (control instanceof GroupControl tracked && tracked.current(resident)
+                            && tracked.group.following().isEmpty()) {
                             tracked.group.release();
                         }
                     });
@@ -654,52 +659,7 @@ public final class CombatSelectionOwnership {
     void tick(MinecraftServer ignored) {
         prune();
         for (Context context : List.copyOf(contexts.values())) {
-            updatePlayerGuards(context);
-        }
-    }
-
-    private void updatePlayerGuards(Context context) {
-        Set<UUID> guards = context.groups.get(PLAYER_GROUP);
-        if (guards.isEmpty() || now() < context.nextGuardUpdate) {
-            return;
-        }
-        context.nextGuardUpdate = now() + 20;
-        WorldPos anchor = WorldSpaces.at(context.player);
-        if (context.guardAnchor != null && context.guardAnchor.sameRealm(anchor)
-                && context.guardAnchor.cell().distSqr(anchor.cell()) < 4
-                && guards.stream().allMatch(id -> context.controls.get(id) instanceof PlayerGuard guard
-                    && guard.current(id))) {
-            return;
-        }
-        context.guardAnchor = anchor;
-        ResidentCommands commands = ResidentCommands.of(colony);
-        int count = guards.size();
-        int at = 0;
-        double radius = Math.max(3, count / Math.PI);
-        for (UUID id : guards) {
-            Body body = context.bodies.get(id);
-            double angle = 2 * Math.PI * at++ / count;
-            Vec3 facing = new Vec3(Math.cos(angle), 0, Math.sin(angle));
-            BlockPos cell = anchor.cell().offset((int) Math.round(radius * facing.x), 0,
-                (int) Math.round(radius * facing.z));
-            if (body == null) {
-                continue;
-            }
-            for (int dy : new int[]{0, 1, -1, 2, -2}) {
-                WorldPos destination = anchor.at(cell.offset(0, dy, 0));
-                if (!destination.in(context.level) || !context.level.hasChunkAt(destination.block(context.level))
-                        || !Footing.withFeetAt(context.level, destination.block(context.level))) {
-                    continue;
-                }
-                try {
-                    commands.validate(body, destination);
-                    ResidentCommands.Order order = commands.guard(body, destination, facing).deliberateGuard();
-                    context.controls.put(id, new PlayerGuard(commands, order));
-                } catch (IllegalArgumentException | IllegalStateException rejected) {
-                    // The player or resident may be in terrain where a temporary guard slot cannot be reached.
-                }
-                break;
-            }
+            syncEscort(context);
         }
     }
 

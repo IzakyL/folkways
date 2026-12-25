@@ -375,8 +375,10 @@ public final class WarfareCrew extends WarfareVehicles {
             CrewSelection.board(colony, body.id());
         }
         if (crew) {
-            profile(vehicle, colony).equipment().ifPresent(equipment ->
-                EquipmentProfiles.of(colony).assign(List.of(body.id()), Optional.of(equipment)));
+            EquipmentProfiles profiles = EquipmentProfiles.of(colony);
+            profile(vehicle, colony).equipment().flatMap(profiles::get)
+                .filter(equipment -> profiles.misfit(body.id(), equipment).isEmpty()).ifPresent(equipment ->
+                    profiles.assign(List.of(body.id()), Optional.of(equipment.id())));
         }
     }
 

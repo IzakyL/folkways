@@ -135,6 +135,10 @@ public final class VocationToolsGameTests {
         armor.setDamageValue(137);
         helper.assertTrue(!kit.holds(armor), "durability alone does not make production into personal equipment");
         helper.assertTrue(kit.holds(new ItemStack(Items.IRON_AXE)), "declared vocation tools remain equipped");
+        var spare = kit.cargoIn(List.of(new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_AXE),
+            new ItemStack(Items.IRON_PICKAXE)));
+        helper.assertTrue(spare.size() == 1 && spare.getFirst().is(Items.IRON_AXE),
+            "one tool of each kind is kept and a spare is cargo, got " + spare);
         body.discard();
         helper.succeed();
     }

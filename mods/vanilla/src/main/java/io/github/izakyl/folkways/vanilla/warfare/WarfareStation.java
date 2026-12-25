@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.ShotPlanning;
 import io.github.izakyl.folkways.core.combat.api.Trajectories;
+import io.github.izakyl.folkways.core.combat.api.WeaponHands;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
@@ -22,7 +23,6 @@ import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.combat.WeaponStations;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.server.level.ServerLevel;
@@ -132,12 +132,12 @@ final class WarfareStation implements WeaponStations.Station {
 
     @Override
     public boolean admits(Mob operator) {
-        return operator instanceof ResidentEntity;
+        return WeaponHands.of(operator).filter(WeaponHands::mansWeapons).isPresent();
     }
 
     @Override
     public boolean enter(Mob writer) {
-        if (!(writer instanceof ResidentEntity) || !mount.enter(writer)) {
+        if (!admits(writer) || !mount.enter(writer)) {
             return false;
         }
         writer.setTarget(null);

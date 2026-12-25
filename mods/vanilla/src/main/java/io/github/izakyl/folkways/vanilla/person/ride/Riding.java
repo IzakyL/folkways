@@ -5,7 +5,7 @@ import io.github.izakyl.folkways.core.resident.api.Locomotion;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.resident.api.Search;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentMounts;
-import io.github.izakyl.folkways.vanilla.person.walk.Walking;
+import io.github.izakyl.folkways.core.work.support.walk.Walking;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.pathfinder.NodeEvaluator;

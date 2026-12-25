@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -133,7 +134,7 @@ public final class LivingEffectsGameTests {
     public static void moodSmoothsExperiencesAndLeisureSurvivesReload(GameTestHelper helper) {
         Mood mood = new Mood();
         mood.step(0, 20, Rest.RESTED, -12, 0, false);
-        helper.assertValueEqual(mood.reasons.get("housing"), -12, "a new resident without a bed has no phantom housing experience");
+        helper.assertValueEqual(mood.reasons.get("housing"), -12, "a bedless sleep is a penalty, not a phantom experience");
         mood = new Mood();
         double previous = Mood.speed(0);
         for (int value = 1; value <= 100; value++) {
@@ -233,7 +234,7 @@ public final class LivingEffectsGameTests {
                     var effects = fixture.living.effects(resident, fixture.level, fixture.bed);
                     var after = effects.breakdown(stat);
                     helper.assertTrue(Fields.sheltered(fixture.level, fixture.bed),
-                        "the bedroom remains surveyed: " + fixture.living.bedroom(fixture.level, resident));
+                        "the bedroom remains surveyed: " + fixture.living.bedroom(fixture.level.getServer(), resident));
                     helper.assertTrue(after.total() < before.get(), "smell reduces rest recovery");
                     helper.assertTrue(after.parts().stream().anyMatch(part -> part.source().equals("field/comfort")
                         && part.op().equals("multiply") && part.value() < 1), "comfort is a named rest modifier");
@@ -241,6 +242,134 @@ public final class LivingEffectsGameTests {
                         .anyMatch(line -> line.getString().contains("Comfort")), "comfort appears in resident breakdown");
                 }
             }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
+    public static void housingMoodLastsFromOneSleepToTheNext(GameTestHelper helper) {
+        Nameplates fixture = new Nameplates(helper);
+        fixture.add("Ada");
+        fixture.claim();
+        fixture.furnish();
+        fixture.tire(Map.of(fixture.residents.getFirst().getUUID(), Rest.SLEEPY));
+        var resident = fixture.residents.getFirst().getUUID();
+        var server = fixture.level.getServer();
+        var home = new java.util.concurrent.atomic.AtomicInteger();
+        helper.startSequence().thenWaitUntil(() -> fixture.assertBedroomLight(helper))
+            .thenExecute(fixture::inspect)
+            .thenWaitUntil(() -> atVitals(helper))
+            .thenExecute(() -> {
+                fixture.living.tick(server);
+                helper.assertValueEqual(housing(fixture.living, resident), 0, "a bed not yet slept in changes nothing");
+                helper.assertFalse(fixture.living.reading(resident, fixture.colony.view(fixture.level)).contains("slept"),
+                    "no sleep to tell of");
+                home.set(fixture.living.bedroom(server, resident).orElseThrow().grade().mood);
+                helper.assertTrue(home.get() > 0, "the bedroom is graded: " + fixture.living.bedroom(server, resident));
+                helper.assertTrue(fixture.living.slept(resident, 100, fixture.level), "the resident sleeps");
+                fixture.living.tick(server);
+                helper.assertValueEqual(housing(fixture.living, resident), home.get(), "the bedroom slept in counts");
+                // Lose the room and the bed itself.
+                for (var claim : fixture.colony.claims(LivingContent.BED)) {
+                    fixture.colony.release(claim.id(), ClaimRelease.LET_GO);
+                }
+                fixture.level.setBlockAndUpdate(fixture.bed, Blocks.AIR.defaultBlockState());
+                BlockWatch.flush(server);
+                fixture.living.refresh(server);
+                helper.assertTrue(fixture.living.bedFor(resident).isEmpty(), "the bed is gone");
+                fixture.living.tick(server);
+                helper.assertValueEqual(housing(fixture.living, resident), home.get(), "the last sleep still holds");
+                fixture.living = new LivingPresence(fixture.colony);
+                fixture.living.tick(server);
+                helper.assertValueEqual(housing(fixture.living, resident), home.get(), "it survives a reload");
+            })
+            .thenIdle(1).thenWaitUntil(() -> atVitals(helper))
+            .thenExecute(() -> {
+                try (fixture) {
+                    helper.assertTrue(fixture.living.slept(resident, 100, fixture.level), "a sleep without a bed");
+                    fixture.living.tick(server);
+                    helper.assertValueEqual(fixture.living.mood(resident).lodging, Optional.of(Mood.Lodging.BEDLESS), "a bedless sleep");
+                    // Traits scale the penalty.
+                    helper.assertTrue(housing(fixture.living, resident) < 0, "sleeping without a bed is a penalty");
+                }
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
+    public static void wearingOutWithoutABedCountsAsABedlessSleep(GameTestHelper helper) {
+        Nameplates fixture = new Nameplates(helper);
+        fixture.add("Ada");
+        fixture.add("Ben");
+        var ada = fixture.residents.get(0).getUUID();
+        var ben = fixture.residents.get(1).getUUID();
+        var server = fixture.level.getServer();
+        helper.startSequence().thenWaitUntil(() -> atVitals(helper)).thenExecute(() -> {
+            try (fixture) {
+                for (var claim : fixture.colony.claims(LivingContent.BED)) {
+                    fixture.colony.release(claim.id(), ClaimRelease.LET_GO);
+                }
+                fixture.tire(Map.of(ada, Rest.SPENT, ben, Rest.SPENT - 1));
+                var living = fixture.living;
+                living.tick(server);
+                helper.assertTrue(housing(living, ada) < 0, "worn out for want of a bed");
+                helper.assertValueEqual(housing(living, ben), 0, "merely tired and never yet asleep");
+            }
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 2000)
+    public static void housingMoodFollowsAResidentToAnotherDimension(GameTestHelper helper) {
+        Nameplates fixture = new Nameplates(helper);
+        fixture.add("Ada");
+        fixture.claim();
+        fixture.furnish();
+        fixture.tire(Map.of(fixture.residents.getFirst().getUUID(), Rest.SLEEPY));
+        var traveller = fixture.residents.getFirst();
+        var resident = traveller.getUUID();
+        var server = fixture.level.getServer();
+        var nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
+        var away = new BlockPos(fixture.bed.getX(), 100, fixture.bed.getZ());
+        var chunk = new net.minecraft.world.level.ChunkPos(away);
+        nether.setChunkForced(chunk.x, chunk.z, true);
+        nether.getChunk(chunk.x, chunk.z);
+        helper.startSequence().thenWaitUntil(() -> fixture.assertBedroomLight(helper))
+            .thenExecute(() -> {
+                fixture.inspect();
+                traveller.setNoGravity(true);
+                traveller.setInvulnerable(true);
+            })
+            .thenIdle(2)
+            .thenExecute(() -> {
+                fixture.living.tick(server);
+                helper.assertTrue(fixture.living.slept(resident, 100, fixture.level), "the resident sleeps at home");
+                var moved = traveller.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(nether,
+                    away.getCenter(), net.minecraft.world.phys.Vec3.ZERO, 0, 0,
+                    net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+                helper.assertTrue(moved instanceof ResidentEntity, "the resident travels");
+                fixture.residents.set(0, (ResidentEntity) moved);
+            })
+            .thenWaitUntil(() -> {
+                helper.assertTrue(nether.getEntity(resident) != null, "the resident has arrived");
+                atVitals(helper);
+            })
+            .thenExecute(() -> {
+                try (fixture) {
+                    fixture.living.tick(server);
+                    int home = fixture.living.bedroom(server, resident).orElseThrow().grade().mood;
+                    helper.assertTrue(home > 0, "the bedroom is graded");
+                    helper.assertValueEqual(housing(fixture.living, resident), home, "home still counts");
+                    helper.assertTrue(fixture.living.reading(resident, fixture.colony.view(nether)).contains("room"),
+                        "the detail still knows the bed at home");
+                } finally {
+                    nether.setChunkForced(chunk.x, chunk.z, false);
+                }
+            }).thenSucceed();
+    }
+
+    private static void atVitals(GameTestHelper helper) {
+        helper.assertTrue(helper.getLevel().getServer().getTickCount() % 10 == 0, "vitals are due");
+    }
+
+    private static int housing(LivingPresence living, UUID resident) {
+        return living.mood(resident).reasons.get("housing");
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
@@ -736,6 +865,17 @@ public final class LivingEffectsGameTests {
             }
             colony.keep(LivingContent.ID, Writer.of(new LivingPresence(colony).save().merge(claimed.save()))
                 .blob("pets", Writer.of().longValue("next_attempt", -1L).uuids("pets", List.of()).tag()).tag());
+            living = new LivingPresence(colony);
+        }
+
+        void furnish() {
+            level.setBlockAndUpdate(origin.offset(2, 0, 3), Blocks.RED_CARPET.defaultBlockState());
+            level.setBlockAndUpdate(origin.offset(4, 0, 3), Blocks.POTTED_DANDELION.defaultBlockState());
+        }
+
+        void tire(Map<UUID, Integer> fatigue) {
+            colony.keep(LivingContent.ID, Writer.of(living.save()).children("rest", fatigue.entrySet(), entry -> Writer.of()
+                .uuid("resident", entry.getKey()).decimal("Tired", entry.getValue()).tag()).tag());
             living = new LivingPresence(colony);
         }
 

@@ -304,6 +304,8 @@ public final class SleepRhythmGameTests {
             helper.assertTrue(Math.abs(run.tiredness() - (Rest.SLEEPY - 11 * (6.0 / 30.0) * 0.8)) < 0.0001,
                 "the interrupted sleep credits exactly eleven ticks");
             helper.assertValueEqual(mood.since(Mood.Kind.RESTED), rested, "a short partial sleep does not refresh rested mood");
+            helper.assertTrue(run.fixture.living.mood(run.fixture.body.id()).lodging.isEmpty(),
+                "nor does it judge the housing");
         }
         helper.succeed();
     }
@@ -342,6 +344,20 @@ public final class SleepRhythmGameTests {
             helper.assertValueEqual(run.tiredness(), Rest.SLEEPY - 1.6F, "revocation credits the suspended outdoor sleep");
             helper.assertValueEqual(run.fixture.living.mood(run.fixture.body.id()).since(Mood.Kind.RESTED),
                 run.level.getGameTime(), "a quarter of the plan refreshes rested mood");
+            helper.assertTrue(run.fixture.living.mood(run.fixture.body.id()).lodging.orElseThrow().bedroom().isPresent(),
+                "and judges the bed slept in");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void aBedBrokenMidSleepStillCountsAsTheBedSleptIn(GameTestHelper helper) {
+        try (SleepRun run = new SleepRun(helper, 40, false)) {
+            run.tick(20);
+            run.level.setBlockAndUpdate(run.stand.west(), Blocks.AIR.defaultBlockState());
+            run.runner.letGo(run.level, run.fixture.body);
+            helper.assertTrue(run.fixture.living.mood(run.fixture.body.id()).lodging.orElseThrow().bedroom().isPresent(),
+                "the night was not bedless");
         }
         helper.succeed();
     }

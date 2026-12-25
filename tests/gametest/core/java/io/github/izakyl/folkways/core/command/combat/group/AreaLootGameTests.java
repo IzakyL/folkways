@@ -401,11 +401,11 @@ public final class AreaLootGameTests {
             squad.forEach(member -> member.mob().discard());
             colony.raze();
         });
-        // Leave one empty cell per member and room to stack bread in every occupied cell.
+        // Leave one empty cell per member and no room for bread in the others.
         for (var member : squad) {
             var pack = member.pack();
             for (int slot = 0; slot < pack.ownCells() - 1; slot++) {
-                pack.setItem(slot, new ItemStack(Items.BREAD));
+                pack.setItem(slot, new ItemStack(Items.BREAD, 64));
             }
         }
         int provisions = packed(squad, Items.BREAD);
@@ -436,6 +436,50 @@ public final class AreaLootGameTests {
                 helper.assertValueEqual(packed(squad, Items.BREAD), provisions, "provisions stayed untouched");
                 helper.assertTrue(chest.getItem(0).isEmpty() && chest.getItem(1).isEmpty(), "both stacks were taken");
                 helper.assertValueEqual(chest.getItem(2).getCount(), 4, "the bread stayed in its slot");
+            })
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1200)
+    public static void lootStacksWithWhatThePackHolds(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var member = resident(helper, colony, new BlockPos(4, 1, 7));
+        Cleanup.on(helper, () -> {
+            labor.close();
+            member.mob().discard();
+            colony.raze();
+        });
+        // Half a stack of supplies in every cell but the last.
+        var pack = member.pack();
+        int last = pack.ownCells() - 1;
+        for (int slot = 0; slot < last; slot++) {
+            pack.setItem(slot, new ItemStack(Items.IRON_INGOT, 32));
+        }
+        var near = helper.absolutePos(new BlockPos(8, 1, 7));
+        var far = helper.absolutePos(new BlockPos(12, 1, 7));
+        for (var at : List.of(near, far)) {
+            level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
+            Containers.at(level, at).orElseThrow().setItem(0, new ItemStack(Items.IRON_INGOT, 20));
+        }
+        Containers.at(level, far).orElseThrow().setItem(1, new ItemStack(Items.IRON_INGOT, 10));
+
+        var groups = UnitGroups.of(colony);
+        var squad = List.of(member);
+        groups.stopSelection(squad);
+        var group = groups.lootSelection(squad, near, far);
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes looting"))
+            .thenExecute(() -> {
+                helper.assertValueEqual(pack.countItem(Items.IRON_INGOT), last * 32 + 50, "all three finds were taken");
+                helper.assertTrue(pack.getItem(last).isEmpty(), "they top up the stacks already carried");
+                helper.assertTrue(group.endReason() != UnitGroup.EndReason.PACKS_FULL,
+                    "a growing stack with nothing left behind is not a full pack");
             })
             .thenSucceed();
     }

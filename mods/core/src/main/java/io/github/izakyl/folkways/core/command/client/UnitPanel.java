@@ -122,7 +122,8 @@ final class UnitPanel implements UnitWindow.Panel {
             movement.addChildren(
                 movement("move", Items.LEATHER_BOOTS, CombatController.Command.MOVE, false, host),
                 movement("attack", Items.IRON_SWORD, CombatController.Command.ATTACK, true, host),
-                stopButton(host));
+                stopButton(host),
+                followButton(host));
             CommandButton loot = icon("loot", Items.CHEST, Component.translatable(KEY + "loot"),
                 Component.translatable(KEY + "loot.tip", UnitGroups.MAX_LOOT_SIDE));
             if (host.armed() == CombatController.Command.LOOT) {
@@ -430,6 +431,22 @@ final class UnitPanel implements UnitWindow.Panel {
         }
         grow(FACE + 5);
         return strip;
+    }
+
+    /** A click follows this player; a right click picks somebody else to follow. */
+    private CommandButton followButton(UnitWindow.Host host) {
+        CommandButton follow = icon("follow", Items.LEAD, Component.translatable(KEY + "follow"),
+            Component.translatable(KEY + "follow.tip"));
+        if (host.armed() == CombatController.Command.FOLLOW) {
+            follow.addClass("folkways_chosen");
+        }
+        act(follow, "follow", host::follow);
+        follow.addEventListener(UIEvents.MOUSE_DOWN, event -> {
+            if (event.button == 1) {
+                host.arm(CombatController.Command.FOLLOW);
+            }
+        });
+        return follow;
     }
 
     private CommandButton stopButton(UnitWindow.Host host) {

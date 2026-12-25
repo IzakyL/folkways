@@ -1,7 +1,9 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.effect.Stats;
+import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
@@ -9,17 +11,21 @@ import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -57,6 +63,48 @@ public final class SocialGameTests {
         } finally {
             colony.raze();
         }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void onlyAnActualDeathIsMourned(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var living = colony.service(LivingContent.ID, LivingPresence.class).orElseThrow();
+        var dying = PersonBody.RESIDENT.get().create(level);
+        var peer = PersonBody.RESIDENT.get().create(level);
+        Cleanup.on(helper, () -> {
+            dying.discard();
+            peer.discard();
+            colony.raze();
+        });
+        BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
+        for (var person : List.of(dying, peer)) {
+            person.setNoAi(true);
+            person.moveTo(at.getX() + (person == peer ? 1.5 : .5), at.getY(), at.getZ() + .5);
+            level.addFreshEntity(person);
+            colony.hold(PersonContent.ID, Claimed.Entity.of(person)).orElseThrow();
+            person.joinColony(colony.id());
+        }
+        peer.family(dying.id(), ResidentEntity.Family.SIBLING);
+        boolean[] cancelled = {true};
+        Consumer<LivingDeathEvent> rescue = event -> {
+            if (event.getEntity() == dying && cancelled[0]) {
+                event.setCanceled(true);
+                dying.setHealth(1);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(LivingDeathEvent.class, rescue);
+        Cleanup.on(helper, () -> NeoForge.EVENT_BUS.unregister(rescue));
+        dying.kill();
+        helper.assertTrue(dying.isAlive() && living.mood(peer.id()).since(Mood.Kind.SAW_DIE) < 0,
+            "a cancelled death leaves nobody mourning");
+        cancelled[0] = false;
+        dying.invulnerableTime = 0;
+        dying.kill();
+        helper.assertTrue(dying.isDeadOrDying() && living.mood(peer.id()).since(Mood.Kind.SAW_DIE) == level.getGameTime()
+            && living.mood(peer.id()).about(dying.id(), level.getGameTime()).stream()
+                .filter(memory -> memory.kind() == Mood.Kind.SAW_DIE).count() == 1, "the death itself is remembered once");
         helper.succeed();
     }
 

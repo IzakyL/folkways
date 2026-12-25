@@ -28,7 +28,7 @@ final class CommandNode implements Node {
             new WorkSite.AtBlock(order.destination()),
             Stances.at(order.destination()),
             hold)
-            .pace(order.mode() == ResidentCommands.Mode.RETREAT ? 1.3 : 1.0)
+            .pace(order.hurried() ? 1.3 : 1.0)
             .done();
     }
 

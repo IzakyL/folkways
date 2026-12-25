@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.vanilla;
 
 import io.github.izakyl.folkways.core.resident.api.Gait;
-import io.github.izakyl.folkways.vanilla.person.walk.Walking;
+import io.github.izakyl.folkways.core.work.support.walk.Walking;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;

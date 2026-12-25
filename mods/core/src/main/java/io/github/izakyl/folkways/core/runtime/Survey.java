@@ -16,8 +16,10 @@ import io.github.izakyl.folkways.core.inventory.internal.ObservationBudget;
 import io.github.izakyl.folkways.core.inventory.internal.Stands;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.plan.internal.Asks;
+import io.github.izakyl.folkways.core.plan.internal.Claim;
 import io.github.izakyl.folkways.core.plan.internal.Crew;
 import io.github.izakyl.folkways.core.plan.internal.Known;
+import io.github.izakyl.folkways.core.plan.internal.Resource;
 import io.github.izakyl.folkways.core.plan.internal.Situation;
 import io.github.izakyl.folkways.core.plan.internal.Stock;
 import io.github.izakyl.folkways.core.plan.internal.StorageTransport;
@@ -78,7 +80,8 @@ final class Survey {
             && one.personalOnly() == other.personalOnly() && one.duty() == other.duty()
             && one.operators().equals(other.operators())
             && one.licences().equals(other.licences()) && sameStacks(one.tools(), other.tools())
-            && sameStacks(one.cargo(), other.cargo()) && one.toolRules().equals(other.toolRules());
+            && sameStacks(one.cargo(), other.cargo()) && one.planned().equals(other.planned())
+            && one.space().kept().equals(other.space().kept()) && one.toolRules().equals(other.toolRules());
     }
 
     private ResourceKey<Level> dimension;
@@ -399,7 +402,10 @@ final class Survey {
         for (Vocation vocation : Vocations.all()) {
             body.licences().of(vocation).ifPresent(licences::add);
         }
-        var space = io.github.izakyl.folkways.core.plan.api.PackSpace.of(body.pack(), kit.cargoIn(contents));
+        var cargo = kit.split(contents);
+        List<Claim> planned = cargo.planned().stream()
+            .map(one -> new Claim(new Resource.Cargo(resident, one.goods()), one.owner(), one.count())).toList();
+        var space = io.github.izakyl.folkways.core.plan.api.PackSpace.of(body.pack(), cargo.stacks());
         Crew.Hand had = hands.put(resident, new Crew.Hand(
             body.resident(),
             Feet.of(body.mob()),
@@ -409,10 +415,10 @@ final class Survey {
             List.copyOf(licences),
             tools,
             Optional.empty(),
-            kit.cargoIn(contents), KitRules.snapshot(colony.works()), space, personalOnly.contains(resident),
-                operators.permissions(resident), offDuty.getOrDefault(resident, Crew.Duty.ON)));
+            cargo.stacks(), KitRules.snapshot(colony.works()), space, personalOnly.contains(resident),
+                operators.permissions(resident), offDuty.getOrDefault(resident, Crew.Duty.ON), planned));
         Crew.Hand current = hands.get(resident);
-        if (had != null && !current.cargo().isEmpty() && !sameStacks(had.cargo(), current.cargo())) {
+        if (had != null && !current.loose().isEmpty() && !sameStacks(had.loose(), current.loose())) {
             cargoChanged.accept(resident);
         }
         seen.accept(body, current.onDuty() && suppliesRead.getOrDefault(resident, true));

@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Delivery;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
@@ -15,7 +16,6 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -52,7 +52,7 @@ public final class StorageTrunkChecks {
         Colony colony = Colonies.mint(level.getServer());
         Levels.first(colony, Vocations.HAULING);
         for (BlockPos pos : List.of(near, far, source, destination)) {
-            colony.hold(WaresContent.STORE,
+            colony.hold(ColonyStores.ID,
                 new Claimed.Block(WorldPos.of(level, helper.absolutePos(pos)))).orElseThrow();
         }
         ResidentEntity first = resident(helper, colony, firstStand);

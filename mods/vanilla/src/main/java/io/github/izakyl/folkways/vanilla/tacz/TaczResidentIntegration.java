@@ -3,7 +3,8 @@ package io.github.izakyl.folkways.vanilla.tacz;
 import io.github.izakyl.folkways.core.base.persist.upgrade.ConfigRenames;
 import io.github.izakyl.folkways.core.shell.tacz.TaczAmmoInventory;
 import io.github.izakyl.folkways.core.shell.tacz.TaczGuns;
-import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -42,9 +43,10 @@ public final class TaczResidentIntegration {
         }
         modBus.addListener(
             (RegisterCapabilitiesEvent event) ->
-                event.registerEntity(
+                // An add-on may give the resident's body to an entity type of its own.
+                BuiltInRegistries.ENTITY_TYPE.forEach(type -> event.registerEntity(
                     Capabilities.ItemHandler.ENTITY,
-                    PersonBody.RESIDENT.get(),
-                    (body, context) -> new TaczAmmoInventory(body)));
+                    type,
+                    (entity, context) -> entity instanceof ResidentEntity body ? new TaczAmmoInventory(body) : null)));
     }
 }

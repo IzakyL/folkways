@@ -1,9 +1,9 @@
 package io.github.izakyl.folkways.core.work.internal;
 
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.colony.api.Equipment;
 import io.github.izakyl.folkways.core.colony.api.KitRules;
 import io.github.izakyl.folkways.core.colony.api.PackKeeps;
+import io.github.izakyl.folkways.core.colony.api.PackPlans;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -20,8 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.ObjIntConsumer;
-import java.util.function.Predicate;
+import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -30,12 +29,14 @@ public final class Kit {
 
     private final Set<ItemSpec> specs;
     private final List<Amount> kept;
-    private final Predicate<ItemStack> borrowed;
+    private final List<PackPlans.Planned> planned;
+    private final UUID resident;
 
-    private Kit(Set<ItemSpec> specs, List<Amount> kept, Predicate<ItemStack> borrowed) {
+    private Kit(Set<ItemSpec> specs, List<Amount> kept, List<PackPlans.Planned> planned, UUID resident) {
         this.specs = specs;
         this.kept = kept;
-        this.borrowed = borrowed;
+        this.planned = planned;
+        this.resident = resident;
     }
 
     public static Kit of(Colony colony, Body body) {
@@ -53,13 +54,7 @@ public final class Kit {
                 }
             }
         }
-        List<Amount> kept = new ArrayList<>(PackKeeps.of(colony, body));
-        for (Equipment.Demand clothing : Equipment.wanted(colony, body)) {
-            if (!Goods.matches(body.mob().getItemBySlot(clothing.slot()), clothing.items())) {
-                kept.add(new Amount(clothing.items(), 1));
-            }
-        }
-        return new Kit(Set.copyOf(wanted), List.copyOf(kept), stack -> TaskTools.holds(body.id(), stack));
+        return new Kit(Set.copyOf(wanted), PackKeeps.of(colony, body), PackPlans.of(colony, body), body.id());
     }
 
     // The part of a kit's tool the colony lets its residents take up; nothing, when it allows none of it.
@@ -91,8 +86,9 @@ public final class Kit {
         return Goods.countIn(body.pack(), spec);
     }
 
+    /** Whether the resident could use this as a tool of its trades or has it on loan, spares included. */
     public boolean holds(ItemStack stack) {
-        if (stack.isEmpty() || borrowed.test(stack)) {
+        if (stack.isEmpty() || TaskTools.holds(resident, stack)) {
             return true;
         }
         for (ItemSpec spec : specs) {
@@ -117,54 +113,88 @@ public final class Kit {
         return List.copyOf(found);
     }
 
-    // What the pack holds beyond its tools and what the resident keeps there: the goods the plan may put away or
-    // spend. What is kept is counted off the first stacks that match it.
+    /** What the pack holds beyond what the resident keeps there, `planned` naming the part work already has. */
+    public record Cargo(List<ItemStack> stacks, List<PackPlans.Planned> planned) {
+    }
+
     public List<ItemStack> cargoIn(Body body) {
         return cargoIn(body.pack().contents());
     }
 
     public List<ItemStack> cargoIn(List<ItemStack> contents) {
+        return split(contents).stacks();
+    }
+
+    /** The cargo no work is known to need: what may be put away or given to new work. */
+    public List<ItemStack> looseIn(Body body) {
+        Cargo cargo = split(body.pack().contents());
+        return without(cargo.stacks(), cargo.planned());
+    }
+
+    private static List<ItemStack> without(List<ItemStack> stacks, List<PackPlans.Planned> planned) {
+        long[] left = planned.stream().mapToLong(PackPlans.Planned::count).toArray();
+        List<ItemStack> loose = new ArrayList<>();
+        for (ItemStack stack : stacks) {
+            int off = 0;
+            for (int at = 0; at < left.length && off < stack.getCount(); at++) {
+                if (left[at] > 0 && Goods.matches(stack, planned.get(at).goods())) {
+                    int used = (int) Math.min(left[at], stack.getCount() - off);
+                    left[at] -= used;
+                    off += used;
+                }
+            }
+            if (off < stack.getCount()) {
+                loose.add(stack.copyWithCount(stack.getCount() - off));
+            }
+        }
+        return List.copyOf(loose);
+    }
+
+    // The goods of work under way come first: a tool on loan, then what a ledger holds for its work. Of the rest the
+    // resident keeps one tool of each kind its trades use and the goods named for it. All of it is counted off the
+    // first stacks that match, so one cell may hold some of each.
+    public Cargo split(List<ItemStack> contents) {
         List<ItemStack> found = new ArrayList<>();
-        split(contents, (stack, keeps) -> {
-            if (keeps < stack.getCount()) {
-                found.add(stack.copyWithCount(stack.getCount() - keeps));
-            }
-        });
-        return List.copyOf(found);
-    }
-
-    // The pack cells what the resident keeps takes up. They never empty, so the plan counts the pack without them:
-    // a pack it thinks will empty when nothing in it can be put away leaves work waiting on room that never comes.
-    public int keptCells(Body body) {
-        return keptCells(body.pack().contents());
-    }
-
-    public int keptCells(List<ItemStack> contents) {
-        int[] cells = {0};
-        split(contents, (stack, keeps) -> {
-            if (keeps > 0) {
-                cells[0]++;
-            }
-        });
-        return cells[0];
-    }
-
-    // Each stack beyond the tools, with how much of it is kept.
-    private void split(List<ItemStack> contents, ObjIntConsumer<ItemStack> each) {
+        List<PackPlans.Planned> booked = new ArrayList<>();
+        Set<ItemSpec> tools = new LinkedHashSet<>(specs);
+        long[] due = planned.stream().mapToLong(PackPlans.Planned::count).toArray();
         long[] left = kept.stream().mapToLong(Amount::count).toArray();
         for (ItemStack stack : contents) {
-            if (holds(stack)) {
+            if (stack.isEmpty()) {
                 continue;
             }
-            int keeps = 0;
-            for (int at = 0; at < left.length && keeps < stack.getCount(); at++) {
+            var loan = TaskTools.loanOf(resident, stack);
+            if (loan.isPresent()) {
+                booked.add(new PackPlans.Planned(loan.get(), Goods.specOf(stack), stack.getCount()));
+                found.add(stack.copy());
+                continue;
+            }
+            if (TaskTools.holds(resident, stack)) {
+                continue;
+            }
+            int used = 0;
+            for (int at = 0; at < due.length && used < stack.getCount(); at++) {
+                if (due[at] > 0 && Goods.matches(stack, planned.get(at).goods())) {
+                    int off = (int) Math.min(due[at], stack.getCount() - used);
+                    due[at] -= off;
+                    used += off;
+                    booked.add(new PackPlans.Planned(planned.get(at).owner(), Goods.specOf(stack), off));
+                }
+            }
+            int free = stack.getCount() - used;
+            // A single tool may serve several trades.
+            int keeps = free > 0 && tools.removeIf(tool -> Goods.matches(stack, tool)) ? 1 : 0;
+            for (int at = 0; at < left.length && keeps < free; at++) {
                 if (left[at] > 0 && Goods.matches(stack, kept.get(at).spec())) {
-                    int off = (int) Math.min(left[at], stack.getCount() - keeps);
+                    int off = (int) Math.min(left[at], free - keeps);
                     left[at] -= off;
                     keeps += off;
                 }
             }
-            each.accept(stack, keeps);
+            if (keeps < stack.getCount()) {
+                found.add(stack.copyWithCount(stack.getCount() - keeps));
+            }
         }
+        return new Cargo(List.copyOf(found), List.copyOf(booked));
     }
 }

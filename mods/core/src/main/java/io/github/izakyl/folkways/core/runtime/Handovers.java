@@ -34,7 +34,7 @@ final class Handovers {
         }
         boolean about = runner.inHand().isPresent();
         if (now >= handover.until() || !about && (now >= handover.plannedBy()
-                || runner.route.isEmpty() && !TaskTools.owes(body.id()) && Kit.of(colony, body).cargoIn(body).isEmpty())) {
+                || runner.route.isEmpty() && !TaskTools.owes(body.id()) && Kit.of(colony, body).looseIn(body).isEmpty())) {
             open.put(body.id(), Handover.OVER);
             return false;
         }

@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 // Who keeps a colony: the players who may act for it, and the one among them who founded it and alone may end it,
 // turn a member out or hand the founding on. When a team is named, the team says who they are, and what is written
 // here is the last word it gave, kept for when the team is gone. Players asked in are not keepers until they agree.
+// A colony founded for nobody has neither keepers nor a founder until its first keeper joins, who then founds it.
 public record Charter(String name, Optional<UUID> founder, List<UUID> members, Optional<UUID> team,
         List<Invitation> invited) {
 
@@ -49,7 +50,16 @@ public record Charter(String name, Optional<UUID> founder, List<UUID> members, O
     }
 
     public static Charter founded(String name, UUID founder) {
-        return new Charter(name, Optional.of(founder), List.of(founder), Optional.empty(), List.of());
+        return founded(name, Optional.of(founder));
+    }
+
+    public static Charter founded(String name, Optional<UUID> founder) {
+        return new Charter(name, founder, founder.stream().toList(), Optional.empty(), List.of());
+    }
+
+    // The name as it is written down, blank for none; empty when it is too long.
+    public static Optional<String> nameFrom(String typed) {
+        return Optional.of(typed.trim()).filter(name -> name.length() <= MAX_NAME);
     }
 
     public boolean member(UUID player) {
@@ -68,13 +78,13 @@ public record Charter(String name, Optional<UUID> founder, List<UUID> members, O
         return new Charter(to, founder, members, team, invited);
     }
 
-    // Joining answers the player's invitation, if there was one.
+    // Joining answers the player's invitation, if there was one, and founds a colony nobody founded yet.
     public Charter with(UUID player) {
         List<UUID> more = new ArrayList<>(members);
         if (!more.contains(player)) {
             more.add(player);
         }
-        return new Charter(name, founder, more, team, uninvited(player).invited);
+        return new Charter(name, founder.or(() -> more.stream().findFirst()), more, team, uninvited(player).invited);
     }
 
     // A founder who leaves hands the founding to the member who has kept the colony longest.

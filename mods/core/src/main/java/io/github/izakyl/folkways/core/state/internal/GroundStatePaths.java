@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import io.github.izakyl.folkways.core.base.persist.upgrade.NamespaceIds;
 import io.github.izakyl.folkways.core.build.Building;
 import io.github.izakyl.folkways.core.build.Buildings;
 import io.github.izakyl.folkways.core.colony.api.Claim;
@@ -309,8 +310,10 @@ public final class GroundStatePaths {
     }
 
     private static Delegation delegation(String name) {
+        // Scripts kept with a building or a facility carry no version, and may still write a kind's former id.
+        String current = NamespaceIds.current(name);
         return blockDelegations().stream()
-                .filter(kind -> kind.id().toString().equals(name) || shortName(kind.id()).equals(name))
+                .filter(kind -> kind.id().toString().equals(current) || shortName(kind.id()).equals(current))
                 .findFirst().orElseThrow(() -> new OperationRegistry.Refused("invalid_arguments"));
     }
 

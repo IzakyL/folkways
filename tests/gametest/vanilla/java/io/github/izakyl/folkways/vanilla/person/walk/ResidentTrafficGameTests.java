@@ -1,8 +1,14 @@
 package io.github.izakyl.folkways.vanilla.person.walk;
 
+import io.github.izakyl.folkways.core.work.support.walk.Walking;
+import io.github.izakyl.folkways.core.work.support.walk.OnFoot;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentMoveControl;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.resident.api.Going;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
+import io.github.izakyl.folkways.core.work.support.walk.OnFoot;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentMoveControl;
+import io.github.izakyl.folkways.core.work.support.walk.Walking;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;

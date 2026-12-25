@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Placement;
 import java.util.List;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
 
 /** Explicit simulation for integration tests: the normal server hook skips labour in GameTestServer. */
 public final class LaborFixture implements AutoCloseable {
@@ -27,6 +28,10 @@ public final class LaborFixture implements AutoCloseable {
         // Relocating a colony closes its labor listener. Rebuild it as the server hook does.
         labor = labor.reconcile();
         labor.run(level, Lanes.INLINE);
+    }
+
+    public void leftLoose(ItemEntity drop) {
+        labor.leftLoose(drop);
     }
 
     // Why the last plan left work unassigned or short.

@@ -6,8 +6,6 @@ import io.github.izakyl.folkways.core.equipment.api.Mannequins;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.vanilla.combat.VanillaCombatant;
-import io.github.izakyl.folkways.core.combat.api.LoadoutRegistry;
-import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import io.github.izakyl.folkways.vanilla.combat.weapon.MountGear;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolGear;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentMounts;
@@ -28,8 +26,6 @@ public final class PatrolPlugin {
 
     public static void install(IEventBus modBus) {
         Combatant.install(new VanillaCombatant());
-        ResidentWeapons.install();
-        LoadoutRegistry.install();
         MountGear.install();
         EquipmentSuppliers.register(PatrolGear.ID, new PatrolGear());
         EquipmentSuppliers.listen((colony, resident) ->

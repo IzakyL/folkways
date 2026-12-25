@@ -20,6 +20,7 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Delivery;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.plan.internal.Haul;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Proxies;
 import io.github.izakyl.folkways.core.testing.Purity;
 import io.github.izakyl.folkways.core.testing.TestWorker;
@@ -28,7 +29,6 @@ import io.github.izakyl.folkways.core.work.internal.TransferNode;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.lang.reflect.InvocationHandler;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -82,7 +82,7 @@ public final class OrdersPlanningGameTests {
             ItemSpec.of(ResourceLocation.withDefaultNamespace("iron_ingot")), 1, 8, true);
         orders.put(order.key(), order);
         try {
-            var claim = colony.hold(WaresContent.STORE, new Claimed.Block(order.into())).orElseThrow();
+            var claim = colony.hold(ColonyStores.ID, new Claimed.Block(order.into())).orElseThrow();
             var held = HeldFacilities.find(colony, claim.id()).orElseThrow();
             var view = colony.view(level);
             Purity.assertPure(helper, "loot order cards", () -> {
@@ -114,7 +114,7 @@ public final class OrdersPlanningGameTests {
                     target.clearContent();
                     Colony colony = Colonies.mint(level.getServer());
                     try {
-                        var claim = colony.hold(WaresContent.STORE, new Claimed.Block(at)).orElseThrow();
+                        var claim = colony.hold(ColonyStores.ID, new Claimed.Block(at)).orElseThrow();
                         var facility = HeldFacilities.find(colony, claim.id()).orElseThrow();
                         var presence = colony.service(OrdersContent.ID, OrdersPresence.class).orElseThrow();
                         var view = colony.view(level);
@@ -471,7 +471,7 @@ public final class OrdersPlanningGameTests {
             new ItemFilter(ItemFilter.Kind.QUERY, "minecraft:coal"));
         Colony colony = Colonies.mint(level.getServer());
         try {
-            var claim = colony.hold(WaresContent.STORE, new Claimed.Block(at)).orElseThrow();
+            var claim = colony.hold(ColonyStores.ID, new Claimed.Block(at)).orElseThrow();
             var facility = HeldFacilities.find(colony, claim.id()).orElseThrow();
             var presence = colony.service(OrdersContent.ID, OrdersPresence.class).orElseThrow();
             helper.assertTrue(facility.setParameter(OrdersContent.FILTER.key(), new Value.Items(selected)).isEmpty(),

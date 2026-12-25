@@ -61,7 +61,7 @@ public final class EpicFightWeaponAdapter implements WeaponAdapter {
 
     @Override
     public boolean usable(Worker worker, ItemStack stack) {
-        return accepts(stack) && worker.body() instanceof WeaponHands
+        return accepts(stack) && WeaponHands.of(worker.body()).isPresent()
             && !worker.body().isPassenger() && combatant(worker.body()) != null;
     }
 
@@ -77,7 +77,7 @@ public final class EpicFightWeaponAdapter implements WeaponAdapter {
         if (patch == null || !patch.mayEngage(worker) || !usable(worker, selected)) {
             return Optional.empty();
         }
-        WeaponHands hands = (WeaponHands) worker.body();
+        WeaponHands hands = WeaponHands.of(worker.body()).orElseThrow();
         for (int slot = 0; slot < worker.pack().getContainerSize(); slot++) {
             if (worker.pack().getItem(slot) == selected) {
                 return draw(worker, hands, patch, slot, selected);
@@ -92,7 +92,8 @@ public final class EpicFightWeaponAdapter implements WeaponAdapter {
     }
 
     private static EpicFightCombatant readyPatch(Worker worker) {
-        if (!(worker.body() instanceof WeaponHands hands) || (hands.hasActiveAttack() || hands.weaponDrawn())
+        WeaponHands hands = WeaponHands.of(worker.body()).orElse(null);
+        if (hands == null || (hands.hasActiveAttack() || hands.weaponDrawn())
                 || !worker.resident().id().equals(hands.id()) || worker.pack() != hands.pack()
                 || !worker.body().isAlive() || worker.body().isRemoved()
                 || worker.body().isPassenger() || !(worker.body().level() instanceof ServerLevel level)

@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.PackPlans;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -606,13 +607,14 @@ public final class NetworkBuffers implements ColonyPanel {
         return List.copyOf(rows);
     }
 
-    // The normal pack-keeping mechanism protects obligations from idle unloading and unrelated colony work.
-    public List<Amount> keeps(UUID resident) {
-        Map<ItemSpec, Long> held = new LinkedHashMap<>();
+    /** What each batch has in its worker's pack, for the planner to claim. */
+    public List<PackPlans.Planned> planned(UUID resident) {
+        List<PackPlans.Planned> planned = new ArrayList<>();
         for (Batch batch : batches) {
             if (!resident.equals(batch.worker)) {
                 continue;
             }
+            Map<ItemSpec, Long> held = new LinkedHashMap<>();
             batch.received.forEach(stack -> held.merge(Goods.specOf(stack), (long) stack.getCount(), Long::sum));
             work(batch).ifPresent(work -> {
                 List<Node> steps = ordered(work);
@@ -634,9 +636,13 @@ public final class NetworkBuffers implements ColonyPanel {
                     }
                 });
             });
+            held.forEach((goods, count) -> {
+                if (count > 0) {
+                    planned.add(new PackPlans.Planned(batch.id, goods, count));
+                }
+            });
         }
-        return held.entrySet().stream().filter(entry -> entry.getValue() > 0)
-            .map(entry -> new Amount(entry.getKey(), entry.getValue())).toList();
+        return List.copyOf(planned);
     }
 
     private static void subtract(Map<ItemSpec, Long> held,

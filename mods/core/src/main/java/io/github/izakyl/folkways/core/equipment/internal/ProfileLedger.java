@@ -9,6 +9,8 @@ import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
 import io.github.izakyl.folkways.core.facility.api.ResidentSettings;
+import io.github.izakyl.folkways.core.resident.api.Bodies;
+import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.ArrayList;
@@ -23,6 +25,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -88,6 +91,23 @@ public final class ProfileLedger implements EquipmentProfiles {
     @Override
     public boolean supplying(UUID resident, Collection<UUID> route) {
         return carried.supplying(resident, route);
+    }
+
+    @Override
+    public void awaitWeapon(UUID resident) {
+        if (assigned(resident).isPresent()) {
+            carried.awaitWeapon(resident);
+        }
+    }
+
+    @Override
+    public boolean awaitingWeapon(UUID resident) {
+        return carried.awaitingWeapon(resident);
+    }
+
+    @Override
+    public void weaponReady(UUID resident) {
+        carried.weaponReady(resident);
     }
 
     @Override
@@ -188,7 +208,12 @@ public final class ProfileLedger implements EquipmentProfiles {
             throw new IllegalArgumentException("unknown profile");
         }
         for (UUID id : residents) {
-            profile.flatMap(this::get).ifPresent(chosen -> validateLoaded(id, chosen));
+            profile.flatMap(this::get).ifPresent(chosen -> {
+                validateLoaded(id, chosen);
+                misfit(id, chosen).ifPresent(reason -> {
+                    throw new Unfit(reason);
+                });
+            });
             if (colony.claimOf(id).isEmpty()
                 || colony.residents().stream().noneMatch(resident -> resident.id().equals(id))) {
                 throw new IllegalArgumentException("resident outside colony");
@@ -226,7 +251,7 @@ public final class ProfileLedger implements EquipmentProfiles {
     private void validateLoaded(UUID resident, EquipmentProfile profile) {
         for (var level : ServerLifecycleHooks.getCurrentServer().getAllLevels()) {
             var body = Optional.ofNullable(level.getEntity(resident))
-                .flatMap(io.github.izakyl.folkways.core.resident.api.Bodies::of);
+                .flatMap(Bodies::of);
             if (body.isEmpty()) {
                 continue;
             }
@@ -238,6 +263,18 @@ public final class ProfileLedger implements EquipmentProfiles {
                 }
             }
         }
+    }
+
+    @Override
+    public Optional<Component> misfit(UUID resident, EquipmentProfile profile) {
+        for (var level : ServerLifecycleHooks.getCurrentServer().getAllLevels()) {
+            Body body = Optional.ofNullable(level.getEntity(resident)).flatMap(Bodies::of).orElse(null);
+            if (body != null) {
+                return CarriedKit.unusable(body, profile).map(weapons -> Component.translatable(
+                    "folkways.equipment.cannot_wield", body.mob().getDisplayName(), weapons));
+            }
+        }
+        return Optional.empty();
     }
 
     void changed(UUID resident) {

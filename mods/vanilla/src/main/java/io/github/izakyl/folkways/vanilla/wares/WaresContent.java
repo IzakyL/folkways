@@ -9,9 +9,8 @@ import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Shape;
-import io.github.izakyl.folkways.core.inventory.api.port.StoreAccess;
-import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
@@ -33,9 +32,6 @@ public final class WaresContent {
 
     public static final ResourceLocation ID =
         ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "wares");
-
-    public static final ResourceLocation STORE =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "store");
 
     public static final ResourceLocation STATION =
         ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "station");
@@ -83,27 +79,22 @@ public final class WaresContent {
         Stations.declare();
         declaring.refinement(Smelt.SMELTING);
         declaring.colony(ID, scope -> {
-            scope.activeWhileHeld(STORE, STATION);
+            scope.activeWhileHeld(ColonyStores.ID, STATION);
             CraftRecipes recipes = new CraftRecipes(scope.server());
             scope.closed(why -> recipes.closed());
             WaresPresence state = new WaresPresence(scope.colony(), recipes);
             scope.share(state);
             scope.tick(state::tick);
             scope.closed(state::closed);
-            scope.watch(STORE, new StorePresence(scope.colony(), scope.server()));
         });
     }
 
     public static void enroll(Registering registering) {
         registering.ghostSource(ID, colony -> colony.service(ID, WaresPresence.class).map(value -> value));
-        for (ResourceLocation delegation : List.of(STORE, STATION)) {
-            registering.holding(delegation, colony -> colony.service(ID, WaresPresence.class).map(state -> state));
-        }
+        registering.holding(STATION, colony -> colony.service(ID, WaresPresence.class).map(state -> state));
         registering.enrollment(ID, new Enrollment(
             List.of(new Delegation(STATION, new Shape.Block(Stations::isStation),
-                ResourceLocation.withDefaultNamespace("crafting_table")),
-                new Delegation(STORE, Shape.Block.fallback(
-                    StoreAccess::candidate, Containers::chestAnchor), ResourceLocation.withDefaultNamespace("chest"))),
+                ResourceLocation.withDefaultNamespace("crafting_table"))),
             new Schema(List.of(FUEL))));
     }
 

@@ -10,7 +10,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentMounts;
 import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
-import io.github.izakyl.folkways.vanilla.person.walk.OnFoot;
+import io.github.izakyl.folkways.core.work.support.walk.OnFoot;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;

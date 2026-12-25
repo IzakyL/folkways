@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
 import io.github.izakyl.folkways.core.inventory.api.StoreRule;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.compost.CompostBookings;
@@ -25,7 +26,6 @@ import io.github.izakyl.folkways.vanilla.orders.Orders;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -222,9 +222,9 @@ public final class SeedSupportGameTests {
             store.setItem(3, new ItemStack(Items.WHEAT_SEEDS, 8));
             rig.colony.stores(CookeryContent.ID, rig.level.dimension(), List.of(WorldPos.of(rig.level, first), WorldPos.of(rig.level, second)));
             var player = FakePlayerFactory.getMinecraft(rig.level);
-            var firstClaim = rig.colony.hold(WaresContent.STORE,
+            var firstClaim = rig.colony.hold(ColonyStores.ID,
                 new Claimed.Block(WorldPos.of(rig.level, first))).orElseThrow();
-            var secondClaim = rig.colony.hold(WaresContent.STORE,
+            var secondClaim = rig.colony.hold(ColonyStores.ID,
                 new Claimed.Block(WorldPos.of(rig.level, second))).orElseThrow();
             var firstBox = HeldFacilities.find(rig.colony, firstClaim.id()).orElseThrow();
             var secondBox = HeldFacilities.find(rig.colony, secondClaim.id()).orElseThrow();

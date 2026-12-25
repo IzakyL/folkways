@@ -34,6 +34,7 @@ import io.github.izakyl.folkways.core.plan.internal.Solving;
 import io.github.izakyl.folkways.core.plan.internal.Stock;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.HoldingFixture;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Proxies;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -1149,7 +1150,7 @@ public final class TaskToolsGameTests {
         void file(WorldPos at, int count, boolean standing) {
             var colony = rig.colony.works();
             var facility = HeldFacilities.at(rig.level, colony, at.block(rig.level)).orElseGet(() -> {
-                var claim = colony.hold(WaresContent.STORE, new Claimed.Block(at)).orElseThrow();
+                var claim = colony.hold(ColonyStores.ID, new Claimed.Block(at)).orElseThrow();
                 return HeldFacilities.find(colony, claim.id()).orElseThrow();
             });
             rig.helper.assertTrue(facility.setParameter("item", new Value.Items(List.of(

@@ -287,6 +287,11 @@ Golems take trades by kind. Metal golems haul, build and patrol. Dog golems haul
 Humanoid golems can also craft, drive trains and dispatch. Golems never eat or sleep but keep
 working hours like other residents, and their skills do not grow. They patch themselves up with repair items from their pack.
 
+Humanoid golems use the weapons of an **Equipment profile** as people do, and can staff sentry posts and crew weapon
+stations. The item you gave a golem stays its own and returns to its hand after a fight. Metal golems use only weapons
+made for them and otherwise fight bare-handed; dog golems always do. A profile whose weapons a golem cannot use is
+refused, or the golem is named when a whole group is given one. A golem that dies drops its pack.
+
 Lesson: Golems: put your Modular Golems to work.
 
 ### TACZ and Superb Warfare (Core and Vanilla)

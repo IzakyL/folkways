@@ -277,7 +277,7 @@ final class Tours {
         List<Amount> carried = weave.vertex(id).plan().carrying();
         for (Seat seat : line) {
             if ((mustBe == null || mustBe.equals(seat.hand.id())) && seat.hand.holding().isEmpty()
-                    && !seat.hand.cargo().isEmpty() && !endless(seat, seat.route.size()) && !keeping(seat, id)
+                    && !seat.hand.loose().isEmpty() && !endless(seat, seat.route.size()) && !keeping(seat, id)
                     && fitness.refusal(seat.hand, seat.slot, this.seats.size(), id) == null
                     && seat.hand.load(pickedUp(carried)) <= seat.hand.packCapacity()
                     && (long) seat.base + seat.hand.delta(seat.with(carried)) > seat.hand.packCapacity()) {

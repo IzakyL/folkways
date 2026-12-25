@@ -14,6 +14,7 @@ import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Shape;
+import io.github.izakyl.folkways.core.work.support.walk.Legwork;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
@@ -53,6 +54,7 @@ public final class GroundworkContent {
     }
 
     public static void declare(Declaring declaring) {
+        Legwork.practises(PICKING_UP, Vocations.HAULING);
         declaring.colony(ID, scope -> {
             scope.activeWhileHeld(ZONE);
             DistrictPreparation.activate(scope);

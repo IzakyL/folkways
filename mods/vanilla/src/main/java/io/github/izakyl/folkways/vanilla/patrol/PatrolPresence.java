@@ -11,6 +11,8 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
+import io.github.izakyl.folkways.core.combat.api.WeaponHands;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.Fronts;
@@ -31,7 +33,6 @@ import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import io.github.izakyl.folkways.core.world.api.Fields;
@@ -343,7 +344,7 @@ final class PatrolPresence implements HoldingKind {
         // Patrol observers still report when their profile says to flee. Only an explicit guard
         // order overrides the profile's automatic response.
         boolean commanded = guard.filter(DefenseControl.Order::guarding).isPresent();
-        if (!commanded && body instanceof ResidentEntity && !PatrolContent.defender(colony, resident)) {
+        if (!commanded && !mayEngage(body, resident)) {
             calls.remove(resident);
             return idle;
         }
@@ -386,7 +387,7 @@ final class PatrolPresence implements HoldingKind {
         BooleanSupplier authorized =
             () -> teamPermission.getAsBoolean()
                 && (response == null || calls.get(resident) == response && called(who).isPresent())
-                && (commanded || !(body instanceof ResidentEntity) || PatrolContent.defender(colony, resident))
+                && (commanded || mayEngage(body, resident))
                 && (spots.get(body, target.getUUID()).isPresent() || watching && ThreatMap.sees(body, target)
                     || attacker(body).filter(target::equals).isPresent());
         Stances stances = reach.get();
@@ -400,10 +401,14 @@ final class PatrolPresence implements HoldingKind {
             intent,
             weight,
             true,
-            () ->
-                body instanceof ResidentEntity
-                    ? new StrikeNode(level, target, stances, authorized, directTravel)
-                    : new ToolStrikeNode(level, target, stances, authorized, directTravel)));
+            () -> new StrikeNode(level, target, stances, authorized, directTravel)));
+    }
+
+    // A body that fights without a profile, such as a golem, has no use for the response one would set.
+    private boolean mayEngage(Mob body, UUID resident) {
+        return PatrolContent.defender(colony, resident)
+            || EquipmentProfiles.of(colony).assigned(resident).isEmpty()
+            && WeaponHands.of(body).filter(WeaponHands::armedByProfile).isEmpty();
     }
 
     private boolean recentlyWatched(UUID resident, long now) {

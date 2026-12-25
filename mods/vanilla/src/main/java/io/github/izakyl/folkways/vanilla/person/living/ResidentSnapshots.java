@@ -47,7 +47,7 @@ final class ResidentSnapshots implements Residents.Source {
                 EffectLines.statComponents(effects, List.of(Stats.WORK_SPEED)),
                 EffectLines.statComponents(effects, List.of(Stats.REST_RATE)),
                 living.roomAt(level, entity.blockPosition()).map(HousingRooms.Room::title),
-                living.bedroom(level, resident).map(HousingRooms.Room::title),
+                living.bedroom(level.getServer(), resident).map(HousingRooms.Room::title),
                 Fields.value(level, Fields.SAFETY, entity.blockPosition()), living.lastWork(resident), body.innateTraitIds(), living.relationships(level, resident),
                 entity instanceof ResidentEntity person ? person.lookId().map(ResourceKey::location) : Optional.empty());
         });

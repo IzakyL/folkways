@@ -54,6 +54,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -124,7 +125,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         MOVE,
         ATTACK,
         BOARD,
-        LOOT
+        LOOT,
+        FOLLOW
     }
 
     /** Input-only route context while a replacement is waiting for its authoritative reply. */
@@ -364,6 +366,21 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     @Override
     public void stop() {
         command(CombatKeys.STOP);
+    }
+
+    @Override
+    public void follow() {
+        follow(Optional.empty());
+    }
+
+    private void follow(Optional<UUID> target) {
+        if (selected.isEmpty()) {
+            fail("folkways.rts.select_first");
+            return;
+        }
+        if (sendRouteRequest(() -> CombatPackets.follow(List.copyOf(selected), target)) >= 0) {
+            cancelPendingRoute();
+        }
     }
 
     UnitWindow window() {
@@ -997,6 +1014,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 }
                 vehicleAt(x, y).ifPresentOrElse(this::board, () -> fail("folkways.rts.board_pick"));
             }
+            case FOLLOW -> aimedEntity(x, y, this::followable).map(Entity::getUUID).ifPresentOrElse(
+                target -> follow(Optional.of(target)), () -> fail("folkways.rts.follow_pick"));
             case NONE -> {
             }
         }
@@ -1396,6 +1415,12 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             vehicles.clear();
         }
         heartbeatIn = 40;
+    }
+
+    /** The server decides; this only keeps the pointer from catching what nobody can follow. */
+    private boolean followable(Entity entity) {
+        return !selected.contains(entity.getUUID())
+            && (entity instanceof Player || Bodies.of(entity).isPresent() || listedVehicle(entity));
     }
 
     private Optional<Entity> target(double x, double y) {

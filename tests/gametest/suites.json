@@ -11,6 +11,7 @@
       "directory": "vanilla-build"
     },
     "core": {"project": "vanilla", "owner": "core", "sourceSet": "coreGametest", "directory": "core"},
+    "core-only": {"project": "vanilla", "owner": "core", "sourceSet": "coreOnlyTest", "directory": "core-only"},
     "core-fixtures": {"project": "vanilla", "owner": "core", "sourceSet": "gameTestFixtures", "directory": "fixtures/core-fixtures"},
     "vanilla-fixtures": {"project": "vanilla", "owner": "vanilla", "sourceSet": "vanillaGameTestFixtures", "directory": "fixtures/vanilla-fixtures"},
     "ae2": {"project": "vanilla", "owner": "core", "sourceSet": "ae2Test", "directory": "ae2"},
@@ -32,6 +33,7 @@
     "storage-qio": {"project": "vanilla", "owner": "core", "sourceSet": "qioTest", "directory": "storage-qio"},
     "core-cookery": {"project": "vanilla", "owner": "core", "sourceSet": "coreCookeryTest", "directory": "core-cookery"},
     "golems": {"project": "vanilla", "owner": "core", "sourceSet": "golemsTest", "directory": "golems"},
+    "golem-weapons": {"project": "vanilla", "owner": "core", "sourceSet": "golemWeaponsTest", "directory": "golem-weapons"},
     "ae2-labor": {"project": "vanilla", "owner": "core", "sourceSet": "ae2LaborTest", "directory": "ae2-labor"},
     "rs2-labor": {"project": "vanilla", "owner": "core", "sourceSet": "rs2LaborTest", "directory": "rs2-labor"},
     "network-labor": {"project": "vanilla", "owner": "core", "sourceSet": "networkLaborTest", "directory": "fixtures/network-labor"},
@@ -61,6 +63,15 @@
       "namespaces": ["folkways_core", "ldlib2"],
       "directory": "run/gametest/core",
       "properties": {"folkways.core.integrationTests": "false"}
+    },
+    "core-no-vanilla": {
+      "modules": ["core"],
+      "libs": ["modulargolems", "l2library", "l2core", "l2serial"],
+      "sources": ["core-fixtures", "core-only"],
+      "namespaces": ["folkways_core"],
+      "directory": "run/gametest/core-no-vanilla",
+      "properties": {"folkways.core.integrationTests": "true"},
+      "excludesModules": ["vanilla"]
     },
     "vanilla": {
       "modules": ["core", "vanilla", "assistant"],
@@ -170,10 +181,19 @@
     "golems": {
       "modules": ["core", "vanilla", "assistant"],
       "libs": ["create", "modulargolems", "l2library", "l2core", "l2serial"],
-      "sources": ["core-fixtures", "golems"],
+      "sources": ["core-fixtures", "golem-weapons", "golems"],
       "namespaces": ["folkways_core"],
       "directory": "run/gametest/golems",
       "properties": {"folkways.core.integrationTests": "true"}
+    },
+    "golems-no-vanilla": {
+      "modules": ["core"],
+      "libs": ["modulargolems", "l2library", "l2core", "l2serial"],
+      "sources": ["core-fixtures", "golem-weapons"],
+      "namespaces": ["folkways_core"],
+      "directory": "run/gametest/golems-no-vanilla",
+      "properties": {"folkways.core.integrationTests": "true"},
+      "excludesModules": ["vanilla"]
     },
     "tacz": {
       "modules": ["core", "vanilla", "assistant"],

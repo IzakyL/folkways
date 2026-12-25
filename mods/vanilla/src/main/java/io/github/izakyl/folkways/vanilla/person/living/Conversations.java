@@ -50,6 +50,7 @@ final class Conversations {
             .map(resident -> level.getEntity(resident.id()))
             .filter(entity -> entity instanceof ResidentEntity)
             .map(entity -> (ResidentEntity) entity)
+            .filter(peer -> LivingContent.looksAfter(peer.kind()))
             .filter(peer -> available(peer, now) && peer.distanceToSqr(person) <= 36 && person.hasLineOfSight(peer))
             .min(Comparator.comparingDouble(peer -> peer.distanceToSqr(person)
                 / (living.sharedRoom(level, person.id(), peer.id()).isEmpty() ? 1 : 2)))
