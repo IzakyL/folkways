@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.mechanics.api.Mechanics;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.Levels;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -348,7 +349,7 @@ public final class ProcessingFacilityGameTests {
             BlockPos stockAt = helper.absolutePos(stockCell);
             stock = (Container) level.getBlockEntity(stockAt);
             stock.setItem(0, new ItemStack(Items.RAW_IRON, split ? 2 : 1));
-            colony.hold(WaresContent.STORE, new Claimed.Block(WorldPos.of(level, stockAt))).orElseThrow();
+            colony.hold(ColonyStores.ID, new Claimed.Block(WorldPos.of(level, stockAt))).orElseThrow();
             colony.hold(WaresContent.STATION, new Claimed.Block(at)).orElseThrow();
             colony.service(WaresContent.ID, WaresPresence.class).orElseThrow().refresh(level.getServer());
             helper.assertTrue(nativeStation(), "the claimed native furnace publishes work");

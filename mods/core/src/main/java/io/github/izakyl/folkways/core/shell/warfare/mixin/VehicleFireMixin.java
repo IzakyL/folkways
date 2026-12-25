@@ -19,7 +19,7 @@ public abstract class VehicleFireMixin {
         cancellable = true)
     private void folkways$checkDuty(ShootParameters parameters, CallbackInfo callback) {
         if (parameters.ammoSupplier instanceof VehicleEntity vehicle
-            && parameters.shooter instanceof WeaponHands
+            && WeaponHands.of(parameters.shooter).isPresent()
             && !WarfareVehicles.provider().permitsShot(vehicle, parameters)) {
             callback.cancel();
         }

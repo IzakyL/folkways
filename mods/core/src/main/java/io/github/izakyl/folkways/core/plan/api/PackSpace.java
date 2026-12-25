@@ -13,23 +13,30 @@ import java.util.function.ToIntFunction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 
-/** A planning view of real cargo cells. Personal items and tools reserve their entire physical cells. */
+/**
+ * A planning view of the pack. Goods the resident keeps never leave their cells, which take more of the same goods but
+ * nothing else, and are not counted among the cells cargo may use.
+ */
 public final class PackSpace {
-    private record Cell(ItemStack stack, ToIntFunction<ItemStack> limit) {
+    // `stack` is all that lies in the cell, `kept` how much of it stays there.
+    private record Cell(ItemStack stack, int kept, ToIntFunction<ItemStack> limit) {
     }
 
     private final List<Cell> cells;
+    private final int size;
     private final int occupied;
 
     private PackSpace(List<Cell> cells) {
         this.cells = List.copyOf(cells);
-        occupied = (int) cells.stream().filter(cell -> !cell.stack().isEmpty()).count();
+        size = (int) cells.stream().filter(cell -> cell.kept() == 0).count();
+        occupied = (int) cells.stream().filter(cell -> cell.kept() == 0 && !cell.stack().isEmpty()).count();
     }
 
     public static PackSpace of(Pack pack, List<ItemStack> cargo) {
         List<ItemStack> remaining = cargo.stream().map(ItemStack::copy).toList();
-        List<Cell> cells = new ArrayList<>();
-        for (int slot = 0; slot < pack.getContainerSize(); slot++) {
+        // What is kept is counted off the first stacks, so the cargo is looked for from the last.
+        int[] loose = new int[pack.getContainerSize()];
+        for (int slot = loose.length - 1; slot >= 0; slot--) {
             ItemStack actual = pack.getItem(slot);
             int count = 0;
             for (ItemStack stack : remaining) {
@@ -39,13 +46,15 @@ public final class PackSpace {
                     stack.shrink(used);
                 }
             }
-            // A partly personal stack also reserves the cell; its cargo can still be unloaded normally.
-            if (!actual.isEmpty() && count < actual.getCount()) {
-                continue;
-            }
+            loose[slot] = count;
+        }
+        List<Cell> cells = new ArrayList<>();
+        for (int slot = 0; slot < loose.length; slot++) {
+            ItemStack actual = pack.getItem(slot);
+            int kept = actual.getCount() - loose[slot];
             if (slot < pack.ownCells()) {
                 int limit = pack.slotLimit(slot, new ItemStack(net.minecraft.world.item.Items.STONE));
-                cells.add(new Cell(actual.copy(), stack -> Math.min(limit, stack.getMaxStackSize())));
+                cells.add(new Cell(actual.copy(), kept, stack -> Math.min(limit, stack.getMaxStackSize())));
                 continue;
             }
             // Evaluate native admission on the server thread. Unknown component variants are refused
@@ -63,24 +72,30 @@ public final class PackSpace {
                 }
             }
             Map<ItemSpec, Integer> captured = Map.copyOf(limits);
-            cells.add(new Cell(actual.copy(), stack -> stack.isEmpty() ? 0
+            cells.add(new Cell(actual.copy(), kept, stack -> stack.isEmpty() ? 0
                 : captured.getOrDefault(ItemSpec.exact(stack), 0)));
         }
         return new PackSpace(cells);
     }
 
     public int size() {
-        return cells.size();
+        return size;
     }
 
     public int free() {
-        return size() - occupied;
+        return size - occupied;
+    }
+
+    /** What the resident keeps in each cell, which decides how much more goes in there. */
+    public List<Integer> kept() {
+        return cells.stream().map(Cell::kept).toList();
     }
 
     public long capacity(ItemSpec goods) {
         ItemStack sample = Goods.display(goods);
-        return sample.isEmpty() ? 0 : cells.stream().mapToLong(cell -> Math.max(0, cell.limit()
-            .applyAsInt(sample))).sum();
+        return sample.isEmpty() ? 0 : cells.stream()
+            .filter(cell -> cell.kept() == 0 || ItemStack.isSameItemSameComponents(cell.stack(), sample))
+            .mapToLong(cell -> Math.max(0, cell.limit().applyAsInt(sample) - cell.kept())).sum();
     }
 
     /** Change in occupied physical cells, or a large refusal value if native limits or filters prevent the load. */
@@ -94,15 +109,17 @@ public final class PackSpace {
     }
 
     private int load(Map<ItemSpec, Long> changes, boolean current) {
-        List<ItemStack> stacks = cells.stream().map(cell -> current ? cell.stack().copy() : ItemStack.EMPTY).toList();
+        List<ItemStack> stacks = cells.stream()
+            .map(cell -> cell.stack().copyWithCount(current ? cell.stack().getCount() : cell.kept())).toList();
         for (var amount : changes.entrySet()) {
             if (amount.getValue() >= 0) {
                 continue;
             }
             long left = -amount.getValue();
-            for (ItemStack stack : stacks) {
+            for (int slot = 0; slot < stacks.size(); slot++) {
+                ItemStack stack = stacks.get(slot);
                 if (left > 0 && Goods.matches(stack, amount.getKey())) {
-                    int removed = (int) Math.min(left, stack.getCount());
+                    int removed = (int) Math.min(left, stack.getCount() - cells.get(slot).kept());
                     stack.shrink(removed);
                     left -= removed;
                 }
@@ -119,7 +136,7 @@ public final class PackSpace {
             ItemStack sample = Goods.display(amount.getKey());
             if (sample.isEmpty()) {
                 // A spec with no concrete item stacks to one and reserves whole empty cells.
-                if (left > cells.size() - unseen) {
+                if (left > size - unseen) {
                     return Integer.MAX_VALUE;
                 }
                 unseen += left;
@@ -145,8 +162,13 @@ public final class PackSpace {
             }
         }
         // Unknown drops reserve whole empty cells, without a concrete item to pass through native filters.
-        long used = placed.stream().filter(stack -> !stack.isEmpty()).count();
-        return unseen > cells.size() - used ? Integer.MAX_VALUE : (int) (used + unseen);
+        long used = 0;
+        for (int slot = 0; slot < cells.size(); slot++) {
+            if (cells.get(slot).kept() == 0 && !placed.get(slot).isEmpty()) {
+                used++;
+            }
+        }
+        return unseen > size - used ? Integer.MAX_VALUE : (int) (used + unseen);
     }
 
     public boolean fits(List<List<Amount>> order) {

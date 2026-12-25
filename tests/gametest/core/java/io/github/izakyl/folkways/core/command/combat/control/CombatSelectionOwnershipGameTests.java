@@ -39,6 +39,7 @@ import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -48,6 +49,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.PlayerList;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -205,6 +207,12 @@ public final class CombatSelectionOwnershipGameTests {
             helper.assertTrue(ResidentCommands.of(f.colony).current(body.id())
                 .filter(order -> order.mode() == ResidentCommands.Mode.GUARD).isPresent(), "escort follows the player");
         }
+        helper.assertTrue(UnitGroups.of(f.colony).ofResident(a.id()).orElseThrow().following()
+            .filter(f.first.getUUID()::equals).isPresent(), "the player's shortcut is the Follow order");
+        own.select(f.first, List.of(a.id(), b.id()));
+        helper.assertTrue(own.bindGroup(f.first, CombatSelectionOwnership.PLAYER_GROUP), "unbind escort");
+        helper.assertTrue(own.snapshot(f.first).groups().getLast().isEmpty()
+            && ResidentCommands.of(f.colony).current(a.id()).isEmpty(), "unbinding ends the order");
         own.clearContext(f.first);
         helper.assertFalse(own.owns(f.first, a) || own.owns(f.first, b), "clearing releases the escort");
         helper.succeed();
@@ -662,11 +670,21 @@ public final class CombatSelectionOwnershipGameTests {
         final LaborFixture labour;
         final List<Body> people = new ArrayList<>();
         final List<Entity> enemies = new ArrayList<>();
+        final Map<UUID, ServerPlayer> online;
         boolean renew = true;
 
+        @SuppressWarnings("unchecked")
         Fixture(GameTestHelper helper) {
             this.helper = helper;
             level = helper.getLevel();
+            try {
+                // An escort looks its player up on the server. Only this fixture's own players are listed there.
+                var field = PlayerList.class.getDeclaredField("playersByUUID");
+                field.setAccessible(true);
+                online = (Map<UUID, ServerPlayer>) field.get(level.getServer().getPlayerList());
+            } catch (ReflectiveOperationException unavailable) {
+                throw new IllegalStateException(unavailable);
+            }
             colony = Colonies.mint(level.getServer());
             first = player("selection_one");
             second = player("selection_two");
@@ -695,6 +713,7 @@ public final class CombatSelectionOwnershipGameTests {
             player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(FolkwaysItems.COLONY_BOOK.get()));
             BlockPos feet = helper.absolutePos(new BlockPos(10, 1, 10));
             player.moveTo(feet.getX() + .5, feet.getY(), feet.getZ() + .5);
+            online.put(player.getUUID(), player);
             return player;
         }
 
@@ -719,6 +738,7 @@ public final class CombatSelectionOwnershipGameTests {
             people.forEach(body -> body.mob().discard());
             enemies.forEach(Entity::discard);
             colony.raze();
+            online.keySet().removeAll(List.of(first.getUUID(), second.getUUID()));
             first.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
             second.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         }

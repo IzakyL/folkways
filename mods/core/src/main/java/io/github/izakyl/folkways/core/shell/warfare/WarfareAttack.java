@@ -31,7 +31,7 @@ public final class WarfareAttack implements WeaponAttack {
 
     WarfareAttack(Worker worker, WarfareWeapon adapter) {
         this.worker = worker;
-        this.hands = (WeaponHands) worker.body();
+        this.hands = WeaponHands.of(worker.body()).orElseThrow();
         this.body = worker.body();
         this.adapter = adapter;
         colony = hands.colonyId();

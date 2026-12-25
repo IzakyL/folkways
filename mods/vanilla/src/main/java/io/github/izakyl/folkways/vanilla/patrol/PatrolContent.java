@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.KitRules;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
 import io.github.izakyl.folkways.core.combat.api.Supplies;
+import io.github.izakyl.folkways.core.combat.api.WeaponHands;
 import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Stat;
 import io.github.izakyl.folkways.core.effect.perk.Perk;
@@ -22,17 +23,15 @@ import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
-import io.github.izakyl.folkways.core.work.api.ToolNeed;
+import io.github.izakyl.folkways.core.work.support.walk.Legwork;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplyReadout;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.common.Tags;
 
 public final class PatrolContent {
 
@@ -52,7 +51,6 @@ public final class PatrolContent {
         ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "fighting");
 
     // Any melee weapon will do; other mods list theirs under the common tag.
-    static final ToolNeed WEAPON = new ToolNeed.Tagged(Tags.Items.MELEE_WEAPON_TOOLS);
 
     public static final Stat WARD_RADIUS =
         new Stat(
@@ -92,9 +90,10 @@ public final class PatrolContent {
     }
 
     public static void declare(Declaring declaring) {
+        Legwork.practises(PATROLLING, VOCATION);
         declaring.vocation(SPEC.ordered(100).grouped(VocationGroup.DEFENCE));
         KitRules.supplyPolicy(
-            ID, (colony, body) -> !(body.mob() instanceof ResidentEntity person) || !person.weaponDrawn());
+            ID, (colony, body) -> WeaponHands.of(body.mob()).filter(WeaponHands::weaponDrawn).isEmpty());
         declaring.colony(Supplies.ID, scope -> scope.share(new PatrolSupplyReadout(scope.colony())));
         FireControl.registerSource(ThreatMap.ID, (colony, server) ->
             colony.service(ThreatMap.ID, ThreatMap.class).map(spots -> spots.contacts(server)).orElse(List.of()));

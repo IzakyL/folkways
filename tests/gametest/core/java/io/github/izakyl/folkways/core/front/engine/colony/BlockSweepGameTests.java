@@ -37,7 +37,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class BlockSweepGameTests {
     private static final ResourceLocation COMPOST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "compost");
-    private static final ResourceLocation STORE = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "store");
+    private static final ResourceLocation STORE = ResourceLocation.fromNamespaceAndPath("folkways_core", "store");
     private static final ResourceLocation ANCHORED_POINT = id("test/sweep_anchored_point");
     private static final ResourceLocation BLOCK_WITHOUT_ENTITY = id("test/sweep_block_without_entity");
 

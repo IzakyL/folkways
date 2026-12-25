@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.vanilla.carts;
 
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentNodeEvaluator;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentPathNavigation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;

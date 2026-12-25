@@ -8,7 +8,7 @@ import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.vanilla.cookery.millstone.MillstoneStation;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentNodeEvaluator;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.List;

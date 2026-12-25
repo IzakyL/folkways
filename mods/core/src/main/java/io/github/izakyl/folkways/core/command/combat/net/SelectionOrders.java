@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.combat.api.Targets;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -21,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -50,6 +52,16 @@ public final class SelectionOrders {
         }
         // Use the player's chosen colony, not an unrelated panel temporarily open on screen.
         return CurrentColony.of(player).filter(colony -> colony.id().equals(expected));
+    }
+
+    /** Whether a player's standing order has lost its authority. Death, absence and distance do not end it. */
+    public static boolean forfeited(MinecraftServer server, Colony colony, UUID commander) {
+        if (!Charters.member(server, colony, commander)) {
+            return true;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayer(commander);
+        return player != null && player.isAlive()
+            && CurrentColony.of(player).filter(current -> current.id().equals(colony.id())).isEmpty();
     }
 
     public static boolean validCycle(int count, int cycleStart) {
@@ -128,7 +140,8 @@ public final class SelectionOrders {
                 }
                 return UnitGroups.of(colony)
                     .ofResident(residents.getFirst())
-                    .filter(group -> group.members().equals(members) || group.groundMembers().equals(members));
+                    .filter(group -> group.members().equals(members)
+                        || group.groundMembers(player.serverLevel()).equals(members));
             });
     }
 
@@ -171,6 +184,38 @@ public final class SelectionOrders {
         } catch (IllegalArgumentException | IllegalStateException rejected) {
             return false;
         }
+    }
+
+    /** Follow the named entity, or the player giving the order when none is named. */
+    public static boolean follow(ServerPlayer player, UUID colonyId, List<UUID> residents, Optional<UUID> target) {
+        try {
+            Colony colony =
+                authorized(player, colonyId).orElseThrow(() -> new IllegalArgumentException("unauthorized"));
+            if (residents.isEmpty() || residents.size() > CombatPackets.MAX_MEMBERS) {
+                return false;
+            }
+            List<Body> people = selectedGround(player, colony, residents);
+            Entity anchor = target.<Entity>map(id -> followed(player, colony, residents, id)).orElse(player);
+            UnitGroups.of(colony).followSelection(people, anchor, player);
+            trackGroup(player, colony, people);
+            return true;
+        } catch (IllegalArgumentException | IllegalStateException rejected) {
+            return false;
+        }
+    }
+
+    /** Another keeper, a resident of the colony or a vehicle it may use, near enough to be seen here. */
+    private static Entity followed(ServerPlayer player, Colony colony, List<UUID> residents, UUID id) {
+        Entity entity = player.serverLevel().getEntity(id);
+        boolean friendly = entity instanceof ServerPlayer other
+            ? !other.isSpectator() && Books.keeps(other, colony.id())
+            : entity != null && (Vehicles.availableTo(player, colony.id(), entity)
+                || Bodies.of(entity).flatMap(Body::colonyId).filter(colony.id()::equals).isPresent());
+        if (!friendly || !entity.isAlive() || residents.contains(id)
+            || !WorldSpaces.at(entity).sameRealm(WorldSpaces.at(player))) {
+            throw new IllegalArgumentException("nobody to follow");
+        }
+        return entity;
     }
 
     private static void trackGroup(ServerPlayer player, Colony colony, List<Body> people) {

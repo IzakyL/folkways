@@ -5,7 +5,8 @@
   "plugin": "io.github.izakyl.folkways.core.mixin.EngineMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "LevelMixin"
+    "LevelMixin",
+    "PathNavigationMixin"
   ],
   "injectors": {
     "defaultRequire": 0

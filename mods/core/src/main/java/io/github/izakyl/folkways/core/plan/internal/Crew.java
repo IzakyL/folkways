@@ -2,17 +2,19 @@ package io.github.izakyl.folkways.core.plan.internal;
 
 import io.github.izakyl.folkways.core.colony.api.KitRules;
 import io.github.izakyl.folkways.core.facility.api.Operators;
+import io.github.izakyl.folkways.core.item.api.Goods;
+import io.github.izakyl.folkways.core.item.api.ItemSpec;
+import io.github.izakyl.folkways.core.plan.api.PackSpace;
 import io.github.izakyl.folkways.core.resident.api.Licence;
 import io.github.izakyl.folkways.core.resident.api.Resident;
-import io.github.izakyl.folkways.core.plan.api.PackSpace;
-import io.github.izakyl.folkways.core.item.api.ItemSpec;
-import io.github.izakyl.folkways.core.item.api.Goods;
-import java.util.Map;
 import io.github.izakyl.folkways.core.vocation.api.Keenness;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.work.api.ToolPolicy;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.world.item.ItemStack;
@@ -39,12 +41,36 @@ public record Crew(List<Hand> hands) {
     public record Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
                        List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
                        List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
-                       Operators.Permissions operators, Duty duty) {
+                       Operators.Permissions operators, Duty duty, List<Claim> planned) {
 
         public Hand {
             licences = List.copyOf(licences);
             tools = tools.stream().map(ItemStack::copy).toList();
             cargo = cargo.stream().map(ItemStack::copy).toList();
+            planned = List.copyOf(planned);
+        }
+
+        /** The cargo not claimed for work whose own ledger put it there. */
+        public List<ItemStack> loose() {
+            Map<ItemSpec, Long> claimed = new HashMap<>();
+            for (Claim claim : planned) {
+                if (claim.on() instanceof Resource.Cargo on) {
+                    claimed.merge(on.spec(), claim.amount(), Long::sum);
+                }
+            }
+            if (claimed.isEmpty()) {
+                return cargo;
+            }
+            List<ItemStack> loose = new ArrayList<>();
+            for (ItemStack stack : cargo) {
+                ItemSpec spec = Goods.specOf(stack);
+                int off = (int) Math.min(claimed.getOrDefault(spec, 0L), stack.getCount());
+                claimed.merge(spec, (long) -off, Long::sum);
+                if (off < stack.getCount()) {
+                    loose.add(stack.copyWithCount(stack.getCount() - off));
+                }
+            }
+            return loose;
         }
 
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
@@ -52,7 +78,7 @@ public record Crew(List<Hand> hands) {
                     List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
                     Operators.Permissions operators) {
             this(who, at, packCells, packCapacity, pace, licences, tools, holding, cargo, toolRules, space,
-                personalOnly, operators, Duty.ON);
+                personalOnly, operators, Duty.ON, List.of());
         }
 
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,

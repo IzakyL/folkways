@@ -92,11 +92,16 @@ public final class ShiftScene {
     }
 
     public Body join(Mob mob, ResourceLocation holding, int x) {
+        place(mob, x);
+        colony.hold(holding, Claimed.Entity.of(mob)).orElseThrow();
+        return Bodies.of(mob).orElseThrow();
+    }
+
+    /** Puts the mob down, `x` along, without joining it to the colony. */
+    public void place(Mob mob, int x) {
         mob.moveTo(helper.absolutePos(new BlockPos(x, 1, 2)).getBottomCenter());
         level.addFreshEntity(mob);
         mobs.add(mob);
-        colony.hold(holding, Claimed.Entity.of(mob)).orElseThrow();
-        return Bodies.of(mob).orElseThrow();
     }
 
     private WorldPos at(int x) {

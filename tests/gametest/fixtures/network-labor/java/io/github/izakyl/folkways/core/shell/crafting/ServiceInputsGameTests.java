@@ -146,9 +146,10 @@ public final class ServiceInputsGameTests {
         // A new buffer reads only persisted data: its transient Grown is absent and node UUIDs are regenerated.
         var restored = new NetworkBuffers(colony, OWNER, helper.getLevel().getServer(), recipes);
         try {
-            helper.assertTrue(restored.keeps(fixture.person.getUUID()).equals(
+            helper.assertTrue(restored.planned(fixture.person.getUUID()).stream()
+                .map(planned -> new Amount(planned.goods(), planned.count())).toList().equals(
                 List.of(new Amount(ItemSpec.of(Items.EMERALD), 1))),
-                "before the first tick, restored keeps protects the intermediate of completed stage one");
+                "before the first tick, the restored ledger claims the intermediate of completed stage one");
             restored.tick(access);
             Grown next = submitted.get();
             helper.assertValueEqual(next.nodes().size(), 2, "only the second workshop step and delivery remain");

@@ -8,9 +8,9 @@ import io.github.izakyl.folkways.core.front.engine.colony.ColonyStocks;
 import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.Goods;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Purity;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -47,8 +47,8 @@ public final class LootReadGameTests {
         var chest = (ChestBlockEntity) level.getBlockEntity(at);
         chest.setLootTable(BuiltInLootTables.SIMPLE_DUNGEON, 42L);
         var where = WorldPos.of(level, at);
-        var claim = colony.hold(WaresContent.STORE, new Claimed.Block(where)).orElseThrow();
-        colony.stores(WaresContent.ID, level.dimension(), List.of(where));
+        var claim = colony.hold(ColonyStores.ID, new Claimed.Block(where)).orElseThrow();
+        colony.stores(ColonyStores.ID, level.dimension(), List.of(where));
         Fronts.of(colony);
         var spec = Goods.specOf(Items.WHEAT_SEEDS.getDefaultInstance());
         try {
@@ -61,7 +61,7 @@ public final class LootReadGameTests {
                 helper.assertTrue(!new SeedSupport(colony, level.getServer()).snapshot().complete(),
                     "seed budgets report unknown stock");
                 HeldFacilities.find(colony, claim.id()).orElseThrow().lines(level, Map.of());
-                Enrollments.ghostSource(colony).get(WaresContent.ID).placards(colony.view(level));
+                Enrollments.ghostSource(colony).get(ColonyStores.ID).placards(colony.view(level));
             });
             helper.assertTrue(chest.getLootTable() != null && chest.getLootTableSeed() == 42L,
                 "inventory reads retain the loot table and seed");

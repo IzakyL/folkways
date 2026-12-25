@@ -4,11 +4,11 @@ import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -60,7 +60,7 @@ public final class DamageControlClaimGameTests {
         var pos = helper.absolutePos(new BlockPos(2, 1, 2));
         var at = WorldPos.of(level, pos);
         level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
-        var claim = colony.hold(WaresContent.STORE, new Claimed.Block(at)).orElseThrow();
+        var claim = colony.hold(ColonyStores.ID, new Claimed.Block(at)).orElseThrow();
         var front = ColonyFront.of(colony);
         var settings = ColonySettings.empty().with("repair", new ColonySettings.Value.Flag(true));
         var zone = front.addZone(level, DamageControlContent.ID, Set.of(pos), settings).orElseThrow();
@@ -71,7 +71,7 @@ public final class DamageControlClaimGameTests {
         helper.runAfterDelay(2, () -> {
             helper.assertTrue(colony.claim(claim.id()).isPresent() && colony.view(level).suspended(claim.id()),
                 "damage within the repair baseline suspends the original claim");
-            helper.assertFalse(colony.view(level).blocks(WaresContent.STORE).contains(pos)
+            helper.assertFalse(colony.view(level).blocks(ColonyStores.ID).contains(pos)
                 || colony.storesIn(level.dimension()).contains(at), "the suspended store is not available");
             level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
             helper.runAfterDelay(2, () -> {

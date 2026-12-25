@@ -15,7 +15,7 @@ import { GROUND, around, twins, type Vec } from "../shared/harness/stage";
 
 const BOOK_ITEM = "folkways_core:colony_book";
 const OFFER = "offer:folkways_core:sweep";
-const STORES = "folkways.sweep.kind.folkways_vanilla.store";
+const STORES = "folkways.sweep.kind.folkways_core.store";
 const STATIONS = "folkways.sweep.kind.folkways_vanilla.station";
 const TAKE = "folkways.sweep.take";
 
@@ -185,7 +185,7 @@ for (const scene of MIXED_SWEEPS) test(scene.stage.title(`a mixed ${scene.name} 
     expect(await isColonyMember(server, pointB, stage), "the furnace, its kind unticked, stays out").toBe(false);
     const enrolled = evidence.enrolled = await read([pointA, chestA]);
     expect(enrolled.cells[0].claims).toEqual([expect.objectContaining({ colony: firstColony, owner: scene.owner, shape: "point" })]);
-    expect(enrolled.cells[1].claims).toEqual([expect.objectContaining({ colony: firstColony, owner: "folkways_vanilla:store", shape: "block" })]);
+    expect(enrolled.cells[1].claims).toEqual([expect.objectContaining({ colony: firstColony, owner: "folkways_core:store", shape: "block" })]);
 
     // A different current colony sees the original kinds too; only the two new cells may actually be taken.
     evidence.secondColony = await createColonyViaBook(server, client, playerName, origin, stage);
@@ -204,7 +204,7 @@ for (const scene of MIXED_SWEEPS) test(scene.stage.title(`a mixed ${scene.name} 
     const after = evidence.after = await read([pointA, chestA, pointB, chestB]);
     expect(after.cells.slice(0, 2), "the first colony retains the exact claim identities").toEqual(enrolled.cells);
     expect(after.cells[2].claims).toEqual([expect.objectContaining({ colony: secondColony, owner: scene.owner, shape: "point" })]);
-    expect(after.cells[3].claims).toEqual([expect.objectContaining({ colony: secondColony, owner: "folkways_vanilla:store", shape: "block" })]);
+    expect(after.cells[3].claims).toEqual([expect.objectContaining({ colony: secondColony, owner: "folkways_core:store", shape: "block" })]);
     expect(after.colonies.find(colony => colony.id === firstColony)?.claims).toBe(2);
     expect(after.colonies.find(colony => colony.id === secondColony)?.claims).toBe(2);
 

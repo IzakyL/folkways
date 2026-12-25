@@ -126,6 +126,9 @@ config = "folkways-core-front.mixins.json"
 [[mixins]]
 config = "folkways-core-desk.mixins.json"
 
+[[mixins]]
+config = "folkways-core-combat.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId = "ae2"
 type = "optional"

@@ -4,7 +4,7 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.person.walk.Walking;
+import io.github.izakyl.folkways.core.work.support.walk.Walking;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;

@@ -34,7 +34,7 @@ public final class TaczWeaponAttack implements WeaponAttack {
 
     TaczWeaponAttack(Worker worker, TaczWeaponAdapter adapter) {
         this.worker = worker;
-        hands = (WeaponHands) worker.body();
+        hands = WeaponHands.of(worker.body()).orElseThrow();
         body = worker.body();
         colony = hands.colonyId();
         this.adapter = adapter;
@@ -49,7 +49,7 @@ public final class TaczWeaponAttack implements WeaponAttack {
         operator.draw(this::weapon);
         data.shootTimestamp = shot;
         data.lastShootTimestamp = lastShot;
-        TaczBurstSession.claim(hands, this);
+        TaczBurstSession.claim(body, this);
     }
 
     @Override
@@ -194,7 +194,7 @@ public final class TaczWeaponAttack implements WeaponAttack {
             return;
         }
         state = State.STOPPED;
-        TaczBurstSession.release(hands, this);
+        TaczBurstSession.release(body, this);
         target = null;
         observedTarget = null;
         observedPermission = null;

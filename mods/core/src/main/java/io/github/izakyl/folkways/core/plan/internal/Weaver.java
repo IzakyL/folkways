@@ -107,6 +107,8 @@ public final class Weaver {
     private final Routing transport = new Routing();
     private final Refining refining = new Refining(rules(), this::lent);
     private final Claims claims;
+    // Goods in the crew's packs that work with a ledger of its own put there, as the hands were last read.
+    private final List<Claim> packed = new ArrayList<>();
     private final Cooldowns cooldowns;
 
     // The graph: the work on it, the growth each node came from, and what each growth says about nodes.
@@ -344,12 +346,13 @@ public final class Weaver {
             hand.holding().filter(node -> !hand.id().equals(holderOf(this.crew, node))).ifPresent(dirty::add);
         }
         for (Crew.Hand hand : crew.hands()) {
-            if (hand.duty() == Crew.Duty.RETURNING && !hand.cargo().isEmpty() && this.crew.hands().stream()
+            if (hand.duty() == Crew.Duty.RETURNING && !hand.loose().isEmpty() && this.crew.hands().stream()
                     .noneMatch(was -> was.id().equals(hand.id()) && was.duty() == hand.duty())) {
                 stow(hand.id());
             }
         }
         this.crew = crew;
+        claimPacked(crew.hands().stream().flatMap(hand -> hand.planned().stream()).toList());
         sizes.clear();
         // A personal delivery uses its recipient's pack even while the resident cannot haul for others.
         PackSizing recipients = new PackSizing(crew.onDuty());
@@ -378,6 +381,15 @@ public final class Weaver {
         }
         for (UUID id : nodes.keySet()) {
             ownerOf(id).ifPresent(occupied::add);
+        }
+    }
+
+    private void claimPacked(List<Claim> next) {
+        if (!packed.equals(next)) {
+            packed.forEach(claims::drop);
+            packed.clear();
+            packed.addAll(next);
+            packed.forEach(claims::take);
         }
     }
 
@@ -849,6 +861,7 @@ public final class Weaver {
         for (Expansion grown : List.copyOf(live)) {
             undo(grown, Ending.REVOKED);
         }
+        claimPacked(List.of());
         nodes.clear();
         facilityOf.clear();
         grownBy.clear();
@@ -1106,7 +1119,7 @@ public final class Weaver {
     // Whether goods an edge wants are on their way back to a store in the pack of someone off duty.
     private boolean comingBack(ItemSpec spec) {
         return crew.hands().stream().filter(hand -> !hand.onDuty())
-            .anyMatch(hand -> hand.cargo().stream().anyMatch(stack -> Goods.matches(stack, spec)));
+            .anyMatch(hand -> hand.loose().stream().anyMatch(stack -> Goods.matches(stack, spec)));
     }
 
     // What was asked goes back to waiting, with all that was grown for it taken back.
@@ -2437,7 +2450,7 @@ public final class Weaver {
             if (hand.personalOnly() || !stowing.contains(hand.id()) || !(retry || stowFresh.contains(hand.id()))) {
                 continue;
             }
-            if (hand.cargo().isEmpty() || standing(hand.id())) {
+            if (hand.loose().isEmpty() || standing(hand.id())) {
                 stowFresh.remove(hand.id());
                 stowing.remove(hand.id());
                 continue;
@@ -3287,7 +3300,7 @@ public final class Weaver {
         }
         for (Crew.Hand hand : crew.onDuty().hands()) {
             if (!hand.personalOnly() && islands.local(hand.at(), site.where())
-                    && hand.cargo().stream().anyMatch(stack -> Goods.matches(stack, input))) {
+                    && hand.loose().stream().anyMatch(stack -> Goods.matches(stack, input))) {
                 nearest = Math.min(nearest, Transfer.walk(hand.at(), site));
             }
         }

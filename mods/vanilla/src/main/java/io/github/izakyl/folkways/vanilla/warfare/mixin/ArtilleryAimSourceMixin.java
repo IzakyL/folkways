@@ -4,8 +4,8 @@ import com.atsuishio.superbwarfare.entity.vehicle.Fh77bwEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.ArtilleryEntity;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import io.github.izakyl.folkways.core.combat.api.WeaponHands;
 import io.github.izakyl.folkways.core.facility.api.Lease;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,8 +19,8 @@ public abstract class ArtilleryAimSourceMixin {
             + "setShootVec(Lorg/joml/Vector3f;)V"))
     private void folkways$retainStationAim(ArtilleryEntity artillery, Vector3f direction, Operation<Void> original) {
         if (!artillery.level().isClientSide() && artillery instanceof Fh77bwEntity
-            && artillery.getNthEntity(artillery.getTurretControllerIndex()) instanceof ResidentEntity resident
-            && Lease.ownsSeat(resident)) {
+            && WeaponHands.of(artillery.getNthEntity(artillery.getTurretControllerIndex()))
+                .filter(body -> Lease.ownsSeat(body.mob())).isPresent()) {
             return;
         }
         original.call(artillery, direction);

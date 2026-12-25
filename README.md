@@ -48,7 +48,7 @@ This repository builds five mods, one per directory under `mods/`. Each ships as
 
 | Mod                | Directory        | Also requires                                   | What it does                                                                                                                                                   |
 | ------------------ | ---------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Folkways Core      | `mods/core`      | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, direct commands and squads, construction and blueprints    |
+| Folkways Core      | `mods/core`      | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, stores, direct commands and squads, construction and blueprints |
 | Folkways Vanilla   | `mods/vanilla`   | Core                                            | Residents and their trades among vanilla blocks: farming, herding, fishing, crafting, hauling; built-in building patterns; weapons, equipment and patrols      |
 | Folkways Airline   | `mods/airline`   | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
 | Folkways Assistant | `mods/assistant` | Core; install on both client and server         | An AI agent powered by a large language model (LLM) that checks colony status, answers questions and proposes changes                                          |
@@ -62,10 +62,15 @@ leaves the squad intact. To release the members, select the whole squad and choo
 You can select the whole squad and give one order. Members move, patrol and attack independently without
 waiting to regroup. If one member gets stuck, the others keep going.
 
+**Follow** keeps the selected residents around you as you travel. They fight back when attacked, then catch up, and wait
+in place while you are dead, offline or in another dimension. Right-click the button to pick another player, a resident
+or a vehicle for them to follow. Pressing Ctrl+0 also has the selection follow you. Any new order replaces
+the current one.
+
 To loot an area, select a squad, choose **Loot area** and click two opposite corners of the area
 you want to loot. Squad members divide up the targets in loaded chunks, giving monster spawners priority
-over containers. Each member checks for a way in and out before setting off and puts loot in empty slots
-in their own pack. They skip trial spawners, colony property,
+over containers. Each member checks for a way in and out before setting off and puts loot in their
+own pack, on top of matching stacks first. They skip trial spawners, colony property,
 protected blocks and containers they cannot access. Once all packs are full, the squad stops collecting items
 but still mines the remaining spawners. The squad card then reports that all packs are full.
 

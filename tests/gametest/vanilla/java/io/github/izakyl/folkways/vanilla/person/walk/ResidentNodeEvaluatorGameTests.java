@@ -1,7 +1,9 @@
 package io.github.izakyl.folkways.vanilla.person.walk;
 
+import io.github.izakyl.folkways.core.work.support.walk.ResidentNodeEvaluator;
 import io.github.izakyl.folkways.core.resident.api.Breathable;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentNodeEvaluator;
 import io.github.izakyl.folkways.core.world.api.ClimbableBlocks;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Keepouts;

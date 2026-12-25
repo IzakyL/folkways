@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -27,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 public final class WarfareWeapon implements WeaponAdapter {
 
     private static final ThreadLocal<boolean[]> EMISSION = new ThreadLocal<>();
-    private static final Map<WeaponHands, Map<ResourceLocation, Long>> NEXT_SHOT = new WeakHashMap<>();
+    private static final Map<Mob, Map<ResourceLocation, Long>> NEXT_SHOT = new WeakHashMap<>();
 
     private final ResourceLocation gun;
     private final ResourceLocation ammo;
@@ -108,8 +109,8 @@ public final class WarfareWeapon implements WeaponAdapter {
 
     @Override
     public Optional<WeaponAttack> open(Worker worker) {
-        if (!(worker.body() instanceof WeaponHands resident)
-            || resident.hasActiveAttack() || resident.weaponDrawn()
+        WeaponHands resident = WeaponHands.of(worker.body()).orElse(null);
+        if (resident == null || resident.hasActiveAttack() || resident.weaponDrawn()
             || worker.pack() != resident.pack()
             || !resident.mob().isAlive()
             || resident.mob().isRemoved()
@@ -128,8 +129,8 @@ public final class WarfareWeapon implements WeaponAdapter {
 
     @Override
     public Optional<WeaponAttack> open(Worker worker, ItemStack selected) {
-        if (!(worker.body() instanceof WeaponHands resident)
-            || resident.hasActiveAttack() || resident.weaponDrawn()
+        WeaponHands resident = WeaponHands.of(worker.body()).orElse(null);
+        if (resident == null || resident.hasActiveAttack() || resident.weaponDrawn()
             || worker.pack() != resident.pack()
             || !resident.mob().isAlive()
             || resident.mob().isRemoved()
@@ -152,13 +153,13 @@ public final class WarfareWeapon implements WeaponAdapter {
         return Optional.empty();
     }
 
-    boolean ready(ServerLevel level, WeaponHands body) {
+    boolean ready(ServerLevel level, Mob body) {
         return level.getGameTime() >= NEXT_SHOT.getOrDefault(body, Map.of()).getOrDefault(gun, Long.MIN_VALUE);
     }
 
     // The native magazine consumes loaded rounds first; loose supplies lend one round when empty.
     boolean shoot(ServerLevel level, Worker who, Entity target, ItemStack weapon) {
-        if (!accepts(weapon) || !ready(level, (WeaponHands) who.body())) {
+        if (!accepts(weapon) || !ready(level, who.body())) {
             return false;
         }
         GunData data = GunData.from(weapon);
@@ -214,7 +215,7 @@ public final class WarfareWeapon implements WeaponAdapter {
                 // Pack settlement copies stacks; keep the operator's cadence across hand-loan
                 // returns.
                 NEXT_SHOT
-                    .computeIfAbsent((WeaponHands) who.body(), ignored -> new HashMap<>())
+                    .computeIfAbsent(who.body(), ignored -> new HashMap<>())
                     .put(gun, level.getGameTime() + interval);
             }
             return fired;

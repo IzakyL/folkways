@@ -33,6 +33,9 @@ public interface Pack extends Container, Inserting {
 
     ItemStack insertSlot(int slot, ItemStack stack, boolean simulate);
 
+    /** How much of these goods {@link #insert} would take. */
+    int room(ItemStack stack);
+
     void recover(ItemStack stack);
 
     int plannableCells(Predicate<Item> tool);

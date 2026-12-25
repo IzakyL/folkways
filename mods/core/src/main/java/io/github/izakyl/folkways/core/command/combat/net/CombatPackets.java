@@ -109,6 +109,21 @@ public final class CombatPackets {
         return true;
     }
 
+    /** Follow an entity, or this player when none is named. */
+    public static boolean follow(List<UUID> residents, Optional<UUID> target) {
+        Snapshot current = snapshot;
+        if (current == null
+            || current.colony() == null
+            || residents.isEmpty()
+            || residents.size() > MAX_MEMBERS
+            || !selected(residents)) {
+            return false;
+        }
+        PacketDistributor.sendToServer(
+            new CombatFollowPacket(++requestedRoute, current.colony(), residents, target));
+        return true;
+    }
+
     public static boolean release(List<UUID> residents) {
         return !residents.isEmpty()
             && selected(residents)
@@ -312,6 +327,26 @@ public final class CombatPackets {
                                 packet.residents(),
                                 accepted,
                                 CombatWaypointReply.Intent.STOP);
+                        }
+                    }))
+            .playToServer(
+            CombatFollowPacket.TYPE,
+            CombatFollowPacket.STREAM_CODEC,
+            (packet, context) ->
+                context.enqueueWork(
+                    () -> {
+                        if (context.player() instanceof ServerPlayer player) {
+                            boolean accepted =
+                                fresh(waypointRequests, player, packet.request())
+                                && SelectionOrders.follow(player, packet.colonyId(), packet.residents(),
+                                    packet.target());
+                            replyRoute(
+                                player,
+                                packet.request(),
+                                packet.colonyId(),
+                                packet.residents(),
+                                accepted,
+                                CombatWaypointReply.Intent.FOLLOW);
                         }
                     }))
             .playToServer(

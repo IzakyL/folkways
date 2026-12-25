@@ -16,10 +16,6 @@ public final class PersonMixinPlugin extends FolkwaysMixinPlugin {
         return List.of(
             Degradable.client("FontManagerMixin", "net.minecraft.client.gui.font.FontManager",
                 "a resource reload triggered by downloaded resident models can leave a cached font "
-                    + "pointing at closed bitmap providers, crashing a later HUD draw"),
-            Degradable.common("PathNavigationMixin",
-                "net.minecraft.world.entity.ai.navigation.PathNavigation",
-                "resident pathfinding sees only the blocks of the world itself, so a body walks "
-                    + "through a standing carriage as if it were not there and never onto one"));
+                    + "pointing at closed bitmap providers, crashing a later HUD draw"));
     }
 }

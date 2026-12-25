@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.resident.api.TaskTools;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.world.item.ItemStack;
@@ -52,6 +53,14 @@ public final class TaskToolLoans implements TaskTools.Access {
     @Override
     public boolean owes(UUID resident) {
         return loans.values().stream().anyMatch(loan -> loan.due() && loan.resident().equals(resident));
+    }
+
+    @Override
+    public Optional<UUID> loanOf(UUID resident, ItemStack stack) {
+        return stack.isEmpty() ? Optional.empty() : loans.entrySet().stream()
+            .filter(entry -> entry.getValue().due() && entry.getValue().resident().equals(resident)
+                && entry.getValue().matches().test(stack))
+            .map(Map.Entry::getKey).findFirst();
     }
 
     public synchronized void clear() {

@@ -2,10 +2,12 @@ package io.github.izakyl.folkways.vanilla.person.living;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.Optional;
@@ -20,6 +22,34 @@ final class Mood {
     double value = 60;
     double leisure = 60;
     long lastTick = -1;
+
+    /**
+     * What the last sleep was like: the bedroom's grade, or none for want of a bed, and the comfort outside its door.
+     * It holds wherever the resident goes until the next sleep.
+     */
+    record Lodging(Optional<HousingRooms.Grade> bedroom, double comfort) {
+        static final Lodging BEDLESS = new Lodging(Optional.empty(), 0);
+        private static final int BEDLESS_MOOD = -12;
+
+        int mood() {
+            return bedroom.map(grade -> grade.mood).orElse(BEDLESS_MOOD);
+        }
+
+        private CompoundTag save() {
+            Writer saved = Writer.of().decimal("comfort", (float) comfort);
+            bedroom.ifPresent(grade -> saved.string("bedroom", grade.name().toLowerCase(Locale.ROOT)));
+            return saved.tag();
+        }
+
+        private static Lodging load(Reader reader) {
+            return new Lodging(reader.string("bedroom").map(name ->
+                HousingRooms.Grade.valueOf(name.toUpperCase(Locale.ROOT))), reader.decimal("comfort").orElseThrow());
+        }
+    }
+
+    // Empty until the first sleep.
+    Optional<Lodging> lodging = Optional.empty();
+
     enum Stacking { REFRESH, GROUPS }
 
     enum Kind {
@@ -290,8 +320,9 @@ final class Mood {
     }
 
     CompoundTag save() {
-        return Writer.of().decimal("mood", (float) value).decimal("leisure", (float) leisure)
-            .blob("times", times())
+        Writer saved = Writer.of().decimal("mood", (float) value).decimal("leisure", (float) leisure);
+        lodging.ifPresent(last -> saved.blob("lodging", last.save()));
+        return saved.blob("times", times())
             .children("memories", memories, memory -> Writer.of().string("id", memory.kind.id)
                 .string("group", memory.group).integer("amount", memory.amount).longValue("start", memory.start)
                 .integer("duration", memory.kind.duration).uuid("about", memory.about).tag())
@@ -324,6 +355,7 @@ final class Mood {
         }
         value = Math.clamp(reader.decimal("mood").orElseThrow(), 0, 100);
         leisure = Math.clamp(reader.decimal("leisure").orElseThrow(), 0, 100);
+        lodging = reader.child("lodging").map(Lodging::load);
         Reader times = reader.child("times").orElseThrow();
         nextBreak = times.longValue("nextBreak").orElse(0L);
         companySince = times.longValue("companySince").orElse(Long.MIN_VALUE);

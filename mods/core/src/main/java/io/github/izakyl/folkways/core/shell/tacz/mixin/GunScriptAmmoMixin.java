@@ -28,14 +28,14 @@ public abstract class GunScriptAmmoMixin {
         method = {"consumeAmmoFromPlayer", "removeAmmoFromMagazine"},
         at = @At("RETURN"))
     private void folkways$creditActualRounds(int amount, CallbackInfoReturnable<Integer> result) {
-        if (shooter instanceof WeaponHands) {
+        if (WeaponHands.of(shooter).isPresent()) {
             folkways$rounds += Math.max(0, result.getReturnValueI());
         }
     }
 
     @ModifyVariable(method = "putAmmoInMagazine", at = @At("HEAD"), argsOnly = true)
     private int folkways$boundMagazine(int requested) {
-        if (!(shooter instanceof WeaponHands)) {
+        if (WeaponHands.of(shooter).isEmpty()) {
             return requested;
         }
         folkways$magazineBefore = abstractGunItem.getCurrentAmmoCount(itemStack);
@@ -46,7 +46,7 @@ public abstract class GunScriptAmmoMixin {
 
     @Inject(method = "putAmmoInMagazine", at = @At("RETURN"), cancellable = true)
     private void folkways$debitLoadedRounds(int amount, CallbackInfoReturnable<Integer> result) {
-        if (!(shooter instanceof WeaponHands)) {
+        if (WeaponHands.of(shooter).isEmpty()) {
             return;
         }
         folkways$rounds -= Math.max(0, abstractGunItem.getCurrentAmmoCount(itemStack) - folkways$magazineBefore);
@@ -55,7 +55,7 @@ public abstract class GunScriptAmmoMixin {
 
     @ModifyVariable(method = "setAmmoInBarrel", at = @At("HEAD"), argsOnly = true)
     private boolean folkways$boundChamber(boolean loaded) {
-        if (!(shooter instanceof WeaponHands) || !loaded || abstractGunItem.hasBulletInBarrel(itemStack)) {
+        if (WeaponHands.of(shooter).isEmpty() || !loaded || abstractGunItem.hasBulletInBarrel(itemStack)) {
             return loaded;
         }
         if (folkways$rounds == 0) {

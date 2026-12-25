@@ -323,7 +323,7 @@ public final class DistrictOverlapGameTests {
                 var resident = fixture.fixture.resident;
                 BlockPos west = fixture.fixture.origin.east(20);
                 resident.moveTo(west.getX() + 0.5, west.getY(), west.getZ() + 0.5);
-                io.github.izakyl.folkways.vanilla.person.walk.Walking.INSTANCE.fit(resident);
+                io.github.izakyl.folkways.core.work.support.walk.Walking.INSTANCE.fit(resident);
                 resident.setOnGround(true);
                 var path = resident.getNavigation().createPath(fixture.fixture.origin.east(38), 0);
                 helper.assertTrue(path != null && path.canReach(), "the road passes the wall");

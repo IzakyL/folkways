@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -191,9 +192,14 @@ public record LoadoutProfile(UUID id, String name, List<Entry> entries) {
     }
 
     public boolean hasRanged() {
+        return hasRanged(stack -> true);
+    }
+
+    /** Whether one of the ranged weapons is among these. */
+    public boolean hasRanged(Predicate<ItemStack> usable) {
         return entries.stream()
             .filter(entry -> entry.kind() == Kind.WEAPON)
-            .flatMap(entry -> samples(entry.items()).stream())
+            .flatMap(entry -> samples(entry.items()).stream()).filter(usable)
             .anyMatch(stack -> Loadouts.using(stack).filter(provider -> provider.ranged(stack)).isPresent());
     }
 }

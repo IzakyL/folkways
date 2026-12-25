@@ -418,8 +418,10 @@ public final class OffDutyGameTests {
         scene.offDuty(second);
         first.pack().insert(new ItemStack(Items.OAK_PLANKS, ShiftScene.LOAD));
         scene.ask();
+        // Measured from the scene, since the resident off duty strolls about.
+        double pastStore = helper.absolutePos(new BlockPos(9, 1, 2)).getX();
         helper.startSequence()
-            .thenWaitUntil(() -> helper.assertTrue(first.mob().getX() > second.mob().getX() + 8,
+            .thenWaitUntil(() -> helper.assertTrue(first.mob().getX() > pastStore,
                 "the resident takes what it carries past the store to the work" + scene.told()))
             .thenExecute(() -> {
                 helper.assertValueEqual(planks(first), ShiftScene.LOAD, "from its pack");

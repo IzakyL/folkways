@@ -3,11 +3,15 @@ package io.github.izakyl.folkways.core.command.api;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
-import io.github.izakyl.folkways.core.command.combat.group.UnitGroup;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import net.minecraft.world.entity.Entity;
 
 /** Hands residents from direct command to a vehicle: crew leave their squad, embarked squads stay squads. */
@@ -56,13 +60,26 @@ public final class CrewSelection {
         return UnitGroups.of(colony).ofResident(resident).filter(group -> group.vehicles().contains(vehicle)).isPresent();
     }
 
-    public static List<UnitGroup> aboard(Colony colony, UUID vehicle) {
-        return UnitGroups.of(colony).aboard(vehicle);
+    /** The members of every squad embarked on the vehicle. */
+    public static Set<UUID> aboard(Colony colony, UUID vehicle) {
+        return UnitGroups.of(colony).aboard(vehicle).stream().flatMap(squad -> squad.members().stream())
+            .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /** Passengers hold where they disembarked and retain their squad membership. */
-    public static void disembarked(Colony colony, UnitGroup squad) {
-        UnitGroups.of(colony).disembarked(squad);
+    public static void disembarked(Colony colony, UUID vehicle) {
+        UnitGroups.of(colony).aboard(vehicle).forEach(UnitGroups.of(colony)::disembarked);
+    }
+
+    /**
+     * Tells squads that a transfer is setting these residents down near a place, in any dimension. Call it before the
+     * trip, or once they are there. Each holds near the place, or where it lands if the place cannot be reached, and
+     * stays in its squad. No vehicle provider is needed, and residents without a squad are left alone.
+     *
+     * <p>A squad member that changes dimension without this call holds where it appears.
+     */
+    public static void arriving(Colony colony, Collection<UUID> residents, WorldPos destination) {
+        UnitGroups.of(colony).arriving(residents, destination);
     }
 
     private static void release(Colony colony, UUID resident) {

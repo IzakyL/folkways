@@ -9,7 +9,7 @@ import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentPathNavigation;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;

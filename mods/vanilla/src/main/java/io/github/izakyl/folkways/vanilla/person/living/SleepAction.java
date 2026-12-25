@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Collections;
@@ -36,6 +37,7 @@ final class SleepAction implements Node {
 
     private final LivingPresence works;
     private final NodeSpec spec;
+    private final BlockPos bed;
     private final int ticks;
     private int sleptTicks;
     private long skippedTicks;
@@ -44,9 +46,11 @@ final class SleepAction implements Node {
     private LivingEntity sleeper;
     private BlockWatch.Handle blockWatch;
     private boolean credited;
+    private Mood.Lodging lodging;
 
     SleepAction(LivingPresence works, ServerLevel level, BlockPos bed, int ticks) {
         this.works = works;
+        this.bed = bed;
         this.ticks = ticks;
         this.spec = NodeSpec.of(UUID.randomUUID(), LivingContent.ID, WorkSite.at(level, bed),
                 Stances.of(level, Reach.workableCells(level, bed))
@@ -65,6 +69,7 @@ final class SleepAction implements Node {
                     if (tick < duration && sleeper == body && inBed(level)) {
                         if (sleptTicks == 0) {
                             resident = body.getUUID();
+                            lodging = works.lodging(level, SleepAction.this.bed);
                             works.trackSleep(resident, SleepAction.this);
                         }
                         sleptTicks++;
@@ -113,8 +118,7 @@ final class SleepAction implements Node {
 
     @Override
     public Optional<RefusalKind> planned(ServerLevel level, Consumer<RefusalKind> fail) {
-        BlockPos bed = spec.site().cell();
-        blockWatch = BlockWatch.watch(level, BlockWatch.Shape.cells(java.util.List.of(bed)), Interests.BED, changes -> {
+        blockWatch = BlockWatch.watch(level, BlockWatch.Shape.cells(java.util.List.of(spec.site().cell())), Interests.BED, changes -> {
             if (!bedExists(level)) {
                 fail.accept(LaborRefusal.WORK_BROKE);
             }
@@ -151,6 +155,17 @@ final class SleepAction implements Node {
             && sleeper.getSleepingPos().filter(at -> Housing.isBed(level.getBlockState(at))).isPresent();
     }
 
+    // The room on waking, or on lying down when the bed is gone or its room is being inspected again.
+    private Mood.Lodging sleptIn(ServerLevel level) {
+        if (bedExists(level)) {
+            Mood.Lodging now = works.lodging(level, bed);
+            if (now.bedroom().filter(HousingRooms.Grade.PENDING::equals).isEmpty()) {
+                return now;
+            }
+        }
+        return lodging;
+    }
+
     @Override
     public Outcome commit(ServerLevel level, Worker who) {
         // The workload ran out in bed: credit what the gesture counted, so a tick missed at the edges never costs
@@ -161,7 +176,7 @@ final class SleepAction implements Node {
         if (!credited) {
             works.forgetSleep(resident, this);
             credited = true;
-            if (!works.slept(who.resident().id(), sleptTicks + skippedTicks, level, true)) {
+            if (!works.slept(who.resident().id(), sleptTicks + skippedTicks, level, true, sleptIn(level))) {
                 return Outcome.failed(LivingRefusal.NOT_ON_THE_BOOKS);
             }
         }
@@ -174,7 +189,7 @@ final class SleepAction implements Node {
             works.forgetSleep(resident, this);
             credited = true;
             boolean restorative = (sleptTicks + skippedTicks) * RESTORATIVE_SLEEP_DIVISOR >= ticks;
-            works.slept(who.resident().id(), sleptTicks + skippedTicks, level, restorative);
+            works.slept(who.resident().id(), sleptTicks + skippedTicks, level, restorative, sleptIn(level));
         }
     }
 }

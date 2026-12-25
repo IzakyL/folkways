@@ -34,6 +34,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -460,13 +461,21 @@ public final class BodyRunner {
         if (gone || now - awaySince < AWAY_TICKS) {
             return;
         }
-        if (execution instanceof SuppliedHolding) {
+        // A resident in another dimension will not come back to this work as one merely unloaded does: others may take it.
+        boolean transferred = lastBody != null
+            && lastBody.mob().getRemovalReason() == Entity.RemovalReason.CHANGED_DIMENSION;
+        if (execution instanceof SuppliedHolding && !transferred) {
             return;
         }
         gone = true;
         Body last = activeBody;
         if (last != null && last.mob().level() instanceof ServerLevel level) {
-            letGo(level, last, "away");
+            letGo(level, last, transferred ? "waits:transferred" : "away");
+        }
+        if (transferred && lastBody.mob().level() instanceof ServerLevel level) {
+            for (Suspended work : List.copyOf(suspended)) {
+                endSuspended(level, lastBody, work, Ending.DROPPED, true);
+            }
         }
         if (suspended.isEmpty()) {
             reportedGone = true;

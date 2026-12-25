@@ -48,7 +48,7 @@ public final class ReleasedSaveGameTests {
     private static final ChunkPos CHUNK = new ChunkPos(TEAPOT);
     private static final Pattern LEGACY = Pattern.compile(
         "folkways_(?:golems|epicfight|carving|cookery|carts|firearms|create):"
-            + "|folkways_vanilla:(?:station_seat|build|building|clearing|inline)(?![a-z0-9_./-])");
+            + "|folkways_vanilla:(?:station_seat|build|building|clearing|inline|store)(?![a-z0-9_./-])");
 
     private ReleasedSaveGameTests() {
     }

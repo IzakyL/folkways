@@ -80,10 +80,13 @@ public final class LivingInlay implements Inlay {
             if (reason.equals("housing")) {
                 var registries = Minecraft.getInstance().level.registryAccess();
                 label.style(style -> style.tooltips(
-                    read.contains("room") ? Pages.readText(registries, read.get("room"))
+                    read.contains("slept") ? Pages.readText(registries, read.get("slept")) : Component.empty(),
+                    read.contains("room") ? Component.translatable("folkways.mood.housing.current",
+                            Pages.readText(registries, read.get("room")))
                         : Component.translatable("folkways.housing.no_bed"),
                     read.contains("advice") ? Pages.readText(registries, read.get("advice"))
-                        : Component.translatable("folkways.housing.reason.no_bed")));
+                        : Component.translatable("folkways.housing.reason.no_bed"),
+                    Component.translatable("folkways.mood.housing.next")));
             }
             reasons.addChildren(label);
         }

@@ -110,7 +110,7 @@ for (Claim holding : colony.claims()) {
     }
     BlockPos at = ((Claimed.Block) holding.what()).cell().cell();
     members.add(at);
-    if (!holding.owner().toString().equals("folkways_vanilla:store")) {
+    if (!holding.owner().toString().equals("folkways_core:store")) {
         claimed.add(at);
     }
 }

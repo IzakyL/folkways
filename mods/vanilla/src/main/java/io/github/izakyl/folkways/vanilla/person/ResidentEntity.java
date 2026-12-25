@@ -3,10 +3,12 @@ package io.github.izakyl.folkways.vanilla.person;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.resident.api.ResidentKind;
+import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
 import io.github.izakyl.folkways.core.resident.api.Doing;
 import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.effect.Effects;
+import io.github.izakyl.folkways.vanilla.combat.weapon.MountedMelee;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.core.combat.api.WeaponAttack;
 import io.github.izakyl.folkways.core.combat.api.WeaponHands;
@@ -16,9 +18,9 @@ import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLooks;
 import io.github.izakyl.folkways.vanilla.person.name.ColonyNames;
 import io.github.izakyl.folkways.vanilla.person.name.ResidentNames;
-import io.github.izakyl.folkways.vanilla.person.walk.OpenDoorwayGoal;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentMoveControl;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
+import io.github.izakyl.folkways.core.work.support.walk.OpenDoorwayGoal;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentMoveControl;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentPathNavigation;
 import java.util.List;
 import java.util.Optional;
 import io.github.izakyl.folkways.vanilla.person.trait.Traits;
@@ -27,6 +29,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -41,6 +44,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -200,7 +204,11 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
     }
 
 
+    /** None for a kind without the needs of a person, as its personality would show in nothing. */
     public List<ResourceLocation> traits() {
+        if (!LivingContent.looksAfter(kind())) {
+            return List.of();
+        }
         if (innateTraits == null && level() instanceof ServerLevel) {
             innateTraits = Traits.draw(level().registryAccess(), getUUID());
         }
@@ -409,6 +417,18 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
         return this;
     }
 
+    @Override
+    public double meleeReach() {
+        return MountedMelee.reach(this);
+    }
+
+    @Override
+    public void strike(LivingEntity target) {
+        if (MountedMelee.hit(this, target)) {
+            wearWeapon(target);
+        }
+    }
+
     /** The native equipment slot is the only physical record of a drawn weapon. */
     public boolean weaponDrawn() {
         return !handIsPresentation && !getMainHandItem().isEmpty();
@@ -520,9 +540,10 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
         WeaponHands.super.leaveColony();
     }
 
+    /** The kind registered under this entity's own type, so an add-on's type can have its own; otherwise a person. */
     @Override
     public ResidentKind kind() {
-        return PersonBody.person();
+        return ResidentKinds.of(BuiltInRegistries.ENTITY_TYPE.getKey(getType())).orElseGet(PersonBody::person);
     }
 
     public Optional<ResourceKey<ResidentLook>> lookId() {
@@ -679,8 +700,18 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
 
     @Override
     public void die(DamageSource cause) {
-        LivingContent.witnessed(this, true);
+        if (dead || isRemoved()) {
+            super.die(cause);
+            return;
+        }
+        // Looked for while the body still stands.
+        Runnable mourned = LivingContent.witnesses(this);
         super.die(cause);
+        // A mod may cancel the death and leave the resident downed.
+        if (!dead) {
+            return;
+        }
+        mourned.run();
         if (level() instanceof ServerLevel serverLevel) {
             // The obituary reaches only who carries the colony's book; the log keeps how and where for the rest.
             LOGGER.info("resident died id={} cause={} at={}, {}, {} in={}", getUUID(), cause.getMsgId(),

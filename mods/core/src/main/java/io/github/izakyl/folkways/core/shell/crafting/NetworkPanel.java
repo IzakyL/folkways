@@ -21,6 +21,7 @@ import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.engine.colony.SchemaCards;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -51,7 +52,6 @@ public final class NetworkPanel {
     public static final Schema.Setting FILTER = new Schema.Setting.Items("filter", "folkways.settings.network.filter",
         ResourceLocation.withDefaultNamespace("hopper"), List.of());
 
-    private static final ResourceLocation STORE = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "store");
     private static final String DEVICE_LINK = "network_device";
     private static final String LESS = "cpus_less";
     private static final String MORE = "cpus_more";
@@ -94,7 +94,7 @@ public final class NetworkPanel {
     public static void install(IEventBus bus) {
         bus.addListener(Registering.class, event -> {
             event.enrollment(ID, new Enrollment(List.of(), new Schema(List.of(FILTER))));
-            event.holding(STORE, colony -> Optional.of(new HoldingKind() {
+            event.holding(ColonyStores.ID, colony -> Optional.of(new HoldingKind() {
                 @Override
                 public List<Card.Element> elements() {
                     return List.of(new Card.Element.Rows(DEVICE_LINK, Optional.empty()));

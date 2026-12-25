@@ -1,12 +1,17 @@
 package io.github.izakyl.folkways.core;
 
+import io.github.izakyl.folkways.core.store.StoreContent;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Fields;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.build.BuildPlugin;
 import io.github.izakyl.folkways.core.build.district.Districts;
+import io.github.izakyl.folkways.core.combat.api.Combatant;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
+import io.github.izakyl.folkways.core.combat.api.LoadoutRegistry;
 import io.github.izakyl.folkways.core.combat.api.StdBallistics;
+import io.github.izakyl.folkways.core.combat.weapon.api.ArmedCombatant;
+import io.github.izakyl.folkways.core.combat.weapon.api.PersonalWeapons;
 import io.github.izakyl.folkways.core.shell.create.CreateIntegration;
 import io.github.izakyl.folkways.core.shell.create.firefighting.ResidentSprayPacket;
 import io.github.izakyl.folkways.core.shell.create.upgrade.CreateUpgrades;
@@ -107,6 +112,7 @@ import io.github.izakyl.folkways.core.world.internal.LocalGrounds;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import io.github.izakyl.folkways.core.work.support.walk.WalkSetup;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
@@ -148,6 +154,7 @@ public final class FolkwaysCoreMod {
         CoreUpgrades.register();
         io.github.izakyl.folkways.core.state.internal.FacilityStateEntries.install();
         BuildPlugin.install(modBus);
+        StoreContent.install(modBus);
         ColonyTopics.install(Facilities::topicPlace);
         ColonyTopics.install(Districts::topicPlace);
         ConfigRenames.registerMerge("folkways_vanilla-server.toml", "folkways_core-server.toml",
@@ -221,6 +228,10 @@ public final class FolkwaysCoreMod {
         VanillaRecipes.install();
         FacilitySetup.install(modBus);
         StdBallistics.install();
+        WalkSetup.install(modBus);
+        PersonalWeapons.install();
+        LoadoutRegistry.install();
+        Combatant.install(new ArmedCombatant());
         modBus.addListener(Declaring.class, event -> event.colony(FireControl.ID, FireControl::install));
         modBus.addListener(Declaring.class, event ->
             event.vocation(HaulWork.SPEC.ordered(0).grouped(VocationGroup.TRANSPORT)));

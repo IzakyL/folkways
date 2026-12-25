@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -12,7 +13,6 @@ import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -131,7 +131,7 @@ public final class FearEscapeGameTests {
             for (int side : new int[] {-1, 1}) {
                 BlockPos store = new BlockPos(5, 1, 10 + 5 * side);
                 helper.setBlock(store, Blocks.CHEST);
-                var claim = colony.hold(WaresContent.STORE,
+                var claim = colony.hold(ColonyStores.ID,
                     new Claimed.Block(WorldPos.of(level, helper.absolutePos(store)))).orElseThrow();
                 settle(helper, colony, first, new BlockPos(4, 1, 10 + 5 * side));
                 settle(helper, colony, second, new BlockPos(6, 1, 10 + 6 * side));

@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -32,6 +33,18 @@ public interface EquipmentProfiles {
         return false;
     }
 
+    /** Drawing a weapon failed: the resident counts as unarmed until its personal stock is complete again. */
+    default void awaitWeapon(UUID resident) {
+    }
+
+    default boolean awaitingWeapon(UUID resident) {
+        return false;
+    }
+
+    /** Its personal stock is complete, so it may try its weapons again. */
+    default void weaponReady(UUID resident) {
+    }
+
     /** Increases with every accepted change, so an editor can refuse to overwrite a newer one. */
     long revision(UUID profile);
 
@@ -43,7 +56,29 @@ public interface EquipmentProfiles {
 
     void delete(UUID id);
 
-    /** Sets each resident's own choice; empty means none, whatever its groups follow. All are checked before any changes. */
+    /** A loaded resident cannot use what a profile gives it. The reason names both. */
+    final class Unfit extends IllegalArgumentException {
+        private final transient Component reason;
+
+        public Unfit(Component reason) {
+            super(reason.getString());
+            this.reason = reason;
+        }
+
+        public Component reason() {
+            return reason;
+        }
+    }
+
+    /** Why a loaded resident could not be given this profile for the sake of its weapons. */
+    default Optional<Component> misfit(UUID resident, EquipmentProfile profile) {
+        return Optional.empty();
+    }
+
+    /**
+     * Sets each resident's own choice; empty means none, whatever its groups follow. All are checked before any
+     * changes, and a loaded resident that cannot use one of the weapons refuses with {@link Unfit}.
+     */
     void assign(Collection<UUID> residents, Optional<UUID> profile);
 
     /** Appends an entry. A weapon also adds its ammunition as a carried entry, unless the profile carries it. */

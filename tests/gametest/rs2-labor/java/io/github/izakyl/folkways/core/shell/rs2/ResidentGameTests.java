@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Delivery;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.store.api.ColonyStores;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.world.api.Stances;
@@ -16,7 +17,6 @@ import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
-import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -107,7 +107,7 @@ public final class ResidentGameTests {
         Colony colony = Colonies.mint(level.getServer());
         for (BlockPos pos : List.of(helper.absolutePos(NetworkRig.TERMINAL),
                 helper.absolutePos(NetworkRig.OTHER), destination).stream().distinct().toList()) {
-            colony.hold(WaresContent.STORE, new Claimed.Block(WorldPos.of(level, pos))).orElseThrow();
+            colony.hold(ColonyStores.ID, new Claimed.Block(WorldPos.of(level, pos))).orElseThrow();
         }
         ResidentEntity person = (ResidentEntity) BuiltInRegistries.ENTITY_TYPE.get(
             ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "resident")).create(level);

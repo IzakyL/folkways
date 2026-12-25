@@ -16,7 +16,7 @@ import io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlContent;
 import io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlRefusal;
 import io.github.izakyl.folkways.vanilla.damagecontrol.SuppressionMethod;
 import io.github.izakyl.folkways.vanilla.damagecontrol.SuppressionSession;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
+import io.github.izakyl.folkways.core.work.support.walk.ResidentPathNavigation;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
