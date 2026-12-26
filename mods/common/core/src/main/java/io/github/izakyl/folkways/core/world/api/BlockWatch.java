@@ -153,7 +153,8 @@ public final class BlockWatch {
     }
 
     public interface ChunkLookup {
-        ChunkHolder folkways$visibleChunk(long chunk);
+        /** The holder of a chunk still in memory, including one waiting to unload. */
+        ChunkHolder folkways$heldChunk(long chunk);
     }
 
     private record Entry(long sequence, Change change, int index, long interest, Section section) {
@@ -448,7 +449,7 @@ public final class BlockWatch {
         int x = SectionPos.x(key);
         int z = SectionPos.z(key);
         var source = level.getChunkSource();
-        var holder = ((ChunkLookup) source).folkways$visibleChunk(ChunkPos.asLong(x, z));
+        var holder = ((ChunkLookup) source).folkways$heldChunk(ChunkPos.asLong(x, z));
         LevelChunk chunk = holder == null ? null : WatchedChunks.full(holder);
         return chunk != null ? chunk : source.getChunkNow(x, z);
     }

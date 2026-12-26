@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.world.api;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.testing.Cleanup;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -307,7 +308,7 @@ public final class BlockWatchGameTests {
         // until one loads.
         int x = origin.x + 8;
         for (int tried = 0; tried < 16; tried++, x++) {
-            while (level.getChunkSource().getChunkNow(x, origin.z) != null) {
+            while (((BlockWatch.ChunkLookup) level.getChunkSource()).folkways$heldChunk(ChunkPos.asLong(x, origin.z)) != null) {
                 x++;
             }
             if (writtenWhileLoading(helper, new ChunkPos(x, origin.z))) {
@@ -346,6 +347,46 @@ public final class BlockWatchGameTests {
                 "first loading-time write was delivered");
         }
         return loaded[0];
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
+    public static void watchTakenWhileChunkIsHeldBelowFull(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ChunkPos origin = new ChunkPos(helper.absolutePos(BlockPos.ZERO));
+        ChunkPos target = new ChunkPos(origin.x + 40, origin.z);
+        // A forced chunk three away keeps the target in memory one level below FULL.
+        level.setChunkForced(target.x + 3, target.z, true);
+        Cleanup.on(helper, () -> level.setChunkForced(target.x + 3, target.z, false));
+        watchesAfterLapse(helper, target, true);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
+    public static void watchTakenWhileChunkAwaitsUnloading(GameTestHelper helper) {
+        ChunkPos origin = new ChunkPos(helper.absolutePos(BlockPos.ZERO));
+        watchesAfterLapse(helper, new ChunkPos(origin.x + 60, origin.z), false);
+    }
+
+    // Loads the target for a moment, watches it once it is no longer accessible, and writes to it on its return.
+    private static void watchesAfterLapse(GameTestHelper helper, ChunkPos target, boolean held) {
+        var level = helper.getLevel();
+        LevelChunk loaded = level.getChunk(target.x, target.z);
+        BlockPos at = target.getBlockAt(8, level.getMaxBuildHeight() - 2, 8);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(level.getChunkSource().getChunkNow(target.x, target.z) == null,
+                "the chunk is no longer accessible"))
+            .thenExecute(() -> {
+                List<BlockWatch.Change> changes = new ArrayList<>();
+                try (var watch = BlockWatch.watch(level, BlockWatch.Shape.cells(List.of(at)), Interests.ANY,
+                        changes::addAll)) {
+                    LevelChunk back = level.getChunk(target.x, target.z);
+                    helper.assertTrue(!held || back == loaded, "the same chunk comes back without loading");
+                    level.setBlock(at, Blocks.STONE.defaultBlockState(), 2);
+                    BlockWatch.flush(level.getServer());
+                    helper.assertTrue(changes.stream().anyMatch(change -> !change.rebuild() && at.equals(change.cell())),
+                        "the write was delivered");
+                }
+            })
+            .thenSucceed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

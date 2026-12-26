@@ -19,6 +19,7 @@
         "FenceGateSounds",
         "BlockStateInterestMixin",
         "BlockWatchChunkCacheMixin",
+        "ChunkMapAccessor",
         "BlockWatchChunkMixin",
         "BlockWatchHolderMixin",
         "BlockWatchSectionMixin"

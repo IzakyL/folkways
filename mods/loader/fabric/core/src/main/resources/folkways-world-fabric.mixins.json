@@ -9,6 +9,7 @@
     "BlockWatchSectionMixin",
     "BlockWatchChunkMixin",
     "BlockWatchChunkCacheMixin",
+    "ChunkMapAccessor",
     "LevelMixin",
     "LoosePackMixin",
     "BlockChangesMixin",

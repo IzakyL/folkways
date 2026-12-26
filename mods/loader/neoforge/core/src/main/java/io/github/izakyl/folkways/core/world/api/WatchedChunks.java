@@ -13,6 +13,8 @@ final class WatchedChunks {
         if (holder.currentlyLoading != null) {
             return holder.currentlyLoading;
         }
-        return holder.getChunkIfPresent(ChunkStatus.FULL) instanceof LevelChunk chunk ? chunk : null;
+        // A chunk whose tickets lapsed stays in memory below FULL and comes back without another load, so it is
+        // looked up whatever its level.
+        return holder.getChunkIfPresentUnchecked(ChunkStatus.FULL) instanceof LevelChunk chunk ? chunk : null;
     }
 }
