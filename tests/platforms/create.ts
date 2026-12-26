@@ -1,4 +1,9 @@
-import { is1201 } from "../shared/harness/platform.ts";
+import { is1201, platform } from "../shared/harness/platform.ts";
+
+/** Whether this platform has a Create release, whose seats are the only seat blocks a post can stand at. */
+export function hasSeatBlocks() {
+  return ["neoforge1211", "forge1201", "fabric1201"].includes(platform());
+}
 
 export function trainSchedule(data: string) {
   return is1201()

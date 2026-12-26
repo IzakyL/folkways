@@ -1,4 +1,5 @@
-import { java } from "../../platforms/java";
+import { combat } from "../../platforms/combat";
+import { java, ponder } from "../../platforms/java";
 import { expect } from "@playwright/test";
 import { defineTask, javaTask, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { readFileSync } from "node:fs";
@@ -47,8 +48,7 @@ PonderHint.play(PlatformIds.parse(Args.of(ctx).string("id"))); return true;
 
 export const READ_PONDER = defineTask<{ seek: number }, { id: string; total: number; time: number; keyframes: number[]; text: string[] }>({
   name: "folkways.visual.ponder-read", side: "client", timeoutMs: 20_000,
-  source: javaTask({ imports: ["net.minecraft.client.Minecraft", "net.createmod.ponder.foundation.ui.PonderUI",
-    "net.createmod.ponder.foundation.element.TextWindowElement"], body: `
+  source: javaTask({ imports: ["net.minecraft.client.Minecraft", ponder.ui, ponder.textWindow], body: `
 var ui = (PonderUI)((Minecraft)ctx.client()).screen;
 int seek = (int)Args.of(ctx).number("seek");
 if (seek >= 0) ui.seekToTime(seek);
@@ -61,7 +61,7 @@ scene.forEachVisible(TextWindowElement.class, element -> {
  try { text.add(((java.util.function.Supplier<String>)getter.get(element)).get()); }
  catch (Exception error) { throw new RuntimeException(error); }
 });
-return Map.of("id", scene.getId().toString(), "total", scene.getTotalTime(), "time", scene.getCurrentTime(),
+return Map.of("id", scene.${ponder.sceneId}.toString(), "total", scene.getTotalTime(), "time", scene.getCurrentTime(),
  "keyframes", keyframes, "text", text);
 ` }),
 });
@@ -105,6 +105,6 @@ export async function setVisualLanguage(client: MinecraftClient, locale: string)
 export const QUIET_TOASTS = defineTask<void, boolean>({
   name: "folkways.visual.quiet-toasts", side: "client",
   source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `
-Minecraft.getInstance().getToasts().clear(); return true;
+Minecraft.getInstance().${combat.toasts}.clear(); return true;
 ` }),
 });

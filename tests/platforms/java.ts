@@ -16,6 +16,17 @@ export const dataPack = {
   entityTags: is1201() ? "entity_types" : "entity_type",
 };
 
+// Ponder for 26.1 moved its client classes.
+export const ponder = usesValueInput() ? {
+  ui: "net.createmod.ponder.impl.client.gui.PonderUI",
+  textWindow: "net.createmod.ponder.impl.client.element.TextWindowElement",
+  sceneId: "getIdentifier()",
+} : {
+  ui: "net.createmod.ponder.foundation.ui.PonderUI",
+  textWindow: "net.createmod.ponder.foundation.element.TextWindowElement",
+  sceneId: "getId()",
+};
+
 export const java = {
   renderedSections: is1201() ? "countRenderedChunks()"
     : target().version === "26.4.1" ? "visibleSections().size()" : "countRenderedSections()",

@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
-import { letterCode } from "../platforms/combat";
 import { rules } from "../platforms/game-rules";
 import { clickElement, waitForElement } from "../ldlib2";
 import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
@@ -80,9 +79,9 @@ test("the command card's Follow reaches the selected residents", async ({}, test
     await until("the escort walks after the player", state => state.distances.every(distance => distance < 8));
 
     // The key does what the button does, and any other order replaces Follow.
-    await input.key(client, { keyCode: letterCode(72) });
+    await input.key(client, { keyCode: 72 });
     await until("Stop replaces Follow", state => state.kind === "STOP" && state.escort === 0);
-    await input.key(client, { keyCode: letterCode(76) });
+    await input.key(client, { keyCode: 76 });
     await until("the key has them follow again", state => state.kind === "FOLLOW" && state.escort === 3);
   } catch (error) {
     pair?.failing(error);

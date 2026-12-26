@@ -1,4 +1,5 @@
 import { combat } from "../platforms/combat";
+import { hasSeatBlocks } from "../platforms/create";
 import { java } from "../platforms/java";
 import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
@@ -69,9 +70,10 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
           lever: gateState.lever, door: gateState.door, night: gateState.night,
           completed: gateState.completed,
           disabled: selectElement(elements, open ? OPEN : CLOSE)?.active === false,
+          other: selectElement(elements, open ? CLOSE : OPEN)?.active === true,
         };
       }, { timeout: 45_000 }).toEqual({
-        lever: open, door: open, night: open, completed: routine, disabled: true,
+        lever: open, door: open, night: open, completed: routine, disabled: true, other: true,
       });
     }
 
@@ -95,7 +97,6 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
     expect(selectElement(await card(), { id: FACILITY + "choice.shell" }), "its settings are not on it").toBeUndefined();
     await input.key(client, { keyCode: 82 });
     await waitForGate("open", true);
-    expect(selectElement(await card(), CLOSE)?.active).toBe(true);
 
     await clickElement(client, NIGHT);
     await expect.poll(async () => {
@@ -152,31 +153,33 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
     // Without posts the card has no crew group. A seat post gives it one: Board calls a resident to the post,
     // Disembark sends it back to work, and the release setting is kept on the facility.
     expect(selectElement(await card(), { id: CREW })).toBeUndefined();
-    await server.run(ADD_POST, gate);
-    await waitForElement(client, { id: CREW });
-    const crew = async () => {
-      await tick.sprint(server, 10);
-      await frames(client, 3);
-      return server.run(READ_CREW, gate);
-    };
-    expect(await crew()).toEqual({ posts: 1, staffed: 0, releaseIdle: false });
-    const crewCommand = async (command: string) => {
+    if (hasSeatBlocks()) {
+      await server.run(ADD_POST, gate);
+      await waitForElement(client, { id: CREW });
+      const crew = async () => {
+        await tick.sprint(server, 10);
+        await frames(client, 3);
+        return server.run(READ_CREW, gate);
+      };
+      expect(await crew()).toEqual({ posts: 1, staffed: 0, releaseIdle: false });
+      const crewCommand = async (command: string) => {
+        await hoverElement(client, { id: CREW });
+        const row = { id: CREW + "." + command };
+        await waitForElement(client, row);
+        await clickElement(client, row);
+        await waitForElement(client, row, { state: "absent" });
+      };
+      await crewCommand("board");
+      await expect.poll(async () => (await crew()).staffed, { timeout: 60_000 }).toBe(1);
       await hoverElement(client, { id: CREW });
-      const row = { id: CREW + "." + command };
-      await waitForElement(client, row);
-      await clickElement(client, row);
-      await waitForElement(client, row, { state: "absent" });
-    };
-    await crewCommand("board");
-    await expect.poll(async () => (await crew()).staffed, { timeout: 60_000 }).toBe(1);
-    await hoverElement(client, { id: CREW });
-    await expect.poll(async () => selectElement(await card(), { id: CREW + ".disembark" })?.active).toBe(true);
-    await frames(client, 5);
-    await media.screenshot(client, { path: testInfo.outputPath("shots", "facility-crew-group.png") });
-    await crewCommand("disembark");
-    await expect.poll(async () => (await crew()).staffed, { timeout: 30_000 }).toBe(0);
-    await crewCommand("release_idle");
-    await expect.poll(async () => (await crew()).releaseIdle).toBe(true);
+      await expect.poll(async () => selectElement(await card(), { id: CREW + ".disembark" })?.active).toBe(true);
+      await frames(client, 5);
+      await media.screenshot(client, { path: testInfo.outputPath("shots", "facility-crew-group.png") });
+      await crewCommand("disembark");
+      await expect.poll(async () => (await crew()).staffed, { timeout: 30_000 }).toBe(0);
+      await crewCommand("release_idle");
+      await expect.poll(async () => (await crew()).releaseIdle).toBe(true);
+    }
 
     // Building, the gate clicked stands its settings beside it instead.
     await pickBuildMode(client);
