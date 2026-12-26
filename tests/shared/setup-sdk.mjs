@@ -1,6 +1,6 @@
 // Keep a development SDK local to this worktree even when node_modules points to the main checkout.
 // A second Playwright installation would break test discovery, so resolve peers from Folkways.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,14 +20,13 @@ try {
     if (!dependency.startsWith("@izakyl/blockwright-")) continue;
     const name = dependency.split("/")[1];
     const source = resolve(root, "packages", name);
-    const javaRoots = readdirSync(source, { withFileTypes: true })
-      .filter(entry => entry.isDirectory() && (entry.name === "java" || entry.name.startsWith("java-")))
-      .map(entry => entry.name);
-    for (const entry of ["package.json", "dist", ...javaRoots]) {
-      cpSync(join(source, entry), join(stage, name, entry), { recursive: true });
+    for (const entry of ["package.json", "dist", "java"]) {
+      if (existsSync(join(source, entry))) cpSync(join(source, entry), join(stage, name, entry), { recursive: true });
     }
   }
-  if (!existsSync(join(stage, "blockwright-minecraft", "java-forge-1.20.1"))) {
+  // The SDK keeps its Java in layers; this lists the platforms they cover.
+  const layers = join(stage, "blockwright-minecraft", "java", "layers.json");
+  if (!existsSync(layers) || !JSON.parse(readFileSync(layers, "utf8")).platforms["forge-1.20.1"]) {
     throw new Error("This SDK does not include Forge 1.20.1.");
   }
   mkdirSync(join(stage, marker));
