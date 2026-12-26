@@ -304,7 +304,8 @@ test("a click waits for the target in the game, hovers it, presses only on it, a
   const done = await clickElement(mc, { id: "confirm" }, { button: "right", modifiers: ["shift"] });
   assert.deepEqual({ x: done.x, y: done.y }, { x: 30, y: 26 });
   assert.equal((instance.args("Ldlib2.check")[0]!.args as any).target, true);
-  assert.deepEqual(instance.args("Ldlib2.hover"), [{ x: 30, y: 26, frames: 2 }]);
+  assert.deepEqual(instance.args("Ldlib2.hover"), [{ x: 30, y: 26, frames: 2 }, { x: 30, y: 26, frames: 5 }],
+    "the cursor is placed, then the target has to stand still");
   const [press, release] = instance.args("Mouse.buttonTask");
   const { hovered: { timeoutMs, ...hovered }, ...rest } = press as Record<string, any>;
   assert.deepEqual({ ...rest, hovered }, {
@@ -320,7 +321,7 @@ test("a click waits for the target in the game, hovers it, presses only on it, a
 test("the press waits for a lingering hover in the game: one press, no re-hover round trips", async () => {
   const { instance, mc } = pointer((args) => (args.action === "release" ? answered({ action: "release" }) : pressed("h7")));
   await clickElement(mc, { id: "confirm" }, { timeoutMs: 4_000 });
-  assert.deepEqual(instance.args("Ldlib2.hover").map((args) => args.frames), [2]);
+  assert.deepEqual(instance.args("Ldlib2.hover").map((args) => args.frames), [2, 5]);
   assert.deepEqual(instance.args("Mouse.buttonTask").map((args) => args.action), ["press", "release"]);
   assert.ok((instance.args("Mouse.buttonTask")[0] as any).hovered.timeoutMs <= 4_000);
 });
@@ -341,7 +342,7 @@ test("a detached target is resolved again before any press, using the replacemen
       return answered({ value: replaced ? replacement : TARGET, ticks: 0, elapsedMs: 1 });
     }
     if (task.source.includes("Ldlib2.stillAimed")) {
-      return answered(false);
+      return answered(!replaced || (task.args as Record<string, any>).x === replacement.aim.x);
     }
     if (task.source.includes("Mouse.buttonTask")) {
       const args = task.args as Record<string, any>;
@@ -355,11 +356,29 @@ test("a detached target is resolved again before any press, using the replacemen
   });
   const done = await clickElement(mc, { id: "confirm" });
   assert.deepEqual({ x: done.x, y: done.y }, replacement.aim);
-  assert.deepEqual(instance.args("Ldlib2.hover").map(({ x, y }) => ({ x, y })), [TARGET.aim, replacement.aim]);
-  assert.deepEqual(instance.args("Ldlib2.stillAimed").map(({ x, y }) => ({ x, y })), [TARGET.aim]);
+  assert.deepEqual(instance.args("Ldlib2.hover").map(({ x, y }) => ({ x, y })),
+    [TARGET.aim, TARGET.aim, replacement.aim, replacement.aim]);
+  assert.deepEqual(instance.args("Ldlib2.stillAimed").map(({ x, y }) => ({ x, y })), [TARGET.aim, TARGET.aim, replacement.aim]);
   assert.deepEqual(instance.args("Mouse.buttonTask").filter(args => args.action === "press")
     .map(args => args.hovered.within), [TARGET.subtree, replacement.subtree]);
   assert.deepEqual(instance.args("Ldlib2.release"), [{ handles: ["h8"] }, { handles: ["h17"] }]);
+});
+
+test("a target that moves before it settles is resolved again without a press where it was", async () => {
+  const moved = { ...TARGET, aim: { x: 60, y: 40 }, subtree: ["h17"], owned: ["h17"] };
+  let asked = 0;
+  const { instance, mc } = fake((task) => {
+    if (task.source.includes("Ldlib2.check")) return answered({ value: asked ? moved : TARGET, ticks: 0, elapsedMs: 1 });
+    if (task.source.includes("Ldlib2.stillAimed")) return answered(asked++ > 0);
+    if (task.source.includes("Mouse.buttonTask")) {
+      return (task.args as Record<string, any>).action === "press" ? pressed("h17") : answered({ action: "release" });
+    }
+    return answered({});
+  });
+  const done = await clickElement(mc, { id: "confirm" });
+  assert.deepEqual({ x: done.x, y: done.y }, moved.aim);
+  assert.deepEqual(instance.args("Mouse.buttonTask").filter(args => args.action === "press")
+    .map(args => args.hovered.within), [moved.subtree]);
 });
 
 test("a mouse-down LDLib2 hands to something outside the target fails the click, after releasing", async () => {
