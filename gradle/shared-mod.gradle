@@ -1,0 +1,224 @@
+group = project.maven_group
+// CI passes -Pversion_suffix=nightly.<sha> for master builds, so nightlies never share a release version.
+def versionSuffix = providers.gradleProperty("version_suffix").getOrElse("")
+version = versionSuffix ? "${project.mod_version}-${versionSuffix}" : project.mod_version
+
+base {
+    archivesName = "${project.modName}-${project.loaderName}-${project.minecraft_version}"
+}
+
+repositories {
+    mavenCentral()
+    maven { url = "https://libraries.minecraft.net/" }
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(project.java_release.toInteger())
+    }
+    withSourcesJar()
+}
+
+// Keep the original and preprocessed roots in the same order. Overrides are
+// resolved before Stonecutter runs, including on a clean checkout.
+def game = project.minecraft_version
+def loader = project.loaderName
+def mods = rootProject.platformRoot
+if (project.name == "airline") apply from: new File(mods, "common/airline/resources.gradle")
+def mapped = rootProject.ext.has("mappedSources")
+def base = mapped ? rootProject.mappedSources : mods
+def layers = [new File(base, "common")]
+if (mapped) {
+    layers.add(new File(base, "minecraft/1.21.1"))
+}
+if (rootProject.inheritFabric) {
+    layers.add(new File(base, "fabric1211"))
+    layers.add(new File(mods, "minecraft/26.1.2"))
+}
+if (game.startsWith("26.")) layers.add(new File(mods, "minecraft/26"))
+layers.add(new File(mods, "minecraft/${game}"))
+layers.add(new File(base, "loader/${loader}"))
+layers.add(projectDir.parentFile)
+
+def roots = layers.collect { new File(it, "${project.name}/src") }
+
+// The two original builds select their own integrations through their existing layers.
+def target = rootProject.platformName
+def integrations = new groovy.json.JsonSlurper().parse(new File(rootProject.repositoryDir, "gradle/integrations.json"))
+def absent = target in ["neoforge1211", "forge1201"] ? [:] :
+    integrations.findAll { id, integration -> !integration.ports.contains(target) }
+ext.absentIntegrations = absent.keySet() as Set
+
+// Fabric shares the page definitions but binds their control types to Elementa.
+// Keep this pass after game mappings so the two legacy builds can use it too.
+def shared = roots.first()
+def fabricPages = loader == "fabric" ? layout.buildDirectory.dir("generated/fabricPages").get().asFile : null
+if (fabricPages) {
+    def adapted = tasks.register("prepareFabricPages", Sync) {
+        if (mapped) dependsOn rootProject.prepareMappedSources
+        inputs.file(rootProject.file("../../gradle/shared-mod.gradle"))
+        def lessons = !absent.containsKey("ponder")
+        inputs.property("lessons", lessons)
+        from(shared) {
+            include "*/java/**/*.java"
+            filteringCharset = "UTF-8"
+            filter { line ->
+                if (!lessons) {
+                    if (line.endsWith("import io.github.izakyl.folkways.core.front.client.ponder.PonderIntegration;")
+                        || line.trim() == "PonderIntegration.install();") return null
+                    line = line.replace("HAS_LESSONS = true", "HAS_LESSONS = false")
+                }
+                line.replace("com.lowdragmc.lowdraglib2", "io.github.izakyl.folkways.core.elementa")
+                    .replace("org.appliedenergistics.yoga.YogaJustify", "dev.vfyjxf.taffy.style.AlignContent")
+                    .replace("YogaJustify", "AlignContent")
+            }
+        }
+        into fabricPages
+    }
+    roots[0] = fabricPages
+    tasks.named("sourcesJar") { dependsOn adapted }
+    tasks.named("compileTestJava") { dependsOn adapted }
+}
+// The two modern Fabric ports share the 26.1.2 renderers. GeckoLib moved
+// packages at 26.1 and moved replacement renderers again at 26.4.
+def rendererSources = new File(mods, "minecraft/26.1.2/vanilla/src")
+def renderers = layout.buildDirectory.dir("generated/fabricRenderers").get().asFile
+if (project.name == "vanilla" && loader == "fabric" && rootProject.inheritFabric) {
+    def prepare = tasks.register("prepareFabricRenderers", Sync) {
+        inputs.file(rootProject.file("../../gradle/shared-mod.gradle"))
+        inputs.property("minecraft", game)
+        from(rendererSources) {
+            include "*/java/**/*.java"
+            filteringCharset = "UTF-8"
+            filter { line ->
+                if (game == "1.21.11") {
+                    return line.replace("com.geckolib.", "software.bernie.geckolib.")
+                        .replace("renderer.state.level.CameraRenderState", "renderer.state.CameraRenderState")
+                        .replace('((RodTransform) first).folkways$applyTransform(pose.last());',
+                            'first.transform.apply(rod.displayContext.leftHand(), pose.last());')
+                }
+                line.replace("com.geckolib.renderer.GeoReplacedEntityRenderer",
+                    "com.geckolib.renderer.replacing.GeoReplacedEntityRenderer")
+                    .replace("resident.swinging", "resident.isSwinging()")
+                    .replace("state.attackTime", "state.swingAnimation")
+                    .replace("Frustum frustum, double x, double y, double z)",
+                        "Frustum frustum, double x, double y, double z, float partialTick)")
+                    .replace("shouldRender(resident, frustum, x, y, z)",
+                        "shouldRender(resident, frustum, x, y, z, partialTick)")
+                    .replace("pose.mulPose(camera.orientation)", "pose.rotate(camera.orientation)")
+                    .replaceAll(/pose\.mulPose\((Axis\.[XY]P)\.rotationDegrees\((-?\d+)\)\)/, 'pose.rotateDegrees($1, $2)')
+                    .replace("minecraft.getBlockModelResolver()",
+                        "new net.minecraft.client.renderer.block.BlockModelResolver(minecraft.getModelManager())")
+            }
+        }
+        into renderers
+    }
+    roots[roots.indexOf(rendererSources)] = renderers
+    tasks.named("sourcesJar") { dependsOn prepare }
+    tasks.named("compileTestJava") { dependsOn prepare }
+}
+def originalRoot = { root ->
+    if (root.toPath().startsWith(renderers.toPath())) {
+        return new File(rendererSources, renderers.toPath().relativize(root.toPath()).toString())
+    }
+    if (root == fabricPages) root = shared
+    if (mapped && root.toPath().startsWith(base.toPath())) {
+        return new File(mods, base.toPath().relativize(root.toPath()).toString())
+    }
+    return root
+}
+// Keep save upgrades even when the third-party mod has no release for this port.
+def omitted = absent.values().collectMany { it.paths }.collect { "io/github/izakyl/folkways/" + it }
+def unavailable = { path ->
+    if (fabricPages && path.endsWith("/LDLibFontsMixin.java")) return true
+    !path.contains("/upgrade/") && omitted.any { path.startsWith(it) }
+}
+sourceSets {
+    main.java.setSrcDirs(roots.collect { new File(it, "main/java") })
+    if (omitted || fabricPages) main.java.exclude { !it.directory && unavailable(it.path) }
+    test.java.setSrcDirs(roots.collect { new File(it, "test/java") })
+    test.resources.srcDir new File(mods, "common/${project.name}/src/test/resources")
+    def resources = ["minecraft/${game}", "loader/${loader}"]
+    if (rootProject.inheritFabric) resources.add("minecraft/26.1.2")
+    resources.each { layer ->
+        def src = new File(mods, "${layer}/${project.name}/src")
+        main.resources.srcDir new File(src, "main/resources")
+        test.resources.srcDir new File(src, "test/resources")
+    }
+}
+
+// A replacement must explicitly name its source path. Undeclared duplicates
+// remain visible to javac and cannot silently shadow shared business logic.
+afterEvaluate {
+    def overrides = project.ext.has("platformOverrides") ? project.platformOverrides as Set : [] as Set
+    if (!overrides.isEmpty()) {
+        def candidates = roots.reverse().collect { new File(it, "main/java") }
+        def selected = overrides.collectEntries { path ->
+            def winner = candidates.find { new File(originalRoot(it), path).isFile() }
+            if (!winner) {
+                throw new GradleException("Missing platform implementation: ${path}")
+            }
+            [(path.toString()): new File(winner, path)]
+        }
+        sourceSets.main.java.exclude { entry ->
+            def winner = selected[entry.path]
+            winner != null && entry.file != winner
+        }
+    }
+}
+if (mapped) {
+    tasks.withType(JavaCompile).configureEach { dependsOn rootProject.prepareMappedSources }
+    tasks.named("sourcesJar") { dependsOn rootProject.prepareMappedSources }
+}
+
+// Compare the actual javac inputs with the original source trees. This also
+// catches missing exports from preprocessing, even if the code still compiles.
+def verifySources = tasks.register("checkModuleSources") {
+    group = "verification"
+    if (mapped) dependsOn rootProject.prepareMappedSources
+    if (fabricPages) dependsOn "prepareFabricPages"
+    if (roots.contains(renderers)) dependsOn "prepareFabricRenderers"
+    doLast {
+        def overrides = project.ext.has("platformOverrides") ? project.platformOverrides as Set : [] as Set
+        def verifyInputs = { sourceSet, compiler, allowed ->
+            def duplicates = [] as Set
+            def selected = [:]
+            roots.each { root ->
+                def original = originalRoot(root)
+                fileTree(new File(original, "${sourceSet}/java")).matching { include "**/*.java" }.visit { entry ->
+                    if (!entry.directory) {
+                        if (selected.containsKey(entry.path)) duplicates.add(entry.path)
+                        selected[entry.path] = new File(root, "${sourceSet}/java/${entry.path}")
+                    }
+                }
+            }
+            if (duplicates != allowed) {
+                throw new GradleException("${project.path} ${sourceSet} overrides do not match overlapping sources. " +
+                    "Undeclared ${duplicates - allowed}, unused ${allowed - duplicates}")
+            }
+            if (sourceSet == "main") selected.keySet().removeAll { unavailable(it) }
+            def expected = selected.values() as Set
+            def actual = tasks.named(compiler).get().source.files
+            if (actual != expected) {
+                throw new GradleException("${project.path} ${sourceSet} source mismatch. " +
+                    "Missing ${(expected - actual).take(5)}, unexpected ${(actual - expected).take(5)}")
+            }
+            logger.lifecycle("${project.path} selects ${actual.size()} ${sourceSet} Java sources with ${allowed.size()} replacements")
+        }
+        verifyInputs("main", "compileJava", overrides)
+        verifyInputs("test", "compileTestJava", [] as Set)
+    }
+}
+tasks.named("compileJava") { dependsOn verifySources }
+
+tasks.named("jar", Jar) {
+    from(new File(rootProject.repositoryDir, "LICENSE")) {
+        into "META-INF"
+        rename { "LICENSE_folkways.txt" }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = project.java_release.toInteger()
+}

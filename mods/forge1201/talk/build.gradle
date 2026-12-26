@@ -1,0 +1,3 @@
+apply from: rootProject.file("jpimini.gradle")
+
+legacyForge.addModdingDependenciesTo sourceSets.test

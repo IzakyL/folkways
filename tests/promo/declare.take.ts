@@ -79,7 +79,6 @@ test("each declaration is carried out by the colony on its own", async ({}, test
     const box = (x1: number, z1: number, x2: number, z2: number, dy = -1): Box => ({ min: at(x1, z1, dy), max: at(x2, z2, dy) });
 
     const set = {
-      quarters: { beds: [at(-6, 14), at(-6, 16), at(-6, 18), at(-6, 20), at(-2, 14), at(-2, 16)], food: at(2, 14) },
       // Store, table and furnace along the back, a spare chest for what is left over and the ordered chest at the
       // front, within the eight blocks the server lets the player file an order from: every step stays in frame.
       workshop: { store: at(-28, -9), spare: at(-28, -7), table: at(-25, -10), furnace: at(-22, -10),
@@ -103,7 +102,6 @@ test("each declaration is carried out by the colony on its own", async ({}, test
     await world.command(server, `item replace entity ${player} weapon.mainhand with folkways_core:colony_book`);
     await tick.sprint(server, 10);
     const founded = await foundPromoColonyFast(server, player, [
-      ...set.quarters.beds, set.quarters.food,
       set.workshop.store, set.workshop.spare, set.workshop.table, set.workshop.furnace, set.workshop.shelf,
       set.field.barn, set.woodlot.shed,
     ]);
@@ -427,13 +425,6 @@ async function stageGround(server: any, o: Vec, set: any, spots: Record<string, 
   }
   await clear({ x: o.x - 48, y: o.y - 1, z: o.z - 40 }, { x: o.x + 48, y: o.y - 1, z: o.z + 32 }, "minecraft:grass_block");
   await tryCommand(server, `kill @e[type=!minecraft:player,x=${o.x},y=${o.y},z=${o.z},distance=..80]`);
-
-  for (const foot of set.quarters.beds) {
-    await setblock(foot, "minecraft:red_bed[part=foot,facing=east]");
-    await setblock({ ...foot, x: foot.x + 1 }, "minecraft:red_bed[part=head,facing=east]");
-  }
-  await setblock(set.quarters.food, "minecraft:chest[facing=north]{Items:[{Slot:0b,id:\"minecraft:cooked_beef\",count:64},"
-    + "{Slot:1b,id:\"minecraft:cooked_beef\",count:64}]}");
 
   // The workshop: the raw goods in the store at the back left, the table and the furnace along the back, a spare
   // chest at the side, and the chest the order is for at the front, nearest the camera.

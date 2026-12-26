@@ -19,7 +19,7 @@ import type { Vec } from "../shared/colony/colony-founding";
 // is sent across the meadow, fires on a bunker, walks on and fires on the other bunker twice.
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
-  "mods/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
+  "mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
 const QUESTION = "背上有驾驶台和炮 做成设施 我想在 RTS 里让它走过去 对着目标开炮";
 
 test("assistant: calibrate a cannon walker and command it in RTS", async ({}, testInfo) => {
@@ -40,14 +40,7 @@ test("assistant: calibrate a cannon walker and command it in RTS", async ({}, te
     s.provider.values.HULL = walker.hull;
     await stockBattery(server, walker.store, 8);
     await server.run(SHOT_WATCH, { action: "install" });
-    const beds = [s.at(12, 0, 112), s.at(14, 0, 112)];
-    for (const bed of beds) {
-      await world.command(server, `setblock ${bed.x} ${bed.y} ${bed.z} minecraft:white_bed[part=foot,facing=north]`);
-      await world.command(server, `setblock ${bed.x} ${bed.y} ${bed.z - 1} minecraft:white_bed[part=head,facing=north]`);
-    }
-    const pantry = s.at(10, 0, 112);
-    await world.command(server, `setblock ${pantry.x} ${pantry.y} ${pantry.z} minecraft:chest[facing=north]{Items:[{Slot:0b,id:"minecraft:bread",count:64}]}`);
-    const cast = await castColony(s, [...beds, pantry, walker.store], 2, walker.deck);
+    const cast = await castColony(s, [walker.store], 2, walker.deck);
     run.note("cast", cast);
     s.provider.values.COLONY = cast.colony_id;
 

@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, reflect, screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import {
@@ -17,7 +18,7 @@ import { newRunId } from "../shared/harness/run-id";
 import { frames, softly } from "../shared/harness/bw-helpers";
 import { runColonyTask } from "../shared/colony/colony-tasks";
 
-const CONFIG_PATH = "blockwright.toml";
+const CONFIG_PATH = "blockwright.toml#rail-map";
 
 const RAIL_LINE = 24;
 const RESIDENT_COUNT = 1;
@@ -53,7 +54,7 @@ test("the train map says who drives a colony's train and how many of its seats a
     await screen.dismiss(client);
     await tryCommand(server, `op ${player.name}`);
     await tryCommand(server, `gamemode creative ${player.name}`);
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     const playerUuid = (await world.players(server)).find((p: any) => p.name === player.name)?.uuid;
     expect(playerUuid, "could not read the player uuid, so assembly has no one to sign it").toBeTruthy();

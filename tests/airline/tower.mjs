@@ -103,11 +103,11 @@ return Map.of("scanning", Airports.scanning(level, pos), "runways", airport.runw
 });
 const open = defineTask({
   name: "airline.tower.open", side: "server",
-  source: javaTask({ imports: ["com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.airline.AirportTowerBlock",
     "net.minecraft.core.BlockPos"], body: `
 var args = Args.of(ctx);
 var pos = new BlockPos((int) args.integer("x"), (int) args.integer("y"), (int) args.integer("z"));
-BlockUIMenuType.openUI(ctx.server().getPlayerList().getPlayers().getFirst(), pos);
+AirportTowerBlock.openPanel(ctx.server().getPlayerList().getPlayers().getFirst(), pos);
 return true;
 ` }),
 });
@@ -129,11 +129,11 @@ return true;
 const spot = defineTask({
   name: "airline.tower.spot", side: "client",
   source: javaTask({ imports: ["net.minecraft.client.Minecraft",
-    "com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu"], body: `
+    "io.github.izakyl.folkways.core.front.client.PanelScreenView"], body: `
 var args = Args.of(ctx);
 var minecraft = (Minecraft) ctx.client();
-var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) minecraft.screen;
-var map = ((ModularUIContainerMenu) screen.getMenu()).getModularUI()
+var screen = (PanelScreenView) minecraft.screen;
+var map = screen.modularUI
     .getElementById("folkways.airline.airport.map");
 java.util.function.Function<String, Float> field = name -> {
     try {
@@ -150,7 +150,7 @@ float y = field.apply("originY") + ((float) args.integer("z") + 0.5f - field.app
 return Map.of("x", (double) x, "y", (double) y, "scale", (double) scale);
 ` }),
 });
-const catalog = JSON.parse(await readFile("mods/airline/src/main/resources/assets/folkways_airline/lang/en_us.json", "utf8"));
+const catalog = JSON.parse(await readFile("mods/common/airline/src/main/resources/assets/folkways_airline/lang/en_us.json", "utf8"));
 const pageKeys = Object.keys(catalog).filter(key => key.startsWith("folkways.airline.airport."));
 assert(pageKeys.length > 0, "tower translation catalog is populated");
 const translations = defineTask({

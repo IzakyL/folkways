@@ -3,6 +3,8 @@ package io.github.izakyl.folkways.core.testing;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
+import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Grown;
@@ -21,6 +23,7 @@ import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
+import io.github.izakyl.folkways.core.work.internal.TransferNode;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.shell.crafting.ColonyRecipes;
@@ -152,7 +155,14 @@ public final class NetworkServiceFixture {
     public void clearStoredFuel() {
         Container stock = (Container) helper.getLevel().getBlockEntity(fuelStore);
         stock.clearContent();
+        stock.setChanged();
+        // stores() published the stocked chest synchronously, before this same-tick fixture edit.
+        WorldPos at = WorldPos.of(helper.getLevel(), fuelStore);
+        colony.inventoryFeedback().changed(Stash.at(at));
         helper.assertTrue(stock.isEmpty(), "the colony's chest has no fuel");
+        helper.assertTrue(colony.inventory().snapshot().store(at)
+            .filter(store -> store.state() == InventorySnapshot.State.OBSERVED && !store.entries().isEmpty())
+            .isEmpty(), "the planner cannot draw fuel from the cleared chest");
     }
 
     public void furnaceInputsConsumed() {
@@ -206,10 +216,22 @@ public final class NetworkServiceFixture {
     }
 
     public String diagnosis() {
-        return "route=" + labor.route(person).stream().map(node -> node.getClass().getSimpleName()).toList()
+        return "route=" + labor.route(person).stream().map(NetworkServiceFixture::describeStep).toList()
+            + "; census=" + labor.census()
             + "; stalls=" + colony.stallsIn(helper.getLevel().dimension()).stream()
                 .map(stall -> stall.why() + ":" + stall.goods().map(Object::toString).orElse("")).limit(2).toList()
             + "; pack=" + person.pack().contents() + "; at=" + person.blockPosition();
+    }
+
+    private static String describeStep(Node node) {
+        NodeSpec spec = node.spec();
+        String step = node.getClass().getSimpleName() + "[" + spec.id() + " " + spec.doing()
+            + " at=" + spec.site().cell().toShortString() + " about=" + spec.about().orElse("-")
+            + " needs=" + spec.needs();
+        if (node instanceof TransferNode transfer) {
+            step += " fetching=" + transfer.fetching() + " goods=" + transfer.goods();
+        }
+        return step + "]";
     }
 
     public record Bench(UUID key, WorkSite site, Stances stances) implements Workshop {

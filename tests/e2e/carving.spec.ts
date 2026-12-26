@@ -1,3 +1,4 @@
+import { java, carving, parseCompound, registryItem } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
 import { foundColonyFast, waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -23,13 +24,12 @@ const STATE = defineTask<Args, Record<string, any>>({
     "io.github.izakyl.folkways.core.build.BuildContent",
     "io.github.izakyl.folkways.core.build.StructureNbt",
     "io.github.izakyl.folkways.core.build.draft.Templates",
-    "mod.chiselsandbits.api.block.storage.StateEntryStorage",
-    "mod.chiselsandbits.api.blockinformation.BlockInformation",
+    carving.blockInformation,
     "mod.chiselsandbits.block.entities.ChiseledBlockEntity",
     "mod.chiselsandbits.registrars.ModBlocks",
     "net.minecraft.core.BlockPos",
     "net.minecraft.core.registries.BuiltInRegistries",
-    "net.minecraft.resources.ResourceLocation",
+    "io.github.izakyl.folkways.core.world.api.BlockEntityData",
     "net.minecraft.world.Container",
     "net.minecraft.world.item.ItemStack",
     "net.minecraft.world.level.block.Blocks",
@@ -37,7 +37,7 @@ const STATE = defineTask<Args, Record<string, any>>({
   ], body: `
 var args = Args.of(ctx);
 var player = ctx.server().getPlayerList().getPlayerByName(args.string("player"));
-var level = player.serverLevel();
+var level = (net.minecraft.server.level.ServerLevel) player.level();
 var origin = new BlockPos((int) args.integer("x"), (int) args.integer("y"), (int) args.integer("z"));
 var source = origin.offset(3, 0, 3);
 var target = origin.offset(6, 0, 5);
@@ -46,15 +46,15 @@ var wood = new ItemStack(Blocks.OAK_PLANKS);
 var stone = new ItemStack(Blocks.STONE);
 var mode = args.string("mode");
 if (mode.equals("setup")) {
-    var storage = new StateEntryStorage();
+    var storage = ${carving.createStorage};
     for (int x = 0; x < 7; x++) storage.setBlockInformation(x, 0, 0, new BlockInformation(
         (x < 3 ? Blocks.OAK_PLANKS : Blocks.STONE).defaultBlockState(), Optional.empty()));
     level.setBlockAndUpdate(source, ModBlocks.CHISELED_BLOCK.get().defaultBlockState());
-    level.getBlockEntity(source).loadWithComponents(CandBStructureCodec.encode(storage), level.registryAccess());
+    BlockEntityData.load(level.registryAccess(), level.getBlockEntity(source), CandBStructureCodec.encode(storage));
     chest.setItem(4, stone.copyWithCount(1));
 }
 if (mode.equals("supply")) chest.setItem(5, wood.copyWithCount(1));
-var id = ResourceLocation.parse("local:blueprint/e2e_chiseled");
+var id = ${java.parseId}("local:blueprint/e2e_chiseled");
 var file = Templates.blueprint(id).orElse(null);
 if (mode.equals("start")) {
     var blueprint = StructureNbt.toBlueprint(file, level.registryAccess(), UUID.randomUUID(), "carving", level.getGameTime(),
@@ -65,9 +65,9 @@ if (mode.equals("start")) {
         Blueprint.class, BlockPos.class, String.class, Optional.class, String.class);
     method.setAccessible(true);
     if (((Optional<?>) method.invoke(presence, level, blueprint, target, "carving", Optional.of(player.getUUID()),
-        player.getGameProfile().getName())).isEmpty()) throw new IllegalStateException("No build order filed");
+        args.string("player"))).isEmpty()) throw new IllegalStateException("No build order filed");
 }
-var bitItem = BuiltInRegistries.ITEM.get(ResourceLocation.parse("chiselsandbits:block_bit"));
+var bitItem = ${registryItem}(${java.parseId}("chiselsandbits:block_bit"));
 long carriedBits = 0;
 long remaining = Goods.countIn(chest, ItemSpec.exact(wood)) + Goods.countIn(chest, ItemSpec.exact(stone));
 for (var entity : level.getAllEntities()) {
@@ -82,8 +82,8 @@ for (var entity : level.getAllEntities()) {
 }
 var counts = new LinkedHashMap<String, Integer>();
 if (level.getBlockEntity(target) instanceof ChiseledBlockEntity chiseled) {
-    try { CandBStructureCodec.counts(chiseled.payload().storage()).forEach((material, count) ->
-        counts.put(BuiltInRegistries.BLOCK.getKey(material.blockState().getBlock()).toString(), count));
+    try { CandBStructureCodec.counts(${carving.storage}).forEach((material, count) ->
+        counts.put(BuiltInRegistries.BLOCK.getKey(material.${carving.blockState}.getBlock()).toString(), count));
     } catch (IllegalArgumentException loading) { }
 }
 return Map.of("stored", file != null, "snbt", file == null ? "" : file.toString(), "remaining", remaining,
@@ -95,10 +95,10 @@ const CAPTURE = defineTask<{ source: number[] }, boolean>({
   name: "folkways.carving.capture", side: "client", timeoutMs: 20_000,
   source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.api.Books",
     "io.github.izakyl.folkways.core.build.CaptureBlueprintPacket", "net.minecraft.client.Minecraft",
-    "net.minecraft.core.BlockPos", "net.neoforged.neoforge.network.PacketDistributor"], body: `
+    "net.minecraft.core.BlockPos", java.packets], body: `
 var mc = Minecraft.getInstance();
 var at = Args.of(ctx).blockPos("source");
-PacketDistributor.sendToServer(new CaptureBlueprintPacket(Books.heldColony(mc.player).orElseThrow(), at, at, "e2e_chiseled"));
+Packets.sendToServer(new CaptureBlueprintPacket(Books.heldColony(mc.player).orElseThrow(), at, at, "e2e_chiseled"));
 return true;
 ` }),
 });
@@ -107,11 +107,12 @@ const PREVIEW = defineTask<{ snbt: string }, boolean>({
   name: "folkways.carving.preview", side: "client", timeoutMs: 20_000,
   source: javaTask({ imports: ["io.github.izakyl.folkways.core.build.BlueprintsPage",
     "io.github.izakyl.folkways.core.build.HeldBlueprints", "net.minecraft.nbt.TagParser",
-    "net.minecraft.network.chat.Component", "net.minecraft.resources.ResourceLocation"], body: `
-var file = TagParser.parseTag(Args.of(ctx).string("snbt"));
+    "io.github.izakyl.folkways.core.base.PlatformIds",
+    "net.minecraft.network.chat.Component"], body: `
+var file = ${parseCompound}(Args.of(ctx).string("snbt"));
 var take = HeldBlueprints.class.getDeclaredMethod("take", BlueprintsPage.Entry.class, Runnable.class);
 take.setAccessible(true);
-take.invoke(null, new BlueprintsPage.Entry(ResourceLocation.parse("local:blueprint/e2e_chiseled"),
+take.invoke(null, new BlueprintsPage.Entry(PlatformIds.parse("local:blueprint/e2e_chiseled"),
     Component.literal("carving"), false, false, file), (Runnable) () -> {});
 return true;
 ` }),

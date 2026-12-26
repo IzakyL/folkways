@@ -5,6 +5,11 @@
 Folkways 可以与不少模组配合使用。本页介绍各联动为聚落带来什么、如何开始使用以及需要注意的地方。
 请先安装 **Core 和 Vanilla**；所有 Folkways jar 须来自同一次构建。除标注“仅客户端”的项目外，服务器和每个客户端都需要安装。
 
+下表未标明加载器的版本适用于 NeoForge。Forge 1.20.1 使用[独立联动配置](../blockwright-forge.toml)，
+其中机械动力为 6.0.8，马车为 AstikorCarts Redux 1.2.5，模块化傀儡为 2.7.9，雕凿工艺为 20.1.20。
+Forge 构建未包含 Create Simulated、Create: FireFighting Additions、Let it Walk!、Kaleidoscope Orchard 和 Sable。
+空投舱、Create: Liberate 联动、Lootr 联动和 Create Aeronautics 飞艇操控仅在 NeoForge 1.21.1 上提供。
+
 ## 一览
 
 | 模组 | Folkways jar | 联动内容 |
@@ -12,15 +17,16 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为聚落带�
 | [机械动力 Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | 蓝图施工、列车、电梯、铺设铁路、通过物流网络订货、供设施读取的鼓风机气流读数 |
 | Create Simulated 1.3.2+（Create Aeronautics 也内置），需同时安装机械动力 | Core | 控制中枢：用不记名打字机让一名居民就座操作控制终端和设施工位 |
 | [机械动力：消防附加](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | 损害管制使用灭火器和消防栓水带 |
-| [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | 炮架、自动炮和投弹迫击炮的设施控件和读数 |
+| [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 (NeoForge), 5.11.4 (Forge) | Core | 炮架、自动炮和投弹迫击炮的设施控件和读数 |
 | Create: Liberate 26.2.607-fix1 | Vanilla | 战备弹体 |
 | [Lootr](https://modrinth.com/mod/lootr) 1.21.1-1.11.38.127 | Core | Lootr 容器中的物品分别属于每位玩家，因此不计入聚落储物设施；**搜刮区域**收取下令玩家的个人战利品 |
 | [When Dungeons Arise](https://modrinth.com/mod/when-dungeons-arise) 1.21.1-2.1.68 | — | 强盗村中的刷怪笼和 Lootr 容器可用**搜刮区域**处理。 |
 | [Sable](https://modrinth.com/mod/sable) | Core | 居民在 Create Aeronautics 飞船等子世界结构上生活和工作 |
+| [Valkyrien Skies 2](https://modrinth.com/mod/valkyrien-skies/version/pOkdwuUh) 2.4.11 (Forge 1.20.1) | Core | 追踪移动船只上的方块和居民 |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | 步行机成为设施，居民把它开到指定地点 |
-| Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline（必需） | 机场图纸、勘测、塔台和移动着陆设施 |
+| NeoForge 1.21.1 — Sable 2.0.6 和 Create [6.0.10,6.1) <br> Forge 1.20.1 — Create [6.0.8,6.1) | Folkways Airline（必需） | 机场图纸、勘测、塔台和移动着陆设施 |
 | [AstikorCarts Redux](https://modrinth.com/mod/astikorcarts-redux) 1.2.2+ | Core + Vanilla | 车站之间的马车线路 |
-| [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 | Core | 雕刻建筑与体素细节样式 |
+| [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 (NeoForge), 20.1.20 (Forge) | Core | 雕刻建筑与体素细节样式 |
 | [森罗厨房 Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | 完整运作的聚落厨房和水田 |
 | [森罗酒馆 Kaleidoscope Tavern](https://github.com/KaleidoscopeMods/KaleidoscopeTavern) 1.2.0+ | Core + Vanilla | 葡萄园、酿酒与吧台 |
 | [森罗物语：果园 Kaleidoscope Orchard](https://modrinth.com/mod/kaleidoscope-orchard) 0.0.2+ | Vanilla | 果树摘果或砍伐，蓝莓和草莓田 |
@@ -39,15 +45,15 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为聚落带�
 | [Mekanism QIO](https://modrinth.com/mod/mekanism) 10.7.0+ | Core | 经仪表盘存取 QIO 网络 |
 | [Applied Energistics 2](https://modrinth.com/mod/ae2) 19.0.20-beta–19.x | Core | 终端作为仓库、下单网络自动合成，以及聚落工坊为网络加工 |
 | [Refined Storage 2](https://modrinth.com/mod/refined-storage) 2.0.9–2.x | Core | 网格作为仓库、下单网络自动合成，以及聚落工坊为网络加工 |
-| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+ | Vanilla，仅客户端 | 基岩版格式的居民模型 |
+| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+（NeoForge 1.21.1），[4.8.4,5)（Forge 1.20.1） | Vanilla，仅客户端 | 基岩版格式的居民模型 |
 | [车万女仆 Touhou Little Maid](https://modrinth.com/mod/touhou-little-maid) 1.5+ | Vanilla | 女仆模型用作居民外观 |
 | [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge) 2101.1+ | Core | 把聚落交给队伍 |
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core，仅客户端 | 把物品拖进 Folkways 的筛选格 |
 | [Just Enough Characters（JEC）](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) [4.5,6) | Core，仅客户端 | 拼音搜索 |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core，仅客户端 | 聚落之书沿其准星瞄准 |
-| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.16) | Core，*仅客户端* | 俯瞰模式的远景地图 |
-| [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core，仅客户端 | 俯瞰时隐藏其叠加层 |
-| [Iris](https://modrinth.com/mod/iris) | Core，仅客户端 | 区域和路线标记不投射光影阴影 |
+| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.16)（NeoForge 1.21.1）、0.15.1（Forge、NeoForge 26.1.2 和 Fabric 1.20.1 至 1.21.11） | Core，*仅客户端* | 俯瞰模式的远景地图 |
+| [AppleSkin](https://modrinth.com/mod/appleskin) 2.5.x（Minecraft 1.20.1）、3.0.x（后续版本） | Core，仅客户端 | 俯瞰时隐藏其叠加层 |
+| [Iris](https://modrinth.com/mod/iris) | Core，仅客户端 | 区域、房间和路线标记不投射光影阴影 |
 
 ### 关闭联动
 
@@ -92,13 +98,14 @@ AE2、Refined Storage 与 Tom’s Simple Storage 支持到下一个大版本之�
 
 ### Create Big Cannons
 
-支持 CBC 5.11.7，搭配机械动力 6.0.7 至 6.0.x 和 Ritchie’s Projectile Library 2.1.2。AI 智能体把火炮底座、自动炮或投弹迫击炮设为设施后，
+Forge 使用 CBC 5.11.4，搭配机械动力 6.0.8 和 Ritchie’s Projectile Library 2.1.1。
+NeoForge 使用 CBC 5.11.7，搭配机械动力 6.0.7 至 6.0.x 和 Ritchie’s Projectile Library 2.1.2。AI 智能体把火炮底座、自动炮或投弹迫击炮设为设施后，
 居民就能像玩家亲手操作那样使用它。居民要转动哪一路轴，就给那一路接上手摇曲柄。居民在 CBC 自身的安全限制内装填；炮闩和火炮装载器通过玩家自己搭的拉杆和换挡器操作，
 或从炮口装填。聚落火控会避开聚落实体与方块。
 
 ### 空投舱
 
-安装机械动力后，Vanilla 提供**发射管**、**载人舱**和**补给舱**，也可装在 Sable 船上。
+在 NeoForge 1.21.1 上安装机械动力后，Vanilla 提供**发射管**、**载人舱**和**补给舱**，也可装在 Sable 船上。
 每次装填都要用机械动力的**动力活塞**或**黏性动力活塞**把空投舱推进发射管。发射管不会从附近的容器取舱。
 每根发射管都有独立的 `fire` 控件和预计落点。可以请 AI 智能体定义一个设施，显示预计落点，并让你下令由居民发射。
 
@@ -120,10 +127,16 @@ Vanilla 可选支持 Create: Liberate 26.2.607-fix1，提供**布防舱**。
 
 ### Sable
 
+在 Minecraft 1.21.1 上，请在服务端和所有客户端安装对应加载器（Fabric 或 NeoForge）的 Sable 2.0.6。
+
 居民可以走上走下飞船等子世界结构，结构移动时也能继续在上面工作，已纳入的方块会随飞船一起移动。
 居民可以在相距四格以内的安全落脚点之间瞬移，以跨越结构之间或结构与岸边。
 
-使用 Create Aeronautics 自建飞艇时，告诉 AI 智能体你希望居民怎样驾驶。例如，可以请它定义一个设施，让你点选地面目的地，
+### Valkyrien Skies 2
+
+在 Forge 1.20.1 上，服务端和客户端都安装 Valkyrien Skies 2.4.11 和 Kotlin for Forge。Core 会按船只的局部坐标记录方块，船只平移或转向时仍能定位这些方块。要停用联动，将 `config/folkways_core-integrations.toml` 中的 `valkyrienskies` 设为 `false` 后重启。
+
+在 NeoForge 1.21.1 上使用 Create Aeronautics 自建飞艇时，告诉 AI 智能体你希望居民怎样驾驶。例如，可以请它定义一个设施，让你点选地面目的地，
 由居民保持当前高度飞往该处。**控制**模式下有哪些命令由设施决定。纳入船上的木桶或连接打字机都不会自动生成飞行菜单。
 
 每个气囊各用一个热气燃烧器，每个螺旋桨都要有动力并处于运行状态。在各燃烧器和各螺旋桨的离合器上分别装一个无线红石信号终端接收器，
@@ -141,7 +154,9 @@ AI 智能体把步行机设为设施后，在**控制**模式下选中它并右�
 
 ### 机场（Folkways Airline）
 
-Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位，机场可建在 Sable 结构上随之移动；需要机械动力 6.0.10 至 6.0.x 与 Sable 2.0.6。
+Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位。NeoForge 1.21.1 需要机械动力 6.0.10 至 6.0.x 与 Sable 2.0.6，机场可建在 Sable 结构上随之移动。
+Forge 1.20.1 的固定机场需要机械动力 6.0.8 至 6.0.x。要在移动船体上建机场，还需安装 Valkyrien Skies 2.4.11，并启用 Core 的对应联动。
+
 跑道按航向编号，标线与真实跑道相仿；相连道面即可滑行，无法到达的机位或跑道会报告。居民在塔台座位值守时塔台记为有人值守。
 卓越前线的出动与降落按申请先后排队使用跑道；预订不写入存档。
 
@@ -166,6 +181,17 @@ Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道
 
 ## 仓储与随身装备
 
+### Forge 1.20.1 的仓储模组版本
+
+请选择 Minecraft 1.20.1 对应的 Forge 版本。[Forge 配置](../blockwright-forge.toml) 固定使用 Storage Drawers 12.15.1、
+Functional Storage 1.2.14 与 Titanium 3.8.37、Sophisticated Storage 1.5.29 和 Backpacks 3.26.27 与
+Sophisticated Core 1.5.47，以及 Colossal Chests 1.8.7 与 CyclopsCore 1.22.5。Create: Storage 1.2.7 支持储物箱、
+放置的背包和控制器。该 Forge 版本没有储备箱，也没有简易储物箱的压缩升级。
+
+网络仓储配置使用 Mekanism 10.4.16、AE2 15.4.12 与 GuideME 20.1.15、Tom’s Simple Storage 1.7.1 和
+Refined Storage 1.12.4。使用 Refined Storage 1 时，聚落仅在合成队列为空时提交订单。工坊加工样板的输入和
+输出各最多 9 项，每项 1–64 个物品，每种原料选用一种匹配物品。下文中 Refined Storage 2 的说明适用于 NeoForge 1.21.1。
+
 ### Lootr
 
 执行**搜刮区域**时，小队会代下令的玩家打开 Lootr 的箱子、陷阱箱、木桶和潜影盒。队员走到容器旁时，Lootr 会为该玩家标记已开启。
@@ -182,11 +208,15 @@ Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道
 
 - **Sophisticated Storage / Backpacks：** 放置的容器和背包是仓库；控制器和存储 IO 是访问点。合成、切石和锻造升级可配合 Vanilla 作为工作站。
 - **Storage Drawers / Functional Storage：** 每个抽屉各是一个仓库；控制器和扩展是访问点。
+  Fabric 1.20.1 和 1.21.1 使用 [Functional Storage Fabric 2.0.1](https://modrinth.com/mod/functional-storage-fabric)，无需 Titanium。
 - **Create: Storage：** 储物箱和放置的背包是仓库；其控制器只能存入物品。
+  Fabric 1.20.1 使用 [Create: Storage Refabricated 0.22](https://modrinth.com/mod/create-storage-refabricated)
+  和 Create Fabric 6.0.8.1。安装 Refabricated 时，服务端和客户端都需要 Java 21。
 - **Tom’s Simple Storage：** 连接器和终端是访问点。安装 Vanilla 后，已纳入的终端会多出**聚落物品**（按**一次**或**保持库存**订购聚落能制作的任何物品）
   和**聚落订单**（跟踪或取消这些请求）。
 - **Colossal Chests：** 完整的巨型箱子是一个仓库。
 - **Mekanism QIO：** 纳入 QIO 仪表盘；仪表盘及其驱动器须位于同一维度。不使用 QIO 合成。
+  在 Fabric 1.20.1 上使用 QIO 时，请安装 [Mekanism for Fabric 0.1.1.12](https://modrinth.com/mod/mekanism-for-fabric) 和 Cloth Config。
 
 ### Applied Energistics 2 与 Refined Storage 2
 
@@ -240,6 +270,11 @@ Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道
 
 ### TACZ 与卓越前线（Core 与 Vanilla）
 
+Forge 1.20.1 的可选战斗联动适配 TACZ 1.2.0-hotfix2、卓越前线 0.8.9.2 和 Epic Fight 20.15.3。
+请使用各模组的 Forge 版本。[Forge 配置](../blockwright-forge.toml) 默认在客户端加载 GeckoLib 4.8.6，以便并行加载模型时安全地访问动画变量。
+使用卓越前线 0.8.9.2 时，请在客户端和服务端都安装 Kotlin for Forge 4.13.0，并改用 GeckoLib 4.8.4。
+卓越前线的客户端混入需要读取模型计时字段，GeckoLib 4.8.5 已移除这些字段。请勿同时安装多个版本的 GeckoLib。
+
 把受支持的枪械放入**装备方案**的库存条目，分配给居民，并在聚落库存中备好匹配的弹药，然后安排巡逻路线或哨位，或直接指挥居民。
 居民只装填实体弹药，按枪械本身的节奏射击。同一聚落的实体与成员玩家之间免疫伤害，自动射击会避开聚落实体及方块。
 
@@ -269,12 +304,14 @@ GeckoLib 让居民可以在 **模型池** 页使用基岩版格式模型；未�
 ## 聚落管理与界面
 
 - **FTB Teams：** 创始人可在 **成员** 页选择 **交给 FTB 队伍管理**。之后成员由队伍管理，队长持有创始人权限，并可收回聚落。
+  Fabric 1.20.1、1.21.1 和 1.21.11 分别使用 FTB Teams 2001.3.2、2101.1.12 和 2111.1.1，另装 FTB Library 与 Architectury。
+  NeoForge 26.1.2 使用 FTB Teams 26.1.2.5 和 FTB Library 26.1.2.13。
 - **JEI / EMI：** 把配方查看器中的物品拖进 Folkways 的筛选格和选择格。
 - **Just Enough Characters：** 在物品与目录选择器、居民分工和库存页支持拼音搜索。联动关闭或不兼容时，仍可按原文搜索。
   拼音可与[选择器搜索语法](DATAPACKS.zh-CN.md#配置文件)搭配使用，也可在居民分工和设施页按名称搜索，例如 `name:zhang`。
 - **Shoulder Surfing Reloaded：** 聚落之书沿第三人称准星瞄准。
 - **AppleSkin：** 俯瞰时，其叠加层随生命条和饥饿条一起隐藏。
-- **Iris：** 使用光影包时，Folkways 的区域与路线标记不会投射阴影。
+- **Iris：** 使用光影包时，Folkways 的区域、房间与路线标记不会投射阴影。
 
 ### Diorama
 

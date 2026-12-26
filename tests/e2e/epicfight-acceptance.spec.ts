@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test, type TestInfo } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { input, media, screen, tick, world, type MinecraftClient } from "@izakyl/blockwright-minecraft";
@@ -169,8 +170,12 @@ test("Epic Fight V command pointer MOVE cancels a real pending native attack and
     evidence.push({ step: "actual upstream RELEASE keyboard binding and active tool hints", value: release });
     expect(release.active).toBe(true); expect(release.type).toBe("KEYSYM");
     expect(release.code).toBeGreaterThan(0); expect(release.hints).toContain(release.name);
-    // The dock shows bound groups only, and with a selection the cell that binds it to a free group.
-    expect((await pair.client.run(INPUT_STATE)).buttons.every(button => button.slot >= 0 && button.slot <= 9)).toBe(true);
+    // No shortcuts have been bound. The dock shows the player and the first free slot for the selection.
+    const dock = (await pair.client.run(INPUT_STATE)).buttons;
+    expect(dock.map(({ slot, bind }) => ({ slot, bind }))).toEqual([
+      { slot: 0, bind: false },
+      { slot: 1, bind: true },
+    ]);
     const holding = await pair.server.run(READ, scene);
     await input.key(pair.client, { keyCode: release.code });
     await waitInput(pair, scene, evidence, "real keyboard RELEASE clears server selection and control ownership", value =>
@@ -240,8 +245,8 @@ async function render(pair: E2EPair, scene: Scene, evidence: Evidence) {
   throw new Error(`no real patched resident draw: ${JSON.stringify(last)}`);
 }
 async function flat(pair: E2EPair, p: Vec) {
-  await mustCommand(pair.server, "difficulty normal"); await mustCommand(pair.server, "gamerule doMobSpawning false");
-  await mustCommand(pair.server, "gamerule doDaylightCycle false"); await mustCommand(pair.server, "time set noon");
+  await mustCommand(pair.server, "difficulty normal"); await mustCommand(pair.server, rules.noMobSpawning);
+  await mustCommand(pair.server, rules.fixedTime); await mustCommand(pair.server, "time set noon");
   await mustCommand(pair.server, `fill ${p.x - 20} ${p.y - 1} ${p.z - 20} ${p.x + 20} ${p.y - 1} ${p.z + 20} minecraft:stone`);
   const clear = await world.command(pair.server, `fill ${p.x - 20} ${p.y} ${p.z - 20} ${p.x + 20} ${p.y + 7} ${p.z + 20} minecraft:air`, { allowFailure: true });
   if (!clear.success && !clear.output.every(line => line.trim() === "No blocks were filled")) throw new Error(JSON.stringify(clear));

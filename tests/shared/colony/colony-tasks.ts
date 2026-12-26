@@ -5,7 +5,7 @@ import { defineTask, javaTask, type MinecraftServer, type TaskTemplate } from "@
 
 const IMPORTS = [
   "io.github.izakyl.folkways.core.colony.api.Colony",
-  "io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments",
+  "io.github.izakyl.folkways.core.colony.api.Claimed",
   "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
   "io.github.izakyl.folkways.core.front.engine.colony.Endorsements",
   "io.github.izakyl.folkways.core.front.engine.colony.MemberToggle",
@@ -17,7 +17,6 @@ const IMPORTS = [
   "io.github.izakyl.folkways.vanilla.person.PersonBody",
   "io.github.izakyl.folkways.vanilla.person.PersonContent",
   "net.minecraft.core.BlockPos",
-  "net.minecraft.resources.ResourceLocation",
   "net.minecraft.server.MinecraftServer",
   "net.minecraft.server.level.ServerLevel",
   "net.minecraft.server.level.ServerPlayer",
@@ -97,12 +96,16 @@ Args args = Args.of(ctx);
 String colonyId = args.string("colony_id");
 ServerPlayer player = player(server, args.string("player"));
 Colony colony = colony(server, colonyId);
-ServerLevel level = player.serverLevel();
+ServerLevel level = (ServerLevel) player.level();
 List<Object> flat = args.list("cells");
 if (flat == null) {
     throw Fail.invalid("args.cells is required (flat x, y, z triples)");
 }
 
+// Read the block entity's stored owner independently of the colony claim index on every loader.
+var owner = Class.forName("io.github.izakyl.folkways.core.colony.internal.ColonyMembership")
+    .getDeclaredMethod("owner", BlockEntity.class);
+owner.setAccessible(true);
 List<Object> cells = new ArrayList<Object>();
 int members = 0;
 for (int i = 0; i + 2 < flat.size(); i += 3) {
@@ -114,7 +117,7 @@ for (int i = 0; i + 2 < flat.size(); i += 3) {
     one.put("cell", flat.get(i) + "," + flat.get(i + 1) + "," + flat.get(i + 2));
     one.put("block", String.valueOf(level.getBlockState(at).getBlock()));
 
-    boolean was = ours(level, at, colonyId);
+    boolean was = ours(owner, level, at, colony.id());
     one.put("was_member", Boolean.valueOf(was));
     if (was) {
         one.put("action", "already-member");
@@ -123,7 +126,7 @@ for (int i = 0; i + 2 < flat.size(); i += 3) {
         one.put("refusal", refusalKey(MemberToggle.toggleAt(level, colony, at, player)));
     }
 
-    boolean now = ours(level, at, colonyId);
+    boolean now = ours(owner, level, at, colony.id());
     one.put("is_member", Boolean.valueOf(now));
     one.put("colony_holds", Boolean.valueOf(ColonyGround.holds(level, colony, at)));
     if (now) {
@@ -143,16 +146,50 @@ if (members * 3 != flat.size()) {
 return Sync.stamp(out);
 `,
     members: `
-private static boolean ours(ServerLevel level, BlockPos at, String colonyId) {
-    BlockEntity blockEntity = level.getBlockEntity(at);
-    if (blockEntity == null) {
-        return false;
+private static boolean ours(java.lang.reflect.Method owner, ServerLevel level, BlockPos at, UUID colonyId)
+        throws ReflectiveOperationException {
+    if (!level.getBlockState(at).hasBlockEntity()) {
+        return ColonyGround.ofBlock(level, at).filter(colony -> colony.id().equals(colonyId))
+            .flatMap(colony -> ColonyGround.heldAt(level, colony, at))
+            .filter(claim -> claim.what() instanceof Claimed.Point).isPresent();
     }
-    Optional<UUID> stored = blockEntity.getExistingDataOrNull(FolkwaysAttachments.COLONY_MEMBER);
-    UUID owner = stored == null ? null : stored.orElse(null);
-    return owner != null && colonyId.equals(String.valueOf(owner));
+    BlockEntity blockEntity = level.getBlockEntity(at);
+    return blockEntity != null && Optional.of(colonyId).equals(owner.invoke(null, blockEntity));
 }
 ` + LOOKUPS,
+  }),
+});
+
+/** Stage a fixed cast through normal creative admission without seeding the survival queue. */
+export const ADMIT_CREATIVE = defineTask<{ player: string; colony_id: string; count: number }, ColonyTaskValue>({
+  name: "folkways.colony.admit-creative",
+  side: "server",
+  timeoutMs: 20_000,
+  source: javaTask({
+    imports: [...IMPORTS, "net.minecraft.world.level.GameType"],
+    body: `
+var args = Args.of(ctx);
+var player = player(ctx.server(), args.string("player"));
+var colony = colony(ctx.server(), args.string("colony_id"));
+int count = (int) args.integer("count");
+int before = colony.residents().size();
+GameType previous = player.gameMode.getGameModeForPlayer();
+try {
+    if (previous != GameType.CREATIVE) player.setGameMode(GameType.CREATIVE);
+    if (!player.isCreative()) throw Fail.unavailable("creative admission requires creative mode");
+    for (int i = 0; i < count; i++) {
+        Attempt attempt = Endorsements.called((ServerLevel) player.level(), colony, player, PersonBody.ID);
+        if (colony.residents().size() != before + i + 1) {
+            throw new TaskException("refused", "creative admission failed at settler " + (i + 1)
+                + ": " + refusalKey(attempt), Map.of("roster", colony.residents().size()));
+        }
+    }
+} finally {
+    if (previous != GameType.CREATIVE) player.setGameMode(previous);
+}
+return Sync.stamp(Map.of("ok", true, "admitted", count, "roster", colony.residents().size()));
+`,
+    members: LOOKUPS,
   }),
 });
 
@@ -169,7 +206,7 @@ Args args = Args.of(ctx);
 String colonyId = args.string("colony_id");
 ServerPlayer player = player(server, args.string("player"));
 Colony colony = colony(server, colonyId);
-ServerLevel level = player.serverLevel();
+ServerLevel level = (ServerLevel) player.level();
 int want = (int) args.integer("count");
 
 Object presence = colony.service(PersonContent.ID, Object.class).orElse(null);
@@ -188,7 +225,7 @@ if (!creative) {
     waiting.setInt(queue, seeded);
 }
 
-ResourceLocation kind = PersonBody.ID;
+var kind = PersonBody.ID;
 List<Object> rounds = new ArrayList<Object>();
 int admitted = 0;
 boolean pending = false;

@@ -1,0 +1,18 @@
+package io.github.izakyl.folkways.core.card.client;
+
+import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+
+@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, value = Dist.CLIENT)
+public final class CardWindowEvents {
+    private CardWindowEvents() {
+    }
+
+    @SubscribeEvent
+    public static void setup(FMLClientSetupEvent event) {
+        event.enqueueWork(CardWindow::install);
+    }
+}

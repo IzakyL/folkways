@@ -29,7 +29,7 @@ test("dining: hungry residents sit down to the dishes set on a shared table", as
     const table = await tableGroup(scene, -2, -3, 2, -2);
     const area = { id: "dining-room", cells: areaCells(scene, -6, -6, 6, 1), tables: table.tables, foods: DISHES.map(([id]) => id) };
 
-    const cast = await castColony(scene, [larder], 6, i => i === 0 ? ["hauling"] : [], at(-6, 15));
+    const cast = await castColony(scene, [larder], 6, i => i === 0 ? ["hauling"] : []);
     run.note("cast", cast);
     const [waiter, ...diners] = cast.residents;
     await place(server, waiter, at(-7, -1));

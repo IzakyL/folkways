@@ -1,3 +1,5 @@
+import { rules } from "../platforms/game-rules";
+import { bodyStateNbt, sleepingBedY, stackNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { tick, world } from "@izakyl/blockwright-minecraft";
@@ -54,22 +56,22 @@ for (const stage of twins()) test(stage.title("a resident eats out of his own pa
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     await stage.lay(server, foundingBox(origin));
     const founding = await foundColonyFast(server, client, playerName, {
-      origin, residentCount: RESIDENT_COUNT, stage,
+      origin, residentCount: RESIDENT_COUNT, stage, withBeds: true,
     });
     const beds = founding.bedFeet;
 
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     await tryCommand(server, `execute positioned ${commandPos(stage.world(origin))} run kill @e[type=${ITEM_TYPE},distance=..24]`);
     await tryCommand(server, `setblock ${commandPos(stage.at(founding.foodChest))} minecraft:chest{Items:[]}`);
     // Bread hauled out of a pack into the member food chest is not bread eaten.
     const held = [stage.at(founding.foodChest)];
 
+    const ration = stackNbt(FOOD_ITEM, RATION);
     await tryCommand(
       server,
       `execute as @e[type=${RESIDENT_TYPE}] run data merge entity @s `
-      + `{"neoforge:attachments":{"folkways_core:body_state":{Pack:{Items:[`
-      + `{Slot:0b,Stack:{id:"${FOOD_ITEM}",count:${RATION}}}]}}}}`,
+      + `{${bodyStateNbt(`Pack:{Items:[{Slot:0b,Stack:{${ration}}}]}`)}}`,
     );
 
     evidence.worn = await wearResidents(server, founding.evidence.colonyId, {
@@ -93,7 +95,7 @@ for (const stage of twins()) test(stage.title("a resident eats out of his own pa
       await tick.sprint(server, BURST_TICKS);
       const [packsRead, asleepRead, chestRead] = await settledAll<any>([
         () => countInResidentPacks(server),
-        // A sleeper's SleepingY is the bed block's own, where the level stores it.
+        // Compare the saved bed position in the level's coordinates.
         () => sleepersInBed(server, stage.at(beds[0]).y, RESIDENT_COUNT),
         () => countInChests(server, held, FOOD_ITEM),
       ]);
@@ -142,10 +144,8 @@ async function countInChests(server: any, chests: any[], item: string) {
 }
 
 async function sleepersInBed(server: any, bedY: number, most: number) {
-  const condition = `execute if entity @e[type=${RESIDENT_TYPE},nbt={SleepingY:${bedY}},limit=${most}]`;
-  const outcome = await tryCommand(server, condition);
-  if (outcome.status !== "ok") {
-    throw new Error(`sleepersInBed probe could not be evaluated: ${condition} -> ${JSON.stringify(outcome)}`);
-  }
-  return outcome.resultCode ?? 0;
+  const { entities } = await world.entities(server, {
+    dimension: "minecraft:overworld", types: [RESIDENT_TYPE], nbt: true, limit: most,
+  });
+  return entities.filter(resident => sleepingBedY(resident.nbt) === bedY).length;
 }

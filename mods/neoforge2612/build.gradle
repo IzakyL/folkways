@@ -1,0 +1,96 @@
+plugins {
+    id "base"
+    id "net.neoforged.moddev" version "2.0.141" apply false
+}
+
+ext.platformName = "neoforge2612"
+ext.platformRoot = file("..")
+ext.archiveTask = "jar"
+apply from: "../../gradle/platforms.gradle"
+
+project(":starlarkRuntime") {
+    layout.buildDirectory = rootProject.layout.buildDirectory.dir("starlarkRuntime")
+}
+
+// Compile against the same compatible integration jars as the live game.
+// The main checkout's unversioned catalog belongs to NeoForge 1.21.1.
+def catalog = new File(repositoryDir, ".blockwright/neoforge/${minecraft_version}/mods.json")
+def modPaths = catalog.isFile() ? new groovy.json.JsonSlurper().parse(catalog) : [:]
+
+ext.integrationRanges = [
+    ftbteams: "[26.1.2.5,27)",
+    geckolib: "[5.5.3,6)",
+    ae2: "[26.1.15-beta,27)",
+    sophisticatedstorage: "[1.5.142,)",
+    titanium: "[4.0.19,)",
+    modulargolems: "[26.1.2.3]",
+    chiselsandbits: "[26.1.2.79]",
+    refinedstorage: "[3.2.1,4)",
+    diorama: "[0.15.1,0.16)",
+]
+
+configure(platformMods) {
+    apply plugin: "java-library"
+    apply plugin: "net.neoforged.moddev"
+
+    ext.modId = "folkways_${name}"
+    ext.modName = "folkways-${name}"
+    ext.loaderName = "neoforge"
+    if (name == "airline") {
+        ext.platformOverrides = ["io/github/izakyl/folkways/airline/MapVertices.java"]
+    }
+    if (name == "assistant") {
+        ext.platformOverrides = ["io/github/izakyl/folkways/assistant/sandbox/SandboxWorld.java"]
+    }
+    apply from: rootProject.file("../../gradle/shared-mod.gradle")
+    apply from: rootProject.file("../minecraft/26.1.2/resources.gradle")
+
+    neoForge {
+        version = project.neoforge_version
+        addModdingDependenciesTo sourceSets.test
+    }
+    repositories {
+        maven { url = "https://maven.createmod.net" }
+        exclusiveContent {
+            forRepository { maven { url = "https://maven.firstdark.dev/snapshots" } }
+            filter { includeGroup "com.lowdragmc.ldlib2" }
+        }
+    }
+
+    dependencies {
+        testImplementation "junit:junit:4.13.2"
+        modPaths.each { id, paths ->
+            // JEC 5 is a separate test profile. Compile against the older public API.
+            if (!id.startsWith("folkways_") && !(id in ["ldlib2", "jecharacters5", "iris", "sodium"])) {
+                compileOnly files(paths)
+            }
+        }
+    }
+
+    apply from: new File(rootProject.platformRoot, "loader/neoforge/metadata.gradle")
+}
+
+project(":vanilla") {
+    dependencies { api project(":core") }
+}
+
+project(":airline") {
+    dependencies { api project(":vanilla") }
+}
+
+configure([project(":assistant"), project(":talk")]) {
+    def local = gradle.startParameter.offline && file(
+        "${System.getProperty('user.home')}/.m2/repository/io/github/izakyl/jpi-mini-mc/0.1.2/jpi-mini-mc-0.1.2.jar").isFile()
+    def groupId = local ? "io.github.izakyl" : "com.github.IzakyL.jpi-mini"
+    repositories {
+        if (local) {
+            mavenLocal { content { includeGroup groupId } }
+        } else {
+            maven { url = "https://jitpack.io"; content { includeGroup groupId } }
+        }
+    }
+    dependencies {
+        api project(":core")
+        jarJar(implementation("${groupId}:jpi-mini-mc:0.1.2")) { transitive = false }
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "values": [
+    { "id": "#c:tools", "required": false },
+    { "id": "#kaleidoscope_cookery:kitchen_knife", "required": false },
+    { "id": "kaleidoscope_cookery:kitchen_shovel", "required": false }
+  ]
+}

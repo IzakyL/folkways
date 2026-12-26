@@ -1,3 +1,4 @@
+import { combat } from "../../platforms/combat";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 import type { Vec } from "./rts-fixtures";
 
@@ -51,7 +52,7 @@ for (var entry : sites.entrySet()) {
   level.setBlockAndUpdate(pos, lever);
   var data = Map.of(
     "name", entry.getKey(),
-    "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
+    "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().${combat.dimensionId}.toString()),
       "min", List.of(pos.getX(), y, pos.getZ()), "max", List.of(pos.getX(), y, pos.getZ())))),
     "controls", Map.of("lever", Map.of("part", "lever", "offset", List.of(0, 0, 0))),
     "parameters", Map.of("gear", "low"),
@@ -130,7 +131,7 @@ for (int at = 0; at < (int) args.integer("count"); at++) {
   level.setBlockAndUpdate(pos, lever);
   var data = Map.of(
     "name", name,
-    "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
+    "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().${combat.dimensionId}.toString()),
       "min", List.of(pos.getX(), pos.getY(), pos.getZ()), "max", List.of(pos.getX(), pos.getY(), pos.getZ())))),
     "controls", Map.of("lever", Map.of("part", "lever", "offset", List.of(0, 0, 0))),
     "ui", Map.of("card", Map.of("control", List.of(Map.of("readout", "lever", "as", "light", "label", "Running")))));

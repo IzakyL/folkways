@@ -73,7 +73,8 @@ public final class CookeryAssemblyGameTests {
             recipe.getRemainingItems(nativeInput).stream().filter(stack -> !stack.isEmpty()).map(ItemStack::copy)
                 .forEach(expectedOutputs::add);
             SimpleContainer pool = new SimpleContainer(input.stream().map(ItemStack::copy).toArray(ItemStack[]::new));
-            var made = Assembly.grid(holder, grid, width, height).runOnce(level, pool).orElseThrow();
+            var made = Assembly.grid(RecipeInputs.entry(holder), Ingredients.grid(recipe), width, height)
+                .runOnce(level, pool).orElseThrow();
             helper.assertTrue(pool.isEmpty(), holder.id() + " spends each actual ingredient exactly once");
             helper.assertValueEqual(made.size(), expectedOutputs.size(), holder.id() + " preserves all native containers");
             for (int index = 0; index < made.size(); index++) {
@@ -97,7 +98,7 @@ public final class CookeryAssemblyGameTests {
         knife.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Shared knife"));
         SimpleContainer pool = new SimpleContainer(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), knife.copy(),
             new ItemStack(Items.NETHERITE_INGOT));
-        var made = Assembly.smith(holder).runOnce(level, pool).orElseThrow();
+        var made = Assembly.smith(RecipeInputs.entry(holder)).runOnce(level, pool).orElseThrow();
         helper.assertTrue(pool.isEmpty(), "the template, diamond knife and ingot are each spent");
         helper.assertValueEqual(made.size(), 1, "one actual upgraded knife, without an extra template or old knife");
         ItemStack expected = holder.value().assemble(new net.minecraft.world.item.crafting.SmithingRecipeInput(

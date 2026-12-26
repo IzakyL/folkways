@@ -41,12 +41,8 @@ static CompoundTag defaults(ResourceLocation id,Map<?,?> picked){
 export const HEIGHT = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.construction.height", side: "server", source: javaTask({
     imports: [
-      "net.minecraft.world.level.levelgen.Heightmap",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.core.Direction",
       "net.minecraft.world.level.block.Blocks",
-      "net.minecraft.world.level.block.BedBlock",
-      "net.minecraft.world.level.block.state.properties.BedPart",
       "net.minecraft.world.Container",
       "net.minecraft.world.item.Items",
       "net.minecraft.world.item.ItemStack",
@@ -70,12 +66,6 @@ for(int x:new int[]{-6,-8}){var at=new BlockPos(x,y,0);level.setBlock(at,Blocks.
    chest.setChanged();
  }
 }
-for(int i=0;i<6;i++){var at=new BlockPos(-8+i*3,y,-5);
- level.setBlock(at,Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH)
-   .setValue(BedBlock.PART,BedPart.FOOT),3);
- level.setBlock(at.north(),Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH)
-   .setValue(BedBlock.PART,BedPart.HEAD),3);
- members.add(Map.of("x",at.getX(),"y",y,"z",at.getZ()));}
 return Sync.stamp(Map.of("y",y,"members",members));`,
   }),
 });
@@ -490,13 +480,12 @@ export const SIMPLE_CONSTRUCTION = defineTask<void, Record<string, any>>({
   name: "folkways.promo.candb-simple-construction", side: "server",
   source: javaTask({
     imports: [
-      "io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig",
+      "io.github.izakyl.folkways.core.FolkwaysConfig",
       "net.neoforged.neoforge.common.ModConfigSpec",
     ],
     body: `
-var field = FolkwaysVanillaConfig.class.getDeclaredField("SIMPLE_CONSTRUCTION");
-field.setAccessible(true);
-((ModConfigSpec.BooleanValue) field.get(null)).set(true);
+ModConfigSpec.BooleanValue simple = FolkwaysConfig.SPEC.getValues().get("blueprints.simpleConstruction");
+simple.set(true);
 return Sync.stamp(Map.of("simpleConstruction", true));
 ` }),
 });

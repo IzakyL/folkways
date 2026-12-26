@@ -50,6 +50,7 @@ import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryRefusal;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.testing.KitchenRecoveryWanted;
 import io.github.izakyl.folkways.vanilla.cookery.testing.NativeCookingMatrix;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
@@ -82,7 +83,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -643,7 +643,7 @@ public final class StockpotGameTests {
             StockpotRecipe recipe = new StockpotRecipe(List.of(Ingredient.of(ModItems.RICE_SEED.get())),
                 ModSoupBases.WATER, new ItemStack(Items.MUSHROOM_STEW, 3), 1, Ingredient.of(Items.BOWL),
                 StockpotVisuals.DEFAULT);
-            StockpotPlan plan = StockpotPlan.of(rig.level, new RecipeHolder<>(
+            StockpotPlan plan = StockpotPlan.of(rig.level, new KitchenRecipes.Entry<>(
                 ResourceLocation.fromNamespaceAndPath("folkways_test", "three_non_stackable_servings"), recipe))
                 .orElseThrow();
             Node taking = new StockpotTake.Recovery(rig.colony, rig.batch, rig.at, rig.stances, plan,
@@ -893,7 +893,8 @@ public final class StockpotGameTests {
     private static void nativeRecipe(GameTestHelper helper, ResourceLocation recipe) {
         Rig rig = new Rig(helper, recipe, false);
         List<ItemStack> inputs = NativeCookingMatrix.ingredients(rig.plan.recipe().ingredients(), rig.plan.flexible(),
-            chosen -> rig.plan.selected(rig.level, new StockpotInput(chosen, rig.plan.recipe().soupBase()))).orElseThrow(() ->
+            chosen -> rig.plan.selected(rig.level, new KitchenRecipes.Soup(
+                new StockpotInput(chosen, rig.plan.recipe().soupBase())))).orElseThrow(() ->
                 new AssertionError("no actual ingredient assignment selects the pinned native recipe: " + recipe));
         var base = SoupBaseManager.getSoupBase(rig.plan.recipe().soupBase());
         ItemStack soup = base.getDisplayStack().copyWithCount(1);

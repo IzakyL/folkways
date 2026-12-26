@@ -11,7 +11,7 @@
 ## 报告问题
 
 使用[问题报告表单](https://github.com/IzakyL/folkways/issues/new?template=bug_report.yml)，写明复现步骤、预期结果与实际现象。
-列出 Minecraft、NeoForge、LDLib2 版本、所有 Folkways jar 及其他模组，并附上 `logs/latest.log`（崩溃时再附 `crash-reports/` 中的报告）。
+列出 Minecraft、加载器和界面库版本、所有 Folkways jar 及其他模组，并附上 `logs/latest.log`（崩溃时再附 `crash-reports/` 中的报告）。
 居民行为异常时附上调试卡片截图，用法见[排查居民行为](README.zh-CN.md#排查居民行为)。
 
 新功能请用[功能建议表单](https://github.com/IzakyL/folkways/issues/new?template=feature_request.yml)提出。
@@ -27,10 +27,78 @@ npm run setup    # 下载 blockwright.toml 锁定的测试模组
 ```
 
 修改 [`blockwright.toml`](../blockwright.toml) 后重新执行 setup；第一次构建之后，Gradle 一律使用 `--offline`。
-模组 jar 汇总到 `build/libs/`；每个模组是 `mods/` 下的一个 Gradle 子项目。
+根构建将 NeoForge 的模组 jar 汇总到 `build/libs/`。每个模组是 `mods/neoforge1211/` 下的一个 Gradle 子项目。
+也可以运行 `./gradlew --offline -p mods/neoforge1211 check collectJars`，从平台目录执行同一套 NeoForge 构建。
+这时五个 jar 输出到 `mods/neoforge1211/build/libs/`。
 
 CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright) 也把 Windows 11 x64 作为候选开发平台，
 在那里跑客户端测试需要已登录的桌面和支持 OpenGL 的 GPU。请注明测试所用平台。
+
+构建 Forge 1.20.1 需要 JDK 17 和 21。请用 Python 3.11 以上版本和 curl 在根目录执行
+`python3 mods/forge1201/setup.py`，再运行一次 `./gradlew -p mods/forge1201 check collectJars`。
+后续使用 `./gradlew --offline -p mods/forge1201 check collectJars`。五个 jar 输出到 `mods/forge1201/build/libs/`。
+[blockwright-forge.toml](../blockwright-forge.toml) 有变化时重新生成依赖清单。
+也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config blockwright-forge.toml` 生成清单。
+
+按[源码分层说明](ARCHITECTURE.zh-CN.md)选择目录。共享代码兼容 Java 17，修改后请检查 NeoForge 1.21.1、Forge 1.20.1 和四个 Fabric 目标。
+准备七个目标的测试环境时，参照 Blockwright 的 `CONTRIBUTING.md` 中的 “Versioned development agents”，
+在该仓库依次执行 `npm run build:native`、`npm run build:agents -- --all` 和 `npm run build:dev`。
+将 `BLOCKWRIGHT_ROOT` 指向该工作区，每次构建 SDK 后在 Folkways 中
+执行 `npm run setup:sdk`，将开发包部署到当前工作区的 `tests/node_modules`。
+
+将 `JAVA17_HOME`、`JAVA21_HOME` 和 `JAVA25_HOME` 分别指向 Minecraft 1.20.1、1.21.x 和 26.x 所用的 JDK。
+根目录 wrapper 使用 JDK 21，保持 `JAVA_HOME` 指向该版本。Fabric 和 NeoForge 26 的 wrapper 使用 JDK 25。
+首次运行去掉 `--offline` 下载依赖。修改清单后，重新同步对应目标。
+
+```sh
+./gradlew --offline -p gradle/stonecutter check
+for target in fabric1201 fabric1211 fabric12111 fabric2641 neoforge2612; do
+  node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$target.toml"
+done
+for target in fabric1201 fabric1211 fabric12111 fabric2641; do
+  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" check collectJars
+done
+JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 check collectJars
+```
+
+构建成功后，五个 jar 位于 `mods/<目标>/build/libs/`。Fabric 版 Core 内置 Taffy 布局引擎。
+`mods sync` 会按清单下载 Elementa、UniversalCraft 和 Fabric Language Kotlin。按游戏版本选择
+UniversalCraft 构建，1.21.1 使用 `1.21`，26.4.1 使用 `26.4`。Elementa 和 UniversalCraft 仅在客户端加载。
+[联动源码清单](../gradle/integrations.json)中的 `ports` 指明哪些移植目标会编译对应源码。
+运行联动测试前，还需在对应的 `blockwright-<目标>.toml` 中确认依赖和测试配置。
+
+移植时可用以下任务快速检查源码选择、预处理和资源打包。编译并测试完整源码集请使用上面的 `check collectJars`。
+
+```sh
+for target in fabric12111 fabric2641; do
+  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" checkSourceLayout processResources
+done
+```
+
+七个 Playwright 项目共用同一套用例。运行 `npm run test:e2e -- --list` 可检查用例收集结果。
+省略项目参数会运行全部七个目标。请分开使用存档。Fabric 26.4.1 需要 Vulkan。
+Fabric 1.20.1 的 `storage_createStorage` 服务端测试使用依赖 Java 21 的 Refabricated，请设置 `JAVA21_HOME`。
+
+接受 Minecraft EULA 后，在无显示器的 Linux 上运行 `xvfb-run -a npm run test:e2e -- --project=neoforge1211`。
+测试 Forge 时使用 `--project=forge1201`。NeoForge 26.1.2、Fabric 1.21.11 和 Fabric 26.4.1 若使用 GeckoLib 5 渲染居民模型，需在两端安装。
+以下命令复测木井图纸和建立殖民地。
+
+```sh
+xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 --project=neoforge2612 \
+  server-integrations.spec.ts colony-charter-blackbox.spec.ts -g "packaged timber well|a player founds"
+```
+
+以下命令在七个目标上验证面板的建城、切换和解散流程。Stonecutter 检查和平台构建共用生成源码，请依次执行。
+
+```sh
+xvfb-run -a npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --workers=1
+```
+
+有兼容版本的配方浏览器在 Fabric 清单中各有独立的测试配置。请求缺失的 profile 会在启动时报错。
+
+在 `tests/e2e` 中只写一份场景和断言，使用共享的双端或独立服务端启动工具。API 差异放在 `tests/platforms`。
+仅在缺少 VS2、Forge 库存命令等特有功能时注明原因并跳过对应场景。`npm run test:sable` 还会在 Sable 上运行共享场景的船上版本。
+默认使用 NeoForge 1.21.1。执行 `FW_PLATFORM=fabric1211 npm run test:sable` 可在 Fabric 1.21.1 上运行船上场景。
 
 ## 验证修改
 
@@ -39,7 +107,8 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 ```sh
 npm run test:unit
 npm run typecheck
-./gradlew check
+./gradlew --offline check
+./gradlew --offline -p mods/forge1201 check
 ```
 
 行为变更应新增或更新测试，玩家可观察到的行为优先用黑盒 e2e 测试覆盖。然后运行所改模组的 GameTests：
@@ -110,7 +179,7 @@ master 上的步骤冻结不可改，修正需新增版本和步骤；`check` �
 
 ### 翻译与建筑样式
 
-- 模组拥有的玩家可见文本加入 `mods/<目录>/src/main/resources/assets/<命名空间>/lang/` 下的四份语言文件：
+- 模组拥有的玩家可见文本加入 `mods/common/<模块>/src/main/resources/assets/<命名空间>/lang/` 下的四份语言文件：
   `en_us`、`zh_cn`、`zh_hk` 和 `zh_tw`，使用各地区 Minecraft 的术语，不能只做简繁转换。
 - 文本传到客户端前保留为 `Component`；在服务器调用 `getString()` 会丢失玩家的语言选择。
 - 样式自身的文本（标题、控件、材料、拒绝提示）放在它的 `lang` 字典里；内置样式和共享库提供四种语言。

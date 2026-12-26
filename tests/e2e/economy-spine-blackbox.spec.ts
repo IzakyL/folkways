@@ -1,3 +1,5 @@
+import { containerHas, stackCount } from "../platforms/items";
+import { damagedItem } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { tick, world } from "@izakyl/blockwright-minecraft";
 import { setMaintainDemandViaUI } from "../shared/colony/membership-optin";
@@ -73,7 +75,7 @@ for (const stage of twins()) test(stage.title("economy spine: a smithing upgrade
     await optInViaBook(server, client, playerName, smithing.table, "worksite", stage);
 
     await world.command(server, `item replace block ${block(smithing.supply)} container.0 with ${SMITH_TEMPLATE} 1`);
-    await world.command(server, `item replace block ${block(smithing.supply)} container.1 with ${SMITH_BASE}[minecraft:damage=${SMITH_DAMAGE}] 1`);
+    await world.command(server, `item replace block ${block(smithing.supply)} container.1 with ${damagedItem(SMITH_BASE, SMITH_DAMAGE)} 1`);
     await world.command(server, `item replace block ${block(smithing.supply)} container.2 with ${SMITH_ADDITION} 1`);
     await tick.sprint(server, 5);
 
@@ -99,7 +101,7 @@ for (const stage of twins()) test(stage.title("economy spine: a smithing upgrade
 
     const smithed = await waitMatched(
       server,
-      `if items block ${block(smithing.target)} container.* ${SMITH_RESULT}`,
+      containerHas(block(smithing.target), SMITH_RESULT),
       { maxTicks: SMITH_BUDGET_TICKS, stepTicks: 20 },
     );
     const smithTargetAfter = await readContainerStacks(server, stage.at(smithing.target));
@@ -225,12 +227,13 @@ async function readContainerStacks(server: any, container: Vec) {
   return list.map((entry: any) => ({
     slot: typeof entry?.Slot === "number" ? entry.Slot : null,
     id: typeof entry?.id === "string" ? entry.id : null,
-    count: typeof entry?.count === "number" ? entry.count : 1,
+    count: stackCount(entry),
     damage: componentDamage(entry),
   }));
 }
 
 function componentDamage(entry: any): number | null {
+  if (typeof entry?.tag?.Damage === "number") return entry.tag.Damage;
   const components = entry?.components;
   if (!components || typeof components !== "object") {
     return null;

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "folkways_assistant",
+  "version": "${version}",
+  "name": "Folkways Assistant",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "io.github.izakyl.folkways.assistant.client.AssistantSetup"
+    ],
+    "folkways": [
+      "io.github.izakyl.folkways.assistant.AssistantMod"
+    ]
+  },
+  "mixins": ["folkways-assistant-fabric.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
+    "java": ">=${javaVersion}",
+    "fabric-api": "*",
+    "folkways_core": "${version}"
+  }
+}

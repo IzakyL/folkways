@@ -8,8 +8,16 @@
 
 [English](../README.md) · 简体中文
 
-Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的聚落模组。
+Folkways 是面向 **NeoForge 1.21.1** 和 **Forge 1.20.1** 的聚落模组。
 建立聚落，纳入方块和工作区域，再为居民设置工种优先级；聚落会规划取料、生产、搬运和建造。
+
+**Forge 1.20.1** 的五个模组均使用 Java 17 和 Forge 47.4.10。请安装同一次构建的 Core 与 Vanilla，
+另装 LDLib2 Forge 2.2.46.b 和 Kotlin for Forge 4.13.0。Airline 需要机械动力 6.0.8，助手与 Talk 按需安装。
+请新建世界，与 NeoForge 存档分开使用。下方安装表对应 NeoForge，
+另见 [Forge 开发环境](CONTRIBUTING.zh-CN.md#开发环境)和[联动版本](INTEGRATIONS.zh-CN.md)。
+
+在 Forge 上，手持聚落之书对空使用建立聚落，再次使用打开面板。左击箱子或木桶即可将其纳入储物点。
+副手拿着目标数量的物品，用聚落之书右击已纳入的容器设置库存。用聚落之书右击床招募居民。
 
 **预发布阶段：** 存档、数据包格式与 Java API 仍可能随版本变化。体验 nightly 构建前，请备份世界。
 
@@ -31,16 +39,30 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的聚落模组。
 
 ## 模组一览
 
-本仓库构建五个模组，`mods/` 下每个目录对应一个，产物为 `folkways-<目录名>-*.jar`。
-所有扩展都需要 Core；Airline 还需要 Vanilla。
+七个目标共享 `mods/common/` 中的玩法，并组合[游戏版本和加载器适配](ARCHITECTURE.zh-CN.md)。
 
-| 模组               | 目录             | 额外依赖                                          | 作用                                                                                       |
+| 加载器与 Minecraft 版本 | 当前进度 |
+| --- | --- |
+| NeoForge 1.21.1 | 基准版本，使用下方安装说明。 |
+| Forge 1.20.1 | 可构建五个模组，依赖见页首。 |
+| Fabric 1.20.1、1.21.1、1.21.11、26.4.1 | 开发版，四个版本的客户端界面均使用 Elementa。 |
+| NeoForge 26.1.2 | 开发版，五个模块均已构建，已通过木井图纸和建立聚落测试。 |
+
+Fabric 客户端需要 Elementa 787、与游戏版本对应的 UniversalCraft 555 和 Fabric Language Kotlin 1.14.4。Vanilla 在 1.20.1 和 1.21.1 上需要 GeckoLib 4，在 1.21.11 和 26.4.1 上需要 GeckoLib 5。
+各版本的 `blockwright-fabric*.toml` 列出了下载地址。
+Fabric 1.21.11 和 26.4.1 缺少对应的 Ponder 构建，因此不显示教程页。
+
+各版本可用的联动不同。试用 Fabric 开发构建前，请查看[开发环境和验证范围](CONTRIBUTING.zh-CN.md#开发环境)。
+
+所有扩展都需要 Core，Airline 还需要 Vanilla。
+
+| 模组               | 模块名           | 额外依赖                                          | 作用                                                                                       |
 | ------------------ | ---------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Folkways Core      | `mods/core`      | —                                                 | 聚落引擎：自行规划工作的居民、寻路、聚落之书和管理面板、仓库、直接指挥和编队、施工与蓝图 |
-| Folkways Vanilla   | `mods/vanilla`   | Core                                              | 居民在原版方块中的工种：种植、畜牧、捕鱼、制作、搬运；内置建造样式；武器、装备和巡逻     |
-| Folkways Airline   | `mods/airline`   | Core、Vanilla、机械动力 6.0.10–6.0.x、Sable 2.0.6 | 机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位，机场可建在 Sable 结构上随之移动    |
-| Folkways Assistant | `mods/assistant` | Core；客户端和服务器都需安装                      | 由大语言模型（LLM）驱动的 AI 智能体，可查看聚落状态、回答问题并提出更改                  |
-| Folkways Talk      | `mods/talk`      | Core；客户端和服务器都需安装                      | 反映聚落生活的居民对话                                                                   |
+| Folkways Core      | `core`           | —                                                 | 聚落引擎：自行规划工作的居民、寻路、聚落之书和管理面板、仓库、直接指挥和编队、施工与蓝图       |
+| Folkways Vanilla   | `vanilla`        | Core                                              | 居民在原版方块中的工种：种植、畜牧、捕鱼、制作、搬运；内置建造样式；武器、装备和巡逻     |
+| Folkways Airline   | `airline`        | Core、Vanilla、机械动力 6.0.10–6.0.x、Sable 2.0.6 | 机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位，机场可建在 Sable 结构上随之移动    |
+| Folkways Assistant | `assistant`      | Core；客户端和服务器都需安装                      | 由大语言模型（LLM）驱动的 AI 智能体，可查看聚落状态、回答问题并提出更改                  |
+| Folkways Talk      | `talk`           | Core；客户端和服务器都需安装                      | 反映聚落生活的居民对话                                                                   |
 | [Lootr 与 When Dungeons Arise](INTEGRATIONS.zh-CN.md#lootr) | 外部模组 | Core | 在强盗村使用**搜刮区域**，小队会收取下令玩家的个人战利品并挖掉刷怪笼 |
 
 在俯瞰视图中，给整支小队下达新命令会保留原有编队。只选中部分队员或混选多支小队的成员下令时，所选成员会组成新小队。
@@ -61,7 +83,7 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的聚落模组。
 `folkways-golems-*.jar`、`folkways-epicfight-*.jar`、`folkways-carving-*.jar`、`folkways-chiselsandbits-*.jar`、
 `folkways-cookery-*.jar`、`folkways-carts-*.jar`、`folkways-firearms-*.jar` 和 `folkways-create-*.jar`。
 
-安装机械动力后，Vanilla 还提供[空投舱](INTEGRATIONS.zh-CN.md#空投舱)。对于自建的[船上机械](INTEGRATIONS.zh-CN.md#船上机械)或载具，
+在 NeoForge 1.21.1 上安装机械动力后，Vanilla 还提供[空投舱](INTEGRATIONS.zh-CN.md#空投舱)。对于自建的[船上机械](INTEGRATIONS.zh-CN.md#船上机械)或载具，
 告诉 AI 智能体你希望居民做什么。它可以据此定义设施，并在设施卡片上提供相应操作。
 
 ## 安装

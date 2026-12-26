@@ -1,0 +1,108 @@
+// The shared recipes use the 1.21.1 ingredient object format. Since 1.21.2,
+// an item or tag ingredient is encoded as an identifier or a #tag string.
+def sharedResources = rootProject.file("../common/${project.name}/src/main/resources")
+def recipes = fileTree(sharedResources) { include "data/*/recipe/**/*.json" }
+def generated = layout.buildDirectory.dir("generated/recipeResources")
+def convertRecipes = tasks.register("convertRecipes") {
+    inputs.files(recipes).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file("../minecraft/26.1.2/resources.gradle"))
+    outputs.dir(generated)
+    doLast {
+        def output = generated.get().asFile
+        delete(output)
+        def ingredient = { value ->
+            if (value instanceof Map && value.size() == 1) {
+                if (value.item) return value.item
+                if (value.tag) return "#" + value.tag
+            }
+            return value
+        }
+        recipes.each { file ->
+            def recipe = new groovy.json.JsonSlurper().parse(file, "UTF-8")
+            if (recipe.type == "minecraft:crafting_shaped") {
+                recipe.key = recipe.key.collectEntries { symbol, value -> [(symbol): ingredient(value)] }
+            } else if (recipe.type == "minecraft:crafting_shapeless") {
+                recipe.ingredients = recipe.ingredients.collect(ingredient)
+            }
+            def target = new File(output, sharedResources.toPath().relativize(file.toPath()).toString())
+            target.parentFile.mkdirs()
+            target.setText(groovy.json.JsonOutput.toJson(recipe) + "\n", "UTF-8")
+        }
+    }
+}
+
+processResources {
+    inputs.file(rootProject.file("../minecraft/26.1.2/resources.gradle"))
+    filesMatching(["data/*/folkways/pattern/**/*.star", "data/*/tags/block/no_footing.json"]) {
+        filter { line -> line.replaceAll(/minecraft:chain\b/, "minecraft:iron_chain") }
+    }
+    // Boats became one entity type for each wood. Only those without a chest have a vanilla tag.
+    filesMatching("data/folkways_core/tags/entity_type/seats.json") {
+        def chests = ["oak", "spruce", "birch", "jungle", "acacia", "cherry", "dark_oak", "pale_oak", "mangrove"]
+            .collect { "\"minecraft:${it}_chest_boat\"" } + '"minecraft:bamboo_chest_raft"'
+        filter { line ->
+            line.replace('"minecraft:boat"', '"#minecraft:boat"')
+                .replace('"minecraft:chest_boat"', chests.join(", "))
+        }
+    }
+    if (minecraft_version.startsWith("26.")) {
+        filesMatching("data/folkways_core/tags/block/network_access/*.json") {
+            filter { line -> line.replace('"ae2:chest"', '"ae2:me_chest"') }
+        }
+    }
+    if (minecraft_version == "26.4.1") {
+        filesMatching("data/folkways_core/advancement/recipes/misc/colony_book.json") {
+            filter { line -> line.replace('"recipe":', '"recipes":') }
+        }
+    }
+    filesMatching("data/folkways_vanilla/tags/block/flowers.json") {
+        filter { line -> line.replace("#minecraft:tall_flowers", "#minecraft:flowers") }
+    }
+    from(sharedResources) {
+        exclude "data/*/recipe/**/*.json"
+        // The sandbox now uses environment attributes and a fixed clock.
+        exclude "data/folkways_assistant/dimension_type/sandbox.json"
+        // The three book models are selected by the book_gesture data component.
+        exclude "assets/folkways_core/models/item/colony_book.json"
+    }
+    filesMatching("folkways-core-engine.mixins.json") {
+        filter { line -> line.replace('"EntityUpgradeMixin"', '"UpgradeInput", "EntityUpgradeMixin"') }
+    }
+    from(convertRecipes)
+}
+
+// Vanilla now draws deferred tooltips in a fresh stratum above the windows.
+// The 26.x extraction hooks still need to register desk areas and book previews.
+if (project.name == "core") {
+    def hooks = project.loaderName == "fabric" ? '"BookPreviewMixin",' : '"DeskAreasMixin", "BookPreviewMixin",'
+    processResources {
+        filesMatching(["folkways-core-desk.mixins.json", "folkways-front-fabric.mixins.json"]) {
+            filter { line -> line.replace('"DeskTooltipsMixin",', hooks) }
+        }
+    }
+}
+
+// KeyMapping.Category derives its label from an identifier on modern clients.
+if (project.name == "core") {
+    processResources {
+        filesMatching("assets/folkways_core/lang/*.json") {
+            filter { line ->
+                line.replace('"key.categories.folkways"', '"key.category.folkways_core.general"')
+                    .replace('"key.categories.folkways_core.', '"key.category.folkways_core.')
+            }
+        }
+    }
+}
+
+// The modern horse API exposes only a setter for a loaded owner.
+if (project.name == "vanilla") {
+    processResources {
+        filesMatching(["folkways-vanilla-person.mixins.json", "folkways-person-fabric.mixins.json"]) {
+            // FontManager now invalidates both glyph caches before closing old font sets.
+            filter { line ->
+                line.replace('"mixins": []', '"mixins": ["HorseOwnerAccessor"]')
+                    .replace('"FontManagerMixin"', "")
+            }
+        }
+    }
+}

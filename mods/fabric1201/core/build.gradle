@@ -1,0 +1,18 @@
+apply from: rootProject.file("../loader/fabric/core.gradle")
+
+// Accessories 1.20.1 embeds the serializer used to synchronize resident inventories.
+def catalog = new File(rootProject.repositoryDir, ".blockwright/fabric/1.20.1/mods.json")
+if (catalog.isFile()) {
+    def mods = new groovy.json.JsonSlurper().parse(catalog)
+    // Refabricated 0.22 publishes Java 21 classes. The shared --release 17 still applies to Core.
+    if (mods.fxntstorage_refabricated) {
+        tasks.named("compileJava", JavaCompile) {
+            javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(21) }
+        }
+    }
+    if (mods.accessories) {
+        dependencies.add("compileOnly", zipTree(mods.accessories.first()).matching {
+            include "META-INF/jars/endec-*.jar"
+        })
+    }
+}

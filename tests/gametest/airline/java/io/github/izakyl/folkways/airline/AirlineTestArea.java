@@ -29,6 +29,7 @@ public final class AirlineTestArea {
     private final BlockPos offset;
     private final String prefix;
     private BlockPos unloadedOffset;
+    private ChunkPos reloadableChunk;
     private final Map<BlockPos, BlockState> originals = new HashMap<>();
     private final List<Runnable> cleanup = new ArrayList<>();
     private final List<Entity> spawned = new ArrayList<>();
@@ -96,6 +97,20 @@ public final class AirlineTestArea {
             unloadedOffset = new BlockPos(32768 + ++unloadedSequence * SPACING, 0, 0);
         }
         return unloadedOffset.offset(x, y, z);
+    }
+
+    // Only the terrain examined after a real unload needs to go through the chunk store.
+    void preserveForReload(BlockPos pos) {
+        reloadableChunk = new ChunkPos(pos);
+    }
+
+    public static boolean shouldSave(ServerLevel level, ChunkPos chunk) {
+        for (var area : ACTIVE.values()) {
+            if (area.level == level && !area.closed && chunk.equals(area.reloadableChunk)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static String testName(GameTestHelper helper, String name) {

@@ -1,0 +1,220 @@
+package io.github.izakyl.folkways.core.build;
+
+import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.front.api.Shape;
+import io.github.izakyl.folkways.core.front.api.ponder.PonderScenery.Body;
+import io.github.izakyl.folkways.core.front.api.ponder.PonderScenery;
+import io.github.izakyl.folkways.core.front.api.ponder.Scenes;
+import net.createmod.catnip.math.Pointing;
+import net.createmod.ponder.api.PonderPalette;
+import net.createmod.ponder.api.scene.SceneBuilder;
+import net.createmod.ponder.api.scene.SceneBuildingUtil;
+import net.createmod.ponder.api.scene.Selection;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.ScaffoldingBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+public final class BuildScene {
+
+    private static final int PLATE = 9;
+    private static final float FACING_NORTH = 180.0F;
+    private static final float FACING_SOUTH = 0.0F;
+    private static final float FACING_WEST = 90.0F;
+    private static final float FACING_EAST = 270.0F;
+
+    private static final int LOW = 2;
+    private static final int HIGH = 6;
+    private static final int MIDDLE = 4;
+    private static final int WALL_TOP = 3;
+    private static final int ROOF = 4;
+    private static final int SCAFFOLD_X = 7;
+
+    private BuildScene() {
+    }
+
+    public static void declare() {
+        Scenes.folder(Scenes.Category.BUILDING, BuildContent.ID, "folkways.page.build",
+            PlatformIds.vanilla("bricks"), Scenes.scene("folkways_core", "building", BuildScene::program));
+    }
+
+    public static void program(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("building", "Build orders");
+        PonderScenery.openWorld(scene, util, PLATE);
+        PonderScenery.grassGround(scene, util, PLATE);
+
+        BlockPos chest = util.grid().at(1, 1, 0);
+        BlockPos grass = util.grid().at(MIDDLE, 1, MIDDLE);
+        BlockPos flower = util.grid().at(MIDDLE + 1, 1, MIDDLE - 1);
+        scene.world().setBlock(chest, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH),
+            false);
+        scene.world().setBlock(grass, BuildingItems.shortGrass(), false);
+        scene.world().setBlock(flower, Blocks.POPPY.defaultBlockState(), false);
+        scene.world().showSection(util.select().fromTo(0, 0, 0, PLATE - 1, 5, PLATE - 1), Direction.DOWN);
+        scene.idle(15);
+
+        ItemStack book = PonderScenery.book(Shape.Gesture.BOX);
+        Selection site = util.select().fromTo(LOW, 1, LOW, HIGH, ROOF, HIGH);
+
+        scene.overlay().showControls(util.vector().topOf(LOW, 0, LOW), Pointing.DOWN, 30)
+            .leftClick()
+            .withItem(book);
+        scene.idle(35);
+        scene.overlay().showControls(util.vector().topOf(HIGH, 0, HIGH), Pointing.DOWN, 30)
+            .leftClick()
+            .withItem(book);
+        scene.idle(20);
+        scene.overlay().showOutline(PonderPalette.GREEN, site, site, 200);
+        scene.overlay().showText(90)
+            .text("Select an area or draw a path, then right-click and choose Pattern.")
+            .pointAt(util.vector().topOf(MIDDLE, 0, LOW))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showText(90)
+            .text("Customize pattern settings and blocks; add patterns in folkways/pattern or a data pack.")
+            .pointAt(util.vector().topOf(MIDDLE, 0, LOW))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(100);
+
+        Body resident = PonderScenery.body(scene, BuiltInRegistries.ENTITY_TYPE.getOptional(PlatformIds.of("folkways_vanilla", "resident"))
+            .orElse(EntityType.VILLAGER), util.vector().topOf(1, 0, 3), FACING_EAST);
+        scene.idle(10);
+        resident.hold(scene, new ItemStack(Items.IRON_SHOVEL));
+        resident.walkTo(scene, util.vector().topOf(MIDDLE, 0, LOW - 1));
+        resident.walkTo(scene, util.vector().topOf(MIDDLE, 0, MIDDLE - 1));
+        resident.turnTo(scene, FACING_SOUTH);
+        scene.idle(10);
+        scene.world().destroyBlock(grass);
+        scene.idle(10);
+        scene.world().destroyBlock(flower);
+        scene.overlay().showText(80)
+            .text("Builders clear from top down, emptying containers into stores before removal.")
+            .pointAt(util.vector().topOf(grass.below()))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(90);
+        resident.walkTo(scene, util.vector().topOf(MIDDLE, 0, LOW - 1));
+        resident.walkTo(scene, util.vector().topOf(1, 0, 1));
+        resident.turnTo(scene, FACING_NORTH);
+        resident.hold(scene, new ItemStack(Items.COBBLESTONE, 32));
+        scene.idle(10);
+
+        layer(scene, util, resident, 1);
+        scene.overlay().showText(80)
+            .text("Construction goes bottom-up using blocks from colony stores.")
+            .pointAt(util.vector().topOf(LOW, 1, MIDDLE))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(90);
+
+        layer(scene, util, resident, 2);
+        Selection owed = util.select().fromTo(LOW, WALL_TOP, LOW, HIGH, ROOF, HIGH);
+        scene.overlay().showOutline(PonderPalette.WHITE, owed, owed, 90);
+        scene.overlay().showText(90)
+            .text("Hold the book for missing-block previews, progress and materials Still needed.")
+            .pointAt(util.vector().topOf(MIDDLE, ROOF, MIDDLE))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(100);
+
+        layer(scene, util, resident, WALL_TOP);
+
+        resident.walkTo(scene, util.vector().topOf(1, 0, 1));
+        resident.hold(scene, new ItemStack(Items.SCAFFOLDING, 2));
+        scene.idle(10);
+        resident.walkTo(scene, util.vector().topOf(SCAFFOLD_X + 1, 0, 1));
+        resident.walkTo(scene, util.vector().topOf(SCAFFOLD_X + 1, 0, MIDDLE));
+        resident.turnTo(scene, FACING_WEST);
+        scene.idle(10);
+        Selection scaffold = util.select().fromTo(SCAFFOLD_X, 1, MIDDLE, SCAFFOLD_X, 2, MIDDLE);
+        scene.world().setBlocks(scaffold, scaffolding(), false);
+        resident.hold(scene, ItemStack.EMPTY);
+        scene.idle(10);
+        resident.walkTo(scene, util.vector().topOf(SCAFFOLD_X, 2, MIDDLE));
+        resident.hold(scene, new ItemStack(Items.OAK_PLANKS, 25));
+        scene.overlay().showOutline(PonderPalette.OUTPUT, scaffold, scaffold, 90);
+        scene.overlay().showText(90)
+            .text("Builders borrow scaffolding from stores for out-of-reach blocks and remove it afterward.")
+            .pointAt(util.vector().topOf(SCAFFOLD_X, 2, MIDDLE))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(40);
+        for (int x = HIGH; x >= LOW; x--) {
+            scene.world().setBlocks(util.select().fromTo(x, ROOF, LOW, x, ROOF, HIGH),
+                Blocks.OAK_PLANKS.defaultBlockState(), false);
+            scene.idle(8);
+        }
+        scene.idle(20);
+        resident.hold(scene, ItemStack.EMPTY);
+        resident.walkTo(scene, util.vector().topOf(SCAFFOLD_X + 1, 0, MIDDLE));
+        resident.turnTo(scene, FACING_WEST);
+        scene.idle(10);
+        scene.world().setBlocks(scaffold, Blocks.AIR.defaultBlockState(), false);
+        resident.hold(scene, new ItemStack(Items.SCAFFOLDING, 2));
+        scene.idle(30);
+        resident.walkTo(scene, util.vector().topOf(SCAFFOLD_X + 1, 0, 1));
+        resident.walkTo(scene, util.vector().topOf(1, 0, 1));
+        resident.hold(scene, ItemStack.EMPTY);
+        scene.idle(10);
+
+        scene.overlay().showOutline(PonderPalette.GREEN, site, site, 90);
+        scene.overlay().showText(90)
+            .text("Cancel a build order under Facilities to stop work and remove its scaffolding.")
+            .pointAt(util.vector().topOf(MIDDLE, ROOF, MIDDLE))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showText(90)
+            .text("Mines use one ordinary build order planned from the existing terrain.")
+            .pointAt(util.vector().topOf(MIDDLE, ROOF, MIDDLE))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showText(70)
+            .text("In Creative, Build now completes construction instantly.")
+            .pointAt(util.vector().topOf(MIDDLE, ROOF, MIDDLE))
+            .placeNearTarget()
+            .attachKeyFrame();
+        scene.idle(80);
+    }
+
+    private static void layer(SceneBuilder scene, SceneBuildingUtil util, Body resident, int y) {
+        BlockState stone = Blocks.COBBLESTONE.defaultBlockState();
+        resident.walkTo(scene, util.vector().topOf(LOW - 1, 0, LOW - 1));
+        resident.turnTo(scene, FACING_SOUTH);
+        scene.world().setBlocks(util.select().fromTo(LOW, y, LOW, LOW, y, HIGH), stone, false);
+        scene.idle(6);
+        resident.walkTo(scene, util.vector().topOf(LOW - 1, 0, HIGH + 1));
+        resident.turnTo(scene, FACING_EAST);
+        scene.world().setBlocks(util.select().fromTo(LOW, y, HIGH, HIGH, y, HIGH), stone, false);
+        scene.idle(6);
+        resident.walkTo(scene, util.vector().topOf(HIGH + 1, 0, HIGH + 1));
+        resident.turnTo(scene, FACING_NORTH);
+        scene.world().setBlocks(util.select().fromTo(HIGH, y, LOW, HIGH, y, HIGH), stone, false);
+        scene.idle(6);
+        resident.walkTo(scene, util.vector().topOf(HIGH + 1, 0, LOW - 1));
+        resident.turnTo(scene, FACING_WEST);
+        scene.world().setBlocks(util.select().fromTo(LOW, y, LOW, HIGH, y, LOW), stone, false);
+        if (y < WALL_TOP) {
+            scene.world().setBlock(util.grid().at(MIDDLE, y, LOW), Blocks.AIR.defaultBlockState(), false);
+        }
+        scene.idle(6);
+        resident.walkTo(scene, util.vector().topOf(LOW - 1, 0, LOW - 1));
+        scene.idle(4);
+    }
+
+    private static BlockState scaffolding() {
+        return Blocks.SCAFFOLDING.defaultBlockState().setValue(ScaffoldingBlock.DISTANCE, 0);
+    }
+}

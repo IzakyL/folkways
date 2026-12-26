@@ -69,20 +69,24 @@ test("RTS zooms aboard and selects a facility before and after its Sable deck mo
     expect(move.end.x - move.start.x).toBeGreaterThan(5);
     await tick.sprint(server, 10);
     await frames(client, 10);
-    const moved = await client.run(PROJECT, {
+    const movedDeck = {
       x: deck.x + Math.round(move.end.x - move.start.x),
       y: deck.y + Math.round(move.end.y - move.start.y),
       z: deck.z + Math.round(move.end.z - move.start.z),
       entity: "",
-    });
+    };
+    const moved = await client.run(PROJECT, movedDeck);
     await input.click(client, { x: moved.x, y: moved.y }, { button: "left" });
     await waitForElement(client, BUTTON);
     await input.key(client, { keyCode: 256 });
     await waitForElement(client, BUTTON, { state: "absent" });
+    // Selecting the facility recentres the overhead camera. Its old screen position is now empty ground.
+    await frames(client, 5);
+    const centre = await client.run(PROJECT, movedDeck);
     // A menu opens from a click on its facility or mark only; a box over the deck picks troops, not the facility.
     await input.drag(client, {
-      from: { x: moved.x - 18, y: moved.y - 18 },
-      to: { x: moved.x + 18, y: moved.y + 18 },
+      from: { x: centre.x - 18, y: centre.y - 18 },
+      to: { x: centre.x + 18, y: centre.y + 18 },
       steps: 8, button: "left",
     });
     await frames(client, 10);

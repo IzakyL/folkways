@@ -1,0 +1,12 @@
+def mods = new groovy.json.JsonSlurper().parse(rootProject.file("../../.blockwright/forge/mods.json"))
+dependencies {
+    compileOnly files(mods.astikorcartsredux)
+}
+
+processResources.from(rootProject.file("../common/vanilla/src/main/resources")) {
+    include "folkways-vanilla-carts.mixins.json"
+    filter { line -> line.replace("JAVA_21", "JAVA_17") }
+}
+tasks.named("jar") {
+    manifest.attributes("MixinConfigs": manifest.attributes["MixinConfigs"] + ",folkways-vanilla-carts.mixins.json")
+}

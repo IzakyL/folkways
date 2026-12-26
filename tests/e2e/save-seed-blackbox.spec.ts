@@ -1,5 +1,6 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
-import { reflect, world } from "@izakyl/blockwright-minecraft";
+import { defineTask, javaTask, reflect, world } from "@izakyl/blockwright-minecraft";
 import { PERSON_KIND, writeColonyDat, type ColonySpec } from "../shared/colony/colony-nbt";
 import {
   colonyRegistry, zoneCellsAt, zoneChoiceSettingAt, zoneCount, zoneCountSettingAt, zoneKindAt,
@@ -52,8 +53,8 @@ async function serviceTally(server: any, registry: string): Promise<number> {
 
 async function serviceOf(server: any, registry: string, domain: string) {
   const id = await reflect.invoke(server, {
-    target: { kind: "static", className: "net.minecraft.resources.ResourceLocation" },
-    method: "parse", args: [domain], argTypes: ["java.lang.String"],
+    target: { kind: "static", className: java.idClass },
+    method: "tryParse", args: [domain], argTypes: ["java.lang.String"],
     returnHandle: true, limits: { maxDepth: 1, maxNodes: 8 },
   });
   const type = await reflect.invoke(server, {
@@ -65,7 +66,7 @@ async function serviceOf(server: any, registry: string, domain: string) {
     target: { kind: "handle", handle: registry },
     path: "colonies()[0].works()", method: "service",
     args: [{ $handle: id.handle }, { $handle: type.handle }],
-    argTypes: ["net.minecraft.resources.ResourceLocation", "java.lang.Class"],
+    argTypes: [java.idClass, "java.lang.Class"],
     returnHandle: true, limits: { maxDepth: 1, maxNodes: 16 },
   });
   const inside = await reflect.invoke(server, {
@@ -77,6 +78,34 @@ async function serviceOf(server: any, registry: string, domain: string) {
     limits: { maxDepth: 5, maxItems: 24, maxFields: 40, maxNodes: 8192 },
   }));
 }
+
+// A lookup alone returns the live registry. Reopen the runtime after evicting the exact
+// cached instance, whether the game stores SavedData directly or inside an Optional.
+const reloadColony = defineTask<void, boolean>({
+  name: "folkways.colony.reload-seed",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "dev.blockwright.api.MemberNames",
+      "io.github.izakyl.folkways.core.colony.internal.ColonyRegistry",
+      "io.github.izakyl.folkways.core.colony.internal.ColonyRuntime",
+    ],
+    body: `
+var server = ctx.server();
+var previous = ColonyRegistry.get(server);
+var storage = server.overworld().getDataStorage();
+var field = storage.getClass().getDeclaredField(MemberNames.field(storage.getClass(), "cache"));
+field.setAccessible(true);
+var cache = (Map<?, ?>)field.get(storage);
+boolean removed = cache.values().removeIf(value -> value == previous
+    || value instanceof Optional<?> entry && entry.orElse(null) == previous);
+if (!removed) throw new AssertionError("The live colony registry was missing from the saved data cache");
+ColonyRuntime.closeAll(server);
+ColonyRuntime.opened(server);
+return ColonyRegistry.get(server) != previous;
+`,
+  }),
+});
 
 test("the mod reads back every section of a colony save the test writes", async ({}, testInfo) => {
   test.setTimeout(BUDGET.quick);
@@ -117,11 +146,11 @@ test("the mod reads back every section of a colony save the test writes", async 
     expect(await zoneCountSettingAt(server, registry, "target", 1)).toBe(6);
 
     const orders = await serviceOf(server, registry, "folkways_vanilla:orders");
-    expect(orders, "orders should read back with their positions").toContain("BlockPos{x=4, y=64, z=5}");
+    expect(orders, "orders should read back with their positions").toContain("minecraft:overworld@4, 64, 5");
     expect(orders).toContain("minecraft:bread");
 
     const living = await serviceOf(server, registry, "folkways_vanilla:living");
-    expect(living, "bed claims should read back").toContain("BlockPos{x=6, y=64, z=6}");
+    expect(living, "bed claims should read back").toContain("minecraft:overworld@6, 64, 6");
     expect(living).toContain(RESIDENTS[0]);
 
     const build = await serviceOf(server, registry, "folkways_core:build");
@@ -131,13 +160,7 @@ test("the mod reads back every section of a colony save the test writes", async 
     const settled = await serviceTally(server, registry);
     expect(settled, "a colony loaded at server start should carry its domains").toBeGreaterThan(0);
 
-    const dropped = await reflect.invoke(server, {
-      target: { kind: "entity", uuid: seatedPlayer },
-      path: "level().getDataStorage().cache", method: "remove",
-      args: ["folkways_colonies"], argTypes: ["java.lang.Object"],
-    });
-    expect(dropped?.found, "the cache should hold a colony save to swap out").toBe(true);
-
+    expect(await server.run(reloadColony), "a fresh registry should be loaded from disk").toBe(true);
     const afterReload = await colonyRegistry(server);
     expect(await serviceTally(server, afterReload), "a colony read back on reload should settle too")
       .toBe(settled);

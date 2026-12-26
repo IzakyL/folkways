@@ -1,0 +1,19 @@
+// C&B retains the child ValueInput for asynchronous saves. Keep the same
+// validation, statistics and resolution logic across both storage APIs.
+def storage = "net.minecraft.world.level.storage"
+def inputs = "io.github.izakyl.folkways.core.shell.chiselsandbits.CandBInputs"
+def changes = [
+    "@Shadow private Tag lastTag;":
+        "@Shadow private com.communi.suggestu.scena.core.world.level.storage.CopyableTagValueInput lastTag;",
+    "saveResolution(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci)":
+        "saveResolution(${storage}.ValueOutput tag, CallbackInfo ci)",
+    "readSchematic(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {":
+        "readSchematic(${storage}.ValueInput input, CallbackInfo ci) {\n        CompoundTag tag = ${inputs}.schematic(input);",
+    'lastTag = tag.get("data").copy();': "lastTag = ${inputs}.cached(input);",
+    'lastTag = tag.get("data");': "lastTag = ${inputs}.cached(input);"
+]
+changes.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

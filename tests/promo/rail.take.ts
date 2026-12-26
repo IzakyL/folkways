@@ -86,7 +86,7 @@ test("a crowd of residents boards the subway and rides off", async ({}, testInfo
     run.note("held", await holdOnPlatform(server, railOrigin));
 
     // From above the far side of the platform, level with the middle of the car, looking straight across at its doors.
-    // The colony's beds lie east of the station, behind the camera.
+    // The founding site lies east of the station, behind the camera.
     const aim: Vec = { x: railOrigin.x + 1, y: railOrigin.y + 2, z: railOrigin.z + 7 };
     const eye: Vec = { x: railOrigin.x + 11, y: origin.y + 6, z: railOrigin.z + 8 };
     const look = cameraLookingAt(eye, aim);

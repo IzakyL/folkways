@@ -1,3 +1,5 @@
+import { java } from "../../platforms/java";
+import { target, usesValueInput } from "../harness/platform";
 import { defineTask, input, javaTask, screen, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { frames } from "../harness/bw-helpers";
 import type { Vec } from "./colony-founding";
@@ -32,18 +34,18 @@ export const DISTRICT_PROJECT = defineTask<{ points: number[] },
     imports: ["net.minecraft.client.Minecraft", "net.minecraft.world.phys.Vec3"],
     body: `
 var minecraft = Minecraft.getInstance();
-var camera = minecraft.gameRenderer.getMainCamera();
+var camera = minecraft.gameRenderer.${target().version === "26.4.1" ? "mainCamera" : "getMainCamera"}();
 var window = minecraft.getWindow();
 double half = Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0D);
 double wide = half * window.getScreenWidth() / window.getScreenHeight();
-var look = new Vec3(camera.getLookVector());
-var left = new Vec3(camera.getLeftVector());
-var up = new Vec3(camera.getUpVector());
+var look = new Vec3(camera.${usesValueInput() ? "forwardVector" : "getLookVector"}());
+var left = new Vec3(camera.${usesValueInput() ? "leftVector" : "getLeftVector"}());
+var up = new Vec3(camera.${usesValueInput() ? "upVector" : "getUpVector"}());
 var at = new ArrayList<Object>();
 var flat = Args.of(ctx).list("points");
 for (int i = 0; i + 2 < flat.size(); i += 3) {
     var to = new Vec3(((Number) flat.get(i)).doubleValue(), ((Number) flat.get(i + 1)).doubleValue(),
-        ((Number) flat.get(i + 2)).doubleValue()).subtract(camera.getPosition());
+        ((Number) flat.get(i + 2)).doubleValue()).subtract(camera.${usesValueInput() ? "position" : "getPosition"}());
     double depth = to.dot(look);
     double across = -to.dot(left) / depth / wide;
     double rise = to.dot(up) / depth / half;
@@ -106,7 +108,7 @@ if (player == null) {
     throw Fail.notFound("no online player named " + args.string("player"));
 }
 var colony = CurrentColony.of(player).orElseThrow(() -> Fail.notFound("the player acts for no colony"));
-var level = player.serverLevel();
+var level = player.${usesValueInput() ? "level" : "serverLevel"}();
 int floor = (int) args.number("floor");
 int above = (int) args.number("above");
 var out = new ArrayList<Object>();
@@ -126,13 +128,13 @@ for (var district : Districts.all(colony)) {
     var lotKeys = district.plan().lots().stream().filter(lot -> !lot.role().isEmpty())
         .map(DistrictGrowth::lotKey).collect(java.util.stream.Collectors.toSet());
     var buildingsOnLots = Buildings.all(colony).stream()
-        .filter(building -> building.settings().getString("district:id").equals(district.id().toString()))
-        .filter(building -> lotKeys.contains(building.settings().getString("district:lot")))
+        .filter(building -> building.settings().${java.tagString("district:id")}.equals(district.id().toString()))
+        .filter(building -> lotKeys.contains(building.settings().${java.tagString("district:lot")}))
         .filter(building -> building.cells().stream().anyMatch(at -> at.getY() >= floor
             && !level.getBlockState(at).isAir()))
         .toList();
     long houses = buildingsOnLots.stream().filter(building -> {
-        String role = building.settings().getString("district:role");
+        String role = building.settings().${java.tagString("district:role")};
         return role.equals("home") || role.equals("small_home");
     }).count();
     out.add(Map.of("id", district.id().toString(), "kind", district.kind().toString(), "columns", columns,

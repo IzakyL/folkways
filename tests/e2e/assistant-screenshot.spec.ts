@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { clickElement, panelElements, typeIntoElement, waitForElement } from "../ldlib2";
+import { DESK_BOXES } from "../shared/ui/panel-tasks";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { markSeeded, seededServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
@@ -12,16 +13,17 @@ import { ensureOut, outAbs, REPO_ROOT, tracePath } from "../shared/harness/out-p
 import { newRunId } from "../shared/harness/run-id";
 import { foundColonyFast, openColonyPanelViaBook } from "../shared/colony/colony-founding";
 
+import { java } from "../platforms/java";
 import { DRAWING_GHOSTS } from "../shared/ui/assistant-ghosts";
 
-const DESK_BOXES = defineTask<void, Array<{ x: number; y: number; width: number; height: number }>>({
-  name: "folkways.assistant.desk-boxes", side: "client",
-  source: javaTask({ imports: ["net.minecraft.client.Minecraft",
-    "com.lowdragmc.lowdraglib2.gui.ui.ModularUI", "io.github.izakyl.folkways.core.front.ui.screen.Desk"], body: `
-var ui = ModularUI.of(Minecraft.getInstance().screen);
-return Desk.occupied(ui).stream().map(box -> Map.of("x", box.x(), "y", box.y(),
-    "width", box.width(), "height", box.height())).toList();
-` }),
+// The railway pattern needs real Create tracks. Profiles without Create can stage a road
+// along the same two paths and exercise the same ghost rendering and review flow.
+const HAS_TRACK = defineTask<void, boolean>({
+  name: "folkways.assistant.has-track", side: "server",
+  source: javaTask({
+    imports: ["net.minecraft.core.registries.BuiltInRegistries"],
+    body: `return BuiltInRegistries.BLOCK.containsKey(${java.makeId}("create", "track"));`,
+  }),
 });
 
 const PLAYER_CAMERA_RESTORED = defineTask<void, boolean>({
@@ -194,15 +196,21 @@ test("local assistant uses a bounded camera and reads the captured player view",
     expect((await panelElements(client)).some(element => element.id === "folkways.window.colony"
       && element.displayed)).toBe(true);
 
-    const railway = (row: number) => {
+    const pattern = await server.run(HAS_TRACK, undefined) ? "railway" : "road";
+    const draft = (row: number) => {
       const points = [{ x: origin.x - 6, y: origin.y + 2, z: row },
         { x: origin.x + 6, y: origin.y + 2, z: row }];
-      return `set("builds/railway-${row}", {"pattern": "folkways_vanilla:railway", "dimension": "minecraft:overworld", "points": ${JSON.stringify(points)}})`;
+      // A sandstone deck stays legible against the grey stone pad through the translucent preview.
+      const plan = {
+        pattern: `folkways_vanilla:${pattern}`, dimension: "minecraft:overworld", points,
+        settings: pattern === "road" ? { surface: ["minecraft:sandstone"], edge: ["minecraft:deepslate_bricks"] } : undefined,
+      };
+      return `set("builds/${pattern}-${row}", ${JSON.stringify(plan)})`;
     };
     const firstRow = origin.z - 4;
     const secondRow = origin.z + 4;
 
-    // Framing a staged railway holds its review and returns a smaller image per view, each showing the draft.
+    // Framing a staged path holds its review and returns a smaller image per view, each showing the draft.
     const views = ["north", "southeast", "south", "top"];
     await clickElement(client, { id: "folkways.assistant.settings" });
     await clickElement(client, { id: "folkways.assistant.image_input" }, { scrollIntoView: true });
@@ -225,8 +233,8 @@ test("local assistant uses a bounded camera and reads the captured player view",
       }
       return { text: JSON.stringify(reply.messages.slice(-2)), shots };
     };
-    const held = await ask(`${railway(firstRow)}\ncapture(around="changes", views=${JSON.stringify(views)})`,
-      "Check the railway draft.");
+    const held = await ask(`${draft(firstRow)}\ncapture(around="changes", views=${JSON.stringify(views)})`,
+      `Check the ${pattern} draft.`);
     expect(held.text).toContain('\\"held\\":true');
     expect((await panelElements(client)).some(element => element.id === "folkways.assistant.confirm")).toBe(false);
     expect(await client.run(DRAWING_GHOSTS, undefined)).toMatchObject({ count: 0 });
@@ -241,8 +249,8 @@ test("local assistant uses a bounded camera and reads the captured player view",
     for (let index = 0; index < views.length; index++) {
       const staged = Buffer.from(held.shots[index].split(",")[1], "base64");
       const empty = Buffer.from(plain.shots[index].split(",")[1], "base64");
-      writeFileSync(`${shotDir}/railway-draft-${views[index]}.jpg`, staged);
-      writeFileSync(`${shotDir}/railway-site-${views[index]}.jpg`, empty);
+      writeFileSync(`${shotDir}/${pattern}-draft-${views[index]}.jpg`, staged);
+      writeFileSync(`${shotDir}/${pattern}-site-${views[index]}.jpg`, empty);
       const [a, b] = [staged, empty].map(bytes => execFileSync("ffmpeg", ["-loglevel", "error", "-f",
         "image2pipe", "-i", "pipe:0", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
       { input: bytes, maxBuffer: 8_000_000 }));
@@ -254,12 +262,12 @@ test("local assistant uses a bounded camera and reads the captured player view",
       }
       const share = changed / (a.length / 3);
       testInfo.annotations.push({ type: "draft-pixels", description: `${views[index]}: ${share.toFixed(4)}` });
-      expect(share, `${views[index]} view shows the staged railway`).toBeGreaterThan(0.005);
+      expect(share, `${views[index]} view shows the staged ${pattern}`).toBeGreaterThan(0.005);
     }
 
     for (const decision of ["confirm", "reject", "stop"]) {
-      buildScript = [railway(firstRow), railway(secondRow)].join("\n");
-      await typeIntoElement(client, { id: "folkways.assistant.input" }, `Stage two railways (${decision}).`,
+      buildScript = [draft(firstRow), draft(secondRow)].join("\n");
+      await typeIntoElement(client, { id: "folkways.assistant.input" }, `Stage two ${pattern}s (${decision}).`,
         { submit: true });
       await waitForElement(client, { id: "folkways.assistant.confirm" }, { timeoutMs: 30_000 }).catch(error => {
         const result = requests.at(-1)?.messages.filter(message => message.role === "tool").at(-1)?.content;

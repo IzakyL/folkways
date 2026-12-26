@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { screen, tick, world } from "@izakyl/blockwright-minecraft";
 import { createColonyViaBook, isColonyMember, optInViaBook, setBookGesture, waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
@@ -43,7 +44,7 @@ for (const stage of twins()) test(stage.title("both halves open the same chest c
 
     await tryCommand(server, `fill ${origin.x - 8} ${origin.y} ${origin.z - 8} ${origin.x + 8} ${origin.y + 4} ${origin.z + 8} minecraft:air`);
     await stage.lay(server, around([origin], 8, 4));
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
 
     await tryCommand(server, `item replace entity ${playerName} weapon.mainhand with ${BOOK_ITEM}`);

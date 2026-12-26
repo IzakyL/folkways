@@ -1,0 +1,19 @@
+// Refined Storage 3 identifies the exact provider that received a batch.
+// Keep the task, buffer and recipe logic shared with the 2.x API.
+def aliases = [
+    "autocrafter.TaskSnapshotPersistence": "autocrafter.TaskSnapshotCodecs",
+    "class ColonyProvider extends AbstractNetworkNode implements PatternProvider, TaskListener":
+        "class ColonyProvider extends ProviderSink",
+    'data.put("device", device.save());': 'data.put("device", device.save()); saveSink(data);',
+    "var provider = new ColonyProvider(device, buffers);":
+        "var provider = new ColonyProvider(device, buffers); provider.loadSink(data);",
+    "void receivedExternalIteration(Pattern pattern)":
+        "void receivedExternalIteration(Pattern pattern, com.refinedmods.refinedstorage.api.autocrafting.task.ExternalPatternSinkId sink)",
+    "network.getComponent(AutocraftingNetworkComponent.class).getProviderByPattern(pattern)":
+        "network.getComponent(AutocraftingNetworkComponent.class).getProviderById(sink)"
+]
+aliases.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

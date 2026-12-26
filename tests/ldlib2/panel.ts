@@ -228,6 +228,9 @@ async function withTarget<T>(
 /** Frames drawn with the cursor in place before LDLib2's hovered element is trusted. */
 export const HOVER_REFRESH_FRAMES = 2;
 
+/** Frames a target must stand still before it is pressed: a window just opened is still being laid out. */
+const SETTLE_FRAMES = 5;
+
 const SCROLL_INTO_VIEW_TURNS = 16;
 const MAX_WHEEL_LINES = 10;
 /**
@@ -324,7 +327,14 @@ export async function scrollElementIntoView(
   for (let turn = 0; turn <= turns; turn++) {
     let at: Located;
     try {
-      at = last = await client.run(LOCATE, { ...panelArgs(options), selector, ...(turn === 0 ? {} : { afterFrames: frames, settleMs }) }, run);
+      const args = { ...panelArgs(options), selector };
+      const settle = { afterFrames: frames, settleMs };
+      at = last = await client.run(LOCATE, turn === 0 ? args : { ...args, ...settle }, run);
+      // A tab switch can attach an Elementa subtree before its first layout pass. Recheck the
+      // viewport after rendering, before deciding that there is nowhere to send a wheel event.
+      if (turn === 0 && at.clip && !at.wheel && (at.clip.width <= 0 || at.clip.height <= 0)) {
+        at = last = await client.run(LOCATE, { ...args, ...settle }, run);
+      }
     } catch (error) {
       if (!isMinecraftError(error, "wait-timeout")) {
         throw error;
@@ -337,7 +347,8 @@ export async function scrollElementIntoView(
           ? `before this turn it was at y ${round(last.element.y)}..${round(last.element.y + last.element.height)} (no reading this turn)`
           : "no reading came back";
       throw new Error(
-        `LDLib2 element ${label} did not stop moving within ${settleMs} ms after wheel turn ${turn - 1}: ${where}`
+        `LDLib2 element ${label} did not stop moving within ${settleMs} ms `
+          + (turn === 0 ? "during initial layout" : `after wheel turn ${turn - 1}`) + `: ${where}`
           + (history.length ? ` (${history.join("; ")})` : "")
           + " — the scroll kept animating, or each read of the panel took too long to see it settle",
         { cause: error },
@@ -426,7 +437,8 @@ export interface HoverElementResult {
 /**
  * Waits (in the game, `timeoutMs` being the budget) until the element is actionable, puts the cursor on its
  * centre and checks, after the frames LDLib2 needs, that the element LDLib2 calls hovered is it or inside
- * it. With `verifyHover: false` the check is reported but not enforced.
+ * it. A target moved or replaced by the hover itself, as when pointing at a menu redraws it, is resolved again
+ * within the same budget. With `verifyHover: false` the check is reported but not enforced.
  */
 export async function hoverElement(
   client: MinecraftClient,
@@ -436,28 +448,42 @@ export async function hoverElement(
   if (options.scrollIntoView) {
     await scrollElementIntoView(client, selector, scrollOptions(options));
   }
-  return withTarget(client, selector, options, async (target) => {
-    const { x, y } = target.aim;
-    const answer = await hoverAt(client, target.aim, options.hoverFrames ?? HOVER_REFRESH_FRAMES, target, options.signal);
-    const hovered = answer.hovered ?? null;
-    if (options.verifyHover !== false) {
-      if (!hovered) {
-        throw new Error(
-          `moved the cursor to (${round(x)}, ${round(y)}) for ${JSON.stringify(selector)} (${target.label}), but LDLib2 `
-            + "records no element as hovered — the mod reads what is hovered from real cursor geometry, so that pixel "
-            + "is outside the whole panel",
-        );
+  const started = Date.now();
+  const timeoutMs = options.timeoutMs ?? 10_000;
+  while (true) {
+    const remaining = Math.max(1, timeoutMs - (Date.now() - started));
+    const result = await withTarget(client, selector, { ...options, timeoutMs: remaining }, async (target) => {
+      const { x, y } = target.aim;
+      const answer = await hoverAt(client, target.aim, options.hoverFrames ?? HOVER_REFRESH_FRAMES, target, options.signal);
+      const hovered = answer.hovered ?? null;
+      if (options.verifyHover !== false) {
+        if (!hovered) {
+          throw new Error(
+            `moved the cursor to (${round(x)}, ${round(y)}) for ${JSON.stringify(selector)} (${target.label}), but LDLib2 `
+              + "records no element as hovered — the mod reads what is hovered from real cursor geometry, so that pixel "
+              + "is outside the whole panel",
+          );
+        }
+        if (!answer.within && Date.now() - started < timeoutMs && !await client.run(STILL_AIMED, {
+          ...panelArgs(options), ui: target.ui, element: target.subtree[0], x, y,
+        })) {
+          console.info(`LDLib2 moved or replaced ${target.label} under the cursor; resolving its selector again`);
+          return undefined;
+        }
+        if (!answer.within) {
+          throw new Error(
+            `hovered (${round(x)}, ${round(y)}) aiming at ${JSON.stringify(selector)} (${target.label}), but LDLib2 says the `
+              + `hovered element is ${describe(hovered)}, which is outside that element's subtree (${target.subtree.length} `
+              + "handle(s)) — a hover cannot be dispatched by handle, so this would read a tooltip for the wrong element",
+          );
+        }
       }
-      if (!answer.within) {
-        throw new Error(
-          `hovered (${round(x)}, ${round(y)}) aiming at ${JSON.stringify(selector)} (${target.label}), but LDLib2 says the `
-            + `hovered element is ${describe(hovered)}, which is outside that element's subtree (${target.subtree.length} `
-            + "handle(s)) — a hover cannot be dispatched by handle, so this would read a tooltip for the wrong element",
-        );
-      }
+      return { element: target.element, x, y, hovered };
+    });
+    if (result) {
+      return result;
     }
-    return { element: target.element, x, y, hovered };
-  });
+  }
 }
 
 export interface ClickElementOptions extends ElementActionOptions {
@@ -500,6 +526,14 @@ export async function clickElement(
       const modifiers = options.modifiers !== undefined ? { modifiers: options.modifiers } : {};
       await hoverAt(client, target.aim, options.hoverFrames ?? HOVER_REFRESH_FRAMES, undefined, options.signal);
 
+      // The press and the release are separate calls: a target that moves or is redrawn between them loses the click.
+      await hoverAt(client, target.aim, SETTLE_FRAMES, undefined, options.signal);
+      if (Date.now() - started < timeoutMs && !await client.run(STILL_AIMED, {
+        ...panelArgs(options), ui: target.ui, element: target.subtree[0], x, y,
+      })) {
+        return undefined;
+      }
+
       // An earlier hover lingers until LDLib2 renders with the cursor here: the press waits (in the game, frame
       // by frame) for the hovered element to be inside the target's subtree, for what is left of the budget.
       let press: input.ButtonResult;
@@ -530,6 +564,8 @@ export async function clickElement(
               console.info(`LDLib2 moved or replaced ${target.label} before mouse-down; resolving its selector again`);
               return undefined;
             }
+            // A window opening on the same display can send the game a pointer motion of its own.
+            await hoverAt(client, target.aim, options.hoverFrames ?? HOVER_REFRESH_FRAMES, undefined, options.signal);
             continue;
           }
           const hovered = ((error as { detail?: { hovered?: { class: string; handle?: string } | null } }).detail?.hovered) ?? null;

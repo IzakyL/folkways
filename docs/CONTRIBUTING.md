@@ -13,7 +13,7 @@ code fits together see [Architecture](ARCHITECTURE.md).
 ## Reporting bugs
 
 Use the [bug report form](https://github.com/IzakyL/folkways/issues/new?template=bug_report.yml) with reproduction
-steps, what you expected and what happened. List Minecraft, NeoForge and LDLib2 versions, every Folkways jar and your
+steps, what you expected and what happened. List Minecraft, loader and UI library versions, every Folkways jar and your
 other mods, and attach `logs/latest.log` (plus the `crash-reports/` file after a crash). For resident behaviour, attach
 a screenshot of the debug card; see [Investigating residents](../README.md#investigating-residents).
 
@@ -31,11 +31,89 @@ npm run setup    # downloads the fixtures pinned in blockwright.toml
 ```
 
 Rerun setup after changing [`blockwright.toml`](../blockwright.toml), and keep Gradle `--offline` after the first
-build. Mod jars are gathered in `build/libs/`; each mod is a Gradle project under `mods/`.
+build. The root build gathers NeoForge jars in `build/libs/`. Each mod is a Gradle project under `mods/neoforge1211/`.
+You can also run `./gradlew --offline -p mods/neoforge1211 check collectJars` to use the same NeoForge build
+from its platform directory. This puts all five jars in `mods/neoforge1211/build/libs/`.
 
 CI runs on Linux x64. [Blockwright](https://github.com/IzakyL/blockwright) also supports Windows 11 x64 as a
 development candidate, where client tests need a logged-in desktop with an OpenGL-capable GPU. Say which platform you
 tested on.
+
+For Forge 1.20.1 install JDK 17 alongside JDK 21. Run `python3 mods/forge1201/setup.py` from the
+root with Python 3.11+ and curl, then `./gradlew -p mods/forge1201 check collectJars` once.
+Use `./gradlew --offline -p mods/forge1201 check collectJars` for subsequent builds. All five jars
+are in `mods/forge1201/build/libs/`. Refresh the dependency catalog whenever
+[blockwright-forge.toml](../blockwright-forge.toml) changes. A Forge-enabled Blockwright CLI
+can also generate it with `blockwright mods sync --config blockwright-forge.toml`.
+
+Follow the [source layout](ARCHITECTURE.md). Keep common sources compatible with Java 17.
+After shared changes, check NeoForge 1.21.1, Forge 1.20.1 and all four Fabric targets.
+For all seven targets, follow “Versioned development agents”
+in Blockwright's `CONTRIBUTING.md`. In that checkout run `npm run build:native`, `npm run build:agents -- --all`
+and `npm run build:dev` in order. Set `BLOCKWRIGHT_ROOT` to that checkout and run `npm run setup:sdk`
+in Folkways after each SDK build. This stages the development SDK in this checkout's `tests/node_modules`.
+
+Set `JAVA17_HOME`, `JAVA21_HOME` and `JAVA25_HOME` for Minecraft 1.20.1, 1.21.x and 26.x respectively.
+Keep `JAVA_HOME` on JDK 21 for the root wrapper. The Fabric and NeoForge 26 wrappers run on JDK 25.
+Omit `--offline` on the first run to fetch dependencies. Repeat the sync for a target after editing its manifest.
+
+```sh
+./gradlew --offline -p gradle/stonecutter check
+for target in fabric1201 fabric1211 fabric12111 fabric2641 neoforge2612; do
+  node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$target.toml"
+done
+for target in fabric1201 fabric1211 fabric12111 fabric2641; do
+  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" check collectJars
+done
+JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 check collectJars
+```
+
+A successful build puts five jars in `mods/<target>/build/libs/`. Fabric Core bundles the Taffy layout engine.
+`mods sync` downloads Elementa, UniversalCraft and Fabric Language Kotlin from the manifest. Use the
+UniversalCraft artifact matching the game, including `1.21` for 1.21.1 and `26.4` for 26.4.1.
+Elementa and UniversalCraft load only on clients.
+The `ports` entries in [the integration source list](../gradle/integrations.json) identify which ports compile
+each group of sources. Before running an integration test, check the dependencies and profiles in the matching
+`blockwright-<target>.toml` as well.
+
+For a quick check during porting, these tasks cover source selection, preprocessing and resource packaging.
+Run `check collectJars` above to compile and test the full source set.
+
+```sh
+for target in fabric12111 fabric2641; do
+  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" checkSourceLayout processResources
+done
+```
+
+Playwright collects the same specs for all seven projects. Run `npm run test:e2e -- --list` to check discovery.
+Without a project flag the run includes all seven targets.
+Keep separate worlds. Fabric 26.4.1 needs Vulkan.
+Set `JAVA21_HOME` for the Fabric 1.20.1 `storage_createStorage` server test because Refabricated uses Java 21.
+
+After accepting the Minecraft EULA, run `xvfb-run -a npm run test:e2e -- --project=neoforge1211` on headless
+Linux. Use `--project=forge1201` for Forge. When using GeckoLib 5 for resident models on NeoForge 26.1.2,
+Fabric 1.21.11 or Fabric 26.4.1, install it on both sides.
+Run the timber well and colony founding checks together with this command.
+
+```sh
+xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 --project=neoforge2612 \
+  server-integrations.spec.ts colony-charter-blackbox.spec.ts -g "packaged timber well|a player founds"
+```
+
+Run the panel smoke test across all seven targets with the command below. It covers founding, switching
+and dissolving colonies. Run Stonecutter checks and platform builds in sequence because they share generated sources.
+
+```sh
+xvfb-run -a npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --workers=1
+```
+
+The Fabric manifests define isolated recipe browser profiles where a compatible artifact exists.
+Requesting a missing profile fails at launch.
+
+Write one scenario and one set of assertions in `tests/e2e`. Use the shared pair or dedicated-server harness.
+Keep API differences in `tests/platforms`. Explicitly identify absent features such as VS2 or Forge stock commands
+when skipping an inapplicable test. `npm run test:sable` also runs the ship variants of shared scenarios on Sable.
+It defaults to NeoForge 1.21.1. Run `FW_PLATFORM=fabric1211 npm run test:sable` for Fabric 1.21.1.
 
 ## Validation
 
@@ -44,7 +122,8 @@ Checks that do not launch Minecraft:
 ```sh
 npm run test:unit
 npm run typecheck
-./gradlew check
+./gradlew --offline check
+./gradlew --offline -p mods/forge1201 check
 ```
 
 Add or update tests for behavioral changes, preferring a black-box e2e spec for behavior a player can observe. Then
@@ -124,7 +203,7 @@ this. Nothing checks that a format change came with a version bump, so reviews r
 
 ### Translations and patterns
 
-- Add mod-owned player-facing strings to all four catalogs under `mods/<dir>/src/main/resources/assets/<namespace>/lang/`:
+- Add mod-owned player-facing strings to all four catalogs under `mods/common/<module>/src/main/resources/assets/<namespace>/lang/`:
   `en_us`, `zh_cn`, `zh_hk` and `zh_tw`, using each region's Minecraft terms rather than converting characters.
 - Keep text as a `Component` until it reaches the client; `getString()` on the server loses the player's language.
 - A pattern's own words (titles, controls, materials, refusals) go in its `lang` dictionary; built-in patterns and

@@ -88,7 +88,7 @@ for (const locale of ["en_us", "zh_cn"]) {
       };
       const wait = (token: string) => waitForElement(client, select(token), { timeoutMs: 30_000 });
       const catalog: Record<string, string> = JSON.parse(readFileSync(
-        `mods/assistant/src/main/resources/assets/folkways_assistant/lang/${locale}.json`, "utf8"));
+        `mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/${locale}.json`, "utf8"));
       const ready = () => expect.poll(async () => {
         await tick.sprint(server, 5);
         await frames(client, 3);

@@ -1,0 +1,35 @@
+// Migrate the backing NBT before the game reads fields from it. Non-NBT
+// inputs (including empty defaults) have no saved data to migrate.
+def load = '''folkways$upgrade(net.minecraft.world.level.storage.ValueInput input, CallbackInfo callback) {
+        if (!(input instanceof UpgradeInput saved)) return;
+        CompoundTag raw = saved.folkways$raw();'''
+def save = '''(net.minecraft.world.level.storage.ValueOutput output, CallbackInfo callback) {
+        if (!(output instanceof net.minecraft.world.level.storage.TagValueOutput saved)) return;
+        CompoundTag raw = saved.buildResult();'''
+// Modern block entities also have registry-provider overloads. Only the ValueOutput
+// methods receive the live tag used by both the wrappers and direct world saves.
+def output = "(Lnet/minecraft/world/level/storage/ValueOutput;)V"
+def hooks = [
+    '{"saveWithoutMetadata", "saveCustomOnly"}': "{\"saveWithoutMetadata${output}\", \"saveCustomOnly${output}\"}",
+    'folkways$stamp(HolderLookup.Provider registries, CallbackInfoReturnable<CompoundTag> callback) {':
+        'folkways$stamp' + save,
+    'folkways$upgrade(CompoundTag raw, CallbackInfo callback) {': load,
+    'folkways$upgrade(CompoundTag raw, HolderLookup.Provider registries, CallbackInfo callback) {': load,
+    'folkways$saveBody(CompoundTag raw, CallbackInfoReturnable<CompoundTag> callback) {': 'folkways$saveBody' + save,
+    'folkways$stamp(CompoundTag raw, CallbackInfoReturnable<CompoundTag> callback) {': 'folkways$stamp' + save,
+    'RawUpgrades.stamp(callback.getReturnValue(),': 'RawUpgrades.stamp(raw,'
+]
+hooks.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), java.util.regex.Matcher.quoteReplacement(mapped))
+    }
+}
+
+if (project.name in ["1.21.11", "26.4.1"]) {
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/patterns\.getDouble\(pattern\)/, "patterns.getDoubleOr(pattern, 0D)")
+    }
+}
+if (project.name == "26.4.1") {
+    apply from: rootProject.file("fields264.gradle")
+}

@@ -5,10 +5,25 @@ this file does not repeat their content.
 
 ## Layout
 
-`mods/<dir>` holds one mod each (Core, Vanilla and extensions). GameTests and their resources live in
-`tests/gametest/<suite>/`, with shared fixtures under `tests/gametest/fixtures/`. Playwright client suites also live
-under `tests/`. Locale catalogs live in `mods/*/src/main/resources/assets/*/lang/`. The root `README.md` is the only
-documentation page outside `docs/`; its Chinese counterpart is `docs/README.zh-CN.md`.
+Keep gameplay in `mods/common/<module>/` and compatible with Java 17. Put Minecraft-specific code in
+`mods/minecraft/<version>/<module>/`, loader APIs in `mods/loader/<loader>/<module>/`, and only combination-specific
+code in `mods/<platform>/<module>/`. All targets use the same five modules and Starlark runtime.
+Do not edit Stonecutter outputs under `gradle/stonecutter/build/`. Declare each source replacement explicitly in
+`platformOverrides`. See the [architecture](docs/ARCHITECTURE.md) and [build checks](docs/CONTRIBUTING.md).
+The root build targets NeoForge 1.21.1. Check shared changes with `./gradlew --offline check` and
+`./gradlew --offline -p mods/forge1201 check`. Follow the [setup commands](docs/CONTRIBUTING.md#development-setup)
+to sync the four Fabric targets and NeoForge 26.1.2. Run `check collectJars` with JDK 25 and the
+loader wrapper (`mods/loader/fabric/gradlew` or `mods/neoforge2612/gradlew`). Fabric clients
+load Elementa, UniversalCraft and Fabric Language Kotlin from their versioned manifests.
+Forge and NeoForge use LDLib2 for rendering. Keep panel state and authorization independent of both toolkits.
+
+All seven Playwright projects collect the same specs in `tests/e2e`. Keep platform-specific probes in
+`tests/platforms`. Select a working target with `npm run test:e2e -- --project=neoforge1211` or
+`--project=forge1201`. Missing integration profiles must fail visibly.
+
+GameTests and their resources live in `tests/gametest/<suite>/`, with shared fixtures in `tests/gametest/fixtures/`.
+Locale catalogs live in `mods/common/*/src/main/resources/assets/*/lang/`. The root `README.md` is the only
+documentation page outside `docs/`. Its Chinese counterpart is `docs/README.zh-CN.md`.
 
 ## Environment
 

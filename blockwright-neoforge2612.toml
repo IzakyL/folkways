@@ -1,0 +1,297 @@
+[neoforge]
+minecraft_version = "26.1.2"
+loader_version = "26.1.2.130"
+jvm_args = ["-Xmx2G"]
+
+[neoforge.server]
+eula = true
+world = "flat"
+properties = { "online-mode" = "false", "level-seed" = "folkways-e2e", "allow-flight" = "true" }
+
+[neoforge.client]
+connect = "127.0.0.1:25565"
+options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
+
+[mods.folkways_core]
+path = "mods/neoforge2612/build/libs/folkways-core-neoforge-26.1.2-*.jar"
+
+[mods.folkways_vanilla]
+path = "mods/neoforge2612/build/libs/folkways-vanilla-neoforge-26.1.2-*.jar"
+
+[mods.folkways_assistant]
+path = "mods/neoforge2612/build/libs/folkways-assistant-neoforge-26.1.2-*.jar"
+
+[mods.folkways_talk]
+path = "mods/neoforge2612/build/libs/folkways-talk-neoforge-26.1.2-*.jar"
+
+[mods.folkways_airline]
+path = "mods/neoforge2612/build/libs/folkways-airline-neoforge-26.1.2-*.jar"
+
+[mods.ldlib2]
+path = "mods/neoforge2612/build/deps/ldlib2-*.jar"
+
+[mods.geckolib]
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/1MNDO4Vd/geckolib-neoforge-26.1.2-5.5.3.jar"
+sha512 = "461ee6e3d04ec3f8e9f7262a31f5996cc73593a7250f2fd1bede09d498275a80acbf15ed1377229fde6539279c7d31403eab3bc4549d7e432eab7ae49fe26dc7"
+
+[mods.jei]
+url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/dptdI3yM/jei-26.1.2-neoforge-29.54.0.123.jar"
+sha512 = "9ce3a996bbf87d167a3d718dd45eef6ba17bbb632a4cfad158c73877c87e93e78bd3bc94e632d259dfe158714c3ec181482f9b91f98a6e79f2c048fade1cdea8"
+target = ["client"]
+
+[mods.mezz_config]
+url = "https://cdn.modrinth.com/data/7tEfOcA7/versions/GJPDIxfv/mezz_config-26.1.2-neoforge-0.7.5-standalone.jar"
+sha512 = "869bd3ecd31a5d8538dbfa25d3c489dbf8d93abed4c4ab2a38c82dda32f781adff838e0b848d672a9f4eddf453344ee68d36b5bf9439c5541e81b1f366de6841"
+target = ["client"]
+
+[mods.jecharacters]
+url = "https://cdn.modrinth.com/data/I7k4B65h/versions/ozrs9zqT/jecharacters-26.1.2-neoforge-4.6.9.jar"
+sha512 = "f833206d334e052cdeb05ba67224d15ba280d3edc13f98b97e0d03dd1a161d38a3b4ffd294f04cd46309ab79fddb048c24fc78e91446cbf705e23e1b6db247d2"
+target = []
+
+[mods.pinin]
+from = "jecharacters"
+entry = "META-INF/jarjar/PinIn-*.jar"
+target = []
+
+[mods.jecharacters5]
+url = "https://cdn.modrinth.com/data/I7k4B65h/versions/xH1ACTrJ/jecharacters-26.1.2-neoforge-5.1.0.jar"
+sha512 = "9755bbc1565441ce07ba3516a36bb1b369afb2c0a8efa7f7723bc04a180d7a85739d0a0db5c16ce7e5acc100f5bb64cdb684ba8e020269c24421fd8531fb475b"
+target = []
+
+[mods.shouldersurfing]
+url = "https://cdn.modrinth.com/data/kepjj2sy/versions/v4OrD6wT/ShoulderSurfing-NeoForge-26.1.2-5.1.1.jar"
+sha512 = "8d111d72607dc1d729512c55393a9939a22c461227355abf302c7b9145b6ecbd057b5ed09a65bdc4a70f3d04ae46c60f038f467bf8b6de5e5859e577abd3bb89"
+target = []
+
+[mods.diorama]
+url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/aKKPe83l/diorama-0.15.1%2Bneoforge-26.1.2.jar"
+sha512 = "98754272064b46f0d9c35ab8d4269a3f6e17ee0d733387d9f381d2b048c6ae4982f1f32dcc158e28cbf610915e4ebdb0e953beda0fe98c290b3a3a42537c5d81"
+target = []
+
+[mods.appleskin]
+url = "https://cdn.modrinth.com/data/EsAfCjCV/versions/i8MiVItH/appleskin-neoforge-mc26.1-3.0.9.jar"
+sha512 = "ee7fefd75542031e1bfdeeb89491e4a5064ebc53c551874fcd264f2377247ddbda999d0c4b9f99d49715094728db08441242f9de75881d6a840a90281c8685af"
+target = []
+
+[mods.curios]
+url = "https://cdn.modrinth.com/data/vvuO3ImH/versions/afbhPndf/curios-neoforge-15.0.1%2B26.1.2.jar"
+sha512 = "688b4013e664143ca3acc10c211703cff2893f4cf9bf9d3ea89473488dc2f189579fd17e87b7c800c24a2286a17e6966a3b2ee3e379ed4e92823ce343f913abe"
+target = []
+
+[mods.modulargolems]
+url = "https://cdn.modrinth.com/data/gtGDlsAD/versions/po93hUme/modulargolems-26.1.2.3.jar"
+sha512 = "95fecf341fc55b9675f81511413dd4d1fa6c5573a5618aebe88fb77f5fb7b5ccf2e192194019d2dc06ab46a1e648c35114fb2c1b2aa8e98ca94773ba505a45f7"
+target = []
+
+[mods.l2library]
+url = "https://cdn.modrinth.com/data/4Vh3BQ3F/versions/CE92Otiu/l2library-26.1.2.1%2B2.jar"
+sha512 = "da538c31d5ecf26b2140459a67219b9be081b4d64ed17aaf03822fdffc8499ed7ff393566ef07da56a061057533ed035b20ebe8c990bef93bc1d45ea66feb307"
+target = []
+
+[mods.functionalstorage]
+url = "https://cdn.modrinth.com/data/cO40ZIg3/versions/l17SiLUw/functionalstorage-26.1.2-1.6.6.jar"
+sha512 = "558d7a39e307975e1f5f84269c5d655d9c72182356c36d0ee4cf94bf3811a1ac44eb97d995ba08cc5857ae54960f210a0a4a1e0675ba2ce47273d7b7e0e5aaa1"
+target = []
+
+[mods.titanium]
+url = "https://cdn.modrinth.com/data/1Ro7m06l/versions/1IFYGFtY/titanium-26.1.2-4.0.19.jar"
+sha512 = "75d923c1088bbcca572a3bb23cf05bb63c61bfaaff641f3315133f538530c071311858035f1c779c3161d6d4d743eefdd9f84e7aad675fdba26c7d8399449b8e"
+target = []
+
+[mods.ae2]
+url = "https://cdn.modrinth.com/data/XxWD5pD3/versions/tKmqRaSn/appliedenergistics2-26.1.15-beta.jar"
+sha512 = "49835c8e71e9f09dfb0482653ec767dbb941b7e9882c0833f34e656351b7ed387005d99a92a84dcefb6018bb563878d013c257a588a267f644a00636f1ed7917"
+target = []
+
+[mods.guideme]
+url = "https://cdn.modrinth.com/data/Ck4E7v7R/versions/OTeLaTlN/guideme-26.1.17-beta.jar"
+sha512 = "9f341f066fad0b49e8d6818f54e0711fa55630abf5c284d9814bf8f5855989e04c51441fea916cae9ea87d699560c43b920cdf06e946251f100e911cd31a7b51"
+target = []
+
+[mods.refinedstorage]
+url = "https://cdn.modrinth.com/data/KDvYkUg3/versions/P12kjgPK/refinedstorage-neoforge-3.2.1.jar"
+sha512 = "4437544325e825703e88a6a2f6e714e7d11983777cf7663c8e8057b549c827ab4fba77e7dcadc7a723e46f2802907fa95460244478b315a73fa913c7028375d9"
+target = []
+
+[mods.sophisticatedcore]
+url = "https://cdn.modrinth.com/data/nmoqTijg/versions/spl256Me/sophisticatedcore-26.1.2-1.5.52.2540.jar"
+sha512 = "eb293cd06890a7ecab4e57600508c49d9604a95d803839537e823b3e33c81f010f001849e16f6c4bf3dac7ffd0a05bda761a524fc664f8161dc86742e3977000"
+target = []
+
+[mods.sophisticatedstorage]
+url = "https://cdn.modrinth.com/data/hMlaZH8f/versions/mseg2AZS/sophisticatedstorage-26.1.2-1.5.142.2281.jar"
+sha512 = "7682d35180b6cb2fa506d4b8c3536d6653743efa5a818a278cc21a3b34caf400661af8d318600be8c4322d58bfed3f7760bf7fadeab5b1f69c7fcca6975361c3"
+target = []
+
+[mods.sophisticatedbackpacks]
+url = "https://cdn.modrinth.com/data/TyCTlI4b/versions/wg37huTT/sophisticatedbackpacks-26.1.2-3.26.28.2290.jar"
+sha512 = "9bc624608db55e1bc54ef850f56196b800d831ca466269ace6d347b6c3574a9fcd08d17958c4dcf5c3f89229eddc4ec52cdd6415a748d9e700d955a7d16b385d"
+target = []
+
+[mods.colossalchests]
+url = "https://cdn.modrinth.com/data/V8HM9qmm/versions/I6ugsvV3/colossalchests-26.1.2-neoforge-1.9.1-626.jar"
+sha512 = "3fc105e2a60d3a2908b9c80802e6acb6c727bfb58e135a1d460d83b3234d1044dd7ec2d2cf838ca4802d9a70144b3fcb55de8921f1a974e3cb868569713d80ce"
+target = []
+
+[mods.cyclopscore]
+url = "https://cdn.modrinth.com/data/Z9DM0LJ4/versions/UGSYOZ9y/cyclopscore-26.1.2-neoforge-1.31.8.jar"
+sha512 = "32ad51213b1dda41ee7d7ef0dcfc3b0b8ecc95bba20495727b9baedb7243281149ad49e6f8f66ba5547ef0b7d173ad6328db76399efdbe30df01652e911b8b0a"
+target = []
+
+[mods.storagedrawers]
+url = "https://cdn.modrinth.com/data/guitPqEi/versions/K13GP4Gy/StorageDrawers-neoforge-26.1.0.2.jar"
+sha512 = "5d3a69490bb606cae1e8b1b83ab89728b51bc3151ffd34f0a631f5561db313bc1df0df97619fb83c269264fb9198109e97882cff488c0e87a3f962c9b63629b1"
+target = []
+
+[mods.toms_storage]
+url = "https://cdn.modrinth.com/data/XZNI4Cpy/versions/tgQOLqMn/toms_storage-26.1-2.10.4.jar"
+sha512 = "dfd49e5adf365d9f77649ca577b35f4d89bf619a6d5871ac74aec8c503e502f290d6cc7bf27457feb867727a934c0223fa55269543f6b7744c56696f954165e1"
+target = []
+
+# The runtime mod embeds Chisels & Bits, Scena and Saecularia compile fixtures.
+[mods.chiselsandbits]
+url = "https://mediafilez.forgecdn.net/files/10354/309/chisels-and-bits-neoforge-26.1.2.79.jar"
+sha512 = "b48771277718d7069cd8e050a00449242243ea4a49fcc98e1acdde35236dc68e24a64a4b761db8ef3a22f01711dd7fd94e99ff957526f4c8628745d8202ac547"
+target = []
+
+[mods.scena]
+from = "chiselsandbits"
+entry = "META-INF/jarjar/neoforge-26.1.2.24.jar"
+target = []
+
+[mods.saecularia]
+from = "scena"
+entry = "META-INF/jarjar/neoforge-26.1.2.2.jar"
+target = []
+
+[mods.saecularia-core]
+from = "saecularia"
+entry = "META-INF/jarjar/saecularia-caudices-core-26.1.2.2.jar"
+target = []
+
+[mods.scena-core]
+from = "scena"
+entry = "META-INF/jarjar/scena-core-26.1.2.24.jar"
+target = []
+
+[mods.chiselsandbits-api]
+from = "chiselsandbits"
+entry = "META-INF/jarjar/chisels-and-bits-api-26.1.2.79.jar"
+target = []
+
+[mods.chiselsandbits-core]
+from = "chiselsandbits"
+entry = "META-INF/jarjar/chisels-and-bits-core-26.1.2.79.jar"
+target = []
+
+[mods.ftbteams]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-neoforge/26.1.2.5/ftb-teams-neoforge-26.1.2.5.jar"
+sha512 = "c1146deca14d6428bce6eeae4a1fcac2f14495298a1f1778df787ee4a34ac3b84fd98f4a18eaee16e3402015a88d1d386934ee9c0111fe986c45cee7483220a8"
+target = []
+
+[mods.ftblibrary]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-neoforge/26.1.2.13/ftb-library-neoforge-26.1.2.13.jar"
+sha512 = "8db292a177a6d4c21dcc8fa9914fc340ff2c05c15740f437ff5689fd003a20d3abd9d1a00394aaf345288a4e6bbbf886d347143345b52cb44b0ace95fd231a6b"
+target = []
+
+[profile.ftbteams.mods]
+ftbteams = { target = ["server", "client"] }
+ftblibrary = { target = ["server", "client"] }
+
+[profile.rts.mods]
+folkways_vanilla = { target = ["server", "client"] }
+
+[profile.jech.mods]
+jecharacters = { target = ["client"] }
+
+[profile.jech5.mods]
+jecharacters5 = { target = ["client"] }
+
+[mods.sodium]
+url = "https://cdn.modrinth.com/data/AANobbMI/versions/zg4YQ9EL/sodium-neoforge-0.9.2%2Bmc26.1.2.jar"
+sha512 = "899c2d888831c4044877955ab06b5333c6e17bd89b543d4f5bd0e188caca8791727bd18e5e9c5fe52cc14aa6e4173b8ba4905416914126c48d70135318ef1012"
+target = []
+
+[mods.iris]
+url = "https://cdn.modrinth.com/data/YL57xq9U/versions/qE5Y7GrZ/iris-neoforge-1.11.4%2Bmc26.1.2.jar"
+sha512 = "751cc32fbc319e2549759aa8ed2c798fa8e3a7a32924a27f6f80f81aa2634a5d9d726828348b271d70449c6d25d1fee352cec932185aa066da109414f0a7678f"
+target = []
+
+[profile.iris.mods]
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+
+[profile.shoulder.mods]
+shouldersurfing = { target = ["client"] }
+
+[profile.diorama.mods]
+diorama = { target = ["client"] }
+
+[profile.appleskin.mods]
+appleskin = { target = ["server", "client"] }
+
+[profile.curios.mods]
+curios = { target = ["client", "server"] }
+
+[profile.golems.mods]
+modulargolems = { target = ["server", "client"] }
+l2library = { target = ["server", "client"] }
+
+[profile.storage_functional.mods]
+functionalstorage = { target = ["client", "server"] }
+titanium = { target = ["client", "server"] }
+
+[profile.ae2.mods]
+ae2 = { target = ["server", "client"] }
+guideme = { target = ["server", "client"] }
+
+[profile.rs2.mods]
+refinedstorage = { target = ["server", "client"] }
+
+[profile.storage_sophisticated.mods]
+sophisticatedstorage = { target = ["client", "server"] }
+sophisticatedcore = { target = ["client", "server"] }
+
+[profile.storage_backpacks.mods]
+sophisticatedbackpacks = { target = ["client", "server"] }
+sophisticatedcore = { target = ["client", "server"] }
+
+[profile.storage_colossal.mods]
+colossalchests = { target = ["client", "server"] }
+cyclopscore = { target = ["client", "server"] }
+
+[profile.storage_drawers.mods]
+storagedrawers = { target = ["client", "server"] }
+
+[profile.storage_toms.mods]
+toms_storage = { target = ["client", "server"] }
+
+[profile.jei.mods]
+jei = { target = ["client"] }
+mezz_config = { target = ["client"] }
+
+[profile.carving.mods]
+chiselsandbits = { target = ["server", "client"] }
+
+[profile.airline.mods]
+folkways_airline = { target = ["client", "server"] }
+
+[profile.talk.mods]
+folkways_talk = { target = ["server", "client"] }
+
+[profile.conversations.mods]
+folkways_assistant = { target = ["server", "client"] }
+folkways_talk = { target = ["server", "client"] }
+
+[profile.assistant-live.neoforge]
+jvm_args = [
+  "-Xmx2G", "-Dfolkways.assistant.provider=deepseek", "-Dfolkways.assistant.baseUrl=https://api.deepseek.com",
+  "-Dfolkways.assistant.model=deepseek-v4-flash",
+]
+
+[profile.assistant-live.neoforge.client]
+options = { version = "4790", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }
+
+[profile.assistant-screenshot.neoforge.client]
+options = { version = "4790", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }

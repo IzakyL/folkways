@@ -1,3 +1,5 @@
+import { combat } from "../../platforms/combat";
+import { java, ponder } from "../../platforms/java";
 import { expect } from "@playwright/test";
 import { defineTask, javaTask, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { readFileSync } from "node:fs";
@@ -20,9 +22,9 @@ export const PONDER_DINING = defineTask<void, { lesson: boolean; indexed: boolea
     "io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems",
     "net.createmod.ponder.foundation.PonderIndex",
     "net.createmod.ponder.foundation.PonderStoryBoardEntry",
-    "net.minecraft.resources.ResourceLocation",
+    "io.github.izakyl.folkways.core.base.PlatformIds",
   ], body: `
-var id = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "dining");
+var id = PlatformIds.of("folkways_vanilla", "dining");
 var folder = Scenes.declared().stream()
     .filter(candidate -> candidate.scenes().stream().anyMatch(scene -> scene.id().equals(id)))
     .findFirst().orElseThrow();
@@ -38,16 +40,15 @@ return Map.of("lesson", Lessons.has(id), "indexed", indexed, "playback", !access
 
 export const OPEN_PONDER = defineTask<{ id: string }, boolean>({
   name: "folkways.visual.ponder-open", side: "client",
-  source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.client.ponder.PonderHint", "net.minecraft.resources.ResourceLocation", "net.minecraft.client.Minecraft"], body: `
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.client.ponder.PonderHint", "io.github.izakyl.folkways.core.base.PlatformIds", "net.minecraft.client.Minecraft"], body: `
 Minecraft.getInstance().setScreen(null);
-PonderHint.play(ResourceLocation.parse(Args.of(ctx).string("id"))); return true;
+PonderHint.play(PlatformIds.parse(Args.of(ctx).string("id"))); return true;
 ` }),
 });
 
 export const READ_PONDER = defineTask<{ seek: number }, { id: string; total: number; time: number; keyframes: number[]; text: string[] }>({
   name: "folkways.visual.ponder-read", side: "client", timeoutMs: 20_000,
-  source: javaTask({ imports: ["net.minecraft.client.Minecraft", "net.createmod.ponder.foundation.ui.PonderUI",
-    "net.createmod.ponder.foundation.element.TextWindowElement"], body: `
+  source: javaTask({ imports: ["net.minecraft.client.Minecraft", ponder.ui, ponder.textWindow], body: `
 var ui = (PonderUI)((Minecraft)ctx.client()).screen;
 int seek = (int)Args.of(ctx).number("seek");
 if (seek >= 0) ui.seekToTime(seek);
@@ -60,7 +61,7 @@ scene.forEachVisible(TextWindowElement.class, element -> {
  try { text.add(((java.util.function.Supplier<String>)getter.get(element)).get()); }
  catch (Exception error) { throw new RuntimeException(error); }
 });
-return Map.of("id", scene.getId().toString(), "total", scene.getTotalTime(), "time", scene.getCurrentTime(),
+return Map.of("id", scene.${ponder.sceneId}.toString(), "total", scene.getTotalTime(), "time", scene.getCurrentTime(),
  "keyframes", keyframes, "text", text);
 ` }),
 });
@@ -84,13 +85,13 @@ export const SET_GUI_SCALE = defineTask<{ scale: number }, boolean>({
   name: "folkways.visual.gui-scale", side: "client",
   source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `
 var minecraft = (Minecraft)ctx.client();
-minecraft.options.guiScale().set((int)Args.of(ctx).number("scale")); minecraft.resizeDisplay(); return true;
+minecraft.options.guiScale().set((int)Args.of(ctx).number("scale")); minecraft.${java.resizeGui}; return true;
 ` }),
 });
 
 export function ponderCatalog(locale: string): Record<string, string> {
   return Object.assign({}, ...["core", "vanilla", "airline", "assistant"]
-    .map(mod => JSON.parse(readFileSync(`mods/${mod}/src/main/resources/assets/folkways_${mod}/lang/${locale}.json`, "utf8"))));
+    .map(mod => JSON.parse(readFileSync(`mods/common/${mod}/src/main/resources/assets/folkways_${mod}/lang/${locale}.json`, "utf8"))));
 }
 
 export async function setVisualLanguage(client: MinecraftClient, locale: string) {
@@ -104,6 +105,6 @@ export async function setVisualLanguage(client: MinecraftClient, locale: string)
 export const QUIET_TOASTS = defineTask<void, boolean>({
   name: "folkways.visual.quiet-toasts", side: "client",
   source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `
-Minecraft.getInstance().getToasts().clear(); return true;
+Minecraft.getInstance().${combat.toasts}.clear(); return true;
 ` }),
 });

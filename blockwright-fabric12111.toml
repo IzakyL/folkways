@@ -1,0 +1,237 @@
+[fabric]
+minecraft_version = "1.21.11"
+loader_version = "0.20.1"
+jvm_args = ["-Xmx2G"]
+
+[fabric.server]
+eula = true
+world = "flat"
+properties = { "online-mode" = "false", "level-seed" = "folkways-e2e", "allow-flight" = "true" }
+
+[fabric.client]
+connect = "127.0.0.1:25565"
+options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
+
+[mods.folkways_core]
+path = "mods/fabric12111/build/libs/folkways-core-fabric-1.21.11-*.jar"
+
+[mods.folkways_vanilla]
+path = "mods/fabric12111/build/libs/folkways-vanilla-fabric-1.21.11-*.jar"
+
+[mods.folkways_airline]
+path = "mods/fabric12111/build/libs/folkways-airline-fabric-1.21.11-*.jar"
+
+[mods.folkways_assistant]
+path = "mods/fabric12111/build/libs/folkways-assistant-fabric-1.21.11-*.jar"
+
+[mods.folkways_talk]
+path = "mods/fabric12111/build/libs/folkways-talk-fabric-1.21.11-*.jar"
+
+[mods.fabric_api]
+url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.7+1.21.11/fabric-api-0.141.7+1.21.11.jar"
+sha512 = "23758d496268e905b228311dd61fe1c5409323f5ae703d618bce47f50553d1bd882aec218a831079ebf98702646a5f1e12a2c50746a6a1e04c0ddccd8f267487"
+
+[mods.geckolib]
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/gza1A6u9/geckolib-fabric-1.21.11-5.4.7.jar"
+sha512 = "62c70ca303c6499079e7bb3cb0eeba26bbec433560d182151cc21febca1c4c3a4b21377dc8e6b30a4fd88d717b12b6241129326e813705c66e5cc99efa335678"
+
+[mods.elementa]
+url = "https://repo.essential.gg/repository/maven-public/gg/essential/elementa/787/elementa-787.jar"
+sha512 = "2e7b4c51cc684b51db78361458fee3eaf0616b80a1190ec6fd4d912d7f991d1d633de48bd39966df694b1b4258012eeee7f10d88253feafb84449552d743b5a0"
+target = ["client"]
+
+[mods.universalcraft]
+url = "https://repo.essential.gg/repository/maven-public/gg/essential/universalcraft-1.21.11-fabric/555/universalcraft-1.21.11-fabric-555.jar"
+sha512 = "d2e70efc96d03591ac8d44163f9af2db4a7dfc50c926bff746ce7580a27adbaffd8ddaed4ec861e79fdca45c629b02e093a8a982c489c07de0c2256670a50c67"
+target = ["client"]
+
+[mods.fabric_language_kotlin]
+url = "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar"
+sha512 = "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7"
+target = ["client"]
+
+[mods.jei]
+url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/Pj3koDJv/jei-1.21.11-fabric-27.38.0.98.jar"
+sha512 = "56e0f03dd3343a25f8655b35eea241b45e3627e18a0126bd73ea8f4286ae488e6dda9abe8f356213ecbde9708424ac40c23d69c6ca506f20850e049eb59107aa"
+target = ["client"]
+
+[mods.appleskin]
+url = "https://cdn.modrinth.com/data/EsAfCjCV/versions/59ti1rvg/appleskin-fabric-mc1.21.11-3.0.8.jar"
+sha512 = "d32206cb8d6fac7f0b579f7269203135777283e1639ccb68f8605e9f5469b5b54305fd36ba82c64b48b89ae4f1a38501bfb5827284520c3ec622d95edcfa34de"
+target = []
+
+[profile.appleskin.mods]
+appleskin = { target = ["server", "client"] }
+
+[mods.diorama]
+url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/H4ZynzH0/diorama-0.15.1%2B1.21.11.jar"
+sha512 = "cad7645eefcede9c59f4c287b9d8fe60066a1362aed3f301e42eb1f35c9cd58c037e218d0b5567f7848388ed943cf9059ba79ff8759ec26d5d0727f2ef12adc5"
+target = []
+
+[profile.diorama.mods]
+diorama = { target = ["client"] }
+
+[mods.shouldersurfing]
+url = "https://cdn.modrinth.com/data/kepjj2sy/versions/s8f8Bi3m/ShoulderSurfing-Fabric-1.21.11-5.2.0.jar"
+sha512 = "338288d7f23d9e09761f2356a1422dcf6b0a086a5bc59282105df3864b754d6e2e8b0291117b7de85092ce63e4cec8b64c2c667a35ab92f23d449c1115e3ab0d"
+target = []
+
+[mods.forgeconfigapiport]
+url = "https://cdn.modrinth.com/data/ohNO6lps/versions/uXrWPsCu/ForgeConfigAPIPort-v21.11.1-mc1.21.11-Fabric.jar"
+sha512 = "28791c992d613da14b8685505d3ef632ed53b5f1e1d517f0b41677d10f8419f192dfbde991308df6cda5d0f113c0aa8fc18ecf4a0834029403b16d2f68dc52d6"
+target = []
+
+[mods.jecharacters5]
+url = "https://cdn.modrinth.com/data/I7k4B65h/versions/U6GzTdsh/jecharacters-1.21.11-fabric-5.1.0.jar"
+sha512 = "1fc3fe54439744ec3a3277250eca368c0c44af7156b9ed8f9d0be6fdc0078aa549bba1daa59f12d9bc54db184ac1fca0b6805b202c9ab1e9eb68136dacbd8087"
+target = []
+
+[profile.jech5.mods]
+jecharacters5 = { target = ["client"] }
+
+[mods.jecharacters]
+url = "https://cdn.modrinth.com/data/I7k4B65h/versions/XmytGEik/jecharacters-1.21.10-fabric-4.6.9.jar"
+sha512 = "c2599cdccfb42d72b782343597adf69344bf2b354f0fa47d983bf1cb8e439e37f1965fd51f75b7fb1024c9eeb00671886c3861827c880bb93e11660d0436ef60"
+target = []
+
+[mods.pinin]
+from = "jecharacters"
+entry = "META-INF/jars/PinIn-*.jar"
+target = []
+
+[mods.storagedrawers]
+url = "https://cdn.modrinth.com/data/guitPqEi/versions/R50iQgTX/StorageDrawers-fabric-1.21.11-20.0.1.jar"
+sha512 = "02c79a5de9bbf7961e3fccec67d5f801cb0d2aa83c781e270ae5b7fb0ed6148cba8de538957aee9033d744db4bf55ea0797de0aaa898541b6acae43002f3290d"
+target = []
+
+[mods.toms_storage]
+url = "https://cdn.modrinth.com/data/XZNI4Cpy/versions/FydlCSUl/toms_storage_fabric-1.21.11-2.8.0.jar"
+sha512 = "7c9cae7eec64e70edfbe12cd1ff5619b8ccb1e49a664ec6b28008cb866a658045cfc18960ab6574743cb5ce2af837509d851fc3702ab1cd9a2aae8228789ad69"
+target = []
+
+[mods.colossalchests]
+url = "https://cdn.modrinth.com/data/V8HM9qmm/versions/JD2BySlm/colossalchests-1.21.11-fabric-1.8.10-230.jar"
+sha512 = "80350f696adb4b909810d7e9880de9147e57a093581dee7075abcd97fec9aafc19bf49715a7396970265a9554f978af89c71aaf27dcbe3e2c3ffe0355a0ebef5"
+target = []
+
+[mods.cyclopscore]
+url = "https://cdn.modrinth.com/data/Z9DM0LJ4/versions/g86bbBfU/cyclopscore-1.21.11-fabric-1.25.5-964.jar"
+sha512 = "42044d2d1995de12cd4ceb2d35931012f6f9a998be7015e216579970191864a29abab05f016d81d93c2dad3482c1191522e0d8064c0d15d8f46f77a396690016"
+target = []
+
+[mods.chiselsandbits]
+url = "https://mediafilez.forgecdn.net/files/7657/336/chisels-and-bits-fabric-21.11.45.jar"
+sha512 = "fe1777e2e991f49f13f14f81772c6fe4adbe78cb5ced1837a6fcf4b8ca50fa15f7dac7eb041b30546dd36fc1f88ab8d44ec6a9773604db9dd48086db2aaf8672"
+target = []
+
+[mods.chiselsandbits-api]
+from = "chiselsandbits"
+entry = "META-INF/jars/chisels-and-bits-fabric-21.11.45-api-remapped.jar"
+target = []
+
+[mods.chiselsandbits-core]
+from = "chiselsandbits"
+entry = "META-INF/jars/chisels-and-bits-fabric-21.11.45-core-remapped.jar"
+target = []
+
+[mods.scena]
+from = "chiselsandbits"
+entry = "META-INF/jars/fabric-21.11.13.jar"
+target = []
+
+[mods.scena-core]
+from = "scena"
+entry = "META-INF/jars/scena-fabric-21.11.13-core-remapped.jar"
+target = []
+
+[mods.saecularia]
+from = "scena"
+entry = "META-INF/jars/fabric-21.11.4.jar"
+target = []
+
+[mods.saecularia-core]
+from = "saecularia"
+entry = "META-INF/jars/saecularia-caudices-fabric-21.11.4-core-remapped.jar"
+target = []
+
+[mods.ftbteams]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-fabric/2111.1.1/ftb-teams-fabric-2111.1.1.jar"
+sha512 = "d5438fce70351abc09963c1f23acf67c8238e1e719920134b556a636e49e90f75b1ec9a9e42266ed4ed7e978254f9cf326fb4416f9556e4e2bfd2c09c41cd53e"
+target = []
+
+[mods.ftblibrary]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-fabric/2111.1.1/ftb-library-fabric-2111.1.1.jar"
+sha512 = "05751ac6e9b8aa7ee3ea1bc7b85ac13de1343b6e1c5734c895e0cf4f9a85c989ae3ad495dfda56b09690463bb317892aab256c4698ba566609e2b27f0824f002"
+target = []
+
+[mods.architectury]
+url = "https://cdn.modrinth.com/data/lhGA9TYQ/versions/uNdfrcQ8/architectury-19.0.1-fabric.jar"
+sha512 = "7ca532844a0ed3d35e8515e13d1e84f8eadfceaae93281b79ad6b4dac253f4634e3dfcc7592f9543871dec117e1a3092c196ba5eae33735162de223be19dc4ad"
+target = []
+
+[profile.ftbteams.mods]
+ftbteams = { target = ["server", "client"] }
+ftblibrary = { target = ["server", "client"] }
+architectury = { target = ["server", "client"] }
+
+[profile.rts.mods]
+folkways_vanilla = { target = ["server", "client"] }
+
+[profile.jei.mods]
+jei = { target = ["client"] }
+
+[mods.sodium]
+url = "https://cdn.modrinth.com/data/AANobbMI/versions/rkdTcxoT/sodium-fabric-0.8.14%2Bmc1.21.11.jar"
+sha512 = "04c43f9e8534b87a52c42ffd51b0e344d4ef92dc9cc52da33d13af6a18bf74b05380d2027f1e0db982698d0aff274c42741c1e21b313b0cd75ed3af005fc98d9"
+target = []
+
+[mods.iris]
+url = "https://cdn.modrinth.com/data/YL57xq9U/versions/ka9PDlsN/iris-fabric-1.10.8%2Bmc1.21.11.jar"
+sha512 = "f0cad4b6af593b6fc25738c4ef5a2b346125f9693d25a0d486858e54798d2ea87b24d1497e1bb4391729d7d9e490f42771f7fb468d4e1420e372d8643f9e2055"
+target = []
+
+[profile.iris.mods]
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+
+[profile.shoulder.mods]
+shouldersurfing = { target = ["client"] }
+forgeconfigapiport = { target = ["client"] }
+
+[profile.jech.mods]
+jecharacters = { target = ["client"] }
+
+[profile.storage_drawers.mods]
+storagedrawers = { target = ["server", "client"] }
+
+[profile.storage_toms.mods]
+toms_storage = { target = ["server", "client"] }
+
+[profile.storage_colossal.mods]
+colossalchests = { target = ["server", "client"] }
+cyclopscore = { target = ["server", "client"] }
+
+[profile.carving.mods]
+chiselsandbits = { target = ["server", "client"] }
+
+[profile.airline.mods]
+folkways_airline = { target = ["client", "server"] }
+
+[profile.talk.mods]
+folkways_talk = { target = ["server", "client"] }
+
+[profile.conversations.mods]
+folkways_assistant = { target = ["server", "client"] }
+folkways_talk = { target = ["server", "client"] }
+
+[profile.assistant-live.fabric]
+jvm_args = [
+  "-Xmx2G", "-Dfolkways.assistant.provider=deepseek", "-Dfolkways.assistant.baseUrl=https://api.deepseek.com",
+  "-Dfolkways.assistant.model=deepseek-v4-flash",
+]
+
+[profile.assistant-live.fabric.client]
+options = { version = "4671", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }
+
+[profile.assistant-screenshot.fabric.client]
+options = { version = "4671", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }

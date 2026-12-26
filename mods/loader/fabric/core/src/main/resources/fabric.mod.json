@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "id": "folkways_core",
+  "version": "${version}",
+  "name": "Folkways Core",
+  "license": "MIT",
+  "accessWidener": "folkways.accesswidener",
+  "environment": "*",
+  "entrypoints": {
+    "folkways_toms_storage": ["io.github.izakyl.folkways.core.shell.toms.TomsIntegration::install"],
+    "server": [
+      "io.github.izakyl.folkways.core.FolkwaysCoreMod::openDeclarations"
+    ],
+    "client": [
+      "io.github.izakyl.folkways.core.FolkwaysCoreMod::openDeclarations",
+      "io.github.izakyl.folkways.core.front.client.ClientEvents",
+      "io.github.izakyl.folkways.core.card.client.CardWindowEvents",
+      "io.github.izakyl.folkways.core.world.client.RoomsClient",
+      "io.github.izakyl.folkways.core.command.client.RtsClient"
+    ],
+    "appleskin": ["io.github.izakyl.folkways.core.shell.appleskin.AppleSkinOverhead"],
+    "emi": [
+      "io.github.izakyl.folkways.core.front.client.FolkwaysEmiPlugin"
+    ],
+    "jei_mod_plugin": [
+      "io.github.izakyl.folkways.core.front.client.FolkwaysJeiPlugin"
+    ],
+    "main": [
+      "io.github.izakyl.folkways.core.FolkwaysCoreMod"
+    ]
+  },
+  "mixins": [
+    "folkways-front-fabric.mixins.json",
+    "folkways-build-fabric.mixins.json",
+    "folkways-combat-fabric.mixins.json",
+    "folkways-world-fabric.mixins.json",
+    "folkways-fabric.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
+    "java": ">=${javaVersion}",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "elementa": ">=787",
+    "universalcraft": ">=555",
+    "fabric-language-kotlin": "*"
+  }
+}

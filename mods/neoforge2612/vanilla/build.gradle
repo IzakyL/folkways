@@ -1,0 +1,2 @@
+ext.platformOverrides = ["io/github/izakyl/folkways/vanilla/person/CastLineDrawing.java"]
+apply from: rootProject.file("../minecraft/26.1.2/renderers.gradle")

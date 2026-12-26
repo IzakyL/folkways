@@ -66,7 +66,6 @@ test("resident talk: speech bubbles in the world, then its settings and AI profi
 
     // The same deterministic conversation as the talk e2e: two residents side by side, facing the player.
     const scene = { first: residents[0].uuid, second: residents[1].uuid, x: origin.x + 2, y: origin.y, z: origin.z + 5, half: 1.25 };
-    // The player stands past the founding beds, so none lies across the foreground.
     await world.command(server, `tp ${player.name} ${scene.x} ${origin.y} ${scene.z - 4.5} 0 0`);
     await world.command(server, `item replace entity ${player.name} weapon.mainhand with minecraft:air`);
     expect(await server.run(PLACE, scene)).toBe(true);

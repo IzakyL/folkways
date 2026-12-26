@@ -1,9 +1,10 @@
+import { target, usesValueInput } from "../shared/harness/platform";
 import { expect, test } from "@playwright/test";
 import { seedInstance } from "@izakyl/blockwright-client";
 import { createServer } from "node:http";
-import { defineTask, javaTask, media, tick, world } from "@izakyl/blockwright-minecraft";
+import { media, tick, world } from "@izakyl/blockwright-minecraft";
 import { mkdirSync } from "node:fs";
-import { ENABLE, EXCHANGE, LANGUAGE, NAME_VISIBLE, PLACE, SCENE, START } from "../shared/talk/talk-tasks";
+import { AI_ENABLE, ENABLE, EXCHANGE, LANGUAGE, NAME_VISIBLE, PLACE, SCENE, START } from "../shared/talk/talk-tasks";
 import { foundColonyFast, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { markSeeded, seededServer } from "../shared/harness/mod-settings";
@@ -67,7 +68,8 @@ test("resident conversations render alternating localized speech bubbles", async
     }
     expect(seen[0]).toBe(seen[3]); expect(seen[1]).toBe(seen[2]); expect(seen[0]).not.toBe(seen[1]);
     // A visible custom name exercises the gap between the vanilla nameplate and the bubble.
-    await world.command(server, `data merge entity ${seen[3]} {CustomName:'{"text":"Speaker"}',CustomNameVisible:1b}`);
+    const speaker = usesValueInput() ? '"Speaker"' : `'{"text":"Speaker"}'`;
+    await world.command(server, `data merge entity ${seen[3]} {CustomName:${speaker},CustomNameVisible:1b}`);
     await expect.poll(async () => { await tick.step(server, 5); await frames(client, 2);
       return client.run(NAME_VISIBLE, { uuid: seen[3] }); }, { timeout: 30_000 }).toBe(true);
     await media.screenshot(client, { path: `${SHOTS}/nameplate.png`, settleTerrain: false });
@@ -97,12 +99,6 @@ test("resident conversations render alternating localized speech bubbles", async
   finally { await pair?.teardown(testInfo); }
 });
 
-const AI_ENABLE = defineTask<{ enabled: boolean }, boolean>({ name: "folkways.talk.e2e.ai-enabled", side: "client",
-  source: javaTask({ imports: ["io.github.izakyl.folkways.talk.TalkConfig", "net.neoforged.neoforge.common.ModConfigSpec"], body: `
-var field = TalkConfig.class.getDeclaredField("AI"); field.setAccessible(true);
-((ModConfigSpec.BooleanValue)field.get(null)).set(Args.of(ctx).flag("enabled", true)); return TalkConfig.ai();
-` }) });
-
 test("AI conversations use generated bubbles and fall back safely", async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);
   mkdirSync(SHOTS, { recursive: true });
@@ -124,7 +120,13 @@ test("AI conversations use generated bubbles and fall back safely", async ({}, t
   if (!address || typeof address === "string") { throw new Error("Missing provider address"); }
   const run = newRunId(); const clientName = `talk-ai-client-${run}`;
   const seed = seedInstance(clientName, { cwd: REPO_ROOT });
-  seed.write("config/folkways_talk-client.toml", "residentTalk = true\ngenerateWithAi = true\nmaxConcurrentRequests = 8\n");
+  if (target().loader === "fabric") {
+    seed.write("config/folkways/TalkSettings.json", JSON.stringify({
+      residentTalk: true, generateWithAi: true, maxConcurrentRequests: 8,
+    }));
+  } else {
+    seed.write("config/folkways_talk-client.toml", "residentTalk = true\ngenerateWithAi = true\nmaxConcurrentRequests = 8\n");
+  }
   // Talk reads the shared jpi-mini profile chosen for it, with the key stored under profile.<id>.
   seed.write("config/jpi-mini/profiles.json", JSON.stringify({ version: 1, profiles: [{ id: "talk-test", provider: "openai-compatible",
     name: "", baseUrl: `http://127.0.0.1:${address.port}/v1`, model: "test-model", imageInput: false }], selections: { folkways_talk: "talk-test" } }));

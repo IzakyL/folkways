@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.vanilla.cookery.pot;
 import com.github.ysbbbbbb.kaleidoscopecookery.api.blockentity.IPot;
 import com.github.ysbbbbbb.kaleidoscopecookery.block.kitchen.PotBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.PotBlockEntity;
-import com.github.ysbbbbbb.kaleidoscopecookery.crafting.container.SimpleInput;
 import com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.PotRecipe;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModItems;
@@ -34,6 +33,7 @@ import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryRefusal;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.testing.KitchenRecoveryWanted;
 import io.github.izakyl.folkways.vanilla.cookery.testing.NativeCookingMatrix;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
@@ -511,7 +511,7 @@ public final class PotGameTests {
     private static void nativeRecipe(GameTestHelper helper, ResourceLocation recipe) {
         Rig rig = new Rig(helper, recipe.getPath(), 1);
         List<ItemStack> inputs = NativeCookingMatrix.ingredients(rig.plan.recipe().ingredients(), rig.plan.flexible(),
-            chosen -> rig.plan.selected(rig.level, new SimpleInput(chosen))).orElseThrow(() ->
+            chosen -> rig.plan.selected(rig.level, KitchenRecipes.Pan.of(chosen))).orElseThrow(() ->
                 new AssertionError("no actual ingredient assignment selects the pinned native recipe: " + recipe));
         Map<Item, Long> expected = new LinkedHashMap<>();
         NativeCookingMatrix.count(expected, new ItemStack(ModItems.KITCHEN_SHOVEL.get()));

@@ -8,9 +8,20 @@
 
 English · [简体中文](docs/README.zh-CN.md)
 
-Folkways is a colony mod for **Minecraft 1.21.1** on **NeoForge**. Found a colony,
+Folkways is a colony mod for **NeoForge 1.21.1** and **Forge 1.20.1**. Found a colony,
 mark its blocks and work areas, and rank each resident's trades. The colony plans
 what to fetch, make, haul and build to keep the settlement running.
+
+**Forge 1.20.1** — All five mods target Java 17 and Forge 47.4.10.
+Use matching Core and Vanilla jars with LDLib2 Forge 2.2.46.b and Kotlin for Forge 4.13.0.
+Airline requires Create 6.0.8. Assistant and Talk are optional. Start a fresh world and keep
+your NeoForge saves separate. The installation table below describes NeoForge.
+See [Forge development setup](docs/CONTRIBUTING.md#development-setup) and
+[integration versions](docs/INTEGRATIONS.md).
+
+On Forge, use the Colony Book in the air to found a colony, then use it again to open the panel.
+Left-click a chest or barrel to register it. Hold a stack in your off hand and use the book on
+a registered container to set its target. Use the book on a bed to recruit a resident.
 
 **Pre-release:** saves, data pack formats and the Java API may change between
 versions. Back up your world before trying a nightly build.
@@ -43,16 +54,32 @@ versions. Back up your world before trying a nightly build.
 
 ## Mods
 
-This repository builds five mods, one per directory under `mods/`. Each ships as
-`folkways-<directory>-*.jar`. Every extension requires Core; Airline also requires Vanilla.
+All seven targets share gameplay in `mods/common/` and select [game and loader adapters](docs/ARCHITECTURE.md).
 
-| Mod                | Directory        | Also requires                                   | What it does                                                                                                                                                   |
+| Loader and Minecraft version | Current status |
+| --- | --- |
+| NeoForge 1.21.1 | Reference build. Follow the installation instructions below. |
+| Forge 1.20.1 | Builds all five mods. See the Forge dependencies above. |
+| Fabric 1.20.1, 1.21.1, 1.21.11 and 26.4.1 | Development builds. All four use Elementa for client screens. |
+| NeoForge 26.1.2 | Development build. All five mods build. The timber well and colony founding tests passed. |
+
+Fabric clients need Elementa 787, UniversalCraft 555 for the corresponding Minecraft version and Fabric Language
+Kotlin 1.14.4. Vanilla requires GeckoLib 4 on 1.20.1 and 1.21.1, and GeckoLib 5 on 1.21.11 and 26.4.1.
+The matching `blockwright-fabric*.toml` lists download links. Fabric 1.21.11 and 26.4.1
+omit the Lessons page because Ponder has no matching builds.
+
+Integration availability varies by version. See [development setup and test coverage](docs/CONTRIBUTING.md#development-setup)
+before trying the Fabric builds.
+
+Every extension requires Core. Airline also requires Vanilla.
+
+| Mod                | Module           | Also requires                                   | What it does                                                                                                                                                   |
 | ------------------ | ---------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Folkways Core      | `mods/core`      | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, stores, direct commands and squads, construction and blueprints |
-| Folkways Vanilla   | `mods/vanilla`   | Core                                            | Residents and their trades among vanilla blocks: farming, herding, fishing, crafting, hauling; built-in building patterns; weapons, equipment and patrols      |
-| Folkways Airline   | `mods/airline`   | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
-| Folkways Assistant | `mods/assistant` | Core; install on both client and server         | An AI agent powered by a large language model (LLM) that checks colony status, answers questions and proposes changes                                          |
-| Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
+| Folkways Core      | `core`           | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, stores, direct commands and squads, construction and blueprints    |
+| Folkways Vanilla   | `vanilla`        | Core                                            | Residents and their trades among vanilla blocks: farming, herding, fishing, crafting, hauling; built-in building patterns; weapons, equipment and patrols      |
+| Folkways Airline   | `airline`        | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
+| Folkways Assistant | `assistant`      | Core; install on both client and server         | An AI agent powered by a large language model (LLM) that checks colony status, answers questions and proposes changes                                          |
+| Folkways Talk      | `talk`           | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 | [Lootr and When Dungeons Arise](docs/INTEGRATIONS.md#lootr) | External mods | Core | Use **Loot area** in a bandit village to collect the ordering player’s personal loot and mine spawners |
 
 In Core's overhead view, giving a new order to a whole squad keeps its ID. Ordering a subset of the squad or
@@ -79,7 +106,7 @@ from builds that shipped them as separate jars, remove the old `folkways-golems-
 `folkways-carving-*.jar`, `folkways-chiselsandbits-*.jar`, `folkways-cookery-*.jar`, `folkways-carts-*.jar`,
 `folkways-firearms-*.jar` and `folkways-create-*.jar`.
 
-With Create, Vanilla also adds [drop pods](docs/INTEGRATIONS.md#drop-pods). For a custom
+With Create on NeoForge 1.21.1, Vanilla also adds [drop pods](docs/INTEGRATIONS.md#drop-pods). For a custom
 [shipboard machine](docs/INTEGRATIONS.md#shipboard-machinery) or vehicle, tell the AI agent what you want
 residents to do. The agent can define a facility with those operations on its card.
 

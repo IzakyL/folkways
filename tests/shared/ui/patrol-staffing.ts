@@ -1,3 +1,4 @@
+import { usesValueInput } from "../harness/platform";
 import { defineTask, javaTask, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 
 /**
@@ -26,7 +27,7 @@ profiles.add(profile.id(),LoadoutProfile.Entry.weapon(ItemSpec.of(Items.STONE_SW
 profiles.assign(colony.residents().stream().map(resident->resident.id()).toList(),Optional.of(profile.id()));
 var route=colony.claims().stream().filter(holding->holding.owner().equals(PatrolContent.BEAT))
  .findFirst().orElseThrow();
-PatrolStaffing.of(colony).configure(player.serverLevel(),route.id(),Set.of(profile.id()),1);
+PatrolStaffing.of(colony).configure(player.${usesValueInput() ? "level" : "serverLevel"}(),route.id(),Set.of(profile.id()),1);
 return profile.id().toString();`,
   }),
 });

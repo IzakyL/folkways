@@ -1,0 +1,14 @@
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
+    repositories {
+        mavenCentral()
+        maven { url = "https://libraries.minecraft.net/" }
+        maven { url = "https://maven.neoforged.net/releases" }
+    }
+}
+
+rootProject.name = "folkways"
+
+// Client fixture used only by the offscreen combat promo profile.
+include ":capture"
+project(":capture").projectDir = new File(platformDirectory, "../../tests/promo/capture")

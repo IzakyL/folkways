@@ -1,0 +1,134 @@
+[fabric]
+minecraft_version = "26.4.1"
+loader_version = "0.20.1"
+jvm_args = ["-Xmx2G"]
+
+[fabric.server]
+eula = true
+world = "flat"
+properties = { "online-mode" = "false", "level-seed" = "folkways-e2e", "allow-flight" = "true" }
+
+[fabric.client]
+connect = "127.0.0.1:25565"
+options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
+
+[mods.folkways_core]
+path = "mods/fabric2641/build/libs/folkways-core-fabric-26.4.1-*.jar"
+
+[mods.folkways_vanilla]
+path = "mods/fabric2641/build/libs/folkways-vanilla-fabric-26.4.1-*.jar"
+
+[mods.folkways_airline]
+path = "mods/fabric2641/build/libs/folkways-airline-fabric-26.4.1-*.jar"
+
+[mods.folkways_assistant]
+path = "mods/fabric2641/build/libs/folkways-assistant-fabric-26.4.1-*.jar"
+
+[mods.folkways_talk]
+path = "mods/fabric2641/build/libs/folkways-talk-fabric-26.4.1-*.jar"
+
+[mods.fabric_api]
+url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0+26.4.1/fabric-api-0.170.0+26.4.1.jar"
+sha512 = "578441b06a128316751ee0747384d63dafac2d9af04d512ddce71fca07d23c704e457203760b9e35401e448f59962ad1899cd5edc580e1c207190e3f27c5baa9"
+
+[mods.geckolib]
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/NsCYcB6H/geckolib-fabric-26.4-5.6.jar"
+sha512 = "077944b9ca6193a8773cb17a4fa6aacdeb95722e059b2d67c6afbeeba5056790dd0db2785e813bae72d09c3bbda88d54f3ec20c0062206e32c5798c9f6854bc1"
+
+[mods.elementa]
+url = "https://repo.essential.gg/repository/maven-public/gg/essential/elementa/787/elementa-787.jar"
+sha512 = "2e7b4c51cc684b51db78361458fee3eaf0616b80a1190ec6fd4d912d7f991d1d633de48bd39966df694b1b4258012eeee7f10d88253feafb84449552d743b5a0"
+target = ["client"]
+
+[mods.universalcraft]
+url = "https://repo.essential.gg/repository/maven-public/gg/essential/universalcraft-26.4-fabric/555/universalcraft-26.4-fabric-555.jar"
+sha512 = "87c58aa05253bb6ef188b14c5b456b4a5d58dadff4d4e0aec91066faf3e389fa97dc05ad9204b542e3160068cc82cfb274975d3f8f7f21f44e91c4afe42fccb2"
+target = ["client"]
+
+[mods.fabric_language_kotlin]
+url = "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar"
+sha512 = "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7"
+target = ["client"]
+
+[mods.appleskin]
+url = "https://cdn.modrinth.com/data/EsAfCjCV/versions/isur8gjV/appleskin-fabric-mc26.4-3.0.10.jar"
+sha512 = "385a0142faf58f37a8c821ce3166a524ec21e6b86fc59cda02a142cab9b7f54206dddc59082f9524329727d56f5374f7b2c96eedd14099e642b525a53cec8212"
+target = []
+
+[profile.appleskin.mods]
+appleskin = { target = ["server", "client"] }
+
+[mods.shouldersurfing]
+url = "https://cdn.modrinth.com/data/kepjj2sy/versions/bxggH06Z/ShoulderSurfing-Fabric-26.4.1-5.4.1.jar"
+sha512 = "d588acc7b8c001557786b0ddbfd68d59480ead3c26d85558d36708f7b7ced3958524c7365510086669a7fd7b133c28729bfbaba5e2faed4feef26b70235d0a9e"
+target = []
+
+[mods.forgeconfigapiport]
+url = "https://cdn.modrinth.com/data/ohNO6lps/versions/SzVdWkgY/forgeconfigapiport-v26.4.2-mc26.4.x%2Bfabric.jar"
+sha512 = "547c98ad5a7bce92086c3bc2dff0cea331227fa856edfdc70a44e7ae49de95042c923d59a79d13ab9aa17de022b7d6dee9722b0cae5302ebb33aadfffd59c6a8"
+target = []
+
+[mods.jei]
+url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/Uflbmx6G/jei-26.4-fabric-32.5.0.15.jar"
+sha512 = "3a4bb765acd52dc83307497146bf3f8b8fa8859348fa20a100386a64f1c8aaa231608265af3a85fd1b8d0a17e316be10bb6ccef584d3ed66918acb867ef1835d"
+target = ["client"]
+
+[mods.mezz_config]
+url = "https://cdn.modrinth.com/data/7tEfOcA7/versions/eIOqHf2u/mezz_config-26.4-fabric-0.7.5.jar"
+sha512 = "f2e35cb5a19f13669084c32fe963f33f227f0a9a3274cd4c790288add38a7158a14becd25965010f8cad2a03ad308b257d0e0214639df1df31e0f2f4f4a919c9"
+target = ["client"]
+
+[mods.toms_storage]
+url = "https://cdn.modrinth.com/data/XZNI4Cpy/versions/QWUYajX9/toms_storage_fabric-26.4-2.13.0.jar"
+sha512 = "24be91c54b4e453efb4e7f17d295b6679f131c9cf152981b6507860e5c983d6eca21c3f8681f41c802b44d3d405d91c18bf0a2dd1e62295a312706ed3098ab3c"
+target = []
+
+[profile.rts.mods]
+folkways_vanilla = { target = ["server", "client"] }
+
+[mods.sodium]
+url = "https://cdn.modrinth.com/data/AANobbMI/versions/Q5eO2uNw/sodium-fabric-0.9.4%2Bmc26.4.jar"
+sha512 = "e4dea8840af5397584f0b665b6acc551ce0170e41f47428b11f18755269203c7ab3133d89e171ea28af14dfdad279e328252246e7d1d137315e258df6cb3f391"
+target = []
+
+[mods.iris]
+url = "https://cdn.modrinth.com/data/YL57xq9U/versions/nBF8yX1c/iris-fabric-1.12.5%2Bmc26.4.1.jar"
+sha512 = "3b5e22f800751527dc4aec523b63cee8f227de561f191b639a82fc82439a53e3a6bfc3be9388c811511076c61744489e3c9d273c5c954f4ee3c70c81d5c0e0a2"
+target = []
+
+[profile.iris.mods]
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+
+[profile.shoulder.mods]
+shouldersurfing = { target = ["client"] }
+forgeconfigapiport = { target = ["client"] }
+
+[profile.jei.mods]
+jei = { target = ["client"] }
+mezz_config = { target = ["client"] }
+
+[profile.storage_toms.mods]
+toms_storage = { target = ["server", "client"] }
+
+[profile.airline.mods]
+folkways_airline = { target = ["client", "server"] }
+
+[profile.talk.mods]
+folkways_talk = { target = ["server", "client"] }
+
+[profile.conversations.mods]
+folkways_assistant = { target = ["server", "client"] }
+folkways_talk = { target = ["server", "client"] }
+
+[profile.assistant-live.fabric]
+jvm_args = [
+  "-Xmx2G", "-Dfolkways.assistant.provider=deepseek", "-Dfolkways.assistant.baseUrl=https://api.deepseek.com",
+  "-Dfolkways.assistant.model=deepseek-v4-flash",
+]
+
+[profile.assistant-live.fabric.client]
+options = { version = "5141", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }
+
+[profile.assistant-screenshot.fabric.client]
+options = { version = "5141", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }

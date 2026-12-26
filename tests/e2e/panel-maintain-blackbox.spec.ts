@@ -1,3 +1,6 @@
+import { java } from "../platforms/java";
+import { containerHas } from "../platforms/items";
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements, visibleBox } from "../ldlib2";
@@ -56,9 +59,9 @@ Args args = Args.of(ctx);
 int scale = (int) args.integer("scale");
 if (mc.options.guiScale().get() != scale) {
     mc.options.guiScale().set(scale);
-    mc.resizeDisplay();
+    mc.${java.resizeGui};
 }
-boolean settled = mc.getOverlay() == null && mc.getLanguageManager().getSelected().equals(args.string("code"));
+boolean settled = mc.${java.overlay} == null && mc.getLanguageManager().getSelected().equals(args.string("code"));
 return Map.of("settled", settled, "width", mc.getWindow().getGuiScaledWidth(), "height", mc.getWindow().getGuiScaledHeight());
 `,
   }),
@@ -93,7 +96,7 @@ for (const stage of twins()) test(stage.title("container card Maintain order rep
     sourceChest = { x: origin.x - 5, y: origin.y, z: origin.z + 5 };
     await stage.lay(server, cover(foundingBox(origin), safeWalkwayBox(origin, targetChest, sourceChest)));
     const founded = await foundColonyFast(server, client, playerName, { origin, residentCount: 3, stage });
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
 
     await prepareSafeWalkwayOn(server, stage, origin, targetChest, sourceChest);
@@ -177,8 +180,8 @@ for (const stage of twins()) test(stage.title("container card Maintain order rep
 async function pollReplenish(server: any, targetChest: any, sourceChest: any) {
   await safeAction(() => world.waitFor(
     server,
-    `if items block ${commandPos(targetChest)} container.* ${DEMAND_ITEM}`
-      + ` if items block ${commandPos(sourceChest)} container.* ${DEMAND_ITEM}`,
+    containerHas(commandPos(targetChest), DEMAND_ITEM)
+      + " " + containerHas(commandPos(sourceChest), DEMAND_ITEM),
     { maxTicks: 2400, stepTicks: 20 },
   ));
   return await replenishSnapshot(server, targetChest, sourceChest, 0, "after_predicate_sprint");

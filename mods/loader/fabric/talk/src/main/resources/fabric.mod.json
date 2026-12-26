@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "folkways_talk",
+  "version": "${version}",
+  "name": "Folkways Talk",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "io.github.izakyl.folkways.talk.client.TalkSetup"
+    ],
+    "folkways": [
+      "io.github.izakyl.folkways.talk.TalkMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
+    "java": ">=${javaVersion}",
+    "fabric-api": "*",
+    "folkways_core": "${version}"
+  }
+}

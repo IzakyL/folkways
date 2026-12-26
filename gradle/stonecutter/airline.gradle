@@ -1,0 +1,15 @@
+// Removal is now reported after the new block has been placed.
+def lifecycle = [
+    "state.getOcclusionShape(world, pos)": "state.getOcclusionShape()",
+    "onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved)":
+        "affectNeighborsAfterRemoval(BlockState state, ServerLevel server, BlockPos pos, boolean moved)",
+    "!state.is(next.getBlock()) && level instanceof ServerLevel server":
+        "!server.getBlockState(pos).is(state.getBlock())",
+    "super.onRemove(state, level, pos, next, moved)":
+        "super.affectNeighborsAfterRemoval(state, server, pos, moved)"
+]
+lifecycle.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

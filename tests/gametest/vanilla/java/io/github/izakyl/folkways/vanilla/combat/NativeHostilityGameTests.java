@@ -135,8 +135,8 @@ public final class NativeHostilityGameTests {
         Zombie loaded = (Zombie) EntityType.loadEntityRecursive(saved, helper.getLevel(), entity -> entity);
         helper.getLevel().addFreshEntity(loaded);
         arena.entities.add(loaded);
-        NativeHostility.joined(new EntityJoinLevelEvent(loaded, helper.getLevel()));
-        NativeHostility.joined(new EntityJoinLevelEvent(loaded, helper.getLevel()));
+        NativeHostilityEvents.joined(new EntityJoinLevelEvent(loaded, helper.getLevel()));
+        NativeHostilityEvents.joined(new EntityJoinLevelEvent(loaded, helper.getLevel()));
         helper.assertValueEqual(
             loaded.targetSelector.getAvailableGoals().stream()
             .filter(

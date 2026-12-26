@@ -233,6 +233,20 @@ public final class InventoryIndexGameTests {
             data.inventory().work(level.getServer(), 20);
             helper.assertTrue(ColonyStocks.available(data.works(), level.getServer(), ItemSpec.of(Items.BREAD)) == 12,
                 "provider-only inventory contributes physical stock");
+            // Dispatch publishes a depot from the latest observation. Publishing or withdrawing it
+            // must leave the underlying provider stock available for planning.
+            record Depot(UUID key, ResourceLocation id, WorkSite site) implements Workshop {
+            }
+            var observed = data.inventory().snapshot();
+            var depot = new Depot(UUID.randomUUID(), OWNER, new WorkSite.AtBlock(at));
+            data.works().publish(OWNER, level.dimension(), List.of(depot));
+            data.inventory().work(level.getServer(), 20);
+            helper.assertTrue(data.inventory().snapshot() == observed,
+                "publishing a workshop must not invalidate its inventory observation");
+            data.works().publish(OWNER, level.dimension(), List.of());
+            data.inventory().work(level.getServer(), 20);
+            helper.assertTrue(data.inventory().snapshot() == observed,
+                "withdrawing a workshop does not withdraw its provider's stock");
             data.works().stores(OWNER, level.dimension(), List.of(at));
             data.inventory().advance(level, data.works(), Map.of());
             data.inventory().work(level.getServer(), 20);

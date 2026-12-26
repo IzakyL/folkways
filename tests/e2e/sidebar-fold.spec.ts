@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { chat, defineTask, input, javaTask, player, screen, tick, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { ancestorsOf, clickElement, panelElements, type Element } from "../ldlib2";
@@ -14,13 +15,14 @@ const SETUP = defineTask<Record<string, never>, boolean>({
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.colony.charter.Charters",
     "io.github.izakyl.folkways.core.colony.charter.CurrentColony",
-    "io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems",
+    "net.minecraft.core.registries.BuiltInRegistries",
     "net.minecraft.world.item.ItemStack", "net.minecraft.world.InteractionHand",
   ], body: `
-var player = ctx.server().getPlayerList().getPlayers().getFirst();
+var player = ctx.server().getPlayerList().getPlayers().get(0);
 var colony = Charters.found(player, "侧栏回归测试的聚落");
 CurrentColony.choose(player, colony);
-player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FolkwaysItems.COLONY_BOOK.get()));
+var book = BuiltInRegistries.ITEM.getOptional(${java.parseId}("folkways_core:colony_book")).orElseThrow();
+player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(book));
 return true;
 ` }),
 });
@@ -28,7 +30,7 @@ return true;
 const ENABLED = defineTask<Record<string, never>, boolean>({
   name: "folkways.debug.enabled", side: "server",
   source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.engine.colony.LaborDebug"], body: `
-return LaborDebug.enabled(ctx.server().getPlayerList().getPlayers().getFirst());
+return LaborDebug.enabled(ctx.server().getPlayerList().getPlayers().get(0));
 ` }),
 });
 
@@ -37,14 +39,16 @@ const INCIDENT = defineTask<{ count: number; key: string; other: boolean }, bool
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.front.api.ui.Pages",
     "io.github.izakyl.folkways.core.work.internal.LaborIncident",
-    "net.neoforged.neoforge.common.NeoForge", "net.minecraft.network.chat.Component",
+    "net.minecraft.network.chat.Component",
   ], body: `
-var p=ctx.server().getPlayerList().getPlayers().getFirst();
+var p=ctx.server().getPlayerList().getPlayers().get(0);
 var colony=Pages.colonyOf(p).orElseThrow().id();
 if(((Boolean)ctx.arg("other")).booleanValue())colony=UUID.randomUUID();
-for(int i=0;i<((Number)ctx.arg("count")).intValue();i++)NeoForge.EVENT_BUS.post(new LaborIncident(colony,
- p.serverLevel().dimension(),(String)ctx.arg("key"),Component.translatable("folkways.debug.incident.refused",
- Component.literal((String)ctx.arg("key")))));
+String key = (String) ctx.arg("key");
+for (int i = 0; i < ((Number) ctx.arg("count")).intValue(); i++) {
+    new LaborIncident(colony, p.level().dimension(), key,
+        Component.translatable("folkways.debug.incident.refused", Component.literal(key))).post();
+}
 return true;
 ` }),
 });
@@ -56,12 +60,14 @@ const CLEAR_QUEUED = defineTask<Record<string, never>, boolean>({
     "io.github.izakyl.folkways.core.front.api.ui.Pages",
     "io.github.izakyl.folkways.core.front.engine.colony.LaborDebug",
     "io.github.izakyl.folkways.core.work.internal.LaborIncident",
-    "net.neoforged.neoforge.common.NeoForge", "net.minecraft.network.chat.Component",
+    "net.minecraft.network.chat.Component",
   ], body: `
-var p=ctx.server().getPlayerList().getPlayers().getFirst();
+var p=ctx.server().getPlayerList().getPlayers().get(0);
 LaborDebug.set(p,true);
-for(int i=0;i<2;i++)NeoForge.EVENT_BUS.post(new LaborIncident(Pages.colonyOf(p).orElseThrow().id(),
- p.serverLevel().dimension(),"discard-probe",Component.literal("discard-probe")));
+for (int i = 0; i < 2; i++) {
+    new LaborIncident(Pages.colonyOf(p).orElseThrow().id(), p.level().dimension(),
+        "discard-probe", Component.literal("discard-probe")).post();
+}
 LaborDebug.set(p,false);return !LaborDebug.enabled(p);
 ` }),
 });
@@ -76,7 +82,7 @@ const SAMPLE = defineTask<Record<string, never>, boolean>({
     "io.github.izakyl.folkways.core.runtime.LaborSnapshot",
     "io.github.izakyl.folkways.core.work.api.NodeState", "net.minecraft.server.level.ServerPlayer",
   ], body: `
-var p=ctx.server().getPlayerList().getPlayers().getFirst();
+var p=ctx.server().getPlayerList().getPlayers().get(0);
 var census=new LaborCensus(100,Map.of(NodeState.READY,5),5,Map.of("PACK_BUSY",3),Map.of("minecraft:wheat",8L),Map.of("idle",2,"working",1));
 var snapshot=new LaborSnapshot(census,0,12,2,Map.of("NO_ROOM",1),
  List.of("PACK_BUSY/folkways_vanilla:haul/TransferNode@test"),List.of());
@@ -109,7 +115,7 @@ const SCALE = defineTask<{ scale: number }, boolean>({
   source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `
 var mc = Minecraft.getInstance();
 mc.options.guiScale().set((int) Args.of(ctx).integer("scale"));
-mc.resizeDisplay();
+mc.${java.resizeGui};
 return true;
 ` }),
 });
@@ -125,7 +131,7 @@ var mc = Minecraft.getInstance(); var window = mc.getWindow();
 return Map.of("width", window.getWidth(), "height", window.getHeight(),
     "guiWidth", window.getGuiScaledWidth(), "guiHeight", window.getGuiScaledHeight(),
     "configuredScale", mc.options.guiScale().get(), "effectiveScale", window.getGuiScale(),
-    "language", mc.getLanguageManager().getSelected(), "loading", mc.getOverlay() != null,
+    "language", mc.getLanguageManager().getSelected(), "loading", mc.${java.overlay} != null,
     "invertWheel", FolkwaysClientConfig.invertWheel());
 ` }),
 });
@@ -178,7 +184,7 @@ test("the book's debug toggle sends bounded diagnostics only while enabled, and 
     const waiting = (lines: string[]) => lines.filter(line => line.includes("No active planning site")).length;
     const openSettings = async () => {
       await player.useItem(client);
-      await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 15_000 });
+      await screen.waitFor(client, "PanelScreenView", { timeoutMs: 15_000 });
       await clickTab(client, "folkways.tab.settings");
     };
     await server.run(SETUP, {});
@@ -228,7 +234,7 @@ test("the book's debug toggle sends bounded diagnostics only while enabled, and 
     await waitForResourceReload(client);
     expect((await client.run(DISPLAY, {})).language).toBe("zh_cn");
     await player.useItem(client);
-    await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 15000 });
+    await screen.waitFor(client, "PanelScreenView", { timeoutMs: 15000 });
 
     for (const item of CASES) {
       await resize(client, item.width, item.height, item.scale);

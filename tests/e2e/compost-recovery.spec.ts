@@ -1,3 +1,4 @@
+import { rules, setDay } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { defineTask, javaTask, screen, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -39,7 +40,8 @@ for (const stage of twins()) test(stage.title("compost recovery: discover player
     await world.command(server, "fill " + block({ ...box.min, y: origin.y - 1 }) + " " + block({ ...box.max, y: origin.y - 1 }) + " minecraft:smooth_stone");
     const founded = await foundColonyFast(server, client, player.name, { origin, residentCount: 1, stage });
     evidence.founding = founded.evidence;
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "gamerule randomTickSpeed 0", "difficulty peaceful", "time set day", "weather clear"]) await world.command(server, command);
+    for (const command of [rules.fixedTime, rules.noMobSpawning, rules.randomTickSpeed(0), "difficulty peaceful", "weather clear"]) await world.command(server, command);
+    await setDay(server);
     cells = { supply: { x: origin.x - 12, y: origin.y, z: origin.z - 11 }, compost: { x: origin.x + 11, y: origin.y, z: origin.z + 10 }, withdrawn: { x: origin.x - 12, y: origin.y, z: origin.z + 12 } };
     await world.command(server, "setblock " + block(cells.supply) + " minecraft:chest{Items:[]}");
     await world.command(server, "setblock " + block(cells.compost) + " minecraft:composter");
@@ -152,7 +154,7 @@ const SET_COMPOST = defineTask<CompostEdit, boolean>({
     "io.github.izakyl.folkways.vanilla.compost.CompostSettings",
     "net.minecraft.world.item.Items",
   ], body: `
-var colony=Colonies.all(ctx.server()).getFirst();
+var colony=Colonies.all(ctx.server()).get(0);
 var args=Args.of(ctx);
 switch(args.string("action")) {
  case "enable" -> CompostSettings.enabled(colony,true);
@@ -218,7 +220,7 @@ const FILL_AND_WITHDRAW = defineTask<{ player: string; compost: Vec; withdrawn: 
   ], members: `
 private static BlockPos point(Object raw){var at=(Map<?,?>)raw;return new BlockPos(((Number)at.get("x")).intValue(),((Number)at.get("y")).intValue(),((Number)at.get("z")).intValue());}
 `, body: `
-var args=Args.of(ctx);var level=ctx.server().overworld();var colony=Colonies.all(ctx.server()).getFirst();var cell=point(args.value("compost"));
+var args=Args.of(ctx);var level=ctx.server().overworld();var colony=Colonies.all(ctx.server()).get(0);var cell=point(args.value("compost"));
 var player=ctx.server().getPlayerList().getPlayerByName(args.string("player"));var input=player.getMainHandItem();
 if(!input.is(Items.WHEAT_SEEDS)||input.getCount()!=64)throw new IllegalStateException("interruption needs the player's actual held 64 wheat seeds");
 if(!(level.getBlockEntity(point(args.value("withdrawn"))) instanceof Container isolated)||!isolated.isEmpty())throw new IllegalStateException("interruption needs an empty physical isolation chest");
@@ -255,7 +257,7 @@ const READ_COMPOST = defineTask<{ compost: Vec; withdrawn: Vec }, State>({
 private static Map<String,Object> item(ItemStack stack){return Map.of("id",BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),"count",stack.getCount());}
 `, body: `
 var level=ctx.server().overworld();var args=Args.of(ctx);var raw=(Map<?,?>)args.value("compost");var cell=new BlockPos(((Number)raw.get("x")).intValue(),((Number)raw.get("y")).intValue(),((Number)raw.get("z")).intValue());
-var colony=Colonies.all(ctx.server()).getFirst();var stores=new ArrayList<Object>();var packs=new ArrayList<Object>();var drops=new ArrayList<Object>();var residents=new ArrayList<Object>();
+var colony=Colonies.all(ctx.server()).get(0);var stores=new ArrayList<Object>();var packs=new ArrayList<Object>();var drops=new ArrayList<Object>();var residents=new ArrayList<Object>();
 for(var at:colony.storesIn(level.dimension())){var store=colony.store(level,at).orElseThrow();for(int slot=0;slot<store.getContainerSize();slot++)if(!store.getItem(slot).isEmpty())stores.add(item(store.getItem(slot)));}
 for(var resident:colony.residents()){
  var entity=level.getEntity(resident.id());if(entity==null)throw new IllegalStateException("colony resident is not loaded");var body=Bodies.of(entity).orElseThrow();

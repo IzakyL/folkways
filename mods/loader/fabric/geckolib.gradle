@@ -1,0 +1,7 @@
+// GeckoLib exposes the nested expression library in its keyframe API.
+dependencies {
+    modCompileOnly project.geckolibBundle
+    compileOnly zipTree(project.geckolibBundle.singleFile).matching {
+        include "META-INF/jars/mclib-20.jar"
+    }
+}

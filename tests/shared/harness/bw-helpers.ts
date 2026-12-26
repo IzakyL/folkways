@@ -1,3 +1,4 @@
+import { ELEMENTA, SCREEN_ACCESS } from "../../platforms/ui";
 import { waitForElement, type Element, type ElementSelector, type PanelHolder, panelElements, aimPoint, LDLIB2_SYMBOLS, type Box } from "../../ldlib2";
 import {
   attempt,
@@ -54,7 +55,8 @@ export function distance(a: Vec3, b: Vec3): number {
 
 /** Lets the client catch up with the server and draw `count` more frames, with or without a screen open. */
 export async function frames(client: MinecraftClient, count: number): Promise<void> {
-  await client.settle({ frames: count, requireNoScreen: false });
+  // Longer camera transitions can take more than five seconds on software renderers.
+  await client.settle({ frames: count, requireNoScreen: false, timeoutMs: Math.max(5_000, count * 100) });
 }
 
 export type ScreenRead = { status: "ok"; screen: screen.Info | null };
@@ -101,12 +103,12 @@ const symbol = (as: string) => {
 
 const MINECRAFT_SCREEN: reflect.SymbolDeclaration[] = [
   { as: "minecraft", className: "net.minecraft.client.Minecraft", method: "getInstance", descriptor: "()Lnet/minecraft/client/Minecraft;", static: true },
-  { as: "minecraft.screen", className: "net.minecraft.client.Minecraft", field: "screen" },
+  ...SCREEN_ACCESS,
 ];
 
 export const PANEL_ROUTES: Record<PanelHolder, reflect.SymbolDeclaration[]> = {
   screen: [...MINECRAFT_SCREEN, ...["screen.modularUI", "modularUI.ui", "ui.rootElement"].map(symbol)],
-  container: [...MINECRAFT_SCREEN, ...["screen.menu", "menu.modularUI", "modularUI.ui", "ui.rootElement"].map(symbol)],
+  container: ELEMENTA ? [] : [...MINECRAFT_SCREEN, ...["screen.menu", "menu.modularUI", "modularUI.ui", "ui.rootElement"].map(symbol)],
 };
 
 export function contentBox(element: Element): Box {

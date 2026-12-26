@@ -1,3 +1,5 @@
+import { earlyKitchen, kitchenLessons as SCENES } from "../platforms/cookery";
+import { java } from "../platforms/java";
 import { seedInstance } from "@izakyl/blockwright-client";
 import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -7,13 +9,11 @@ import { actsForColony, waitForGroundedPlayer } from "../shared/colony/colony-fo
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { REPO_ROOT, tracePath } from "../shared/harness/out-paths";
 import { markSeeded, seededServer } from "../shared/harness/mod-settings";
+import { isForge } from "../shared/harness/platform";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames, safeScreen, screenName } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 import { waitForResourceReload } from "../shared/harness/resource-reload";
-
-const SCENES = ["cookery_orders", "cookery_tools", "cookery_heat", "cookery_millstone", "cookery_spit", "cookery_steamer",
-  "cookery_pots", "cookery_rice", "cookery_equipment", "cookery_tray", "cookery_teapot", "cookery_chain"];
 
 // Presentation seeking replays Ponder's own schedule only. Real production is tested separately.
 const READ_SCENE = defineTask<{ seek: number }, { id: string; title: string; time: number; total: number; keyframes: number[]; scenes: string[]; devices: any[]; residents: any[]; mills: any[] }>({
@@ -51,10 +51,10 @@ return Map.of("id",scene.getId().toString(),"title",scene.getTitle(),"time",scen
 });
 const READ_MODS = defineTask<void, { native: boolean; extension: boolean; nativePot: boolean }>({
   name: "folkways.cookery.ponder-read-mods", side: "any", timeoutMs: 20_000,
-  source: javaTask({ imports: ["net.neoforged.fml.ModList", "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation"], body: `
-return Map.of("native",ModList.get().isLoaded("kaleidoscope_cookery"),
-"extension",io.github.izakyl.folkways.core.shell.api.OptionalIntegrations.COOKERY.enabled(),
-"nativePot",BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath("kaleidoscope_cookery","pot")));
+  source: javaTask({ imports: [java.runtime, "io.github.izakyl.folkways.core.shell.api.OptionalIntegrations", "net.minecraft.core.registries.BuiltInRegistries", "io.github.izakyl.folkways.core.base.PlatformIds"], body: `
+return Map.of("native",GameRuntime.isLoaded("kaleidoscope_cookery"),
+"extension",OptionalIntegrations.COOKERY.enabled(),
+"nativePot",BuiltInRegistries.BLOCK.containsKey(PlatformIds.of("kaleidoscope_cookery","pot")));
 ` }),
 });
 const READ_FOLDERS = defineTask<void, { folders: string[]; scenes: string[] }>({
@@ -68,10 +68,10 @@ return Map.of("folders",Scenes.declared().stream().map(folder->folder.id().toStr
 const READ_REGISTRATION = defineTask<void, any>({
   name: "folkways.cookery.ponder-read-registration", side: "client", timeoutMs: 20_000,
   source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.api.ponder.Scenes", "io.github.izakyl.folkways.core.front.client.Lessons",
-    "net.createmod.ponder.foundation.PonderIndex", "net.createmod.ponder.api.registration.StoryBoardEntry", "net.minecraft.resources.ResourceLocation"], body: `
+    "net.createmod.ponder.foundation.PonderIndex", "net.createmod.ponder.api.registration.StoryBoardEntry", "io.github.izakyl.folkways.core.base.PlatformIds"], body: `
 var rows=new ArrayList<Object>();var access=PonderIndex.getSceneAccess();
 for(var folder:Scenes.declared())if(folder.id().toString().equals("folkways_vanilla:cookery"))for(var scene:folder.scenes()){
- var schematic=ResourceLocation.fromNamespaceAndPath("folkways_vanilla",folder.id().getPath()+"/"+scene.id().getPath());
+ var schematic=PlatformIds.of("folkways_vanilla",folder.id().getPath()+"/"+scene.id().getPath());
  var registered=new ArrayList<Object>();
  for(var pair:access.getRegisteredEntries())if(pair.getValue().getSchematicLocation().equals(schematic)){
   var entry=pair.getValue();registered.add(Map.of("component",pair.getKey().toString(),"entryComponent",entry.getComponent().toString(),
@@ -81,7 +81,7 @@ for(var folder:Scenes.declared())if(folder.id().toString().equals("folkways_vani
   "registered",registered,"bound",Lessons.scenesFor(scene.id()).stream().map(entry->Map.of("component",entry.getComponent().toString(),
    "schematic",entry.getSchematicLocation().toString(),"sameBoard",entry.getBoard()==scene)).toList()));
 }
-return Map.of("scenes",rows,"folder",Lessons.scenesFor(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cookery")).stream()
+return Map.of("scenes",rows,"folder",Lessons.scenesFor(PlatformIds.of("folkways_vanilla", "cookery")).stream()
  .map(entry->Map.of("component",entry.getComponent().toString(),"schematic",entry.getSchematicLocation().toString())).toList());
 ` }),
 });
@@ -118,7 +118,7 @@ const SET_GUI_SCALE = defineTask<{ scale: number }, { scale: number; width: numb
   source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `
 var minecraft=(Minecraft)ctx.client();int scale=(int)Args.of(ctx).number("scale");
 minecraft.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-minecraft.options.guiScale().set(scale);minecraft.resizeDisplay();var window=minecraft.getWindow();
+minecraft.options.guiScale().set(scale);minecraft.${java.resizeGui};var window=minecraft.getWindow();
 return Map.of("scale",window.getGuiScale(),"width",window.getWidth(),"height",window.getHeight(),
 "logicalWidth",window.getGuiScaledWidth(),"logicalHeight",window.getGuiScaledHeight());
 ` }),
@@ -177,7 +177,7 @@ for (const locale of LOCALES) for (const installation of INSTALLATIONS) test("co
     if (locale !== "en_us") {
       await client.run(SET_LANGUAGE, { locale });
       await waitForResourceReload(client);
-      const catalog = JSON.parse(readFileSync("mods/vanilla/src/main/resources/assets/folkways_vanilla/lang/" + locale + ".json", "utf8"));
+      const catalog = JSON.parse(readFileSync("mods/common/vanilla/src/main/resources/assets/folkways_vanilla/lang/" + locale + ".json", "utf8"));
       await expect.poll(async () => client.run(READ_LANGUAGE), { timeout: 30_000 }).toEqual({
         locale, title: catalog["folkways_vanilla.ponder.cookery_orders.header"],
       });
@@ -201,17 +201,22 @@ for (const locale of LOCALES) for (const installation of INSTALLATIONS) test("co
     await world.command(server, "item replace entity " + name + " weapon.mainhand with folkways_core:colony_book");
     await tick.sprint(server, 5);
     await world.command(server, "gamemode survival " + name);
-    const openBook = async () => {
+    const openBook = async (first = false) => {
       await screen.dismiss(client);
       evidence.serverBooks ??= []; evidence.serverBooks.push(await server.run(READ_BOOK));
-      const use = await player.useItem(client);
+      // Forge reserves an unbound air click for quick founding. Use the ground to open the charter.
+      const use = first && isForge()
+        ? await player.useBlock(client, {
+          x: Math.floor(grounded.pos.x), y: Math.floor(grounded.pos.y) - 1, z: Math.floor(grounded.pos.z),
+        }, { face: "up" })
+        : await player.useItem(client);
       evidence.bookUses ??= []; evidence.bookUses.push(use);
       await tick.sprint(server, 3); await frames(client, 4);
       evidence.serverBooks.push(await server.run(READ_BOOK));
-      await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 10_000 });
+      await screen.waitFor(client, "PanelScreenView", { timeoutMs: 10_000 });
       return safeScreen(client);
     };
-    await openBook();
+    await openBook(true);
     await clickElement(client, { id: "folkways.colony.create" });
     await tick.sprint(server, 10);
     expect(await actsForColony(server, name)).toBe(true);
@@ -230,7 +235,10 @@ for (const locale of LOCALES) for (const installation of INSTALLATIONS) test("co
       await clickElement(client, { id: "folkways.lessons.scene.folkways_vanilla." + lesson }, { scrollIntoView: true });
       await frames(client, 5); expect(screenName(await safeScreen(client))).toMatch(/LessonScreen/);
       const scene = await client.run(READ_SCENE, { seek: -1 });
-      expect(scene.id).toBe("folkways_vanilla:" + lesson); expect(scene.scenes, "the visible lesson list contains the chosen scene once").toEqual(["folkways_vanilla:" + lesson]); expect(scene.keyframes.length).toBeGreaterThanOrEqual(4); expect(scene.total).toBeGreaterThan(300);
+      expect(scene.id).toBe("folkways_vanilla:" + lesson);
+      expect(scene.scenes, "the visible lesson list contains the chosen scene once").toEqual(["folkways_vanilla:" + lesson]);
+      expect(scene.keyframes.length).toBeGreaterThanOrEqual(earlyKitchen && lesson === "cookery_equipment" ? 3 : 4);
+      expect(scene.total).toBeGreaterThan(300);
       evidence.scenes.push(scene);
       for (const [index, time] of scene.keyframes.entries()) {
         const frame = await client.run(READ_SCENE, { seek: Math.min(Number(time) + 35, Number(scene.total) - 1) }); await frames(client, 4);

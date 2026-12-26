@@ -82,7 +82,7 @@ for (const locale of ["en_us", "zh_cn"]) test(`resident detail fits mood, recent
     await setVisualLanguage(client, locale);
     const grounded = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
-    const founding = await foundColonyFast(server, client, grounded.name, { origin, residentCount: 2 });
+    const founding = await foundColonyFast(server, client, grounded.name, { origin, residentCount: 2, withBeds: true });
     await tick.sprint(server, 20);
     await openColonyPanelViaBook(server, client, grounded.name, founding.standBlock);
     await clickTab(client, "folkways.tab.residents");

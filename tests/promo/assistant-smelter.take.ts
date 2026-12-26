@@ -18,7 +18,7 @@ import { sleepMs, take } from "./promo-kit";
 // to the depot, the ore cooks in the stream, and the ingots go back to the store, the card on screen throughout.
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
-  "mods/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
+  "mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
 const QUESTION = "鼓风机吹熔岩 能把置物台上的矿烧成锭 拉杆控制离合器 做成工坊吧 仓库缺锭的时候让居民把矿放上去 烧好了再收回仓库";
 
 test("assistant: calibrate a fan smelter and smelt an order through a resident", async ({}, testInfo) => {
@@ -31,7 +31,7 @@ test("assistant: calibrate a fan smelter and smelt an order through a resident",
     const o = s.at(0, 0, 20);
     const smelter = smelterLayout(o);
     run.note("smelter", await buildSmelter(server, o));
-    const cast = await castColony(s, [...smelter.beds, smelter.outbox, smelter.terminal], 2, [s.at(-7, 0, 23), s.at(-5, 0, 24)]);
+    const cast = await castColony(s, [smelter.outbox, smelter.terminal], 2, [s.at(-7, 0, 23), s.at(-5, 0, 24)]);
     run.note("cast", cast);
     // Until the order, nobody takes up workshop work: the residents' own wants (tools) would smelt the ore first.
     run.note("trades", await server.run(TRADES, { colony: cast.colony_id, on: false }));

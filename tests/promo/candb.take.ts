@@ -36,7 +36,7 @@ test("C&B resident construction", async ({}, testInfo) => {
     const workers = Number(process.env.FOLKWAYS_CANDB_WORKERS ?? 1);
     const admission = await admitPromoSettlersFast(server, player, colony_id, workers);
     run.note("admission", admission);
-    expect(admission.residents, "pending admissions must finish before the crew is outfitted").toBe(workers);
+    expect(admission.residents, "the full crew must arrive before outfitting").toBe(workers);
     run.note("crew", await runColonyTask(server, CREW, { colony_id, y: 64, stageX: 0 }));
     const chests = Array.from({ length: 12 }, (_, i) => ({ x: -15 + i, y: 64, z: -10 }));
     for (const at of chests) {

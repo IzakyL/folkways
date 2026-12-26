@@ -65,7 +65,7 @@ public final class FoundingGameTests {
         named.raze();
         unnamed.raze();
 
-        var loaded = ColonyRegistry.load(saved, server.registryAccess());
+        var loaded = ColonyRegistry.load(saved);
         var field = server.overworld().getDataStorage().getClass().getDeclaredField("cache");
         field.setAccessible(true);
         @SuppressWarnings("unchecked")

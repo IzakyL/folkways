@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect } from "@playwright/test";
@@ -83,15 +84,15 @@ export const MODE_PROBE = defineTask<void, Modes>({
   side: "client",
   source: javaTask({
     imports: [
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "io.github.izakyl.folkways.core.front.api.ui.OverheadTools",
       "io.github.izakyl.folkways.core.front.api.ui.ModeOverlays",
       "io.github.izakyl.folkways.core.front.client.ColonyHighlightState",
-      "net.minecraft.resources.ResourceLocation",
     ],
     body: `
 var alpha = new LinkedHashMap<String, Float>();
 for (String name : List.of("build", "rts")) {
-    alpha.put(name, ModeOverlays.alpha(ResourceLocation.fromNamespaceAndPath("folkways_core", name)));
+    alpha.put(name, ModeOverlays.alpha(PlatformIds.of("folkways_core", name)));
 }
 var aimed = Class.forName("io.github.izakyl.folkways.core.front.client.ToolOverlay").getDeclaredMethod("aimed");
 aimed.setAccessible(true);
@@ -132,7 +133,6 @@ export const PREPARE_MODE_LAYERS = defineTask<Scene, boolean>({
       "io.github.izakyl.folkways.core.world.api.ChangeCauses",
       "io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlContent",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.server.MinecraftServer",
       "net.minecraft.server.level.ServerLevel",
       "net.minecraft.world.level.block.Blocks",
@@ -143,7 +143,7 @@ var level = ((MinecraftServer) ctx.server()).overworld();
 var colony = Colonies.of(level.getServer(), UUID.fromString(args.string("colony"))).orElseThrow();
 var origin = new BlockPos((int) args.integer("x"), (int) args.integer("y"), (int) args.integer("z"));
 var dc = DamageControlContent.ID;
-ZoneDrafts.zone(level, colony, ResourceLocation.parse("folkways_vanilla:farm"),
+ZoneDrafts.zone(level, colony, ${java.parseId}("folkways_vanilla:farm"),
     origin.offset(-8, 0, 2), origin.offset(-3, 1, 7), ColonySettings.empty()).orElseThrow();
 var protectedArea = ZoneDrafts.zone(level, colony, dc, origin.offset(3, 0, 2), origin.offset(7, 2, 6),
     ColonySettings.empty().with("repair", new ColonySettings.Value.Flag(false))

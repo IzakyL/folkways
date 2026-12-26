@@ -15,6 +15,7 @@ import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { ensureOut, tracePath } from "../shared/harness/out-paths";
 import { seededServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
+import { platform } from "../shared/harness/platform";
 import { READ_PONDER } from "../shared/capture/ponder";
 import { newRunId } from "../shared/harness/run-id";
 
@@ -66,8 +67,14 @@ test("fixed colony book tabs and the Lessons tree open their Ponder scenes", asy
     const standBlock = founding.standBlock;
 
     await openColonyPanelViaBook(server, client, playerName, standBlock);
-    expect((await panelElements(client)).filter(element => element.id?.startsWith("folkways.tab."))
-      .map(element => element.id)).toEqual(BOOK_PAGES.map(page => page.token));
+    const tabs = (await panelElements(client)).filter(element => element.id?.startsWith("folkways.tab."))
+      .map(element => element.id);
+    // These two versions have no Ponder release. The rest of the book must still open normally.
+    if (platform() === "fabric12111" || platform() === "fabric2641") {
+      expect(tabs).toEqual(BOOK_PAGES.map(page => page.token).filter(token => token !== SHELF.tab));
+      return;
+    }
+    expect(tabs).toEqual(BOOK_PAGES.map(page => page.token));
 
     for (const { lesson, tab: token } of LESSONS) {
       await screen.dismiss(client);
@@ -112,6 +119,7 @@ test("fixed colony book tabs and the Lessons tree open their Ponder scenes", asy
     expect(shelf.some((element) => element.id === "folkways.page.cookery"),
       "the kitchen lesson needs Kaleidoscope Cookery installed").toBe(false);
     expect(shelf.some((element) => element.id === SHELF.category)).toBe(true);
+    expect(shelf.some((element) => element.id === "folkways.lessons.scene.folkways_core.building")).toBe(true);
     expect(shelf.some((element) => element.id === "folkways.lessons.folder.folkways_vanilla.farming"),
       "a folder of one scene is no folder to unfold").toBe(false);
     await clickElement(client, { id: SHELF.scene }, { scrollIntoView: true });

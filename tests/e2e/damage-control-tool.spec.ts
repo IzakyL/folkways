@@ -1,3 +1,5 @@
+import { usesValueInput } from "../shared/harness/platform";
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { clickElement, panelElements, waitForElement } from "../ldlib2";
 import { mkdirSync } from "node:fs";
@@ -47,19 +49,15 @@ type Cell = { x: number; y: number; z: number };
 const PIXEL_TASK = defineTask<Record<string, number>, { x: number; y: number }>({
   name: "folkways.damage-control.pixel", side: "client",
   source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.front.client.Overhead", "net.minecraft.world.phys.Vec3"],
     body: `
 var mc = net.minecraft.client.Minecraft.getInstance();
 var args = Args.of(ctx);
 var min = new net.minecraft.core.BlockPos((int) args.integer("minX"), (int) args.integer("minY"), (int) args.integer("minZ"));
 var max = new net.minecraft.core.BlockPos((int) args.integer("maxX"), (int) args.integer("maxY"), (int) args.integer("maxZ"));
-var camera = mc.gameRenderer.getMainCamera();
-var relative = net.minecraft.world.phys.Vec3.atCenterOf(min).add(
-    net.minecraft.world.phys.Vec3.atLowerCornerOf(max.subtract(min)).scale(0.5)).subtract(camera.getPosition()).toVector3f();
-double depth = relative.dot(camera.getLookVector());
-double half = Math.tan(Math.toRadians(mc.options.fov().get()) / 2.0);
-double wide = half * mc.getWindow().getScreenWidth() / mc.getWindow().getScreenHeight();
-return Map.of("x", (1 - relative.dot(camera.getLeftVector()) / (depth * wide)) * mc.getWindow().getGuiScaledWidth() / 2,
-    "y", (1 - relative.dot(camera.getUpVector()) / (depth * half)) * mc.getWindow().getGuiScaledHeight() / 2);
+var centre = Vec3.atCenterOf(min).add(Vec3.atLowerCornerOf(max.subtract(min)).scale(0.5));
+var pixel = Overhead.projection(mc).point(centre).orElseThrow();
+return Map.of("x", pixel.x(), "y", pixel.y());
 `,
   }),
 });
@@ -71,18 +69,18 @@ const PIXEL = {
 const SERVER = defineTask<undefined, any>({
   name: "folkways.damage-control.server-probe", side: "server",
   source: javaTask({
-    imports: ["io.github.izakyl.folkways.core.colony.internal.ColonyRegistry", "io.github.izakyl.folkways.core.front.engine.colony.ColonyFront"],
+    imports: ["io.github.izakyl.folkways.core.colony.internal.ColonyRegistry", "io.github.izakyl.folkways.core.front.engine.colony.ColonyFront", java.bounds],
     body: `
 var server = ctx.server();
 var colony = ColonyRegistry.get(server).colonies().iterator().next().works();
 var areas = ColonyFront.of(colony).zonesIn(server.overworld()).stream()
     .filter(zone -> zone.delegation().getPath().equals("damage_control")).toList();
 if (areas.isEmpty()) return Map.of("areas", 0, "baselines", 0);
-var zone = areas.getFirst();
-var at = zone.cells().stream().reduce(net.minecraft.core.BlockPos::min).orElseThrow();
-var top = zone.cells().stream().reduce(net.minecraft.core.BlockPos::max).orElseThrow();
-return Map.of("areas", areas.size(), "id", zone.id().toString(), "baselines", colony.kept(net.minecraft.resources.ResourceLocation.parse("folkways_vanilla:damage_control"))
-    .getList("baselines", 10).size(), "extinguish", zone.settings().flag("extinguish"),
+var zone = areas.get(0);
+var at = zone.cells().stream().reduce(GameBounds::min).orElseThrow();
+var top = zone.cells().stream().reduce(GameBounds::max).orElseThrow();
+return Map.of("areas", areas.size(), "id", zone.id().toString(), "baselines", colony.kept(${java.idClass}.tryParse("folkways_vanilla:damage_control"))
+    .${usesValueInput() ? 'getListOrEmpty("baselines")' : 'getList("baselines", 10)'}.size(), "extinguish", zone.settings().flag("extinguish"),
     "repair", zone.settings().flag("repair"), "refill", zone.settings().flag("refill"),
     "at", at.getX()+" "+at.getY()+" "+at.getZ(),
     "min", Map.of("x", at.getX(), "y", at.getY(), "z", at.getZ()),
@@ -110,11 +108,12 @@ return flags;
 const ENVIRONMENTAL_LOSS = defineTask<Cell, boolean>({
   name: "folkways.damage-control.environmental-loss", side: "server",
   source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.world.api.ChangeCauses"],
     body: `
 var level = ctx.server().overworld();
 var args = Args.of(ctx);
 var pos = new net.minecraft.core.BlockPos((int) args.integer("x"), (int) args.integer("y"), (int) args.integer("z"));
-io.github.izakyl.folkways.core.world.api.ChangeCauses.environmental(level, pos);
+ChangeCauses.environmental(level, pos);
 return level.removeBlock(pos, false);
 `,
   }),

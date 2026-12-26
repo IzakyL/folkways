@@ -1,3 +1,6 @@
+import { combat } from "../platforms/combat";
+import { rules } from "../platforms/game-rules";
+import { setCustomName } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -35,7 +38,7 @@ test("GUARD uses real bow and crossbow weapons, and retreat stops pending fire",
     const z = Math.round(player.pos.z) + 4;
     await mustCommand(server, `gamemode spectator ${player.name}`);
     await mustCommand(server, "difficulty normal");
-    await mustCommand(server, "gamerule doMobSpawning false");
+    await mustCommand(server, rules.noMobSpawning);
     await mustCommand(server, `fill ${x - 14} ${y - 1} ${z - 10} ${x + 25} ${y - 1} ${z + 16} minecraft:stone`);
     await tryCommand(server, `fill ${x - 14} ${y} ${z - 10} ${x + 25} ${y + 7} ${z + 16} minecraft:air`);
 
@@ -116,9 +119,9 @@ test("GUARD uses real bow and crossbow weapons, and retreat stops pending fire",
 
 const IMPORTS = [
   "net.minecraft.server.MinecraftServer", "net.minecraft.core.BlockPos", "net.minecraft.world.phys.Vec3",
-  "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.Mob", "net.minecraft.world.entity.EquipmentSlot",
-  "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.entity.projectile.AbstractArrow",
-  "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items", "net.minecraft.core.component.DataComponents",
+  "net.minecraft.world.entity.Mob", "net.minecraft.world.entity.EquipmentSlot",
+  "net.minecraft.world.entity.ai.attributes.Attributes", combat.arrow,
+  "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
   "net.minecraft.network.chat.Component", "io.github.izakyl.folkways.core.colony.api.Colonies",
   "io.github.izakyl.folkways.core.colony.api.Claimed", "io.github.izakyl.folkways.core.world.api.WorldPos",
   "io.github.izakyl.folkways.vanilla.person.PersonBody", "io.github.izakyl.folkways.vanilla.person.PersonContent",
@@ -135,11 +138,11 @@ var args = Args.of(ctx);
 var level = ((MinecraftServer)ctx.server()).overworld();
 int x = Integer.parseInt(args.string("x")), y = Integer.parseInt(args.string("y")), z = Integer.parseInt(args.string("z"));
 var colony = Colonies.mint(level.getServer());
-var body = PersonBody.RESIDENT.get().create(level);
-body.moveTo(x + 2.5, y, z + 2.5);
+var body = PersonBody.RESIDENT.get().create(${combat.spawn});
+body.${combat.move}(x + 2.5, y, z + 2.5);
 var weapon = new ItemStack(args.string("weapon").equals("bow") ? Items.BOW : Items.CROSSBOW);
 weapon.setDamageValue(5);
-weapon.set(DataComponents.CUSTOM_NAME, Component.literal("actual GUARD weapon"));
+${setCustomName("weapon", 'Component.literal("actual GUARD weapon")')};
 body.pack().insert(weapon);
 body.pack().insert(new ItemStack(Items.ARROW, 8));
 level.addFreshEntity(body);
@@ -148,9 +151,9 @@ body.joinColony(colony.id());
 var profiles = LoadoutProfiles.of(colony);
 var armed = profiles.add(profiles.create("Guard").id(), LoadoutProfile.Entry.weapon(ItemSpec.of(weapon.getItem())));
 profiles.assign(List.of(body.id()), Optional.of(armed.id()));
-var monster = EntityType.ZOMBIE.create(level);
+var monster = ${combat.entityTypes}.ZOMBIE.create(${combat.spawn});
 monster.setNoAi(true); monster.setPersistenceRequired();
-monster.moveTo(x + 8.5, y, z + 2.5);
+monster.${combat.move}(x + 8.5, y, z + 2.5);
 monster.getAttribute(Attributes.MAX_HEALTH).setBaseValue(80); monster.setHealth(80);
 monster.getAttribute(Attributes.ARMOR).setBaseValue(0);
 monster.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));

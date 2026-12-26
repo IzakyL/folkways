@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        maven { url = "https://maven.neoforged.net/releases" }
+    }
+}
+
+ext.platformDirectory = settingsDir
+rootProject.name = "folkways-forge"
+apply from: new File(platformDirectory, "../../gradle/modules.gradle")

@@ -198,12 +198,12 @@ return Map.of("explosionDestroy", destroy.get());`,
 export const OPEN_TOWER = defineTask<Vec, boolean>({
   name: "folkways.promo.airport.open-tower", side: "server",
   source: javaTask({
-    imports: ["com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType", "net.minecraft.core.BlockPos",
+    imports: ["io.github.izakyl.folkways.airline.AirportTowerBlock", "net.minecraft.core.BlockPos",
       "net.minecraft.server.MinecraftServer"],
     body: `
 var a = Args.of(ctx);
 var pos = new BlockPos((int) a.integer("x"), (int) a.integer("y"), (int) a.integer("z"));
-BlockUIMenuType.openUI(((MinecraftServer) ctx.server()).getPlayerList().getPlayers().getFirst(), pos);
+AirportTowerBlock.openPanel(((MinecraftServer) ctx.server()).getPlayerList().getPlayers().getFirst(), pos);
 return true;`,
   }),
 });

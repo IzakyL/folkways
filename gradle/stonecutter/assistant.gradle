@@ -1,0 +1,101 @@
+// The initial selection moved from the chained setter to CycleButton.builder.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/(?s)CycleButton\.<String>builder\(([^;]*?)\)(\s+\.withValues\([^;]*?\))\.withInitialValue\(([^;\n]*)\)/,
+        'CycleButton.<String>builder($1, $3)$2')
+}
+def names = [
+    "access.registry(REGISTRY)": "access.lookup(REGISTRY)",
+    "entry.getKey().location()": "entry.getKey().identifier()",
+    "key.setFormatter((value, offset)": "key.addFormatter((value, offset)",
+    "getNarrator().sayChat(text)": "getNarrator().sayChatQueued(text)",
+    "getNarrator().sayNow(text)": "getNarrator().saySystemNow(text)",
+    "state.isSolidRender(minecraft.level, block)": "state.isSolidRender()",
+    "eye.moveTo(position.x,": "eye.snapTo(position.x,",
+    "eyeMark.moveTo(from.x,": "eyeMark.snapTo(from.x,",
+    "receive.accept(Screenshot.takeScreenshot(minecraft.getMainRenderTarget()))":
+        "Screenshot.takeScreenshot(minecraft.getMainRenderTarget(), receive)",
+    "resized.getPixelRGBA(x, y)": "net.minecraft.util.ARGB.toABGR(resized.getPixel(x, y))",
+    "withFont(getTextFieldStyle().font())": "withFont(new net.minecraft.network.chat.FontDescription.Resource(getTextFieldStyle().font()))",
+    'PlatformIds.vanilla("uniform")': 'new net.minecraft.network.chat.FontDescription.Resource(PlatformIds.vanilla("uniform"))'
+]
+names["RenderType.guiTextHighlight()"] = project.name == "26.4.1" ? "net.minecraft.client.gui.GuiPipeline.TEXT_HIGHLIGHT" :
+    "net.minecraft.client.renderer.RenderPipelines.GUI_TEXT_HIGHLIGHT"
+if (project.name == "1.21.11") {
+    // GameRenderer.render now sets up the camera before calling renderLevel. A direct
+    // renderLevel call would reuse the player's view after switching to the shot entity.
+    names["minecraft.gameRenderer.renderLevel(delta);"] =
+        "CaptureCamera.update(minecraft, delta); minecraft.gameRenderer.renderLevel(delta);"
+    names["minecraft.options.setCameraType(cameraType);"] =
+        "minecraft.options.setCameraType(cameraType); CaptureCamera.update(minecraft, frame.delta());"
+}
+if (project.name.startsWith("26.")) {
+    names["graphics.drawCenteredString("] = "graphics.centeredText("
+    names["graphics.drawWordWrap("] = "graphics.textWithWordWrap("
+    names["getFont().getSplitter()"] = "net.minecraft.client.Minecraft.getInstance().font.getSplitter()"
+    names["Font font = getFont()"] = "Font font = net.minecraft.client.Minecraft.getInstance().font"
+    names["RenderSystem.depthMask(false);"] = "context.graphics.nextStratum();"
+    names["RenderSystem.depthMask(true);"] = "context.graphics.nextStratum();"
+    names["context.pose.translate(x, y, 0)"] = "context.pose.translate(x, y)"
+    names["context.pose.scale(scale, scale, 1)"] = "context.pose.scale(scale, scale)"
+    names["ScreenshotCapture.fov(event::setFOV)"] = "ScreenshotCapture.fov(value -> event.setFOV((float) value))"
+
+    // RenderFrame.Pre fires after extraction. Refresh both the shot and the normal frame.
+    names["view.setup(minecraft.level, old, false, false, partial)"] = "view.update(frame.delta())"
+    def render = project.name == "26.4.1" ? "renderLevel()" : "renderLevel(delta)"
+    names["minecraft.gameRenderer.renderLevel(delta);"] =
+        "CaptureCamera.update(minecraft, delta); minecraft.gameRenderer.${render};"
+    names["minecraft.options.setCameraType(cameraType);"] =
+        "minecraft.options.setCameraType(cameraType); CaptureCamera.update(minecraft, frame.delta());"
+}
+if (project.name == "26.4.1") {
+    names["receive.accept(Screenshot.takeScreenshot(minecraft.getMainRenderTarget()))"] =
+        "Screenshot.takeScreenshot(minecraft.gameRenderer.mainRenderTarget(), receive)"
+    names["Minecraft.getInstance().getTimer()"] = "Minecraft.getInstance().getDeltaTracker()"
+    names["net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents"] =
+        "net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents"
+    names["""WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
+            var camera = context.camera().getPosition();
+            CalibrationMarks.render(camera, context.matrixStack());
+            PendingMarks.render(camera, context.matrixStack());
+        });"""] = """LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+            var camera = context.levelState().cameraRenderState;
+            io.github.izakyl.folkways.core.front.client.OverlayBuffers.collect(context.submitNodeCollector(), camera, () -> {
+                CalibrationMarks.render(camera.pos, context.poseStack());
+                PendingMarks.render(camera.pos, context.poseStack());
+            });
+        });"""
+}
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+
+// The camera computes the projection FOV now. The frame and hand hooks
+// still run on GameRenderer, so keep them in their own mixin.
+if (project.name == "26.4.1") {
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/(?s)abstract class CaptureMixin \{.*?\n\}/,
+            java.util.regex.Matcher.quoteReplacement('''abstract class CaptureMixin {
+    @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
+    private void folkways$captureFov(CallbackInfoReturnable<Float> callback) {
+        AssistantSetup.fov(value -> callback.setReturnValue((float) value));
+    }
+}
+
+@Mixin(net.minecraft.client.renderer.GameRenderer.class)
+abstract class CaptureRenderMixin {
+    @Inject(method = "render", at = @At("HEAD"))
+    private void folkways$beforeFrame(CallbackInfo callback) {
+        AssistantSetup.beforeFrame();
+    }
+
+    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
+    private void folkways$hideHand(CallbackInfo callback) {
+        if (AssistantSetup.capturing()) {
+            callback.cancel();
+        }
+    }
+}'''))
+    }
+}

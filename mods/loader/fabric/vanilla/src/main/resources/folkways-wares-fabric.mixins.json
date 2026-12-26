@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.vanilla.wares.mixin",
+  "compatibilityLevel": "JAVA_${javaVersion}",
+  "mixins": [
+    "CraftingTableBlockMixin",
+    "StonecutterBlockMixin",
+    "FurnaceAccessor",
+    "FurnaceTrainingMixin",
+    "FurnaceRemovalMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

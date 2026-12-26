@@ -247,7 +247,12 @@ target = []
 # Measures folkways itself, mixins included; off unless BLOCKWRIGHT_COVERAGE=1 (npm run test:coverage).
 [coverage]
 mods = ["folkways_core", "folkways_vanilla"]
-sources = ["mods/core/src/main/java", "mods/vanilla/src/main/java"]
+sources = [
+    "mods/common/core/src/main/java", "mods/common/vanilla/src/main/java",
+    "mods/minecraft/1.21.1/core/src/main/java", "mods/minecraft/1.21.1/vanilla/src/main/java",
+    "mods/loader/neoforge/core/src/main/java", "mods/loader/neoforge/vanilla/src/main/java",
+    "mods/neoforge1211/core/src/main/java", "mods/neoforge1211/vanilla/src/main/java",
+]
 
 [profile.bench.neoforge]
 jvm_args = ["-Xmx3G"]
@@ -523,7 +528,31 @@ folkways_vanilla = { target = ["server", "client"] }
 folkways_vanilla = { target = ["server", "client"] }
 create = { target = ["server", "client"] }
 
+# Shared client compatibility scenarios. Exercise each recipe browser on its own.
+[profile.emi.mods]
+emi = { target = ["client"] }
+jei = { target = [] }
+
+[profile.jei.mods]
+emi = { target = [] }
+jei = { target = ["client"] }
+
+[profile.golems.mods]
+modulargolems = { target = ["server", "client"] }
+l2library = { target = ["server", "client"] }
+
+[profile.create.mods]
+create = { target = ["server", "client"] }
+
+[profile.rail-map.mods]
+create = { target = ["server", "client"] }
+xaeroworldmap = { target = ["client"] }
+
 # The e2e pair with Shoulder Surfing Reloaded on the client, for the book's aim under its camera.
+[profile.iris.mods]
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+
 [profile.shoulder.mods]
 shouldersurfing = { target = ["client"] }
 
@@ -1178,6 +1207,10 @@ target = []
 
 [profile.diorama.mods]
 diorama = { target = ["client"] }
+
+[profile.conversations.mods]
+folkways_assistant = { target = ["server", "client"] }
+folkways_talk = { target = ["server", "client"] }
 
 # When Dungeons Arise for dungeon showcases.
 [mods.when-dungeons-arise]

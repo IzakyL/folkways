@@ -1,0 +1,443 @@
+[forge]
+minecraft_version = "1.20.1"
+loader_version = "47.4.10"
+jvm_args = ["-Xmx2G"]
+
+[forge.server]
+eula = true
+world = "flat"
+properties = { "online-mode" = "false", "level-seed" = "folkways-e2e", "allow-flight" = "true" }
+
+[forge.client]
+connect = "127.0.0.1:25565"
+options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
+
+[mods.folkways_core]
+path = "mods/forge1201/build/libs/folkways-core-forge-*.jar"
+
+[mods.folkways_vanilla]
+path = "mods/forge1201/build/libs/folkways-vanilla-forge-*.jar"
+
+[mods.folkways_assistant]
+path = "mods/forge1201/build/libs/folkways-assistant-forge-*.jar"
+
+[mods.folkways_talk]
+path = "mods/forge1201/build/libs/folkways-talk-forge-*.jar"
+
+[mods.geckolib]
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/l8N3pwg6/geckolib-forge-1.20.1-4.8.6.jar"
+sha512 = "48492c749e3ef4ed12ee4211430e51b67c4aa05ac022fe18b498686769b430b2de925966b6739d6f277fa8c25dc92028892e4e4259d90f1816ce1415cd37113e"
+target = ["client"]
+
+# Superb Warfare 0.8.9.2 accesses GeoModel timing fields removed in GeckoLib 4.8.5.
+[mods.geckolib_warfare]
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/aC5KMoNg/geckolib-forge-1.20.1-4.8.4.jar"
+sha512 = "443a321a293e3cb92fbbc3c97a38b179a45d1db703cd7bdb123270a9e04e7b7d67d5b06cd8e77a6d4d9139e033e901b9660cccf53ad5f9beaae6d06eae68febf"
+target = []
+
+[mods.ldlib2]
+url = "https://git.tysontheember.dev/TysonTheEmber/LDLib2/releases/download/forge-1.20.1-v2.2.46.b/ldlib2-forge-1.20.1-2.2.46.b.jar"
+sha512 = "d51a5c73735523f6ab102b4a42099116abbf88e494742d38ff3b66af6b4dc1faf38b469ef7cb2aa83c582f3ffb68c1a9030f37c75b31cd093163b72d47093f3e"
+
+# The core client can be loaded without any of these integrations.
+[mods.emi]
+url = "https://cdn.modrinth.com/data/fRiHVvU7/versions/Axuu9I9R/emi-1.1.24%2B1.20.1%2Bforge.jar"
+sha512 = "02743be3476b7dc5668cedbcc5a6d384e9806981833926a83fed76a2800c44da33576e86308c058250718c128d58076f1b62bc53d200464326ace70a43229c8b"
+target = []
+
+[mods.jei]
+url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/IrfJO7PN/jei-1.20.1-forge-15.59.0.212.jar"
+sha512 = "b559b0e470a163e79f4fb445363f9a60a0c583fc481a43a6b724c033049999a8488c7430ca1437a466e603f724b01ce76ff88d0f78a0660a23b3991db7ee8c80"
+target = []
+
+[mods.jecharacters5]
+url = "https://cdn.modrinth.com/data/I7k4B65h/versions/MePp2Yka/jecharacters-1.20.1-forge-5.1.0.jar"
+sha512 = "41676b53a0b3f79291bce1b021a9fbffc626dbf0c3f42122d74cf8a5f8419bc991afdeb3fa612dac211d78e1764e01cd026a4c3ae9d3b4dfdcde087175899545"
+target = []
+
+[profile.jech5.mods]
+jecharacters5 = { target = ["client"] }
+
+[mods.jecharacters]
+url = "https://mediafilez.forgecdn.net/files/9163/762/jecharacters-1.20.1-forge-4.6.12.jar"
+sha512 = "49263809e710bfd081d25b2a033894dccd7642a5f80300ab6ff7e2a8486722ede3acabb05526bf6c7bf9c1d149dae9311e4e227f898328a64375f3291508e327"
+target = []
+
+[mods.diorama]
+url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/iBuaoEIp/diorama-0.15.1%2Bforge-1.20.1.jar"
+sha512 = "9ab3a66c2029bd9f1ceb07a8074db1cc4f7e03f9e0df05c393384eb4878782450a8ec686342d60ee457305503d17cc32e877c17dfd78879d52d3c64281b12afa"
+target = []
+
+[profile.diorama.mods]
+diorama = { target = ["client"] }
+
+[mods.shouldersurfing]
+url = "https://cdn.modrinth.com/data/kepjj2sy/versions/mswaiBSo/ShoulderSurfing-Forge-1.20.1-5.2.0.jar"
+sha512 = "c8e4d88012f0c10b56547bed73525dae0a007225afe2093405b158819d16b8d402b2dce839b0800a14eff3b9a81b9ff249b5918061c45431addbf65f47cd615f"
+target = []
+
+[mods.appleskin]
+url = "https://cdn.modrinth.com/data/EsAfCjCV/versions/XdXDExVF/appleskin-forge-mc1.20.1-2.5.1.jar"
+sha512 = "3176f928fb6c60d27f5edb610ca4ab0236175404eebf32797a1ec6cdd794bb294a260231579578536d03571377e43c6181adc75d8dd2c0733f17fce4f7e636b9"
+target = []
+
+[profile.emi.mods]
+emi = { target = ["client"] }
+
+[profile.jei.mods]
+jei = { target = ["client"] }
+
+[profile.jech.mods]
+jecharacters = { target = ["client"] }
+
+[profile.shoulder.mods]
+shouldersurfing = { target = ["client"] }
+
+[profile.appleskin.mods]
+appleskin = { target = ["client"] }
+
+[mods.kotlinforforge]
+url = "https://cdn.modrinth.com/data/ordsPcFz/versions/mgARHmaN/kotlinforforge-4.13.0-all.jar"
+sha512 = "1a49bac34deb37bb21f8238deb121ab0bcd3dd03c4232da7fb49d7f9e14823c622f70c782d32069b85528371c534ae81dbdc17be5a578a8fcc635709e1792f90"
+
+# Optional storage integrations. Keep the default server independent of every provider.
+[mods.storagedrawers]
+url = "https://cdn.modrinth.com/data/guitPqEi/versions/53npfO5m/StorageDrawers-forge-1.20.1-12.15.1.jar"
+sha512 = "920ff86c0de718bd25ee1d7c1e457defee5ce8b3a166769aba334f5dd669097ff2db46e16e37b85d983814f3d48d14af55985779b155b9932b46751ae30694eb"
+target = []
+
+[mods.functionalstorage]
+url = "https://cdn.modrinth.com/data/cO40ZIg3/versions/XJ0p2eID/functionalstorage-1.20.1-1.2.14.jar"
+sha512 = "f561c2fd4f223e22f485e192aa505ee29f7f4c3a7802c68ae90c698e70ab2c443d1407e0f35051a645926d03fc92380c2b9fa47f7edd5dcd604abfe8858bb486"
+target = []
+
+[mods.titanium]
+url = "https://cdn.modrinth.com/data/1Ro7m06l/versions/Hiz07O4L/titanium-1.20.1-3.8.37.jar"
+sha512 = "57e575c0ec506f3715bee91d134004813a3a18349b1628ff9644079d4917ff40d39a3f92e19ccf5e6ee1b1f92a6368536375ba773d86f0e562d409308c53401f"
+target = []
+
+[mods.sophisticatedcore]
+url = "https://cdn.modrinth.com/data/nmoqTijg/versions/dhjpc9g6/sophisticatedcore-1.20.1-1.5.47.2523.jar"
+sha512 = "92fbb2ba92749d7fdf5a8aa16e282da0389e2ea1eed4f792ddbfa580d35637b8b6d17efc9586443893c1cdb83ab5ccc11aeb543c5bb3d4d485660f3f7b572b8a"
+target = []
+
+[mods.sophisticatedstorage]
+url = "https://cdn.modrinth.com/data/hMlaZH8f/versions/i41v0lcg/sophisticatedstorage-1.20.1-1.5.29.2277.jar"
+sha512 = "f6157a64a364f44661e084f1c94a437b41dbb21a6a129378d94246ee10062833256cd48f23665780efbd521eda4cd1681007ca1d4bed96f1ac1809ec5f074c37"
+target = []
+
+[mods.sophisticatedbackpacks]
+url = "https://cdn.modrinth.com/data/TyCTlI4b/versions/WVSWWqHW/sophisticatedbackpacks-1.20.1-3.26.27.2293.jar"
+sha512 = "36f0ac4b20237f1e2fb5c5559f1cb2a528a45dc6e9e0a4ee8623ce1f435682083caff88cfdd223c11f2239c186a505f8d6b4ac7f35642aa48704f990a5a1abc8"
+target = []
+
+[profile.storage_drawers.mods]
+storagedrawers = { target = ["client", "server"] }
+[profile.storage_functional.mods]
+functionalstorage = { target = ["client", "server"] }
+titanium = { target = ["client", "server"] }
+[profile.storage_sophisticated.mods]
+sophisticatedstorage = { target = ["client", "server"] }
+sophisticatedcore = { target = ["client", "server"] }
+[profile.storage_backpacks.mods]
+sophisticatedbackpacks = { target = ["client", "server"] }
+sophisticatedcore = { target = ["client", "server"] }
+
+[mods.curios]
+url = "https://cdn.modrinth.com/data/vvuO3ImH/versions/IPQlZkz1/curios-forge-5.14.1%2B1.20.1.jar"
+sha512 = "1373f95fd111c977db2f6adcef8e4eb486a2d926a3e17374692dee4ac3d65857de6446c16922b531aa5ace2c23c666a7fcc28c720b2917c1e04808d15648ba87"
+target = []
+
+[mods.accessories]
+url = "https://cdn.modrinth.com/data/jtmvUHXj/versions/HkgYoWJH/accessories-neoforge-1.0.0-beta.49%2B1.20.1.jar"
+sha512 = "faa88e445f832fbd09c236b34878a744e54c6ddb0770e6bed8481931acdbe2dc489fcc17f03447489011c6af22bed47c79efeaf971342ad15b8ced4b5d7c765e"
+target = []
+
+[mods.cloth_config]
+url = "https://cdn.modrinth.com/data/9s6osm5g/versions/XDxq18VI/cloth-config-11.1.165-forge.jar"
+sha512 = "63b799f6a435851c623caabc9d5209716a81151e7f2f06ff5947dce7e74ffad9da9cf952c9256c23ec4e15e29dbd7d982cb0c8367b1e8ef319aeee496126ff9d"
+target = []
+
+[profile.curios.mods]
+curios = { target = ["client", "server"] }
+
+[profile.accessories.mods]
+accessories = { target = ["client", "server"] }
+cloth_config = { target = ["client", "server"] }
+
+[mods.kaleidoscope_cookery]
+url = "https://cdn.modrinth.com/data/v17FatAc/versions/Ghp0qCKY/kaleidoscopecookery-1.6.0-forge%2Bmc1.20.1.jar"
+sha512 = "32928f0af7e1047f6f2b268cda947476608c49b547f094ab71d6ee1498566f68d6777d852ed3d0399d5715d202e9cc3ac03dbc85a5671ee101a99661fd8ed84f"
+target = []
+
+[mods.kaleidoscope_tavern]
+url = "https://cdn.modrinth.com/data/r9RZvhiJ/versions/mUnU2u9e/kaleidoscopetavern-1.2.0-forge%2Bmc1.20.1.jar"
+sha512 = "485bcee9241e97856bb4bdf52d9752911a12c68d770048bbbb8400a8043ba02b312df94aa98d240abe03a94dc2ad0b627327a0029dd2dfa209d82cd1a6677865"
+target = []
+
+[profile.cookery.mods]
+kaleidoscope_cookery = { target = ["server", "client"] }
+
+[profile.cookery-tavern.mods]
+kaleidoscope_cookery = { target = ["server", "client"] }
+kaleidoscope_tavern = { target = ["server", "client"] }
+
+[mods.create]
+url = "https://cdn.modrinth.com/data/LNytGWDc/versions/8amzvn9x/create-1.20.1-6.0.8.jar"
+sha512 = "5b51f5d31437d9bfbf221b67459abd87260d284874e1e23b7ed1d522b23a48059a3b1d2c1c541428da35dc6be15561b4f3c7f36aac6df3a0e8db6a278f6b0316"
+target = []
+
+[mods.xaeroworldmap]
+url = "https://cdn.modrinth.com/data/NcUtCpym/versions/3fGuLVo4/xaeroworldmap-forge-1.20.1-1.45.0.jar"
+sha512 = "c874f83bfca4d4de1b403f07674adaf8079c07f3e41cb78e7f968301a022480d225144267decf8c75affa92ea7a66d6100263b7732829bb80639d3bb499fc587"
+target = []
+
+[profile.create.mods]
+create = { target = ["client", "server"] }
+
+[profile.rail-map.mods]
+create = { target = ["server", "client"] }
+xaeroworldmap = { target = ["client"] }
+
+[mods.createbigcannons]
+url = "https://cdn.modrinth.com/data/GWp4jCJj/versions/ZRgu5o3x/createbigcannons-5.11.4-mc.1.20.1-forge.jar"
+sha512 = "11b919dcce377dfce563c9250e287e870ac22b622ac9b4a4839bcc2ea8b894956d42632ef5f9d2701534aa3eba6f896761e26ada0e6bbd2042353507164b7dd0"
+target = []
+
+[mods.ritchiesprojectilelib]
+url = "https://cdn.modrinth.com/data/B3pb093D/versions/PdGBsNte/ritchiesprojectilelib-2.1.1%2Bmc.1.20.1-forge.jar"
+sha512 = "454e1808261940dc135ed8af4f0fa44296ec502b985104e42178146adc539a29cd7c56369c075f78d60da4f9465229aceaafa8f5724a008205aa65b5a81e4419"
+target = []
+
+[profile.cbc.mods]
+create = { target = ["client", "server"] }
+createbigcannons = { target = ["client", "server"] }
+ritchiesprojectilelib = { target = ["client", "server"] }
+
+[mods.tacz]
+url = "https://cdn.modrinth.com/data/SzzJttH8/versions/AZ6eoM0j/tacz-forge-1.20.1-1.2.0-hotfix2.jar"
+sha512 = "1b44bcf7a6ffd6d2b4b48c2933ae0c290c5c6f127a7b92d6496f934daf1681cfd4d96b050b7632aa07a283e3aa10dc5f70b0e0f35e1f830f511b9a4643a9d81f"
+target = []
+
+[profile.tacz.mods]
+tacz = { target = ["server", "client"] }
+
+[mods.superbwarfare]
+url = "https://cdn.modrinth.com/data/Cd3DYqzn/versions/81Iyv9ao/superbwarfare-0.8.9.2-mc1.20.1-65d985a64-all.jar"
+sha512 = "985e0a3f02deddfaec95db72a3761994030fc2b72ccd53e90c0265c59d9467e09fabac111b1ab1d777b4a66c03e1fa3f9f58c963c471ef40462cf25573bbe4ad"
+target = []
+
+[profile.warfare.mods]
+geckolib = { target = [] }
+geckolib_warfare = { target = ["server", "client"] }
+superbwarfare = { target = ["server", "client"] }
+
+[mods.epicfight]
+url = "https://cdn.modrinth.com/data/vu3NZ5Ma/versions/1NvjO1Rz/epic-fight-20.15.3-mc1.20.1-forge.jar"
+sha512 = "36423596b78b3641e5004201ea5a218a1b6fcce53ae06393f00475570c0187687e24c16eeb9732aa55c6b552f1cb47f2d886553c9306753b656571448f1f849d"
+target = []
+
+[profile.epicfight.mods]
+epicfight = { target = ["server", "client"] }
+
+[mods.astikorcartsredux]
+url = "https://cdn.modrinth.com/data/mnLFouB0/versions/I8Wr3Oid/astikorcartsredux-1.2.5.jar"
+sha512 = "f844b6992e87f1ca139ad1277cffa7c8f15a6523c536d16abc67b1fcca1663aea0572020f69ad0439b6834b6cda3d4bf72af72e40c54ed00ff5e8d420aaa662b"
+target = []
+
+[mods.modulargolems]
+url = "https://cdn.modrinth.com/data/gtGDlsAD/versions/RAtrfHCZ/modulargolems-2.7.9.jar"
+sha512 = "46f9052b27676e58e5b0fe354a738fd28cd75f3b86ccee9631fa5855acd16dce3881066f4f0e04de69da0ce292d32052846b3aa1c352f59e92313b184b9c99fa"
+target = []
+
+[mods.l2library]
+url = "https://cdn.modrinth.com/data/4Vh3BQ3F/versions/YAcKaSOm/l2library-2.5.8.jar"
+sha512 = "2311fc390cb73c18e59cc92f1f92c2cb1c0b5103c5360597166b0e852f8bbe286737dfb3b977d25dc51cc88b268065950f13f2818b466124aba31fdf8cd7235a"
+target = []
+
+[profile.carts.mods]
+astikorcartsredux = { target = ["server", "client"] }
+
+[profile.golems.mods]
+modulargolems = { target = ["server", "client"] }
+l2library = { target = ["server", "client"] }
+
+[mods.toms_storage]
+url = "https://cdn.modrinth.com/data/XZNI4Cpy/versions/XELeoPjZ/toms_storage-1.20-1.7.1.jar"
+sha512 = "ac5a057a9fdafa851fca05be77ba68548082119e0b7ac19f2197e418da703bf60f341e65ec76ddc73003682b89159850f6b9dff65147df3c0c9b8e6f58460ce0"
+target = []
+
+[mods.chiselsandbits]
+url = "https://mediafilez.forgecdn.net/files/7620/767/chisels-and-bits-forge-20.1.20.jar"
+sha512 = "01185a236e05a95c909dc91ffbaf3ef1831561230be6e6d6ddc87924adaff3bd3e4ee55a484e77bd6b1e324c8995fa7b953f03f0220649ff9471970668218d77"
+target = []
+
+[profile.storage_toms.mods]
+toms_storage = { target = ["client", "server"] }
+
+[profile.chiselsandbits.mods]
+chiselsandbits = { target = ["client", "server"] }
+
+[mods.colossalchests]
+url = "https://cdn.modrinth.com/data/V8HM9qmm/versions/YQproBHx/ColossalChests-1.20.1-1.8.7.jar"
+sha512 = "7c6e776266057d25789c38a57ddd83ea2a13e181ef40bad21d9295186a5b2d61ea937584baa73e82113a1b2d3e74d7ff3e73d30e121d7601e355fb02cd77d517"
+target = []
+
+[mods.cyclopscore]
+url = "https://cdn.modrinth.com/data/Z9DM0LJ4/versions/YapwTrss/CyclopsCore-1.20.1-1.22.5.jar"
+sha512 = "4e3399ce78e9e1a5fa04073919f6df0ce6687ee5fc921918c6d92821e613baa5c40323f9129a5962edf7232a4671a27c9498b867abbef4c091bda4b53ce82c7e"
+target = []
+
+[mods.fxntstorage]
+url = "https://cdn.modrinth.com/data/h6BAXuvn/versions/oSsfZYxj/fxntstorage-1.2.7%2Bmc-1.20.1-forge.jar"
+sha512 = "8f24fc50eb32640ed370b555422267be099ab0f3b6c445bb7850dc899852aa338a1af60b99d3e7476f2417fe2156fdd26877757e94255b4eccaedecb48a12a4b"
+target = []
+
+[mods.mekanism]
+url = "https://cdn.modrinth.com/data/Ce6I4WUE/versions/uxe1WQp4/Mekanism-1.20.1-10.4.16.80.jar"
+sha512 = "a838bb3fa5550ba3589a81005fde2ca04b5d33417ae65a8060bbc46ba948dec2d16ab0871a55e73e0ca39651b33814eb508b5b85d337e6ed8874b79383f3e6f0"
+target = []
+
+[mods.refinedstorage]
+url = "https://cdn.modrinth.com/data/KDvYkUg3/versions/ZITLFjjf/refinedstorage-1.12.4.jar"
+sha512 = "82b0f695cd360c46645e1587d254066ef1d3d0b6e5be31259604ed618f4ce6d686c579453c7b4fc7ea08d8d206b382b86280a3f49b5516a1094b314a08dbef0d"
+target = []
+
+[mods.ae2]
+url = "https://cdn.modrinth.com/data/XxWD5pD3/versions/QRpVsqDI/appliedenergistics2-forge-15.4.12.jar"
+sha512 = "16c00668c82fc77d166f2917e38e940ef85bb80b05307c0da5d8ecd9f1de9dfb01c7d8fab32da84df1707c4eb3b5993634e794143243694ab66ae59289530457"
+target = []
+
+[mods.guideme]
+url = "https://cdn.modrinth.com/data/Ck4E7v7R/versions/i7Tp1AHw/guideme-20.1.15.jar"
+sha512 = "c08f2ab76b4442a5fcdd19c7ddc6e2a4c74469fd96844d2f868f2fb18517aced97bf40032c3036f7ca4b094de1ded9e3dab57924a49f3a3d499b61a0ecc2a9cc"
+target = []
+
+[profile.storage_colossal.mods]
+colossalchests = { target = ["client", "server"] }
+cyclopscore = { target = ["client", "server"] }
+
+[profile.storage_createStorage.mods]
+fxntstorage = { target = ["client", "server"] }
+create = { target = ["client", "server"] }
+
+[profile.storage_qio.mods]
+mekanism = { target = ["client", "server"] }
+
+[profile.storage_rs.mods]
+refinedstorage = { target = ["client", "server"] }
+
+[profile.storage_ae2.mods]
+ae2 = { target = ["client", "server"] }
+guideme = { target = ["client", "server"] }
+
+[mods.folkways_airline]
+path = "mods/forge1201/build/libs/folkways-airline-forge-*.jar"
+target = []
+
+[profile.airline.mods]
+folkways_airline = { target = ["client", "server"] }
+create = { target = ["client", "server"] }
+
+[mods.valkyrienskies]
+url = "https://cdn.modrinth.com/data/V5ujR2yw/versions/pOkdwuUh/valkyrienskies-120-2.4.11.jar"
+sha512 = "6a0d959ed4bf76f08dcad0e6a360bda842d85386a05f510069eafbcc6b46b4216cdcfd9e377f82e4266b0f07e6b74118d8382af0bafcbdd65712f8a92f16e146"
+target = []
+
+[profile.vs2.mods]
+valkyrienskies = { target = ["client", "server"] }
+
+[profile.airline_vs2.mods]
+folkways_airline = { target = ["client", "server"] }
+create = { target = ["client", "server"] }
+valkyrienskies = { target = ["client", "server"] }
+
+# Shared Playwright scenarios use Create, CBC, EMI, JEI and Modular Golems.
+# Keep the minimal installation available to check optional dependencies separately.
+[profile.e2e.mods]
+folkways_assistant = { target = [] }
+folkways_talk = { target = [] }
+create = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+emi = { target = ["server", "client"] }
+jei = { target = ["client"] }
+modulargolems = { target = ["server", "client"] }
+l2library = { target = ["server", "client"] }
+
+[profile.talk.mods]
+folkways_talk = { target = ["server", "client"] }
+
+[profile.assistant-live.forge]
+jvm_args = [
+  "-Xmx2G", "-Dfolkways.assistant.provider=deepseek", "-Dfolkways.assistant.baseUrl=https://api.deepseek.com",
+  "-Dfolkways.assistant.model=deepseek-v4-flash",
+]
+
+[profile.assistant-live.forge.client]
+options = { version = "3465", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }
+
+[profile.assistant-screenshot.forge.client]
+options = { version = "3465", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }
+
+# Use Java NIO for Epic Fight. Loading Netty 4.1.82's native epoll library can crash the JVM on login.
+[profile.epicfight.forge]
+jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true", "-Dio.netty.transport.noNative=true"]
+
+[profile.epicfight-guest.forge]
+jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true", "-Dio.netty.transport.noNative=true"]
+
+[profile.epicfight-guest.forge.client]
+account = { username = "EpicFightGuest", uuid = "00000000000000000000000000ef0020" }
+
+[profile.epicfight-guest.mods]
+epicfight = { target = ["server", "client"] }
+
+[profile.epicfight-acceptance.forge]
+jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true", "-Dio.netty.transport.noNative=true"]
+
+[profile.epicfight-acceptance.mods]
+epicfight = { target = ["server", "client"] }
+folkways_vanilla = { target = ["server", "client"] }
+
+[profile.warfare-rts.mods]
+geckolib = { target = [] }
+geckolib_warfare = { target = ["server", "client"] }
+superbwarfare = { target = ["server", "client"] }
+
+[profile.warfare-rts.forge.client]
+game_args = ["--width", "1600", "--height", "900"]
+options = { guiScale = "2", overrideWidth = "1600", overrideHeight = "900", tutorialStep = "none", pauseOnLostFocus = "false" }
+
+[mods.ftbteams]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-forge/2001.3.2/ftb-teams-forge-2001.3.2.jar"
+sha512 = "45f8980fa1cfcb7cd772f6a03abb0ac680f7c502dc569839e325553dcaa9105148a2c27a214cd1f1131f6b06bca957f8dd01dfb4a1ccb8e13d49502513480cae"
+target = []
+
+[mods.ftblibrary]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-forge/2001.2.13/ftb-library-forge-2001.2.13.jar"
+sha512 = "433c890fc64b31f140cdb92c6f03f78400bcc105229d1026dbbecb027ff75a8e2f94af5b1eef083d7cf3d37a9afa176731bc59cfeb771d01738353f9f1c113bf"
+target = []
+
+[mods.architectury]
+url = "https://maven.architectury.dev/dev/architectury/architectury-forge/9.2.14/architectury-forge-9.2.14.jar"
+sha512 = "52b8aea6e07f3115b8cf0dd80607d1ed5620464ebc42ebd0cab4c1ecbecc61319a158ad0405259eecec1f287b1c4798b74941937d8da46f0519c18239cbd9d4d"
+target = []
+
+[profile.ftbteams.mods]
+ftbteams = { target = ["server", "client"] }
+ftblibrary = { target = ["server", "client"] }
+architectury = { target = ["server", "client"] }
+
+[mods.touhou_little_maid]
+url = "https://cdn.modrinth.com/data/R0bDWFAW/versions/g1SKoGQJ/touhoulittlemaid-1.5.3-forge%2Bmc1.20.1.jar"
+sha512 = "12f29c14e806bf3aeb4f8399ac02199b419426905a27c3b9c7e019ef9daace09bc40d9b2c5c41ee730ce4b67eda5d0e93e8a8f32879b96b70e6003952c651716"
+target = []
+
+[profile.tacz_models.mods]
+tacz = { target = ["server", "client"] }
+touhou_little_maid = { target = ["server", "client"] }
+
+[profile.conversations.mods]
+folkways_assistant = { target = ["server", "client"] }
+folkways_talk = { target = ["server", "client"] }

@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -42,6 +43,9 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
         "superbwarfare:ah_6", "superbwarfare:a_10a"] },
     });
     const { server, client } = pair;
+    if (await client.run(FIT_WINDOW)) {
+      await frames(client, 5);
+    }
     const shoot = async (name: string) => {
       // Park the pointer off the window so a button's tooltip does not cover the shot.
       await input.move(client, { x: 4, y: 120 });
@@ -50,7 +54,7 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
     };
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
-    for (const command of ["difficulty peaceful", "gamerule doMobSpawning false", "gamerule doDaylightCycle false",
+    for (const command of ["difficulty peaceful", rules.noMobSpawning, rules.fixedTime,
       "time set noon"]) {
       await mustCommand(server, command);
     }
@@ -266,6 +270,32 @@ async function dragAround(client: MinecraftClient, origin: Vec, entities: string
   const to = { x: Math.max(...boxes.map(box => box.right)) + 6, y: Math.max(...boxes.map(box => box.bottom)) + 6 };
   await input.drag(client, { from, to, steps: 8, button: "left" });
 }
+
+// On a smaller X display GLFW clamps the pointer to the monitor edge, even when the screenshot
+// contains the entire window. Keep the profile's 800 x 450 logical layout at single scale there.
+const FIT_WINDOW = defineTask<void, boolean>({
+  name: "folkways.rts-vehicle-window.fit-display", side: "client",
+  source: javaTask({
+    imports: ["net.minecraft.client.Minecraft", "org.lwjgl.glfw.GLFW"],
+    body: `
+var mc = Minecraft.getInstance();
+var window = mc.getWindow();
+var monitor = window.findBestMonitor();
+if (monitor == null) return false;
+var mode = monitor.getCurrentMode();
+if (mode == null || (window.getScreenWidth() <= mode.getWidth() && window.getScreenHeight() <= mode.getHeight())) {
+  return false;
+}
+int width = Math.min(window.getGuiScaledWidth(), mode.getWidth());
+int height = Math.min(window.getGuiScaledHeight(), mode.getHeight());
+window.setWindowed(width, height);
+GLFW.glfwSetWindowPos(window.getWindow(), monitor.getX() + (mode.getWidth() - width) / 2,
+    monitor.getY() + (mode.getHeight() - height) / 2);
+mc.options.guiScale().set(1);
+mc.resizeDisplay();
+return true;`,
+  }),
+});
 
 const ON_FOOT = defineTask<{ residents: string[] }, string[]>({
   name: "folkways.rts-vehicle-window.on-foot", side: "server",

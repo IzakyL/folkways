@@ -1,0 +1,27 @@
+name: Platform source sets
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+            21
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Check Stonecutter exports
+        run: ./gradlew -p gradle/stonecutter check
+      - name: Check full source sets and resources on the porting targets
+        run: |
+          for target in fabric1201 fabric1211 fabric12111 fabric2641; do
+            JAVA_HOME="$JAVA_HOME_25_X64" mods/loader/fabric/gradlew -p "mods/$target" checkSourceLayout processResources
+          done
+          JAVA_HOME="$JAVA_HOME_25_X64" mods/neoforge2612/gradlew -p mods/neoforge2612 checkSourceLayout processResources

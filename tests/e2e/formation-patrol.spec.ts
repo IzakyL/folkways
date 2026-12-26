@@ -1,3 +1,5 @@
+import { combat } from "../platforms/combat";
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -28,7 +30,7 @@ test("four armed residents patrol, initiate combat and independently resume thei
     const z = Math.round(player.pos.z) + 4;
     await mustCommand(server, `gamemode spectator ${player.name}`);
     await mustCommand(server, "difficulty normal");
-    await mustCommand(server, "gamerule doMobSpawning false");
+    await mustCommand(server, rules.noMobSpawning);
     await layFloor(server, { x: x - 5, z: z - 5 }, { x: x + 36, z: z + 25 }, y);
     const route = [8, 18, 4].map(offset => ({
       from: [x + offset, y, z + 7] as [number, number, number], to: [x + offset, y, z + 13] as [number, number, number],
@@ -125,18 +127,18 @@ const SPAWN_ENEMY = defineTask<{ x: number; y: number; z: number }, string>({
   name: "folkways.formation-patrol.enemy", side: "server",
   source: javaTask({
     imports: [
-      "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.EquipmentSlot",
+      "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.EquipmentSlot",
       "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
     ],
     body: `
 var args = Args.of(ctx);
 var level = ((MinecraftServer)ctx.server()).overworld();
-var enemy = EntityType.ZOMBIE.create(level);
+var enemy = ${combat.entityTypes}.ZOMBIE.create(${combat.spawn});
 enemy.setNoAi(true); enemy.setPersistenceRequired();
 enemy.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
 // Extra fixture health leaves time to observe the first hit before four real melee weapons defeat it.
 enemy.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100); enemy.setHealth(100);
-enemy.moveTo(args.integer("x") + 25.5, args.integer("y"), args.integer("z") + 10.5);
+enemy.${combat.move}(args.integer("x") + 25.5, args.integer("y"), args.integer("z") + 10.5);
 level.addFreshEntity(enemy);
 return enemy.getUUID().toString();
 `,

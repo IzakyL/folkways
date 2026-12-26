@@ -1,0 +1,8 @@
+apply from: rootProject.file("create.gradle")
+
+dependencies {
+    api project(":vanilla")
+    modCompileOnly "net.createmod.ponder:Ponder-Forge-1.20.1:1.0.92"
+}
+
+legacyForge.addModdingDependenciesTo sourceSets.test

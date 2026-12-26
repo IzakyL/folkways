@@ -1,3 +1,4 @@
+import { java, registryItem } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
 import { foundColonyFast, setBookGesture, waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
@@ -12,7 +13,7 @@ import { BUDGET } from "../shared/harness/budgets";
 import { commandPos, tryCommand } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 
-const CONFIG_PATH = "blockwright.toml";
+const CONFIG_PATH = "blockwright.toml#create";
 
 // Far enough down the line that the parcel plainly goes by train, near enough that a round trip is quick.
 const RAIL_LINE = 64;
@@ -150,6 +151,9 @@ test("a parcel the colony sends by train waits in its postbox for the train book
       else if (seenAlpha) departure = ticks;
     }
     expect(departure, "the train should leave Alpha on its timetable").not.toBeUndefined();
+    const network = await runColonyTask(server, MAIL_STATE, { ...args, inspect: true });
+    expect(network.available, `the staffed network should publish its barrel stock: ${JSON.stringify(network)}`)
+      .toBe(STOCK);
     await deliverOrderViaCard(server, client, player.name, target, ITEM, ORDERED);
     await tryCommand(server, `tp ${player.name} ${a.x + 6.5} ${gy} ${a.z + 6.5}`);
 
@@ -288,13 +292,13 @@ const MAIL_STATE = defineTask<Record<string, any>, Record<string, any>>({
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
       "io.github.izakyl.folkways.vanilla.create.dispatch.DispatchContent",
       "io.github.izakyl.folkways.core.shell.create.dispatch.MailGate",
+      "io.github.izakyl.folkways.core.item.api.ItemSpec",
+      "io.github.izakyl.folkways.vanilla.create.dispatch.DispatchPresence",
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.registries.BuiltInRegistries",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.server.MinecraftServer",
       "net.minecraft.world.Container",
       "net.minecraft.world.item.ItemStack",
-      "net.neoforged.neoforge.capabilities.Capabilities",
     ],
     body: `
 var server = ctx.server(); var level = server.overworld(); var args = Args.of(ctx);
@@ -317,12 +321,12 @@ for (var t : Create.RAILWAYS.sided(level).trains.values()) {
   train = t.id.toString();
   standing = t.getCurrentStation() == null ? "" : t.getCurrentStation().name;
 }
-var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(args.string("item")));
+var item = ${registryItem}(${java.parseId}(args.string("item")));
 var sender = (PackagePortBlockEntity) level.getBlockEntity(pos(args.value("sender")));
 var waiting = new ArrayList<Object>(); Map<String, Object> gate = null; String bookedTrain = "";
-for (int slot = 0; slot < sender.inventory.getSlots(); slot++) {
+for (int slot = 0; slot < sender.inventory.${java.parcelSlots}; slot++) {
   var stack = sender.inventory.getStackInSlot(slot);
-  if (!PackageItem.isPackage(stack) || !PackageItem.hasOrderData(stack)) continue;
+  if (!PackageItem.isPackage(stack) || !(${java.parcelHasOrder})) continue;
   int order = PackageItem.getOrderId(stack);
   for (var raw : bookings) {
     var booking = (Map<?, ?>) raw;
@@ -339,18 +343,26 @@ for (int slot = 0; slot < sender.inventory.getSlots(); slot++) {
 }
 var receiver = (PackagePortBlockEntity) level.getBlockEntity(pos(args.value("receiver")));
 int atBeta = 0;
-for (int slot = 0; slot < receiver.inventory.getSlots(); slot++) if (PackageItem.isPackage(receiver.inventory.getStackInSlot(slot))) atBeta++;
+for (int slot = 0; slot < receiver.inventory.${java.parcelSlots}; slot++) if (PackageItem.isPackage(receiver.inventory.getStackInSlot(slot))) atBeta++;
 var chest = (Container) level.getBlockEntity(pos(args.value("target")));
 int delivered = 0;
 for (int i = 0; i < chest.getContainerSize(); i++) if (chest.getItem(i).is(item)) delivered += chest.getItem(i).getCount();
 int stock = 0;
-var barrel = level.getCapability(Capabilities.ItemHandler.BLOCK, pos(args.value("sender")).below(2), null);
+var barrel = ${java.itemHandler('pos(args.value("sender")).below(2)')};
 for (int i = 0; barrel != null && i < barrel.getSlots(); i++) if (barrel.getStackInSlot(i).is(item)) stock += barrel.getStackInSlot(i).getCount();
 var answer = new LinkedHashMap<String, Object>();
 answer.put("ok", true); answer.put("train", train); answer.put("standing", standing);
 answer.put("bookings", bookings); answer.put("waiting", !waiting.isEmpty()); answer.put("bookedTrain", bookedTrain);
 answer.put("gate", gate == null ? Map.of() : gate); answer.put("atBeta", atBeta);
 answer.put("delivered", delivered); answer.put("stock", stock);
+if (args.has("inspect")) {
+  var dispatch = (DispatchPresence) presence;
+  var id = UUID.fromString(args.string("network"));
+  var source = dispatch.sources(ItemSpec.of(item)).stream().filter(row -> row.id().equals(id)).findFirst().orElseThrow();
+  answer.put("available", source.count());
+  answer.put("source", source.toString());
+  answer.put("flaw", dispatch.flawOf(id));
+}
 return answer;
 `,
     members: POS,

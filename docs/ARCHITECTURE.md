@@ -11,6 +11,48 @@ what the world cannot tell it: the player's intent (who holds what, how a facili
 out) and derived caches. Derived effects (contributions, nodes, waypoints) are never saved; their sources publish them
 again on startup.
 
+All targets use the same Core, Vanilla, Airline, Assistant and Talk projects and the instrumented Starlark runtime.
+Each project composes four source directories under `mods/`. Keep saves separate across targets.
+
+| Directory | Responsibility |
+| --- | --- |
+| `common/<module>` | Shared Java 17 gameplay, including Labor, planning, reservations, production, UI and scripts |
+| `minecraft/<version>/<module>` | Game signatures, item formats, codecs, rendering and recipe data |
+| `loader/<loader>/<module>` | Registration, event dispatch, networking and loader-specific hooks |
+| `<platform>/<module>` | Dependencies, metadata and exceptions specific to one game and loader combination |
+
+Minecraft 1.20.1 and 1.21.1 skip Stonecutter. Fabric 1.21.11, Fabric 26.4.1 and NeoForge 26.1.2
+use Stonecutter to preprocess shared code, the 1.21.1 game adapters and the selected loader in a separate build
+directory. The two newer Fabric ports also reuse the Fabric 1.21.1 adapters and the game adapters in
+`minecraft/26.1.2`. Use Stonecutter for mechanical API changes and small adapters for changes in behavior.
+Declare each overlapping Java path in the module's `platformOverrides`. The last matching layer wins.
+`checkSourceLayout` compares the compiler inputs with the full original source trees and rejects missing
+files and undeclared or stale overrides. Keep the planner, orders and resident behavior shared.
+
+Shared play packets define field order and limits with `PacketCodec` and `PacketFields` in `core/base/net`.
+Each platform supplies `NativeFields` for version-specific formats such as text components and NBT.
+`PlayChannel` connects shared handlers to the loader and schedules their work on the game thread.
+
+Shared settings declare config paths, defaults and validation rules once. Forge and NeoForge register native specs.
+Fabric stores one JSON file per settings class under `config/folkways/`.
+Mixins with matching injection points can share their Java source
+and configuration lists. Forge adds its reference map and Java compatibility level when packaging these lists.
+
+## Panel sessions
+
+The Colony Book and Airport Tower use the same Folkways protocol on every loader. Only the client builds the
+widget tree. Fabric uses Elementa through the adapters in `loader/fabric/core`. The `prepareFabricPages` task
+redirects the shared pages' widget references to those adapters. Forge and NeoForge render with LDLib2.
+
+On the server, `PanelSession` binds the player to the selected colony or the block they opened. A book page
+registers named actions and snapshot suppliers in `Draw.connect`. On the client, `Draw.build` creates the controls
+and `PanelClient` delivers the latest values, including to editors opened later. The overview and facilities pages
+share one facility snapshot. `PanelMessages` carries requests and changed snapshots over `PlayChannel`.
+
+Each request must match the player's current session. The server checks that the selection is still valid or
+that the same block remains within reach. Gameplay code checks permissions and target ownership before applying
+an action. Use stable identifiers for targets such as residents so sorting or filtering a list stays local.
+
 ## Three foundations
 
 | Layer | Unit | In one line | Packages |
@@ -52,7 +94,7 @@ interface Motion extends Control { … }   // a moving part that can be driven
 
 Controls carry no meaning and are never kept across ticks. Adapter registries (`Controls`, `Ports`) resolve them from
 blocks, capabilities and entities every time, and the highest-priority adapter wins a position. Vanilla adapters live
-in `core/shell/neoforge` and integration adapters in their own `core/shell/<integration>`. A control is only a
+in `core/shell/vanilla` and integration adapters in their own `core/shell/<integration>`. A control is only a
 candidate until a facility refers to it by name.
 
 ### Facilities

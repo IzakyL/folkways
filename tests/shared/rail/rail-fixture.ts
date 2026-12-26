@@ -1,3 +1,5 @@
+import { conductorSeatPos, trainSchedule } from "../../platforms/create";
+import { rules } from "../../platforms/game-rules";
 import { buildTrackLoop, type LoopBounds } from "./rail-loop";
 import { commandPos, tryCommand } from "../colony/colony-founding";
 import { drainActionBar, readActionBar } from "../ui/zone-receipt";
@@ -136,7 +138,7 @@ export async function buildRailLine(
   const result: RailResult = { ok: false, stationA, stationB, farPlatform, conductorSeat, steps, stations, passengerSeats: passengerCount, loopBounds: options.loop };
 
   try {
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     await tryCommand(server, `gamemode creative ${playerName}`);
     await tryCommand(server, `op ${playerName}`);
@@ -271,7 +273,8 @@ export async function buildRailLine(
     const dwell = (s: number) => `Conditions:[[{Id:"create:delay",Data:{Value:${s},TimeUnit:1}}]]`;
     const entries = stations.map(({ name }) => `{Instruction:{Id:"create:destination",Data:{Text:"${name}"}},${dwell(options.dwell?.[name] ?? (options.loop || options.laid || name === stations[0].name ? 20 : 10))}}`);
     const scheduleTag = `Entries:[${entries.join(",")}],Cyclic:${options.cyclic ? 1 : 0}b,Progress:0`;
-    steps.give_schedule = (await tryCommand(server, `give ${playerName} create:schedule[create:train_schedule={${scheduleTag}}] 1`))?.success;
+    steps.give_schedule = (await world.command(server,
+      `item replace entity ${playerName} weapon.mainhand with ${trainSchedule(scheduleTag)} 1`)).success;
     steps.book_offhand = (await tryCommand(
       server, `item replace entity ${playerName} weapon.offhand from entity ${playerName} ${bookSlot}`))?.success;
 
@@ -445,28 +448,6 @@ export async function conductorAboard(server: MinecraftServer, carriageUuid: str
     .invoke(server, { target: { kind: "entity", uuid: carriageUuid }, path: "getCarriage().train", method: "hasForwardConductor", returnType: "boolean" })
     .catch(() => null);
   return r ? reflect.boolean(r) : false;
-}
-
-function conductorSeatPos(nbt: any): Vec | null {
-  const stack: any[] = [nbt];
-  while (stack.length > 0) {
-    const node = stack.pop();
-    if (node == null) continue;
-    if (Array.isArray(node)) {
-      if (node.length === 3 && node.every((n) => typeof n === "number")) {
-        return { x: node[0], y: node[1], z: node[2] };
-      }
-      stack.push(...node);
-      continue;
-    }
-    if (typeof node === "object") {
-      if (Array.isArray(node.Pos) && node.Pos.length === 3) {
-        return { x: node.Pos[0], y: node.Pos[1], z: node.Pos[2] };
-      }
-      stack.push(...Object.values(node));
-    }
-  }
-  return null;
 }
 
 // What Create's station said when it would not assemble the train: its last AssemblyException, if any.

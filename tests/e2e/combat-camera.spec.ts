@@ -1,3 +1,5 @@
+import { rules } from "../platforms/game-rules";
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -125,7 +127,7 @@ test("ordinary and RTS overhead tools share pan and orbit gestures", async ({}, 
 
 async function prepareGround(server: MinecraftServer, origin: Vec) {
   await mustCommand(server, "difficulty peaceful");
-  await mustCommand(server, "gamerule doMobSpawning false");
+  await mustCommand(server, rules.noMobSpawning);
   await layFloor(server, { x: origin.x - 12, z: origin.z - 8 }, { x: origin.x + 14, z: origin.z + 18 }, origin.y,
     "minecraft:smooth_stone");
 }
@@ -194,11 +196,11 @@ const ATTEMPT_OPEN_PAGE = defineTask<{ colony: string; page: string }, { sent: t
     imports: [
       "java.util.UUID",
       "java.util.Map",
-      "net.minecraft.resources.ResourceLocation",
-      "net.neoforged.neoforge.network.PacketDistributor",
+      java.packets,
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "io.github.izakyl.folkways.core.front.engine.net.OpenBookPagePacket",
     ],
-    body: `var a=Args.of(ctx);PacketDistributor.sendToServer(new OpenBookPagePacket(UUID.fromString(a.string("colony")),ResourceLocation.parse(a.string("page")), java.util.Optional.empty()));return Map.of("sent",true);`,
+    body: `var a=Args.of(ctx);Packets.sendToServer(new OpenBookPagePacket(UUID.fromString(a.string("colony")),PlatformIds.parse(a.string("page")), java.util.Optional.empty()));return Map.of("sent",true);`,
   }),
 });
 

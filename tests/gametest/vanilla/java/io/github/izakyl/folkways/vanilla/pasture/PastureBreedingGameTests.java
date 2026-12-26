@@ -53,7 +53,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -96,7 +95,7 @@ public final class PastureBreedingGameTests {
                 helper.assertTrue(ordinary != null, "vanilla creates the ordinary offspring for the real birth event");
                 ordinary.setAge(-24000);
                 ordinary.setPos(first.position());
-                BreedingPerks.born(new BabyEntitySpawnEvent(first, second, ordinary));
+                BreedingPerks.born(first, second, ordinary);
                 int bonus = currentTarget - 3;
                 helper.assertValueEqual(rig.pen().stock(rig.level).size(), 2 + bonus,
                     "the callback adds a real twin only when both children fit the edited target");
@@ -360,7 +359,7 @@ public final class PastureBreedingGameTests {
                 instanceof Outcome.Done, "the pair takes its golden carrots");
             var foal = horses.getFirst().getBreedOffspring(rig.level, horses.getLast());
             helper.assertTrue(foal instanceof Horse, "two horses make a horse");
-            BreedingPerks.born(new BabyEntitySpawnEvent(horses.getFirst(), horses.getLast(), foal));
+            BreedingPerks.born(horses.getFirst(), horses.getLast(), foal);
             Horse born = (Horse) foal;
             helper.assertTrue(born.isTamed(), "a foal bred in the pen is born tame");
             helper.assertValueEqual(born.getOwnerUUID(), owner, "it is tame to its parent's owner");

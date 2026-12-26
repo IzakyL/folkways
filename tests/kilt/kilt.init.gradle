@@ -1,0 +1,44 @@
+// Test-only Fabric compatibility builds. Keep the regular jars and classes untouched.
+gradle.beforeProject { project ->
+    project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/kilt"))
+}
+
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    if (!(root.projectDir.name in ["forge1201", "neoforge1211"])) {
+        throw new GradleException("Select -p mods/forge1201 or -p mods/neoforge1211 for Kilt")
+    }
+    def core = root.project(":core")
+    // Starlark contains no Minecraft references. Loading it directly avoids
+    // Kilt rewriting Method.getName during Starlark's annotation discovery.
+    // Keep the instrumented interpreter and all its allocation checks.
+    def runtime = root.project(":starlarkRuntime")
+    core.configurations.jarJar.dependencies.removeAll { it.name == runtime.name }
+    def library = runtime.tasks.named("jar", Jar) {
+        manifest.attributes.remove("FMLModType")
+        from(new File(root.repositoryDir, "tests/kilt/fabric.mod.json")) {
+            expand(version: runtime.version)
+        }
+    }
+    root.tasks.named("collectJars") {
+        from(library)
+    }
+    def base = core.tasks.named("compileJava", JavaCompile)
+    // Porting Lib adds these fields at runtime. The native Mixin processor
+    // cannot validate them against a plain Minecraft compile classpath.
+    def readers = core.tasks.register("compileKiltReaders", JavaCompile) {
+        source(new File(root.repositoryDir, "tests/kilt/src"))
+        destinationDirectory = core.layout.buildDirectory.dir("kiltReaders")
+        classpath = base.get().classpath + core.files(base.flatMap { it.destinationDirectory })
+        javaCompiler = base.flatMap { it.javaCompiler }
+        options.compilerArgs.add("-proc:none")
+    }
+    core.tasks.named("jar", Jar) {
+        def original = base.get().destinationDirectory.get().asFile
+        def names = ["BlockEntityAccessor", "EntityDataAccessor"].collect {
+            new File(original, "io/github/izakyl/folkways/core/shell/mixin/${it}.class")
+        }
+        exclude { names.contains(it.file) }
+        from(readers.flatMap { it.destinationDirectory })
+    }
+}

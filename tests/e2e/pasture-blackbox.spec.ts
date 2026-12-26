@@ -1,3 +1,4 @@
+import { bodyState, stackCount } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import {
@@ -218,19 +219,19 @@ async function observeEggs(server: MinecraftServer, pen: Pen, stores: Vec[]) {
   expect(result.limited, "drop sampling should not be truncated").toBe(false);
   const entities: any[] = result.entities;
   const drops = entities.filter((e: any) => e.type === "minecraft:item" && e.nbt?.Item?.id === EGG_ITEM)
-    .map((e: any) => ({ count: e.nbt.Item.count as number,
+    .map((e: any) => ({ count: stackCount(e.nbt.Item),
       inPen: Math.floor(e.position.x) >= pen.min.x && Math.floor(e.position.x) <= pen.max.x
         && Math.floor(e.position.z) >= pen.min.z && Math.floor(e.position.z) <= pen.max.z
         && Math.floor(e.position.y) >= pen.min.y && Math.floor(e.position.y) <= pen.max.y + 4 }));
   const packed = entities.filter((e: any) => e.type === "folkways_vanilla:resident")
-    .flatMap((e: any) => e.nbt?.["neoforge:attachments"]?.["folkways_core:body_state"]?.Pack?.Items ?? [])
-    .reduce((n: number, item: any) => n + (item.Stack?.id === EGG_ITEM ? item.Stack.count : 0), 0);
+    .flatMap((e: any) => bodyState(e.nbt)?.Pack?.Items ?? [])
+    .reduce((n: number, item: any) => n + (item.Stack?.id === EGG_ITEM ? stackCount(item.Stack) : 0), 0);
   let chested = 0;
   for (const store of stores) {
     const container: any = await world.container(server, store, { nbt: true });
     expect(container.found, `sampling the colony chest must succeed: ${container.reason ?? ""}`).toBe(true);
     expect(container.nbt?.Items, "chest inventory NBT must be readable").toBeDefined();
-    chested += container.nbt.Items.reduce((n: number, item: any) => n + (item.id === EGG_ITEM ? item.count : 0), 0);
+    chested += container.nbt.Items.reduce((n: number, item: any) => n + (item.id === EGG_ITEM ? stackCount(item) : 0), 0);
   }
   return {
     stored: chested + packed,

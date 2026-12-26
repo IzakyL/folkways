@@ -1,0 +1,19 @@
+// Fabric Loader supplies Create's nested mods at runtime. Loom also needs
+// the Porting Lib modules inherited by trains, packages and block entities.
+def nested = zipTree(project.createBundle.singleFile)
+def portingBase = nested.matching { include "META-INF/jars/base-*.jar" }.singleFile
+dependencies {
+    modCompileOnly project.createBundle
+    modCompileOnly nested.matching {
+        include "META-INF/jars/Ponder-Fabric-*.jar",
+            "META-INF/jars/flywheel-fabric-*.jar",
+            "META-INF/jars/Registrate-*.jar",
+            "META-INF/jars/forgeconfigapiport-fabric-*.jar",
+            "META-INF/jars/base-*.jar",
+            "META-INF/jars/entity-*.jar",
+            "META-INF/jars/transfer-*.jar"
+    }
+    modCompileOnly zipTree(portingBase).matching {
+        include "META-INF/jars/porting_lib_core-*.jar"
+    }
+}

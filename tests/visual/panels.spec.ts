@@ -138,7 +138,7 @@ test("panels and item models on camera", async ({}, testInfo) => {
 
     // Use creative recruitment for this UI fixture; immigration requirements are tested separately.
     await tryCommand(server, `gamemode creative ${playerName}`);
-    const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: TARGET_RESIDENTS });
+    const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: TARGET_RESIDENTS, withBeds: true });
     await tryCommand(server, `gamemode survival ${playerName}`);
     run.note("colony", { origin: founding.origin, residents: founding.residents, stand: founding.standBlock });
     await setBookGesture(server, client, playerName, "box");

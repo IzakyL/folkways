@@ -157,7 +157,7 @@ public final class ResidentArrivalGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 180)
-    public static void arrivalsFollowTheColonyUntilTheyAreSetApart(GameTestHelper helper) throws Exception {
+    public static void arrivalsFollowTheColonyUntilTheyAreSetApart(GameTestHelper helper) {
         var level = helper.getLevel();
         Colony colony = Colonies.mint(level.getServer());
         List<ResidentEntity> people = new ArrayList<>();
@@ -183,9 +183,7 @@ public final class ResidentArrivalGameTests {
         }
         Vocation trade = Vocations.all().getFirst();
         Levels.work(colony, GroupTree.COLONY, trade.id(), false, Keenness.FIRST);
-        var chanceField = FolkwaysVanillaConfig.class.getDeclaredField("FAMILY_ARRIVAL_CHANCE");
-        chanceField.setAccessible(true);
-        var chance = (ModConfigSpec.DoubleValue) chanceField.get(null);
+        ModConfigSpec.DoubleValue chance = FolkwaysVanillaConfig.SPEC.getValues().get("immigration.familyArrivalChance");
         helper.runAfterDelay(105, () -> {
             double oldChance = chance.get();
             try {

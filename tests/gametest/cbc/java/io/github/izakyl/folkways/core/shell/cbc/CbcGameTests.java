@@ -937,6 +937,17 @@ public final class CbcGameTests {
             List.of(WorldSpaces.at(level, supply)));
         var shot = new AtomicReference<AbstractBigCannonProjectile>();
         var shots = new AtomicInteger();
+        var firstImpact = new AtomicReference<Vec3>();
+        if (checkImpact) {
+            // A shell can ricochet off the range and reach the test wall while the firing routine finishes.
+            helper.onEachTick(() -> {
+                var projectile = shot.get();
+                if (projectile != null && firstImpact.get() == null
+                        && (projectile.isRemoved() || projectile.getY() <= target.y + .1)) {
+                    firstImpact.set(projectile.position());
+                }
+            });
+        }
         var launchArea = new AABB(origin, origin).inflate(8);
         var storageArea = new AABB(pos).inflate(8);
         Consumer<EntityJoinLevelEvent> collect = event -> {
@@ -946,6 +957,7 @@ public final class CbcGameTests {
                 if (shot.get() != null) {
                     shot.get().discard();
                 }
+                firstImpact.set(null);
                 shot.set(projectile);
                 shots.incrementAndGet();
             }
@@ -983,17 +995,17 @@ public final class CbcGameTests {
                 helper.assertTrue(projectile != null && shots.get() >= fired, "waiting for native projectile "
                     + fired + ": " + services.recent(name) + " " + labor.diagnosis() + " " + resident.position());
                 if (checkImpact) {
-                    helper.assertTrue(projectile.isRemoved() || projectile.getY() <= target.y + .1,
-                        "waiting for ground impact");
+                    var impact = firstImpact.get();
+                    helper.assertTrue(impact != null, "waiting for ground impact");
                     // CBC spread is sampled on all axes and every charge adds to it; on this flat shot vertical
                     // spread turns into range. At this distance one charge may miss by two blocks, each further
                     // charge by one.
-                    helper.assertTrue(projectile.position().subtract(target).horizontalDistance() < 1 + charges,
-                        "impact near target " + target + ", projectile ended at " + projectile.position());
+                    helper.assertTrue(impact.subtract(target).horizontalDistance() < 1 + charges,
+                        "impact near target " + target + ", first impact at " + impact);
                 }
-                helper.assertTrue(services.recent(name).filter(result -> result.ending().equals("done")).isPresent(),
-                    "ordered port writes and pulse completed: " + services.recent(name));
-            });
+            }).thenWaitUntil(() -> helper.assertTrue(
+                services.recent(name).filter(result -> result.ending().equals("done")).isPresent(),
+                "ordered port writes and pulse completed: " + services.recent(name)));
             if (round < rounds) {
                 sequence = sequence.thenExecute(() -> {
                     pending.set(run.get());

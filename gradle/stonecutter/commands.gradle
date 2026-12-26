@@ -1,0 +1,23 @@
+// The server name cache now stores NameAndId. Keep online GameProfiles intact
+// and rebuild the identity-only profile for an offline invitation.
+def commands = [
+    "server.getProfileCache()": "server.services().nameToIdCache()",
+    "cache -> cache.get(player)": "cache -> cache.get(player).map(entry -> new GameProfile(entry.id(), entry.name()))",
+    "cache -> cache.get(name)": "cache -> cache.get(name).map(entry -> new GameProfile(entry.id(), entry.name()))",
+    "source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS)": "Commands.hasPermission(Commands.LEVEL_GAMEMASTERS)",
+    "new ClickEvent(ClickEvent.Action.OPEN_FILE, path)": "new ClickEvent.OpenFile(path)",
+    "new ClickEvent(ClickEvent.Action.RUN_COMMAND, command)": "new ClickEvent.RunCommand(command)",
+    "new HoverEvent(HoverEvent.Action.SHOW_TEXT,": "new HoverEvent.ShowText(",
+    ".getBoolean(Vehicles.RELEASE_IDLE)": ".getBooleanOr(Vehicles.RELEASE_IDLE, false)"
+]
+commands.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+
+if (project.name == "26.1.2") {
+    apply from: rootProject.file("rs2.gradle")
+}
+
+apply from: rootProject.file("toms.gradle")

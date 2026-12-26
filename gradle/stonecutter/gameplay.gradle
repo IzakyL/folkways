@@ -1,0 +1,87 @@
+apply from: rootProject.file("wares.gradle")
+apply from: rootProject.file("combat.gradle")
+apply from: rootProject.file("stations.gradle")
+
+// Resident inventories, facility data and the schematic printer use the same
+// game APIs on all loaders. Keep the legacy defaults for absent NBT values.
+def names = [
+    "values.add(list.getDouble(i))": "values.add(list.getDoubleOr(i, 0D))",
+    "bool.getAsByte()": "bool.byteValue()",
+    "number.getAsInt()": "number.intValue()",
+    "number.getAsLong()": "number.longValue()",
+    "CollectionTag<?>": "CollectionTag",
+    "days.getLong(trigger)": "days.getLongOr(trigger, 0L)",
+    "times.getLong(ids[i])": "times.getLongOr(ids[i], 0L)",
+    "paused.getBoolean(trigger)": "paused.getBooleanOr(trigger, false)",
+    "StringTag.TAG_STRING": "net.minecraft.nbt.Tag.TAG_STRING",
+    "declared(off.getString(i))": 'declared(off.getStringOr(i, ""))',
+    "declared(on.getString(i))": 'declared(on.getStringOr(i, ""))',
+    ".map(BuiltInRegistries.ITEM::get)": ".map(BuiltInRegistries.ITEM::getValue)",
+    "key -> key.location()": "key -> key.identifier()",
+    "server.tell(new net.minecraft.server.TickTask": "server.schedule(new net.minecraft.server.TickTask",
+    "playSound(@Nullable Player player, BlockPos": "playSound(@Nullable Entity player, BlockPos",
+    "levelEvent(@Nullable Player player, int": "levelEvent(@Nullable Entity player, int",
+    "return getMinBuildHeight();": "return getMinY();",
+    "return level.getCurrentDifficultyAt(pos);":
+        "return level instanceof ServerLevel server ? server.getCurrentDifficultyAt(pos) : new DifficultyInstance(level.getDifficulty(), level.getGameTime(), 0L, 0F);"
+]
+def snapshot = "io.github.izakyl.folkways.core.world.api.EntitySnapshot.saveWithoutId(entity)"
+names["entity.saveWithoutId(new CompoundTag())"] = snapshot
+names["entity.saveWithoutId(nbt);"] = "nbt.merge(${snapshot});"
+
+// The detached printer no longer implements LevelTimeAccess.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/@Override\s+public long dayTime\(\) \{\s+return level\.dayTime\(\);\s+\}/, "// Time belongs to the backing level.")
+}
+def server = "net.minecraft.server.level.ServerLevel"
+["stack", "rest", "left"].each { item ->
+    names["body.mob().spawnAtLocation(" + item + ")"] = "body.mob().spawnAtLocation((${server}) body.mob().level(), ${item})"
+}
+names["entity.spawnAtLocation(stack)"] = "entity.spawnAtLocation((${server}) entity.level(), stack)"
+names["recovered.forEach(entity::spawnAtLocation)"] =
+    "recovered.forEach(stack -> entity.spawnAtLocation((${server}) entity.level(), stack))"
+if (project.name.startsWith("26.")) {
+    names["level.getDayTime()"] = "level.getOverworldClockTime()"
+    ["pos", "where.cell()", "cell.block(level)", "facility.site().block(key.level())"].each { pos ->
+        names["new ChunkPos(" + pos + ")"] = "ChunkPos.containing(${pos})"
+    }
+}
+// Modern blocks and items need their registry keys before construction.
+if (project.name == "26.1.2") {
+    names['BLOCKS.register("airport_tower",'] = 'BLOCKS.registerBlock("airport_tower", AirportTowerBlock::new,'
+    names["() -> new AirportTowerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK))"] =
+        "() -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)"
+    names['ITEMS.register("airport_tower", () -> new BlockItem(AIRPORT_TOWER.get(), new Item.Properties()))'] =
+        'ITEMS.registerSimpleBlockItem("airport_tower", AIRPORT_TOWER)'
+    names["BlockEntityType.Builder.of(AirportTower::new,"] = "new BlockEntityType<>(AirportTower::new,"
+    names["AIRPORT_TOWER.get()).build(null)"] = "AIRPORT_TOWER.get())"
+} else {
+    def key = "net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries."
+    names["new AirportTowerBlock(BlockBehaviour.Properties.of()"] =
+        "new AirportTowerBlock(BlockBehaviour.Properties.of().setId(${key}BLOCK, ID))"
+    names["new BlockItem(TOWER, new Item.Properties())"] =
+        "new BlockItem(TOWER, new Item.Properties().setId(${key}ITEM, ID)).useBlockDescriptionPrefix())"
+    names["BlockEntityType.Builder.of(AirportTower::new, TOWER).build(null)"] =
+        "net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder.create(AirportTower::new, TOWER).build()"
+}
+if (project.name == "26.4.1") {
+    apply from: rootProject.file("world264.gradle")
+    // Block sounds are optional registry entries. A missing sound is silent.
+    names["import net.minecraft.world.level.block.SoundType;"] = "import net.minecraft.world.level.block.sounds.BlockSoundSet;"
+    names["SoundType.METAL"] = "net.minecraft.world.level.block.sounds.BlockSoundSets.METAL"
+    names["SoundType soundType("] = "BlockSoundSet soundType("
+    names["SoundType sound = GameRuntime"] = "BlockSoundSet sound = GameRuntime"
+    names["return state.getSoundType();"] = "return state.getSounds(level);"
+    ["Break", "Place"].each { action ->
+        def event = "sound.${action.toLowerCase(Locale.ROOT)}Sound()"
+        names["level.playSound(null, cell, sound.get" + action + "Sound(),"] =
+            "${event}.ifPresent(event -> level.playSound(null, cell, event.value(),"
+    }
+    names["sound.getVolume()"] = "sound.volume()"
+    names["sound.getPitch() * 0.8F);"] = "sound.pitch() * 0.8F));"
+}
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped.toString())
+    }
+}

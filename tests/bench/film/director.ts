@@ -1,3 +1,4 @@
+import { benchEvents } from "../../platforms/bench-events";
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { cameraLookingAt } from "@izakyl/blockwright-minecraft/internal";
 import { writeFileSync } from "node:fs";
@@ -27,10 +28,8 @@ const INSTALL = defineTask<{ path: string; colony_id: string }, Record<string, a
       "java.nio.file.Files",
       "java.nio.file.Path",
       "java.nio.file.StandardOpenOption",
-      "net.neoforged.bus.api.EventPriority",
-      "net.neoforged.neoforge.common.NeoForge",
-      "net.neoforged.neoforge.event.tick.ServerTickEvent",
-      "net.neoforged.neoforge.server.ServerLifecycleHooks",
+      ...benchEvents.workImports,
+      "io.github.izakyl.folkways.core.base.GameRuntime",
       "io.github.izakyl.folkways.core.work.api.WorkProgress",
       "io.github.izakyl.folkways.core.resident.api.Bodies",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
@@ -42,8 +41,8 @@ var path = Path.of(Args.of(ctx).string("path"));
 var colonyId = UUID.fromString(Args.of(ctx).string("colony_id"));
 Files.createDirectories(path.getParent());
 var out = Files.newBufferedWriter(path, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, WorkProgress.class, event -> {
-  long now = ServerLifecycleHooks.getCurrentServer().overworld().getGameTime();
+${benchEvents.onWork}WorkProgress.class, event -> {
+  long now = GameRuntime.currentServer().overworld().getGameTime();
   var node = event.node();
   var site = node.spec().site().cell();
   var row = now + ",W," + event.step() + "," + node.id() + "," + node.getClass().getSimpleName() + ","
@@ -52,9 +51,8 @@ NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, WorkProgress.class, 
     try { out.write(row); } catch (java.io.IOException failed) { throw new java.io.UncheckedIOException(failed); }
   }
 });
-NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, event -> {
-  var server = event.getServer();
-  if (!server.tickRateManager().runsNormally()) return;
+${benchEvents.endTick}
+  ${benchEvents.skipFrozen}
   long now = server.overworld().getGameTime();
   if (now % 20 != 0) return;
   var rows = new StringBuilder().append(now).append(",H\\n");

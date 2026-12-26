@@ -1,18 +1,24 @@
+import { ELEMENTA, GUI_PACKAGE } from "../platforms/ui.ts";
+import { target } from "../shared/harness/platform.ts";
 import type { reflect } from "@izakyl/blockwright-minecraft";
 
 type SymbolDeclaration = reflect.SymbolDeclaration;
 
-const MODULAR_UI_SCREEN = "com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen";
-const MODULAR_UI_HOLDER = "com.lowdragmc.lowdraglib2.gui.holder.IModularUIHolder";
+const MODULAR_UI_SCREEN = `${GUI_PACKAGE}.holder.ModularUIScreen`;
+const MODULAR_UI_HOLDER = `${GUI_PACKAGE}.holder.IModularUIHolder`;
 const ABSTRACT_CONTAINER_SCREEN = "net.minecraft.client.gui.screens.inventory.AbstractContainerScreen";
-const MODULAR_UI = "com.lowdragmc.lowdraglib2.gui.ui.ModularUI";
-const UI = "com.lowdragmc.lowdraglib2.gui.ui.UI";
-const UI_ELEMENT = "com.lowdragmc.lowdraglib2.gui.ui.UIElement";
-const BASIC_STYLE = "com.lowdragmc.lowdraglib2.gui.ui.style.BasicStyle";
+const MODULAR_UI = `${GUI_PACKAGE}.ui.ModularUI`;
+const UI = `${GUI_PACKAGE}.ui.UI`;
+const UI_ELEMENT = `${GUI_PACKAGE}.ui.UIElement`;
+const BASIC_STYLE = `${GUI_PACKAGE}.ui.style.${ELEMENTA ? "Style" : "BasicStyle"}`;
 
-// ---- routes: every LDLib2 member this package touches, declared once ----
+function getter(className: string): string {
+  return `()L${className.replaceAll(".", "/")};`;
+}
+
+// ---- routes: every panel member this package touches, declared once ----
 //
-// The Java module reaches LDLib2 only through the paths built from these declarations (LDLib2 is not on the
+// The Java module reaches the panel only through the paths built from these declarations (LDLib2 is not on the
 // classpath it is checked against), and the adapter's `verify` checks the same declarations with reflect.symbols, so
 // a build that renamed a member is reported up front instead of reading as an empty panel.
 
@@ -32,14 +38,16 @@ const TO_MODULAR_UI: Record<PanelHolder, SymbolDeclaration[]> = {
       as: "menu.modularUI",
       className: MODULAR_UI_HOLDER,
       method: "getModularUI",
-      descriptor: "()Lcom/lowdragmc/lowdraglib2/gui/ui/ModularUI;",
+      descriptor: getter(MODULAR_UI),
     },
   ],
 };
 
 const TO_ROOT_ELEMENT: SymbolDeclaration[] = [
   { as: "modularUI.ui", className: MODULAR_UI, field: "ui" },
-  { as: "ui.rootElement", className: UI, field: "rootElement" },
+  ELEMENTA
+    ? { as: "ui.rootElement", className: UI, method: "getRootElement", descriptor: getter(UI_ELEMENT) }
+    : { as: "ui.rootElement", className: UI, field: "rootElement" },
 ];
 
 const TO_LAST_HOVER: SymbolDeclaration[] = [
@@ -47,7 +55,7 @@ const TO_LAST_HOVER: SymbolDeclaration[] = [
     as: "modularUI.lastHoveredElement",
     className: MODULAR_UI,
     method: "getLastHoveredElement",
-    descriptor: "()Lcom/lowdragmc/lowdraglib2/gui/ui/UIElement;",
+    descriptor: getter(UI_ELEMENT),
   },
 ];
 
@@ -56,7 +64,7 @@ const TO_LAST_MOUSE_DOWN: SymbolDeclaration[] = [
     as: "modularUI.lastMouseDownElement",
     className: MODULAR_UI,
     method: "getLastMouseDownElement",
-    descriptor: "()Lcom/lowdragmc/lowdraglib2/gui/ui/UIElement;",
+    descriptor: getter(UI_ELEMENT),
   },
 ];
 
@@ -71,10 +79,10 @@ const ELEMENT_STYLE: SymbolDeclaration = {
   as: "element.style",
   className: UI_ELEMENT,
   method: "getStyle",
-  descriptor: "()Lcom/lowdragmc/lowdraglib2/gui/ui/style/BasicStyle;",
+  descriptor: getter(BASIC_STYLE),
 };
 
-/** What every element is read for; each route must resolve on this LDLib2 build. */
+/** What every element is read for; each route must resolve on the selected UI build. */
 export const ELEMENT_ROUTES: Record<string, SymbolDeclaration[]> = {
   id: [{ as: "element.id", className: UI_ELEMENT, method: "getId", descriptor: "()Ljava/lang/String;" }],
   x: [{ as: "element.positionX", className: UI_ELEMENT, method: "getPositionX", descriptor: "()F" }],
@@ -92,7 +100,9 @@ export const ELEMENT_ROUTES: Record<string, SymbolDeclaration[]> = {
   opacity: [ELEMENT_STYLE, { as: "style.opacity", className: BASIC_STYLE, method: "opacity", descriptor: "()F" }],
   overflowVisible: [
     ELEMENT_STYLE,
-    { as: "style.overflowVisible", className: BASIC_STYLE, method: "overflowVisible", descriptor: "()Z" },
+    !ELEMENTA && target().version.startsWith("26.")
+      ? { as: "style.clip", className: BASIC_STYLE, method: "clip", descriptor: "()Lcom/lowdragmc/lowdraglib2/gui/ui/data/Clip;" }
+      : { as: "style.overflowVisible", className: BASIC_STYLE, method: "overflowVisible", descriptor: "()Z" },
   ],
 };
 
@@ -122,10 +132,10 @@ export function symbolPath(route: readonly SymbolDeclaration[]): string {
   return route.map(symbolSegment).join(".");
 }
 
-/** Every LDLib2 member the routes walk; the adapter's `verify` checks them all. */
+/** Every panel member the routes walk; the adapter's `verify` checks them all. */
 export const LDLIB2_SYMBOLS: SymbolDeclaration[] = dedupe([
   ...TO_MODULAR_UI.screen,
-  ...TO_MODULAR_UI.container,
+  ...(ELEMENTA ? [] : TO_MODULAR_UI.container),
   ...TO_ROOT_ELEMENT,
   ...TO_LAST_MOUSE_DOWN,
   ...TO_LAST_HOVER,
@@ -140,7 +150,7 @@ function dedupe(symbols: SymbolDeclaration[]): SymbolDeclaration[] {
 /** The paths the Java module walks (see Panel.java): all built from the declarations above. */
 export interface PanelRoutes {
   /** From the open screen to its ModularUI, tried in this order. */
-  holders: Record<PanelHolder, string>;
+  holders: { screen: string; container?: string };
   /** From the ModularUI to the root element. */
   root: string;
   /** From an element to its children. */
@@ -151,7 +161,7 @@ export interface PanelRoutes {
 export const PANEL_ROUTES: PanelRoutes = {
   holders: {
     screen: symbolPath(TO_MODULAR_UI.screen),
-    container: symbolPath(TO_MODULAR_UI.container),
+    ...(ELEMENTA ? {} : { container: symbolPath(TO_MODULAR_UI.container) }),
   },
   root: symbolPath(TO_ROOT_ELEMENT),
   children: symbolSegment(ELEMENT_CHILDREN),

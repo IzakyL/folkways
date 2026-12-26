@@ -91,14 +91,15 @@ const FACILITY_AT = defineTask<{ player: string; x: number; y: number; z: number
   side: "server",
   timeoutMs: 20_000,
   source: javaTask({
-    imports: ["net.minecraft.core.BlockPos", "io.github.izakyl.folkways.core.front.api.ui.Pages",
+    imports: ["net.minecraft.core.BlockPos", "net.minecraft.server.level.ServerLevel",
+      "io.github.izakyl.folkways.core.front.api.ui.Pages",
       "io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities"],
     body: `
 var a = Args.of(ctx);
 var player = ctx.server().getPlayerList().getPlayerByName(a.string("player"));
 var colony = Pages.colonyOf(player).orElseThrow();
 var at = new BlockPos((int) a.integer("x"), (int) a.integer("y"), (int) a.integer("z"));
-var held = HeldFacilities.at(player.serverLevel(), colony, at);
+var held = HeldFacilities.at((ServerLevel) player.level(), colony, at);
 var out = new HashMap<String, Object>();
 out.put("id", held.map(one -> one.id().toString()).orElse(null));
 return out;

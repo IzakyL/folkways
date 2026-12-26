@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, screen, tick } from "@izakyl/blockwright-minecraft";
 import { panelElements } from "../ldlib2";
@@ -39,10 +40,11 @@ const DUMP = defineTask<{ player: string; ox: number; oy: number; oz: number }, 
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
       "io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority",
       "net.minecraft.core.BlockPos",
+      "io.github.izakyl.folkways.core.base.persist.Reader",
       "net.minecraft.nbt.CompoundTag",
       "net.minecraft.nbt.Tag",
       "net.minecraft.network.chat.contents.TranslatableContents",
-      "net.minecraft.resources.ResourceLocation",
+      java.idClass,
       "net.minecraft.server.MinecraftServer",
       "net.minecraft.server.level.ServerPlayer",
     ],
@@ -61,7 +63,7 @@ private static String shape(CompoundTag tag) {
         return "null";
     }
     List<String> keys = new ArrayList<String>();
-    for (String key : tag.getAllKeys()) {
+    for (String key : Reader.of(tag).keys()) {
         Tag value = tag.get(key);
         keys.add(key + ":" + (value == null ? "-" : String.valueOf(value.getId())));
     }
@@ -100,15 +102,17 @@ for (Object resident : colony.residents()) {
 Collections.sort(kinds);
 out.put("roster", Integer.valueOf(kinds.size()));
 out.put("resident_classes", kinds);
-out.put("view_class", colony.view(player.serverLevel()).getClass().getName());
+var view = colony.view((net.minecraft.server.level.ServerLevel) player.level());
+out.put("view_class", view.getClass().getName());
 
 Set<BlockPos> members = new LinkedHashSet<BlockPos>();
 Set<BlockPos> claimed = new LinkedHashSet<BlockPos>();
 for (Claim holding : colony.claims()) {
-    if (!(holding.what() instanceof Claimed.Block)) {
+    boolean ledgerBed = holding.what() instanceof Claimed.Point && holding.owner().toString().equals("folkways_vanilla:bed");
+    if (!(holding.what() instanceof Claimed.Block) && !ledgerBed) {
         continue;
     }
-    BlockPos at = ((Claimed.Block) holding.what()).cell().cell();
+    BlockPos at = holding.what().singleCell().orElseThrow().cell();
     members.add(at);
     if (!holding.owner().toString().equals("folkways_core:store")) {
         claimed.add(at);
@@ -119,17 +123,17 @@ out.put("claimed", offsets(claimed, ox, oy, oz));
 
 List<String> domains = new ArrayList<String>();
 for (Contributions.Entry domain : Contributions.all()) {
-    ResourceLocation id = domain.owner();
+    var id = domain.owner();
     Object presence = colony.service(id, Object.class).orElse(null);
     domains.add(id + " presence=" + (presence == null ? "none" : presence.getClass().getName())
         + " kept=" + shape(colony.kept(id)));
 }
 Collections.sort(domains);
 out.put("domains", domains);
-ResourceLocation person = ResourceLocation.parse("folkways_vanilla:person");
+${java.idType} person = ${java.parseId}("folkways_vanilla:person");
 Object presence = colony.service(person, Object.class).orElse(null);
 if (presence instanceof ColonyPanel panel) {
-    for (var row : panel.rows(ColonyPanel.Page.RESIDENTS, colony.view(player.serverLevel()))) {
+    for (var row : panel.rows(ColonyPanel.Page.RESIDENTS, view)) {
         if (row.title() instanceof Line.Text text
                 && text.component().getContents() instanceof TranslatableContents label
                 && label.getKey().equals("folkways.settlers.waiting")) {
@@ -180,7 +184,7 @@ for (const stage of twins()) test(stage.title("founding fast and founding throug
     // Both foundings on the one stage: aboard, one ship long enough for the two of them.
     await stage.lay(server, cover(foundingBox(fastAt), foundingBox(panelAt)));
     const fastFounding = await foundColonyFast(server, client, playerName,
-      { origin: fastAt, residentCount: RESIDENTS, stage });
+      { origin: fastAt, residentCount: RESIDENTS, stage, withBeds: true });
     evidence.fast_founding = fastFounding.evidence;
     const fast = await dump(server, playerName, fastAt);
     evidence.fast = fast;

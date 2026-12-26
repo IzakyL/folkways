@@ -1,3 +1,4 @@
+import { isForge, target, usesValueInput } from "../harness/platform";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 // Tasks that set up and read resident conversations, shared by the talk e2e and visual suites.
@@ -48,8 +49,8 @@ for (var entity : level.entitiesForRendering()) {
 if (a == null || b == null) return false;
 var first = new Vec3(args.number("x") - args.number("half"), args.number("y"), args.number("z"));
 var second = new Vec3(args.number("x") + args.number("half"), args.number("y"), args.number("z"));
-var camera = mc.gameRenderer.getMainCamera(); var eye = camera.getPosition();
-var forward = new Vec3(camera.getLookVector());
+var camera = mc.gameRenderer.${target().version === "26.4.1" ? "mainCamera" : "getMainCamera"}(); var eye = camera.${usesValueInput() ? "position" : "getPosition"}();
+var forward = new Vec3(camera.${usesValueInput() ? "forwardVector" : "getLookVector"}());
 return a.position().distanceTo(first) < 0.3 && b.position().distanceTo(second) < 0.3
  && Math.abs(a.distanceTo(b) - 2 * args.number("half")) < 0.3
  && forward.dot(a.getBoundingBox().getCenter().subtract(eye).normalize()) > 0.9
@@ -98,7 +99,7 @@ double chance = 0.0075 * first.traitWeight("chat");
 if (chance <= 0) throw new IllegalStateException("conversation fixture has no positive chat weight");
 long seed = 0;
 while (RandomSource.create(seed).nextDouble() >= chance) seed++;
-level.random.setSeed(seed);
+level.getRandom().setSeed(seed);
 check.invoke(scheduler, colony.view(level), first);
 return true;
 ` }) });
@@ -107,8 +108,34 @@ export const LANGUAGE = defineTask<{ locale: string }, boolean>({ name: "folkway
 var mc = Minecraft.getInstance(); var locale = Args.of(ctx).string("locale");
 mc.getLanguageManager().setSelected(locale); mc.options.languageCode = locale; mc.reloadResourcePacks(); return true;
 ` }) });
-export const ENABLE = defineTask<{ enabled: boolean }, boolean>({ name: "folkways.talk.e2e.enabled", side: "client", source: javaTask({
-  imports: ["io.github.izakyl.folkways.talk.TalkConfig", "net.neoforged.neoforge.common.ModConfigSpec"], body: `
-var f = TalkConfig.class.getDeclaredField("RESIDENT_TALK"); f.setAccessible(true);
-((ModConfigSpec.BooleanValue)f.get(null)).set(Args.of(ctx).flag("enabled", true)); return TalkConfig.residentTalk();
-` }) });
+
+function talkToggle(name: string, path: string, getter: string) {
+  const spec = isForge() ? "net.minecraftforge.common.ForgeConfigSpec" : "net.neoforged.neoforge.common.ModConfigSpec";
+  const update = target().loader === "fabric" ? `
+var settings = TalkConfig.class.getSuperclass();
+var builder = settings.getDeclaredField("BUILDER");
+var option = settings.getDeclaredField("${path === "residentTalk" ? "RESIDENT_TALK" : "AI"}");
+builder.setAccessible(true);
+option.setAccessible(true);
+var config = (ConfigBuilder) builder.get(null);
+config.save((java.util.function.Supplier<Boolean>) option.get(null), enabled);
+` : `
+${spec}.BooleanValue value = TalkConfig.SPEC.getValues().get("${path}");
+value.set(enabled);
+`;
+  return defineTask<{ enabled: boolean }, boolean>({
+    name,
+    side: "client",
+    source: javaTask({
+      imports: ["io.github.izakyl.folkways.talk.TalkConfig", "io.github.izakyl.folkways.core.base.ConfigBuilder"],
+      body: `
+boolean enabled = Args.of(ctx).flag("enabled", true);
+${update}
+return TalkConfig.${getter}();
+`,
+    }),
+  });
+}
+
+export const ENABLE = talkToggle("folkways.talk.e2e.enabled", "residentTalk", "residentTalk");
+export const AI_ENABLE = talkToggle("folkways.talk.e2e.ai-enabled", "generateWithAi", "ai");

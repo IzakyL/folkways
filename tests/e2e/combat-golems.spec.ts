@@ -1,5 +1,8 @@
+import { combat } from "../platforms/combat";
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
+import { golems } from "../platforms/java";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { BIND_COLONY, runColonyTask } from "../shared/colony/colony-tasks";
 import { GOLEM_CAST } from "../shared/colony/integration-tasks";
@@ -22,6 +25,7 @@ test("real Modular Golems retain humanoid and barehanded combat, and recover nat
   try {
     const run = newRunId();
     pair = await launchPair({
+      config: "blockwright.toml#golems",
       server: { instance: `combat-golems-server-${run}` },
       client: { instance: `combat-golems-client-${run}` },
       snapshot: { entityTypes: ["modulargolems:metal_golem", "modulargolems:humanoid_golem", "modulargolems:dog_golem", "minecraft:zombie"] },
@@ -31,8 +35,8 @@ test("real Modular Golems retain humanoid and barehanded combat, and recover nat
     const x = Math.round(player.pos.x) + 8;
     const y = Math.round(player.pos.y);
     const z = Math.round(player.pos.z) + 8;
-    await world.command(server, "gamerule doMobSpawning false");
-    await world.command(server, "gamerule doDaylightCycle false");
+    await world.command(server, rules.noMobSpawning);
+    await world.command(server, rules.fixedTime);
     await world.command(server, "time set midnight");
     await world.command(server, "difficulty normal");
     await world.command(server, `fill ${x - 8} ${y - 1} ${z - 8} ${x + 12} ${y - 1} ${z + 8} minecraft:stone`);
@@ -99,7 +103,7 @@ test("real Modular Golems retain humanoid and barehanded combat, and recover nat
 });
 
 const IMPORTS = [
-  "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.Mob", "net.minecraft.world.entity.EntityType",
+  "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.Mob",
   "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
   "io.github.izakyl.folkways.core.resident.api.Bodies", "io.github.izakyl.folkways.core.colony.api.Colonies",
   "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround", "io.github.izakyl.folkways.core.front.engine.colony.Endorsements",
@@ -113,8 +117,8 @@ var level = ((MinecraftServer)ctx.server()).overworld();
 var golem = (Mob)level.getEntity(UUID.fromString(args.string("golem")));
 var body = Bodies.of(golem).orElseThrow();
 body.pack().getItem(0).setDamageValue(5);
-var zombie = EntityType.ZOMBIE.create(level);
-zombie.moveTo(golem.getX() + 3, golem.getY(), golem.getZ());
+var zombie = ${combat.entityTypes}.ZOMBIE.create(${combat.spawn});
+zombie.${combat.move}(golem.getX() + 3, golem.getY(), golem.getZ());
 zombie.setNoAi(true); zombie.setPersistenceRequired();
 zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024);
 zombie.setHealth(1024);
@@ -131,7 +135,7 @@ var level = ((MinecraftServer)ctx.server()).overworld();
 var args = Args.of(ctx);
 var golem = (Mob)level.getEntity(UUID.fromString(args.string("golem")));
 var zombie = (Mob)level.getEntity(UUID.fromString(args.string("foe")));
-return Map.of("hit", zombie.doHurtTarget(golem));
+return Map.of("hit", ${golems.attack});
 ` }),
 });
 

@@ -1,3 +1,6 @@
+import { combat, letterCode } from "../platforms/combat";
+import { rules } from "../platforms/game-rules";
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import {
   defineTask, input, javaTask, media, screen, tick,
@@ -45,8 +48,8 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
     await mustCommand(server, "difficulty peaceful");
-    await mustCommand(server, "gamerule doMobSpawning false");
-    await mustCommand(server, "gamerule doDaylightCycle false");
+    await mustCommand(server, rules.noMobSpawning);
+    await mustCommand(server, rules.fixedTime);
     await mustCommand(server, "time set noon");
     await layFloor(server, { x: origin.x - 19, z: origin.z - 19 }, { x: origin.x + 19, z: origin.z + 19 }, origin.y,
       "minecraft:smooth_stone", 6);
@@ -304,9 +307,9 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     await media.screenshot(client, { path: routeShot, hideGui: false });
     await testInfo.attach("waypoints", { path: routeShot, contentType: "image/png" });
 
-    const keys = await client.run(KEY_SETTINGS, { stop: 72 });
-    expect(keys.codes).toEqual([71, 77, 72, 76, 66, 78, 73, 74, ...FACILITY_KEYS]);
-    expect(keys.categories).toEqual(Array(8 + FACILITY_KEYS.length).fill("key.categories.folkways_core.rts"));
+    const keys = await client.run(KEY_SETTINGS, { stop: letterCode(72) });
+    expect(keys.codes).toEqual([71, 77, 72, 76, 66, 78, 73, 74, ...FACILITY_KEYS].map(letterCode));
+    expect(keys.categories).toEqual(Array(8 + FACILITY_KEYS.length).fill(combat.expectedCategory));
     expect(keys.hintBindings.filter(Boolean)).toEqual(["key.folkways.rts.release_control"]);
     expect((await client.run(READ_CLIENT)).buttons.some(hit =>
       ["ATTACK_MOVE", "STOP", "RELEASE"].includes(hit.kind))).toBe(false);
@@ -333,7 +336,7 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     await setDefault(true);
     await bindOne(residents);
     before = (await client.run(READ_CLIENT)).control.request;
-    const selectedPixel = await project(client, origin, third);
+    const selectedPixel = await singleResidentPixel(client, origin, residents, third);
     await input.click(client, selectedPixel, { button: "left" });
     const leftSelection = await selection(client, server, context, [third], before);
     expectMode(leftSelection.client, true);
@@ -431,8 +434,8 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
         && value.server.group === inFlight.server.group && value.server.command === inFlight.server.command);
     expectMode(modeReturn.client, false);
     routeRequest = (await client.run(READ_CLIENT)).route.request;
-    const rebound = await client.run(KEY_SETTINGS, { stop: 75 });
-    expect(rebound.codes).toEqual([71, 77, 75, 76, 66, 78, 73, 74, ...FACILITY_KEYS]);
+    const rebound = await client.run(KEY_SETTINGS, { stop: letterCode(75) });
+    expect(rebound.codes).toEqual([71, 77, 75, 76, 66, 78, 73, 74, ...FACILITY_KEYS].map(letterCode));
     expect(rebound.hintBindings.filter(Boolean)).toEqual(["key.folkways.rts.release_control"]);
     await input.key(client, { keyCode: 72 });
     expect((await client.run(READ_CLIENT)).route.request, "old H binding must stop issuing commands").toBe(routeRequest);
@@ -574,7 +577,7 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     const bound = await bindOne(members);
     expectRunning(bound.server, looping);
     before = bound.client.control.request;
-    const alone = await project(client, origin, third);
+    const alone = await singleResidentPixel(client, origin, residents, third);
     visible(alone);
     await input.click(client, alone, { button: "left" });
     const temporary = await selection(client, server, context, [third], before);
@@ -645,6 +648,29 @@ async function project(client: MinecraftClient, point: Vec, entity = ""): Promis
   return client.run(PROJECT, { ...point, entity });
 }
 
+// After movement two residents can overlap in the overhead view. The nearer one wins a shared
+// pixel, so click inside the requested resident with room to spare on all projected edges.
+async function singleResidentPixel(client: MinecraftClient, origin: Vec, residents: string[], id: string) {
+  const boxes = await Promise.all(residents.map(entity => project(client, origin, entity)));
+  const index = residents.indexOf(id);
+  const target = boxes[index];
+  const others = boxes.filter((_, i) => i !== index);
+  let best: Pixel | undefined;
+  let clearance = 0;
+  for (let y = Math.ceil(target.top); y < target.bottom; y++) {
+    for (let x = Math.ceil(target.left); x < target.right; x++) {
+      const margin = Math.min(x - target.left, target.right - x, y - target.top, target.bottom - y,
+        ...others.map(box => Math.max(box.left - x, x - box.right, box.top - y, y - box.bottom)));
+      if (margin > clearance) {
+        best = { ...target, x, y };
+        clearance = margin;
+      }
+    }
+  }
+  if (!best) throw new Error(`No unobstructed pixel for ${id} in ${JSON.stringify(boxes)}`);
+  return best;
+}
+
 // A drag box around the residents as the client draws them now.
 async function boxAround(client: MinecraftClient, origin: Vec, residents: string[]) {
   const boxes = await Promise.all(residents.map(entity => project(client, origin, entity)));
@@ -679,7 +705,7 @@ async function waitFor(label: string, client: MinecraftClient, server: Minecraft
 }
 
 async function selection(client: MinecraftClient, server: MinecraftServer, context: Context, ids: string[], after: number) {
-  return waitFor("selection ACK and exclusive ownership", client, server, context, value =>
+  return waitFor(`selection ACK for [${ids.join(", ")}] after request ${after}`, client, server, context, value =>
     value.client.control.request > after && value.client.control.accepted && !value.client.controlPending
       && same(value.client.selected, ids) && same(value.client.control.selection, ids) && same(value.server.selection, ids));
 }
@@ -713,7 +739,7 @@ var group=ids.stream().map(groups::ofResident).flatMap(java.util.Optional::strea
 var out=new LinkedHashMap<String,Object>();
 out.put("selection",snapshot.selection().stream().map(Object::toString).toList());
 out.put("groups",snapshot.groups().stream().map(g->g.stream().map(Object::toString).toList()).toList());
-out.put("owned",ids.stream().map(id->{var entity=player.serverLevel().getEntity(id);return entity!=null&&Bodies.of(entity).filter(body->ownership.owns(player,body)).isPresent();}).toList());
+out.put("owned",ids.stream().map(id->{var entity=((net.minecraft.server.level.ServerLevel) player.level()).getEntity(id);return entity!=null&&Bodies.of(entity).filter(body->ownership.owns(player,body)).isPresent();}).toList());
 out.put("reserved",ids.stream().map(ownership::reserved).toList());
 out.put("memberGroups",ids.stream().map(id->groups.ofResident(id).map(g->g.id().toString()).orElse("")).toList());
 out.put("orders",ids.stream().map(id->commands.current(id).map(o->o.mode().name()+":"+o.status().name()).orElse("NONE")).toList());
@@ -736,16 +762,16 @@ const KEY_SETTINGS = defineTask<{ stop: number }, {
       "com.mojang.blaze3d.platform.InputConstants", "net.minecraft.client.KeyMapping",
       "io.github.izakyl.folkways.core.command.client.CombatKeys", "io.github.izakyl.folkways.core.front.api.ui.OverheadTools"],
     body: `
-CombatKeys.STOP.setKey(InputConstants.Type.KEYSYM.getOrCreate((int) Args.of(ctx).integer("stop")));
+CombatKeys.STOP.setKey(${combat.keyboard}.getOrCreate((int) Args.of(ctx).integer("stop")));
 KeyMapping.resetMapping();
 var keys = CombatKeys.ALL;
 var conflicts = Arrays.stream(Minecraft.getInstance().options.keyMappings)
-    .filter(k -> !keys.contains(k) && keys.stream().anyMatch(r -> r.getKey().equals(k.getKey())))
-    .map(k -> k.getName() + ":" + k.getKey().getName()).toList();
+    .filter(k -> !keys.contains(k) && keys.stream().anyMatch(r -> r.saveString().equals(k.saveString())))
+    .map(k -> k.getName() + ":" + k.saveString()).toList();
 var hints = OverheadTools.selectedHandler().orElseThrow().cues().stream()
     .map(c -> c.binding() == null ? "" : c.binding()).toList();
-return Map.of("codes", keys.stream().map(k -> k.getKey().getValue()).toList(),
-    "categories", keys.stream().map(KeyMapping::getCategory).toList(), "conflicts", conflicts, "hintBindings", hints);`,
+return Map.of("codes", keys.stream().map(k -> InputConstants.getKey(k.saveString()).getValue()).toList(),
+    "categories", keys.stream().map(k -> ${combat.category}).toList(), "conflicts", conflicts, "hintBindings", hints);`,
   }),
 });
 
@@ -756,7 +782,7 @@ const REJECTED_PACKET = defineTask<Vec & { intent: string }, boolean>({
     imports: ["java.util.List", "java.util.UUID", "net.minecraft.client.Minecraft", "net.minecraft.core.BlockPos",
       "io.github.izakyl.folkways.core.world.api.WorldPos", "io.github.izakyl.folkways.core.command.combat.net.CombatPackets",
       "io.github.izakyl.folkways.core.command.combat.net.CombatControlPacket",
-      "io.github.izakyl.folkways.core.command.combat.net.CombatStopPacket", "net.neoforged.neoforge.network.PacketDistributor"],
+      "io.github.izakyl.folkways.core.command.combat.net.CombatStopPacket", java.packets],
     body: `
 var a = Args.of(ctx);
 var mc = Minecraft.getInstance();
@@ -769,11 +795,11 @@ return switch (a.string("intent")) {
     case "ATTACK" -> CombatPackets.attack(ids, UUID.randomUUID());
     case "WAYPOINT" -> CombatPackets.append(ids, invalid, false);
     case "STOP" -> {
-        PacketDistributor.sendToServer(new CombatStopPacket(1, current.colonyId(), ids));
+        Packets.sendToServer(new CombatStopPacket(1, current.colonyId(), ids));
         yield true;
     }
     case "CONTROL" -> {
-        PacketDistributor.sendToServer(new CombatControlPacket(1, current.colonyId(),
+        Packets.sendToServer(new CombatControlPacket(1, current.colonyId(),
             CombatControlPacket.Operation.RELEASE, 0, ids));
         yield true;
     }

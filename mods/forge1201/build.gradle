@@ -1,0 +1,45 @@
+plugins {
+    id "net.neoforged.moddev.legacyforge" version "2.0.141" apply false
+}
+
+apply plugin: "base"
+ext.platformName = "forge1201"
+ext.platformRoot = file("..")
+ext.archiveTask = "reobfJar"
+ext.java_release = "17"
+ext.minecraft_version = "1.20.1"
+apply from: "../../gradle/platforms.gradle"
+
+project(":starlarkRuntime") {
+    layout.buildDirectory = rootProject.layout.buildDirectory.dir("starlarkRuntime")
+}
+
+configure(platformMods) {
+    apply plugin: "java-library"
+    apply plugin: "net.neoforged.moddev.legacyforge"
+    ext.modName = "folkways-${name}"
+    ext.loaderName = "forge"
+    apply from: rootProject.file("../../gradle/shared-mod.gradle")
+    apply from: rootProject.file("../minecraft/1.20.1/resources.gradle")
+
+    legacyForge {
+        enable {
+            forgeVersion = "${project.minecraft_version}-47.4.10"
+            // The plugin skips recompiling the game on CI. That jar calls every parameter "o", which javac
+            // copies into the constructors of anonymous subclasses and then rejects as duplicates.
+            disableRecompilation = false
+        }
+    }
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs.addAll(["-Xmaxerrs", "3000"])
+    }
+    processResources {
+        filesMatching("META-INF/mods.toml") {
+            expand(version: project.version)
+        }
+    }
+    dependencies {
+        testImplementation fileTree(dir: new File(gradle.gradleHomeDir, "lib"),
+            include: ["junit-4.*.jar", "hamcrest-core-*.jar"])
+    }
+}

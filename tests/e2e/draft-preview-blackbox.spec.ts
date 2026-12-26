@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements } from "../ldlib2";
@@ -69,13 +70,13 @@ const MEMORY = defineTask<void, Record<string, boolean>>({
       "io.github.izakyl.folkways.core.FolkwaysClientConfig",
       "io.github.izakyl.folkways.core.front.api.Schema",
       "io.github.izakyl.folkways.core.build.draft.client.KnobValues",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.nbt.CompoundTag",
-      "net.neoforged.fml.loading.FMLPaths",
+      java.runtime,
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "java.nio.file.Files",
     ],
     body: `
-var path = FMLPaths.CONFIGDIR.get().resolve("folkways-drawing-settings.properties");
+var path = GameRuntime.configDir().resolve("folkways-drawing-settings.properties");
 byte[] before = Files.exists(path) ? Files.readAllBytes(path) : null;
 boolean enabled = FolkwaysClientConfig.rememberDrawingSettings();
 var memory = Class.forName("io.github.izakyl.folkways.core.build.draft.client.RememberedPatternSettings");
@@ -93,11 +94,11 @@ try {
     try (var input = Files.newInputStream(path)) { disk.load(input); }
     boolean persisted = disk.getProperty("pattern/folkways_vanilla:memory_a").equals(a.toString())
         && disk.getProperty("pattern/folkways_vanilla:memory_b").equals(b.toString());
-    boolean isolated = readMemory(load, "pattern/folkways_vanilla:memory_a").orElseThrow().getInt("width") == 99
-        && readMemory(load, "pattern/folkways_vanilla:memory_b").orElseThrow().getInt("width") == -9
+    boolean isolated = readMemory(load, "pattern/folkways_vanilla:memory_a").orElseThrow().equals(a)
+        && readMemory(load, "pattern/folkways_vanilla:memory_b").orElseThrow().equals(b)
         && readMemory(load, "folkways_vanilla:memory_a").isEmpty();
-    var stone = ResourceLocation.parse("minecraft:stone");
-    var dirt = ResourceLocation.parse("minecraft:dirt");
+    var stone = PlatformIds.parse("minecraft:stone");
+    var dirt = PlatformIds.parse("minecraft:dirt");
     var schema = new Schema(List.of(
         new Schema.Setting.Count("width", "", stone, 2, 8, 4),
         new Schema.Setting.Flag("flag", "", stone, true),
@@ -116,11 +117,11 @@ try {
         && fallback.choice("choice").equals(stone) && fallback.items("material").isPresent();
     byte[] written = Files.readAllBytes(path);
     FolkwaysClientConfig.rememberDrawingSettings(false);
-    boolean disabledRead = readMemory(load, "pattern/folkways_vanilla:memory_a").isEmpty();
+    boolean disabledRead = settledMemory(load, "pattern/folkways_vanilla:memory_a", false).isEmpty();
     save.invoke(null, "pattern/folkways_vanilla:memory_a", b);
     boolean disabledWrite = java.util.Arrays.equals(written, Files.readAllBytes(path));
     FolkwaysClientConfig.rememberDrawingSettings(true);
-    boolean preserved = readMemory(load, "pattern/folkways_vanilla:memory_a").orElseThrow().equals(a);
+    boolean preserved = settledMemory(load, "pattern/folkways_vanilla:memory_a", true).orElseThrow().equals(a);
     return Map.of("persisted", persisted, "isolated", isolated, "restored", restoredValues,
         "conformed", conformed, "disabledRead", disabledRead, "disabledWrite", disabledWrite,
         "preserved", preserved);
@@ -134,6 +135,18 @@ try {
 private static Optional<CompoundTag> readMemory(java.lang.reflect.Method load, String key)
         throws ReflectiveOperationException {
     return (Optional<CompoundTag>) load.invoke(null, key);
+}
+
+/** Forge rereads a saved config on its watcher thread, which can bring the previous switch back for a moment. */
+private static Optional<CompoundTag> settledMemory(java.lang.reflect.Method load, String key, boolean present)
+        throws ReflectiveOperationException, InterruptedException {
+    long deadline = System.nanoTime() + 5_000_000_000L;
+    var found = readMemory(load, key);
+    while (found.isPresent() != present && System.nanoTime() < deadline) {
+        Thread.sleep(50);
+        found = readMemory(load, key);
+    }
+    return found;
 }
 `,
   }),

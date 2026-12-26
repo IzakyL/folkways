@@ -60,8 +60,8 @@ public final class PastureShearingGameTests {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
                 if (x >= 2 && x <= 10 && z >= 2 && z <= 10
                         && (x == 2 || x == 10 || z == 2 || z == 10)) {
-                    helper.setBlock(new BlockPos(x, 1, z),
-                        x == 6 && z == 2 ? Blocks.OAK_FENCE_GATE : Blocks.OAK_FENCE);
+                    // Both herders start inside. A gate lets sheep follow an idle herder out before shearing starts.
+                    helper.setBlock(new BlockPos(x, 1, z), Blocks.OAK_FENCE);
                 }
             }
         }
@@ -108,6 +108,8 @@ public final class PastureShearingGameTests {
         });
         helper.succeedWhen(() -> helper.assertTrue(sheep.stream().allMatch(Sheep::isSheared),
             "every sheep should be sheared, but only " + sheep.stream().filter(Sheep::isSheared).count()
-                + " of " + sheep.size() + " were"));
+                + " of " + sheep.size() + " were; unsheared at " + sheep.stream()
+                    .filter(animal -> !animal.isSheared())
+                    .map(animal -> helper.relativePos(animal.blockPosition())).toList()));
     }
 }

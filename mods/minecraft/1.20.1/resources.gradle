@@ -1,0 +1,75 @@
+// Minecraft 1.20.1 uses plural directories for vanilla data and registry tags.
+// Folkways' custom registries and the Starlark library retain their paths.
+def folders = [
+    advancement: "advancements", loot_table: "loot_tables", recipe: "recipes", structure: "structures",
+    "tags/block": "tags/blocks", "tags/item": "tags/items", "tags/entity_type": "tags/entity_types"
+]
+// LocationPredicate in 1.20.1 can only test a single biome id. Expand the
+// vanilla is_ocean tag (including is_deep_ocean) for the fishing table.
+def oceans = [
+    "ocean", "warm_ocean", "lukewarm_ocean", "cold_ocean", "frozen_ocean",
+    "deep_ocean", "deep_lukewarm_ocean", "deep_cold_ocean", "deep_frozen_ocean"
+]
+def oceanCondition = groovy.json.JsonOutput.toJson([
+    condition: "minecraft:any_of",
+    terms: oceans.collect { [condition: "minecraft:location_check", predicate: [biome: "minecraft:${it}"]] }
+])
+
+def sharedResources = new File(rootProject.platformRoot, "common/${project.name}/src/main/resources")
+def forge = project.loaderName == "forge"
+processResources {
+    inputs.file(new File(rootProject.platformRoot, "minecraft/1.20.1/resources.gradle"))
+    inputs.property("loader", project.loaderName)
+    from(sharedResources) {
+        include "assets/**", "data/**"
+        include "META-INF/licenses/Starlark-LICENSE.txt", "META-INF/licenses/YSM-GEO-Compat-MIT.txt"
+        include "META-INF/licenses/jpi-mini.txt"
+        includeEmptyDirs = false
+        filteringCharset = "UTF-8"
+
+        // The Create Simulated control blocks are not registered on Forge.
+        exclude "data/folkways_core/recipe/*typewriter*.json"
+        exclude "data/folkways_core/loot_table/blocks/anonymous_typewriter.json"
+        exclude "data/folkways_core/loot_table/blocks/control_terminal.json"
+
+        if (forge) {
+            filesMatching("assets/*/models/block/*.json") {
+                filter { String line -> line.replace("neoforge:composite", "forge:composite") }
+            }
+        }
+        filesMatching(["data/*/tags/**/*.json", "data/*/folkways/**/*.star"]) {
+            filter { String line ->
+                if (line.trim() == '"minecraft:tuff_bricks",') {
+                    return null
+                }
+                (forge ? line.replace("#c:", "#forge:") : line)
+                    .replace("minecraft:short_grass", "minecraft:grass")
+                    .replace('"minecraft:bogged"', '{"id":"minecraft:bogged","required":false}')
+            }
+        }
+        filesMatching(["data/folkways_core/recipe/colony_book.json", "data/folkways_airline/recipe/airport_tower.json"]) {
+            filter { String line -> line.replace('"id":', '"item":') }
+        }
+        filesMatching("data/folkways_core/advancement/recipes/misc/colony_book.json") {
+            filter { String line -> line.replace('"minecraft:book"', '["minecraft:book"]') }
+        }
+        filesMatching("data/folkways_vanilla/loot_table/gameplay/fishing_discoveries.json") {
+            filter { String line ->
+                line.replace('{"condition": "minecraft:location_check", "predicate": {"biomes": "#minecraft:is_ocean"}}',
+                        oceanCondition)
+                    .replace('"value": "minecraft:gameplay/fishing/treasure"', '"name": "minecraft:gameplay/fishing/treasure"')
+            }
+        }
+        eachFile { entry ->
+            if (forge && entry.path == "data/c/tags/item/tools/shield.json") {
+                entry.path = "data/forge/tags/items/tools/shields.json"
+            } else if (entry.path.startsWith("data/")) {
+                def parts = entry.path.split("/", 3)
+                def folder = folders.find { source, target -> parts[2].startsWith(source + "/") }
+                if (folder != null) {
+                    entry.path = "data/${parts[1]}/" + folder.value + parts[2].substring(folder.key.length())
+                }
+            }
+        }
+    }
+}

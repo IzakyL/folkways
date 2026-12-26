@@ -1,3 +1,5 @@
+import { sleepingBedY } from "../platforms/items";
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { tick, world } from "@izakyl/blockwright-minecraft";
@@ -24,6 +26,7 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
   const evidence: any = {};
   try {
     pair = await launchPair({
+      config: "blockwright.toml#create",
       server: { trace: tracePath("e2e", "keeper-sleep-server"), instance: seededServer(`keeper-sleep-server-${runId}`) },
       client: { trace: tracePath("e2e", "keeper-sleep-client"), instance: `keeper-sleep-client-${runId}` },
       snapshot: () => ({ entityTypes: [RESIDENT_TYPE] }),
@@ -32,11 +35,11 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
     const grounded = await waitForGroundedPlayer(server);
     const player = grounded.name;
     await tryCommand(server, `op ${player}`);
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     const at = (x: number, z: number, dy = 0) => ({ x: origin.x + x, y: origin.y + dy, z: origin.z + z });
-    const founded = await foundColonyFast(server, client, player, { origin, residentCount: 1 });
+    const founded = await foundColonyFast(server, client, player, { origin, residentCount: 1, withBeds: true });
     const colony_id = founded.evidence.colonyId;
     evidence.beds = founded.bedFeet;
 
@@ -86,7 +89,7 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
       await tick.sprint(server, 100);
       const one = (await world.entities(server, { dimension: "minecraft:overworld", types: [RESIDENT_TYPE], nbt: true, limit: 4 }))
         .entities[0] as any;
-      slept = one?.nbt?.SleepingY !== undefined;
+      slept = sleepingBedY(one?.nbt) !== undefined;
       samples.push({
         ticks: ticks + 100, at: one?.position, riding: one?.nbt?.RootVehicle !== undefined, slept,
         doing: await readDoing(server, one.uuid).catch(error => String(error).slice(0, 120)),

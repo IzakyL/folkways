@@ -1,0 +1,149 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "MIT"
+
+[[mods]]
+modId = "folkways_core"
+version = "${version}"
+displayName = "Folkways Core (Forge preview)"
+authors = "IzakyL"
+
+[[dependencies.folkways_core]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.20.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "forge"
+mandatory = true
+versionRange = "[47.4.10,48)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "ldlib2"
+mandatory = true
+versionRange = "[2.2.46.b,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "ponder"
+mandatory = true
+versionRange = "[1.0.92,2.0)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.folkways_core]]
+modId = "curios"
+mandatory = false
+versionRange = "[5.14.1,6)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "accessories"
+mandatory = false
+versionRange = "[1.0.0-beta49,1.1)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "storagedrawers"
+mandatory = false
+versionRange = "[12.15.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "functionalstorage"
+mandatory = false
+versionRange = "[1.20.1-1.2.14,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "sophisticatedcore"
+mandatory = false
+versionRange = "[1.5.47.2523,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "sophisticatedstorage"
+mandatory = false
+versionRange = "[1.5.29.2277,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "sophisticatedbackpacks"
+mandatory = false
+versionRange = "[3.26.27.2293,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "kaleidoscope_cookery"
+mandatory = false
+versionRange = "[1.6.0-forge+mc1.20.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "kaleidoscope_tavern"
+mandatory = false
+versionRange = "[1.2.0-forge+mc1.20.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "create"
+mandatory = false
+versionRange = "[6.0.8,6.1)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "createbigcannons"
+mandatory = false
+versionRange = "[5.11.4]"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "colossalchests"
+mandatory = false
+versionRange = "[1.8.7,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "fxntstorage"
+mandatory = false
+versionRange = "[1.2.7,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "mekanism"
+mandatory = false
+versionRange = "[10.4.16,11)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "ae2"
+mandatory = false
+versionRange = "[15.4.12,16)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "toms_storage"
+mandatory = false
+versionRange = "[1.7.1,2)"
+ordering = "AFTER"
+side = "BOTH"

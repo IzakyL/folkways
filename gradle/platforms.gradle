@@ -1,0 +1,94 @@
+ext.repositoryDir = platformRoot.parentFile
+ext.platformMods = subprojects.findAll { it.projectDir.parentFile == new File(platformRoot, platformName) }
+
+def defaults = new Properties()
+new File(repositoryDir, "gradle.properties").withInputStream { defaults.load(it) }
+defaults.each { key, value ->
+    if (!key.startsWith("org.gradle.") && !project.hasProperty(key)) {
+        project.ext.set(key, value)
+    }
+}
+
+tasks.register("collectJars", Sync) {
+    platformMods.each { mod -> from(mod.tasks.named(archiveTask)) }
+    into layout.buildDirectory.dir("libs")
+}
+
+tasks.named("build") {
+    dependsOn "collectJars"
+    platformMods.each { dependsOn ":${it.name}:build" }
+}
+
+// Keep Stonecutter isolated from loader plugins. Newer game versions inherit
+// the 1.21.1 sources and overlay the shared post-1.21.1 game adapters.
+ext.inheritFabric = platformName in ["fabric12111", "fabric2641"]
+if (inheritFabric || platformName == "neoforge2612") {
+    ext.mappedSources = new File(repositoryDir, "gradle/stonecutter/build/generated/${minecraft_version}")
+    ext.prepareMappedSources = gradle.includedBuild("folkways-sources").task(":${minecraft_version}:exportSources")
+}
+
+def boundaries = tasks.register("checkPlatformBoundaries") {
+    group = "verification"
+    def loader = platformName.replaceAll(/[0-9]+$/, "")
+    def loaders = [neoforge: "net.neoforged.", forge: "net.minecraftforge.", fabric: "net.fabricmc."]
+    def other = loaders.findAll { key, value -> key != loader }.values()
+    def forbidden = [
+        common: loaders.values(),
+        ("minecraft/${minecraft_version}"): loaders.values(),
+        ("loader/${loader}"): other,
+        (platformName): other
+    ]
+    if (minecraft_version.startsWith("26.")) forbidden["minecraft/26"] = loaders.values()
+    if (project.ext.has("mappedSources")) forbidden["minecraft/1.21.1"] = loaders.values()
+    if (inheritFabric) {
+        forbidden["fabric1211"] = other
+        forbidden["minecraft/26.1.2"] = loaders.values()
+    }
+    def sources = forbidden.collectEntries { name, prefixes ->
+        [(name): fileTree(new File(platformRoot, name)) { include "*/src/main/java/**/*.java", "*/src/test/java/**/*.java" }]
+    }
+    inputs.files(sources.values())
+    doLast {
+        sources.each { name, files ->
+            files.each { file ->
+                def text = file.getText("UTF-8")
+                forbidden[name].each { prefix ->
+                    if (text.contains(prefix)) {
+                        throw new GradleException("${file} depends on ${prefix} outside its platform")
+                    }
+                }
+            }
+        }
+    }
+}
+tasks.register("checkNamespaces", Exec) {
+    group = "verification"
+    description = "Checks content namespaces and all four translation catalogs."
+    workingDir platformRoot.parentFile
+    commandLine "python3", "tests/architecture/namespaces.py", "--platform", platformName
+}
+
+tasks.register("checkCorePackages", Exec) {
+    group = "verification"
+    description = "Checks core domain cycles, public API dependencies and plugin access."
+    workingDir repositoryDir
+    commandLine "python3", "tests/architecture/core-packages.py", "--platform", platformName, "--check"
+}
+
+def sourceLayout = tasks.register("checkSourceLayout") {
+    group = "verification"
+    description = "Checks the complete module source sets without resolving mod dependencies."
+    dependsOn boundaries, "checkNamespaces", "checkCorePackages"
+    platformMods.each { dependsOn ":${it.name}:checkModuleSources" }
+    doLast {
+        def modules = platformMods.collect { it.name } as Set
+        if (modules != ["core", "vanilla", "airline", "assistant", "talk"] as Set) {
+            throw new GradleException("Incomplete platform module set: ${modules}")
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn sourceLayout
+    platformMods.each { dependsOn ":${it.name}:check" }
+}

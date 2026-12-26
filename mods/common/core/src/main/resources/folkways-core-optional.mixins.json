@@ -1,0 +1,31 @@
+{
+  "required": false,
+  "minVersion": "0.8.5",
+  "package": "io.github.izakyl.folkways.core.shell.mixin",
+  "plugin": "io.github.izakyl.folkways.core.shell.mixin.CoreMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "SableAssemblyMixin",
+    "DrawerControllerAccessor",
+    "DrawerSlotAccessor",
+    "TomsInventoryAccessor",
+    "TomsTerminalMenuAccessor",
+    "Ae2CraftingInsertMixin",
+    "CuriosResidentSlotsMixin",
+    "AccessoriesResidentSlotsMixin",
+    "AccessoriesHolderAccessor",
+    "BackpackInventoryProviderAccessor",
+    "chiselsandbits.ChiseledBlockEntityMixin",
+    "chiselsandbits.MutableStatisticsMixin",
+    "epicfight.AnimationManagerEvidenceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  },
+  "client": [
+    "TomsTerminalScreenAccessor",
+    "epicfight.EpicFightNetworkManagerEvidenceMixin",
+    "epicfight.MinecraftReloadPairingGuardMixin",
+    "epicfight.AnimationManagerPairingGuardMixin"
+  ]
+}

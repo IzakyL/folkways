@@ -1,0 +1,47 @@
+apply from: rootProject.file("ldlib.gradle")
+
+repositories {
+    maven { url = "https://maven.ftb.dev/releases"; content { includeGroup "dev.ftb.mods" } }
+    maven { url = "https://maven.architectury.dev"; content { includeGroup "dev.architectury" } }
+}
+
+dependencies {
+    compileOnly "io.github.llamalad7:mixinextras-common:0.5.0"
+    jarJar("io.github.llamalad7:mixinextras-forge") {
+        version {
+            strictly "[0.5.0,0.6)"
+            prefer "0.5.0"
+        }
+    }
+    testRuntimeOnly "org.slf4j:slf4j-api:2.0.9"
+    compileOnly "org.apache.logging.log4j:log4j-core:2.19.0"
+    testRuntimeOnly "org.apache.logging.log4j:log4j-core:2.19.0"
+    api project(":starlarkRuntime")
+    jarJar project(":starlarkRuntime")
+    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+    annotationProcessor "io.github.llamalad7:mixinextras-common:0.5.0"
+    compileOnly("dev.ftb.mods:ftb-teams-forge:2001.3.2") { transitive = false }
+    compileOnly("dev.architectury:architectury-forge:9.2.14") { transitive = false }
+}
+
+mixin {
+    add sourceSets.main, "folkways_core.refmap.json"
+}
+apply from: rootProject.file("mixins.gradle")
+registerMixins([
+    "folkways-core.mixins.json",
+    "folkways-core-build.mixins.json",
+    "folkways-core-desk.mixins.json",
+    "folkways-core-front.mixins.json"
+], ["folkways_core.mixins.json", "folkways-core-network.mixins.json", "folkways-core-storage.mixins.json"])
+
+apply from: "integrations.gradle"
+apply from: "toms.gradle"
+apply from: rootProject.file("cookery.gradle")
+apply from: "create.gradle"
+apply from: rootProject.file("weapons.gradle")
+apply from: "mobility.gradle"
+apply from: "frames.gradle"
+apply from: "cbc.gradle"
+
+legacyForge.addModdingDependenciesTo sourceSets.test

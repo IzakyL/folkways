@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { defineTask, javaTask, screen, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -30,7 +31,7 @@ for (const stage of twins()) test(stage.title("stove recovery: borrow real ignit
     const box = foundingBox(origin); await stage.lay(server, box);
     await world.command(server, "fill " + commandPos(stage.at({ ...box.min, y: origin.y - 1 })) + " " + commandPos(stage.at({ ...box.max, y: origin.y - 1 })) + " minecraft:smooth_stone");
     evidence.founding = (await foundColonyFast(server, client, player.name, { origin, residentCount: 1, stage })).evidence;
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "difficulty peaceful", "time set day", "weather clear"]) await world.command(server, command);
+    for (const command of [rules.fixedTime, rules.noMobSpawning, "difficulty peaceful", "time set day", "weather clear"]) await world.command(server, command);
     cells = { supply: { x: origin.x - 12, y: origin.y, z: origin.z - 11 }, stove: { x: origin.x + 11, y: origin.y, z: origin.z + 10 } };
     const block = (cell: Vec) => commandPos(stage.at(cell));
     await world.command(server, "setblock " + block(cells.supply) + " minecraft:chest{Items:[]}");
@@ -145,7 +146,7 @@ private static Map<String,Object> item(ItemStack stack){return Map.of("id",Built
 var level=ctx.server().overworld();var args=Args.of(ctx);var stove=point((Map<?,?>)args.value("stove"));var sourceAt=point((Map<?,?>)args.value("supply"));
 if(!(level.getBlockEntity(sourceAt) instanceof Container source))throw new IllegalStateException("missing real source chest");
 var items=new ArrayList<Object>();for(int slot=0;slot<source.getContainerSize();slot++)if(!source.getItem(slot).isEmpty())items.add(item(source.getItem(slot)));
-var colony=Colonies.all(ctx.server()).getFirst();var shared=new ArrayList<Object>();
+var colony=Colonies.all(ctx.server()).get(0);var shared=new ArrayList<Object>();
 for(var storeAt:colony.storesIn(level.dimension())){
  var store=colony.store(level,storeAt);if(store.isEmpty())throw new IllegalStateException("unreadable real colony store: "+storeAt);
  var cell=storeAt.block(level);for(int slot=0;slot<store.get().getContainerSize();slot++){
