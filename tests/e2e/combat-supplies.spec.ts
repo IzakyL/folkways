@@ -132,8 +132,11 @@ test("guards walk to real registered storage for their kit: a melee guard collec
 // Samples one guard every 4 ticks into `seen` until `done`, holding `invariant` on every sample.
 function watching(server: MinecraftServer, scene: Scene, seen: Reading[], invariant: (value: Reading) => void) {
   return async (stage: string, done: (value: Reading) => boolean, budget = 640): Promise<Reading> => {
-    for (let elapsed = 0; elapsed < budget; elapsed += 4) {
-      await tick.sprint(server, 4);
+    // The server counts the ticks it stands frozen between two sprints, so short sprints of one length can step over
+    // a sweep's tick in every period. Every fifth sprint runs a whole period.
+    for (let elapsed = 0, turn = 1, step = 4; elapsed < budget; elapsed += step, turn++) {
+      step = turn % 5 === 0 ? 20 : 4;
+      await tick.sprint(server, step);
       const value = await server.run(READ, scene);
       seen.push(value);
       invariant(value);
@@ -170,7 +173,8 @@ var inventory = colony.inventory().snapshot();
 var labor = Labor.site(colony.id(), level.dimension()).orElseThrow();
 return Map.of("coverage", inventory.coverage().toString(),
  "observedStock", inventory.store(stock).map(store -> store.entries().toString()).orElse("missing"),
- "resident", labor.debugResident(level, resident).toString(), "site", labor.debugSite(level, stock).toString());
+ "resident", labor.debugResident(level, resident).toString(), "site", labor.debugSite(level, stock).toString(),
+ "planner", labor.snapshot(level) + " stalls=" + labor.stalls() + " short=" + labor.diagnosis().shortfalls());
 ` }),
 });
 
