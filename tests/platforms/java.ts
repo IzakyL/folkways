@@ -20,7 +20,7 @@ export const dataPack = {
 export const ponder = usesValueInput() ? {
   ui: "net.createmod.ponder.impl.client.gui.PonderUI",
   textWindow: "net.createmod.ponder.impl.client.element.TextWindowElement",
-  sceneId: "getIdentifier()",
+  sceneId: "getSceneId()",
 } : {
   ui: "net.createmod.ponder.foundation.ui.PonderUI",
   textWindow: "net.createmod.ponder.foundation.element.TextWindowElement",

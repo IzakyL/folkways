@@ -228,6 +228,9 @@ async function withTarget<T>(
 /** Frames drawn with the cursor in place before LDLib2's hovered element is trusted. */
 export const HOVER_REFRESH_FRAMES = 2;
 
+/** Frames a target must stand still before it is pressed: a window just opened is still being laid out. */
+const SETTLE_FRAMES = 5;
+
 const SCROLL_INTO_VIEW_TURNS = 16;
 const MAX_WHEEL_LINES = 10;
 /**
@@ -523,6 +526,14 @@ export async function clickElement(
       const modifiers = options.modifiers !== undefined ? { modifiers: options.modifiers } : {};
       await hoverAt(client, target.aim, options.hoverFrames ?? HOVER_REFRESH_FRAMES, undefined, options.signal);
 
+      // The press and the release are separate calls: a target that moves or is redrawn between them loses the click.
+      await hoverAt(client, target.aim, SETTLE_FRAMES, undefined, options.signal);
+      if (Date.now() - started < timeoutMs && !await client.run(STILL_AIMED, {
+        ...panelArgs(options), ui: target.ui, element: target.subtree[0], x, y,
+      })) {
+        return undefined;
+      }
+
       // An earlier hover lingers until LDLib2 renders with the cursor here: the press waits (in the game, frame
       // by frame) for the hovered element to be inside the target's subtree, for what is left of the budget.
       let press: input.ButtonResult;
@@ -553,6 +564,8 @@ export async function clickElement(
               console.info(`LDLib2 moved or replaced ${target.label} before mouse-down; resolving its selector again`);
               return undefined;
             }
+            // A window opening on the same display can send the game a pointer motion of its own.
+            await hoverAt(client, target.aim, options.hoverFrames ?? HOVER_REFRESH_FRAMES, undefined, options.signal);
             continue;
           }
           const hovered = ((error as { detail?: { hovered?: { class: string; handle?: string } | null } }).detail?.hovered) ?? null;

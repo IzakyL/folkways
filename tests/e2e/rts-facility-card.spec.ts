@@ -194,6 +194,11 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
     await waitForElement(client, { text: "Explosive" });
     await clickElement(client, { text: "Explosive" });
     await clickElement(client, { text: "Confirm" });
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      await frames(client, 3);
+      return (await server.run(READ_GATE, gate)).shell;
+    }).toBe("he");
     await clickElement(client, { id: FACILITY + "number.charges.increase" });
     await expect.poll(async () => {
       await tick.sprint(server, 10);

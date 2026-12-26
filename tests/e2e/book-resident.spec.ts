@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { input, screen, tick } from "@izakyl/blockwright-minecraft";
+import { defineTask, input, javaTask, screen, tick } from "@izakyl/blockwright-minecraft";
 import { ancestorsOf, panelElements } from "../ldlib2";
 import { foundColonyFast, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -12,6 +12,13 @@ import { mustCommand } from "../shared/ui/world-ui";
 
 const WINDOW = "folkways.window.resident";
 const RESIDENT = "folkways_vanilla:resident";
+
+const AIMED_AT_CREATURE = defineTask<void, boolean>({
+  name: "folkways.book-resident.aimed", side: "client",
+  source: javaTask({ imports: ["net.minecraft.client.Minecraft", "net.minecraft.world.phys.EntityHitResult"], body: `
+return ((Minecraft)ctx.client()).hitResult instanceof EntityHitResult;
+` }),
+});
 
 test("the book used on a resident opens that resident's window, and on any other creature the colony's panel", async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);
@@ -38,10 +45,11 @@ test("the book used on a resident opens that resident's window, and on any other
       await mustCommand(server, `tp ${target} ${x} ${y} ${z}`);
       await mustCommand(server, `tp ${player.name} ${x} ${y} ${z + 2} 180 15`);
       // The client moves a teleported creature over several ticks.
-      for (let turn = 0; turn < 5; turn++) {
+      await expect.poll(async () => {
         await tick.sprint(server, 5);
         await frames(client, 5);
-      }
+        return client.run(AIMED_AT_CREATURE, undefined);
+      }, { message: `the player looks at ${target}` }).toBe(true);
       await input.button(client, { button: "right", action: "press" });
       await input.button(client, { button: "right", action: "release" });
     };
