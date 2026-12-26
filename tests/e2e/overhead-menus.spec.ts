@@ -86,8 +86,10 @@ test("overhead marks open menus that stay, close those a new one would cover, an
     expect(visible.some(element => element.text === "Port")).toBe(true);
     expect(visible.some(element => element.id === "folkways.window.close.folkways_menu")).toBe(false);
     expect(visible.some(element => element.text === "Idle" || element.text?.startsWith("Running:"))).toBe(false);
-    const portMenu = (await menus()).find(menu => menu.title === "Port")!;
-    expect(portMenu.bottom - portMenu.top).toBeLessThan(50);
+    // The menu takes its final size a few frames after it opens.
+    const readPortMenu = async () => (await menus()).find(menu => menu.title === "Port")!;
+    await expect.poll(async () => { const menu = await readPortMenu(); return menu.bottom - menu.top; }).toBeLessThan(50);
+    const portMenu = await readPortMenu();
     expect(Math.hypot(Math.max(portMenu.left - port.x, 0, port.x - portMenu.right),
       Math.max(portMenu.top - port.y, 0, port.y - portMenu.bottom)),
       "the menu stands by its mark").toBeLessThan(24);

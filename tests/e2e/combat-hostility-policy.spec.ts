@@ -180,6 +180,8 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     writeTag("resident_enemies", ["minecraft:silverfish"]);
     await world.command(server, "reload");
     await waitForTags("include silverfish", tags => tags.silverfish);
+    // It has wandered since it spawned, sometimes to the end of the range in which it can find a path.
+    await world.command(server, `tp ${silverfish.monster} ${x + 2.5} ${y} ${z + 0.5}`);
     await waitFor("silverfish after tag include", silverfish, reading => reading.targeted && reading.health < 20);
     writeTag("resident_enemies", []);
     await world.command(server, "reload");

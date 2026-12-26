@@ -117,11 +117,11 @@ try {
         && fallback.choice("choice").equals(stone) && fallback.items("material").isPresent();
     byte[] written = Files.readAllBytes(path);
     FolkwaysClientConfig.rememberDrawingSettings(false);
-    boolean disabledRead = readMemory(load, "pattern/folkways_vanilla:memory_a").isEmpty();
+    boolean disabledRead = settledMemory(load, "pattern/folkways_vanilla:memory_a", false).isEmpty();
     save.invoke(null, "pattern/folkways_vanilla:memory_a", b);
     boolean disabledWrite = java.util.Arrays.equals(written, Files.readAllBytes(path));
     FolkwaysClientConfig.rememberDrawingSettings(true);
-    boolean preserved = readMemory(load, "pattern/folkways_vanilla:memory_a").orElseThrow().equals(a);
+    boolean preserved = settledMemory(load, "pattern/folkways_vanilla:memory_a", true).orElseThrow().equals(a);
     return Map.of("persisted", persisted, "isolated", isolated, "restored", restoredValues,
         "conformed", conformed, "disabledRead", disabledRead, "disabledWrite", disabledWrite,
         "preserved", preserved);
@@ -135,6 +135,18 @@ try {
 private static Optional<CompoundTag> readMemory(java.lang.reflect.Method load, String key)
         throws ReflectiveOperationException {
     return (Optional<CompoundTag>) load.invoke(null, key);
+}
+
+/** Forge rereads a saved config on its watcher thread, which can bring the previous switch back for a moment. */
+private static Optional<CompoundTag> settledMemory(java.lang.reflect.Method load, String key, boolean present)
+        throws ReflectiveOperationException, InterruptedException {
+    long deadline = System.nanoTime() + 5_000_000_000L;
+    var found = readMemory(load, key);
+    while (found.isPresent() != present && System.nanoTime() < deadline) {
+        Thread.sleep(50);
+        found = readMemory(load, key);
+    }
+    return found;
 }
 `,
   }),

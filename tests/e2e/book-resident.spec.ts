@@ -13,10 +13,11 @@ import { mustCommand } from "../shared/ui/world-ui";
 const WINDOW = "folkways.window.resident";
 const RESIDENT = "folkways_vanilla:resident";
 
-const AIMED_AT_CREATURE = defineTask<void, boolean>({
+/** The name of the creature under the crosshair, as the client has it, or none. */
+const AIMED_AT = defineTask<void, string>({
   name: "folkways.book-resident.aimed", side: "client",
   source: javaTask({ imports: ["net.minecraft.client.Minecraft", "net.minecraft.world.phys.EntityHitResult"], body: `
-return ((Minecraft)ctx.client()).hitResult instanceof EntityHitResult;
+return ((Minecraft)ctx.client()).hitResult instanceof EntityHitResult hit ? hit.getEntity().getName().getString() : "";
 ` }),
 });
 
@@ -38,18 +39,20 @@ test("the book used on a resident opens that resident's window, and on any other
     await mustCommand(server, `tag @e[type=${RESIDENT},limit=1] add aimed`);
     await mustCommand(server, `data merge entity @e[tag=aimed,limit=1] {CustomName:'"Aimed At"'}`);
     await mustCommand(server, `data merge entity @e[type=${RESIDENT},tag=!aimed,limit=1] {CustomName:'"Someone Else"'}`);
+    // Out of the line of sight, wherever the founding left it.
+    await mustCommand(server, `tp @e[type=${RESIDENT},tag=!aimed,limit=1] ${x + 5} ${y} ${z - 4}`);
 
     // The creature stands right before the player, who looks level at its chest.
-    const use = async (target: string) => {
+    const use = async (target: string, name: string) => {
       await screen.dismiss(client);
       await mustCommand(server, `tp ${target} ${x} ${y} ${z}`);
       await mustCommand(server, `tp ${player.name} ${x} ${y} ${z + 2} 180 15`);
-      // The client moves a teleported creature over several ticks.
+      // The client moves a teleported creature over several of its own ticks, and a short sprint may give it none.
       await expect.poll(async () => {
         await tick.sprint(server, 5);
         await frames(client, 5);
-        return client.run(AIMED_AT_CREATURE, undefined);
-      }, { message: `the player looks at ${target}` }).toBe(true);
+        return client.run(AIMED_AT, undefined);
+      }, { message: `the player looks at ${target}`, intervals: [50], timeout: 20_000 }).toBe(name);
       await input.button(client, { button: "right", action: "press" });
       await input.button(client, { button: "right", action: "release" });
     };
@@ -68,13 +71,13 @@ test("the book used on a resident opens that resident's window, and on any other
       return check(await shown().catch(() => ({ book: false, resident: "" })));
     }, { message, timeout: 10_000 }).toBe(true);
 
-    await use("@e[tag=aimed,limit=1]");
+    await use("@e[tag=aimed,limit=1]", "Aimed At");
     await settled(now => now.resident.includes("Aimed At"), "the window of the resident aimed at opens");
 
     await screen.dismiss(client);
     await mustCommand(server, `tp @e[tag=aimed,limit=1] ${x + 5} ${y} ${z}`);
     await mustCommand(server, `summon minecraft:cow ${x} ${y} ${z} {NoAI:1b,Tags:["stranger"]}`);
-    await use("@e[tag=stranger,limit=1]");
+    await use("@e[tag=stranger,limit=1]", "Cow");
     await settled(now => now.book, "the book opens");
     expect((await shown()).resident, "nobody's window stands open").toBe("");
   } catch (error) {
