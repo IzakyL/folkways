@@ -257,7 +257,15 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
       await deliverOrderViaCard(server, client, playerName, cells.firstTarget, first.output, SERVINGS, stage),
       await deliverOrderViaCard(server, client, playerName, cells.secondTarget, second.output, SERVINGS, stage),
     ];
+    // One resident may do all the cutting it can reach. Once the first order is done, whoever cut it stops crafting,
+    // so the second order needs another borrower.
     await put(server, stage, cells.supply, 2, first.input, BATCHES);
+    await waitFor(server, read, "one", sample => sample.target[0] === SERVINGS
+      && sample.tools.length === 1 && sample.tools[0].where === "rack");
+    const cutters = borrowersOf((evidence.samples as Sample[]).filter(sample => sample.phase === "one"));
+    const resting = cutters.size === 1 ? [...cutters] : [];
+    evidence.resting = resting;
+    for (const resident of resting) await runColonyTask(server, CRAFTS, { player: playerName, resident, allowed: false });
     await put(server, stage, cells.supply, 3, second.input, BATCHES);
     evidence.first = await waitFor(server, read, "one", sample => sample.target.every(count => count === SERVINGS)
       && sample.tools.length === 1 && sample.tools[0].where === "rack");
@@ -267,7 +275,8 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
       expect(row.tools[0].shape, "borrowing preserves every component other than native damage").toBe(original.shape);
       expect(row.totals["minecraft:iron_ingot"] ?? 0, "the automatic pool never spends spare iron while its knife exists").toBe(3);
     }
-    const borrowers = new Set(firstRows.flatMap(row => row.tools.filter(tool => tool.where === "resident").map(tool => tool.owner)));
+    for (const resident of resting) await runColonyTask(server, CRAFTS, { player: playerName, resident, allowed: true });
+    const borrowers = borrowersOf(firstRows);
     expect(borrowers.size, "at least two residents actually borrow the same physical knife").toBeGreaterThanOrEqual(2);
     expect(returnedBetweenBorrowers(firstRows), "one worker returns the knife to the real rack before another worker borrows it").toBe(true);
     assertWear(firstRows, INITIAL_DAMAGE, BATCHES * 2 * boardOrders.cuts);
@@ -345,6 +354,28 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
       await testInfo.attach("cookery-tools-evidence", { path, contentType: "application/json" });
     } finally { await pair?.teardown(testInfo); }
   }
+});
+
+const CRAFTS = defineTask<{ player: string; resident: string; allowed: boolean }, { allowed: boolean }>({
+  name: "folkways.cookery-tools.crafts",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.base.PlatformIds",
+      "io.github.izakyl.folkways.core.front.api.Books",
+      "io.github.izakyl.folkways.core.front.engine.operation.WorkLevel",
+      "io.github.izakyl.folkways.core.resident.api.Bodies",
+      "io.github.izakyl.folkways.core.vocation.api.Vocations",
+    ],
+    body: `
+var args = Args.of(ctx);
+var body = Bodies.of(ctx.server().overworld().getEntity(UUID.fromString(args.string("resident")))).orElseThrow();
+var crafting = Vocations.of(PlatformIds.parse("folkways_vanilla:crafting")).orElseThrow();
+var level = WorkLevel.of(body);
+level.set(crafting, level.own(crafting).allow(Boolean.TRUE.equals(args.value("allowed"))));
+return Map.of("allowed", level.allowed(crafting));
+`,
+  }),
 });
 
 const ROLES = defineTask<{ player: string }, { residents: string[]; vocations: string[] }>({
@@ -428,6 +459,10 @@ function overlappingBoardWork(rows: Sample[]) {
     .map(board => board.job)));
   return rows.some(({ boards: [first, second] }) => first.worker !== second.worker
     && cutJobs.has(first.job) && cutJobs.has(second.job));
+}
+
+function borrowersOf(rows: Sample[]) {
+  return new Set(rows.flatMap(row => row.tools.filter(tool => tool.where === "resident").map(tool => tool.owner)));
 }
 
 function returnedBetweenBorrowers(rows: Sample[]) {
