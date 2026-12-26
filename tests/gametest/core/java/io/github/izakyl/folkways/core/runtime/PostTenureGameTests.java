@@ -14,6 +14,7 @@ import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.work.api.Disposition;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
+import io.github.izakyl.folkways.core.work.api.NodeState;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
@@ -193,6 +194,34 @@ public final class PostTenureGameTests {
             })
             .thenIdle(5)
             .thenExecute(() -> helper.assertTrue(place.holder().isEmpty(), "a post that is gone holds nobody"))
+            .thenSucceed();
+    }
+
+    // The offer is dropped while nobody can take it, and a fresh one is made. The dropped one must not come back to
+    // hold the only resident there is.
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 800)
+    public static void aPostNobodyCouldTakeForAWhileIsTakenAfterwards(GameTestHelper helper) {
+        Place place = new Place(helper, Post.Staffing.STANDING);
+        Body body = place.resident(1);
+        UUID[] offered = {null};
+        helper.startSequence()
+            .thenWaitUntil(() -> {
+                offered[0] = place.posts().offered(place.post.key()).orElse(null);
+                helper.assertTrue(offered[0] != null && place.scene.told().contains("walking"),
+                    "the resident is on the way to the post" + place.scene.told());
+            })
+            .thenExecute(() -> {
+                helper.assertTrue(place.holder().isEmpty(), "nobody has taken the post yet");
+                place.scene.offDuty(body);
+            })
+            .thenWaitUntil(() -> helper.assertFalse(place.posts().offered(place.post.key())
+                .filter(offered[0]::equals).isPresent(), "the offer is dropped" + place.scene.told()))
+            .thenIdle(40)
+            .thenExecute(() -> place.scene.onDuty(body))
+            .thenWaitUntil(() -> place.assertHeld(body, "back on duty the resident takes the post"))
+            .thenExecuteFor(40, () -> helper.assertValueEqual(
+                place.scene.census().phases().getOrDefault(NodeState.PENDING, 0), 0,
+                "duties still planned beside the one held:" + place.scene.told()))
             .thenSucceed();
     }
 

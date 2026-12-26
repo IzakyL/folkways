@@ -504,6 +504,11 @@ public final class Posts {
             if (occupant != null && ending instanceof Ending.Done) {
                 return;
             }
+            if (ending instanceof Ending.Dropped || ending instanceof Ending.Revoked) {
+                // A closed duty is never ready again. The plan would otherwise grow the dropped request anew and keep
+                // a resident waiting for it.
+                colony.withdraw(spec.owner(), id());
+            }
             duties.remove(post.key(), this);
             close();
         }
