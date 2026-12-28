@@ -47,7 +47,9 @@ versions. Back up your world before trying a nightly build.
   Residents eat at tables and sleep in their own beds.
   They grow better at their trades. Mood, rooms and friendships nudge how fast they work.
 - **Equip and defend.** Choose who fights and who flees the threats reported to the colony.
-  Staff patrol routes and sentry posts, or command residents and golems directly.
+  Staff patrol routes and sentry posts.
+- **Command squads.** Select residents and golems from the overhead view and order them to move, attack
+  or patrol. Residents can also follow you or loot an area.
 - **Protect and restore buildings.** Damage-control areas put out fires and replace lost blocks from colony stores.
 - **Talk and ask.** With Talk, residents chat about what happened to them; with Assistant, an AI agent powered by a
   large language model (LLM) can answer questions about the colony and adjust settings ([details](docs/INTEGRATIONS.md#ai-agent)).
@@ -81,25 +83,6 @@ Every extension requires Core. Airline also requires Vanilla.
 | Folkways Assistant | `assistant`      | Core; install on both client and server         | An AI agent powered by a large language model (LLM) that checks colony status, answers questions and proposes changes                                          |
 | Folkways Talk      | `talk`           | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 | [Lootr and When Dungeons Arise](docs/INTEGRATIONS.md#lootr) | External mods | Core | Use **Loot area** in a bandit village to collect the ordering player’s personal loot and mine spawners |
-
-In Core's overhead view, giving a new order to a whole squad keeps its ID. Ordering a subset of the squad or
-a mix of units forms a new squad from the selected members. Clearing the selection or closing the card
-leaves the squad intact. To release the members, select the whole squad and choose **Disband squad** on its card.
-
-You can select the whole squad and give one order. Members move, patrol and attack independently without
-waiting to regroup. If one member gets stuck, the others keep going.
-
-**Follow** keeps the selected residents around you as you travel. They fight back when attacked, then catch up, and wait
-in place while you are dead, offline or in another dimension. Right-click the button to pick another player, a resident
-or a vehicle for them to follow. Pressing Ctrl+0 also has the selection follow you. Any new order replaces
-the current one.
-
-To loot an area, select a squad, choose **Loot area** and click two opposite corners of the area
-you want to loot. Squad members divide up the targets in loaded chunks, giving monster spawners priority
-over containers. Each member checks for a way in and out before setting off and puts loot in their
-own pack, on top of matching stacks first. They skip trial spawners, colony property,
-protected blocks and containers they cannot access. Once all packs are full, the squad stops collecting items
-but still mines the remaining spawners. The squad card then reports that all packs are full.
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,
