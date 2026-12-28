@@ -1,3 +1,4 @@
+import { java, registryItem } from "../../platforms/java";
 import { defineTask, javaTask, player, screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { clickElement } from "../../ldlib2";
 import { chooseInSelector, optInViaBook } from "./colony-founding";
@@ -29,27 +30,27 @@ const READ_ORDER_DRAFT = defineTask<{ player: string | null; chest: Vec; item: s
       "io.github.izakyl.folkways.core.world.api.WorldPos", "io.github.izakyl.folkways.core.item.api.Containers",
       "io.github.izakyl.folkways.vanilla.orders.Orders", "net.minecraft.core.BlockPos",
       "io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities",
-      "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings", "net.minecraft.core.registries.BuiltInRegistries",
-      "net.minecraft.resources.ResourceLocation"],
+      "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings", "net.minecraft.core.registries.BuiltInRegistries"],
     body: `
 var args = Args.of(ctx);
-Object requested = args.value("player");
-var actors = ctx.server().getPlayerList().getPlayers().stream()
-    .filter(player -> requested == null || player.getGameProfile().getName().equals(requested))
-    .filter(player -> Books.acting(player).isPresent()).toList();
-var colonies = actors.stream().map(Books::acting).flatMap(Optional::stream).distinct().toList();
+var players = ctx.server().getPlayerList();
+var actors = args.value("player") instanceof String name
+    ? Optional.ofNullable(players.getPlayerByName(name)).stream()
+    : players.getPlayers().stream();
+var acting = actors.filter(player -> Books.acting(player).isPresent()).toList();
+var colonies = acting.stream().map(Books::acting).flatMap(Optional::stream).distinct().toList();
 if (colonies.size() != 1) throw new IllegalStateException("order draft needs exactly one acting colony");
 var chest = (Map<?,?>) args.value("chest");
 var cell = new BlockPos(((Number)chest.get("x")).intValue(), ((Number)chest.get("y")).intValue(),
     ((Number)chest.get("z")).intValue());
-var level = actors.getFirst().serverLevel();
+var level = (net.minecraft.server.level.ServerLevel) acting.get(0).level();
 var into = WorldPos.of(level, Containers.anchor(level, cell));
-var held = HeldFacilities.at(level, colonies.getFirst(), cell).orElseThrow();
+var held = HeldFacilities.at(level, colonies.get(0), cell).orElseThrow();
 var settings = ColonySettings.ofParameters(held.parameters());
 var items = settings.items("item").map(Goods::members).orElse(Set.of()).stream()
     .map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).sorted().toList();
-var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(args.string("item"))).getDefaultInstance();
-var filed = Orders.targets(colonies.getFirst()).stream()
+var item = ${registryItem}(${java.parseId}(args.string("item"))).getDefaultInstance();
+var filed = Orders.targets(colonies.get(0)).stream()
     .filter(target -> target.into().equals(into) && Goods.matches(item, target.goods()))
     .map(target -> Map.of("high", target.high(), "standing", target.standing())).toList();
 return Map.of("count", settings.count("count"), "low", settings.count("low"), "items", items, "filed", filed);

@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, screen, tick } from "@izakyl/blockwright-minecraft";
 import { mkdirSync } from "node:fs";
@@ -46,12 +47,12 @@ const ZONE = defineTask<{ player: string }, string>({
     "io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts",
     "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings",
     "io.github.izakyl.folkways.core.colony.charter.CurrentColony",
-    "net.minecraft.resources.ResourceLocation",
   ], body: `
 var player = ctx.server().getPlayerList().getPlayerByName(Args.of(ctx).string("player"));
 var colony = CurrentColony.of(player).orElseThrow();
 var at = player.blockPosition().below();
-return ZoneDrafts.zone(player.serverLevel(), colony, ResourceLocation.parse("folkways_vanilla:farm"), at.offset(2, 0, 2),
+var level = (net.minecraft.server.level.ServerLevel) player.level();
+return ZoneDrafts.zone(level, colony, ${java.parseId}("folkways_vanilla:farm"), at.offset(2, 0, 2),
   at.offset(5, 0, 5), ColonySettings.empty()).orElseThrow().id().toString();
 ` }),
 });

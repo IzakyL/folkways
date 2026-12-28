@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 import type { Vec } from "../colony/colony-founding";
 
@@ -68,16 +69,16 @@ export const RAISE_BLUEPRINT = defineTask<NamedBlueprint & { anchor: number[] },
     imports: [
       "io.github.izakyl.folkways.core.build.PlaceBlueprintPacket",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.world.level.block.Mirror",
       "net.minecraft.world.level.block.Rotation",
-      "net.neoforged.neoforge.network.PacketDistributor",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
+      java.packets,
     ],
     members: position,
     body: `
 var args = Args.of(ctx);
-PacketDistributor.sendToServer(new PlaceBlueprintPacket(UUID.fromString(args.string("colony")),
-    ResourceLocation.parse("local:blueprint/" + args.string("name")), args.string("name"),
+Packets.sendToServer(new PlaceBlueprintPacket(UUID.fromString(args.string("colony")),
+    PlatformIds.parse("local:blueprint/" + args.string("name")), args.string("name"),
     pos(args, "anchor"), false, Rotation.NONE, Mirror.NONE, true));
 return Map.of("sent", true);
 `,
@@ -95,17 +96,17 @@ export const RAISE_PATTERN = defineTask<ColonyArgs & { pattern: string; min: num
       "io.github.izakyl.folkways.core.build.draft.client.KnobValues",
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.Direction",
-      "net.minecraft.resources.ResourceLocation",
-      "net.neoforged.neoforge.network.PacketDistributor",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
+      java.packets,
     ],
     members: position,
     body: `
 var args = Args.of(ctx);
-var id = ResourceLocation.parse(args.string("pattern"));
+var id = PlatformIds.parse(args.string("pattern"));
 var pattern = Patterns.find(id).orElseThrow();
 var settings = Chosen.of(pattern.knobs(), KnobValues.of(pattern.knobs())).save();
 var hint = new Hint.Zone(pos(args, "min"), pos(args, "max"));
-PacketDistributor.sendToServer(new CommissionPacket(UUID.fromString(args.string("colony")), id,
+Packets.sendToServer(new CommissionPacket(UUID.fromString(args.string("colony")), id,
     hint.save(), settings, Direction.NORTH, "Capture source", true));
 return Map.of("sent", true);
 `,
@@ -118,12 +119,12 @@ export const CAPTURE_BLUEPRINT = defineTask<NamedBlueprint & { min: number[]; ma
     imports: [
       "io.github.izakyl.folkways.core.build.CaptureBlueprintPacket",
       "net.minecraft.core.BlockPos",
-      "net.neoforged.neoforge.network.PacketDistributor",
+      java.packets,
     ],
     members: position,
     body: `
 var args = Args.of(ctx);
-PacketDistributor.sendToServer(new CaptureBlueprintPacket(UUID.fromString(args.string("colony")),
+Packets.sendToServer(new CaptureBlueprintPacket(UUID.fromString(args.string("colony")),
     pos(args, "min"), pos(args, "max"), args.string("name")));
 return Map.of("sent", true);
 `,
@@ -167,13 +168,12 @@ export const BLUEPRINT_MATCH = defineTask<{ name: string; anchor: number[]; exca
       "io.github.izakyl.folkways.core.build.StructureNbt",
       "io.github.izakyl.folkways.core.build.draft.Templates",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.resources.ResourceLocation",
     ],
     members: position,
     body: `
 var args = Args.of(ctx);
 var level = ctx.server().overworld();
-var id = ResourceLocation.parse("local:blueprint/" + args.string("name"));
+var id = ${java.parseId}("local:blueprint/" + args.string("name"));
 var tag = Templates.blueprint(id).orElseThrow();
 var blueprint = StructureNbt.toBlueprint(tag, level.registryAccess(), UUID.randomUUID(), args.string("name"),
     level.getGameTime(), args.flag("excavate", false) ? StructureNbt.AirMeaning.EXCAVATE

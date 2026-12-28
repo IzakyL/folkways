@@ -43,10 +43,7 @@ test("elevator: tired residents ride a Create elevator up to their beds", async 
     }
     await set(at(-4, -1, RISE + 1), "minecraft:lantern");
 
-    // Behind the camera: the settlers need food in store, the shot does not.
-    const rations = at(-5, -30);
-    await set(rations, `minecraft:chest[facing=east]{Items:[{Slot:0b,id:"minecraft:cooked_beef",count:64}]}`);
-    const cast = await castColony(scene, [...beds, rations], 4, () => ["hauling"]);
+    const cast = await castColony(scene, beds, 4, () => ["hauling"]);
     run.note("cast", cast);
     run.note("elevator", await buildElevator(server, scene.name, cast.colony_id, scene.o));
     for (const [i, uuid] of cast.residents.entries()) await place(server, uuid, at(-7 + i * 2, -16));

@@ -144,7 +144,7 @@ async function stage(pair: PromoPair, run: ReturnType<typeof take>) {
     [...beds, table, store, output, larder, pantry, barn, ...supply, probe]);
   const colony_id = founded.colony_id;
   // Stock goes in once the chests belong to the colony: a chest filled before it joined is not read until it
-  // changes. Settlers are only admitted with food in store.
+  // changes. The hungry farmer will come here to eat.
   for (const chest of [larder, pantry]) for (const slot of [0, 1]) {
     await world.command(server, `item replace block ${commandPos(chest)} container.${slot} with minecraft:bread 64`);
   }

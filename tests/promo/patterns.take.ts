@@ -49,7 +49,7 @@ test("a blueprint and a road are laid by hand, then the colony's other works com
     await tryCommand(server, `op ${player}`);
     await cinematicWorld(server);
     await world.command(server, `forceload add ${ORIGIN.x - 72} ${ORIGIN.z - 72} ${ORIGIN.x + 72} ${ORIGIN.z + 72}`);
-    const site = await runColonyTask(server, GROUND, { origin: ORIGIN, residents: RESIDENTS });
+    const site = await runColonyTask(server, GROUND, { origin: ORIGIN });
     run.note("ground", site);
     await tryCommand(server, `kill @e[type=!minecraft:player,x=${ORIGIN.x},z=${ORIGIN.z},distance=..96]`);
     const origin = { x: ORIGIN.x, y: Number(site.y), z: ORIGIN.z };
@@ -294,8 +294,7 @@ async function commissionRoad(client: any) {
   return { opened, road, named, preview, reopened, confirm };
 }
 
-// Works the real ground rather than a flattened one: only the meadow's tall grass is cleared and the wheat field
-// levelled. The beds lie sealed in rock under the meadow, so no row of them shows in the shot.
+// Clear the tall grass and level the wheat field, keeping the rest of the meadow intact.
 const GROUND = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.promo.patterns-ground",
   side: "server",
@@ -311,12 +310,11 @@ const GROUND = defineTask<Record<string, any>, Record<string, any>>({
       "net.minecraft.world.item.ItemStack",
       "net.minecraft.world.item.Items",
       "net.minecraft.world.level.block.*",
-      "net.minecraft.world.level.block.state.properties.BedPart",
       "net.minecraft.world.level.levelgen.Heightmap",
     ],
     body: `
 var level=ctx.server().overworld();var args=Args.of(ctx);
-var o=(Map<?,?>)args.value("origin");int residents=(int) args.integer("residents");
+var o=(Map<?,?>)args.value("origin");
 int ox=((Number)o.get("x")).intValue(),oz=((Number)o.get("z")).intValue();
 int oy=top(level,ox,oz)+1;
 for(int x=-32;x<=26;x++)for(int z=-20;z<=24;z++){
@@ -356,15 +354,6 @@ for(var depot:depots){
     var cell=Map.of("x",chest.getX(),"y",chest.getY(),"z",chest.getZ());members.add(cell);yard.add(cell);
   }
   yards.add(yard);
-}
-int cellar=oy-10;
-for(int x=-15;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=9;z<=15;z++)
-  level.setBlock(new BlockPos(ox+x,cellar+y,oz+z),Blocks.STONE.defaultBlockState(),2);
-for(int i=0;i<residents;i++){
-  var foot=new BlockPos(ox-14+(i%8)*2,cellar,oz+11+(i/8)*3);
-  level.setBlock(foot,Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.PART,BedPart.FOOT),3);
-  level.setBlock(foot.north(),Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.PART,BedPart.HEAD),3);
-  members.add(Map.of("x",foot.getX(),"y",foot.getY(),"z",foot.getZ()));
 }
 return Sync.stamp(Map.of("ok",true,"y",oy,"members",members,"chests",chests,"yards",yards));
 `,

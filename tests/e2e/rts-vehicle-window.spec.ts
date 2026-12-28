@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -42,6 +43,9 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
         "superbwarfare:ah_6", "superbwarfare:a_10a"] },
     });
     const { server, client } = pair;
+    if (await client.run(FIT_WINDOW)) {
+      await frames(client, 5);
+    }
     const shoot = async (name: string) => {
       // Park the pointer off the window so a button's tooltip does not cover the shot.
       await input.move(client, { x: 4, y: 120 });
@@ -50,7 +54,7 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
     };
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
-    for (const command of ["difficulty peaceful", "gamerule doMobSpawning false", "gamerule doDaylightCycle false",
+    for (const command of ["difficulty peaceful", rules.noMobSpawning, rules.fixedTime,
       "time set noon"]) {
       await mustCommand(server, command);
     }
@@ -73,11 +77,33 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
       value => [lav, bmp, heli, jet].every(id => value.units.some(unit => unit.id === id)));
     await shoot("01-overview");
 
+    // Residents stroll. Two stand clear of the rest, so that the drag takes just those two and the others stay free to
+    // crew the vehicles.
+    const spots = residents.map((_, index) => index < 2 ? { x: origin.x - 0.5 + index * 2, z: origin.z + 5.5 }
+      : { x: origin.x + 6.5 + (index % 2) * 2, z: origin.z + 4.5 + Math.floor(index / 2) * 2 });
+    await server.run(HOLD_STILL, { entities: residents.join(","), held: true });
+    for (const [index, resident] of residents.entries()) {
+      await mustCommand(server, `tp ${resident} ${spots[index].x} ${origin.y} ${spots[index].z}`);
+    }
+    // The client glides a moved body to its place over some ticks of its own. From 1.20.3 on it runs none in a frozen
+    // world, nor while the server sprints: only stepping gives it the same ticks.
+    await tick.step(server, 10);
+    let before = "";
+    await expect.poll(async () => {
+      await frames(client, 10);
+      const places = await client.run(PLACES, { entities: residents.join(",") });
+      const still = JSON.stringify(places) === before;
+      before = JSON.stringify(places);
+      return still && places.every((place, index) =>
+        Math.hypot(place.x - spots[index].x, place.z - spots[index].z) < 1);
+    }, { timeout: 30_000, intervals: [100] }).toBe(true);
+    await server.run(HOLD_STILL, { entities: residents.join(","), held: false });
     // A squad forms once a selection is ordered; its command card sits at the bottom right.
     await dragAround(client, origin, residents.slice(0, 2));
     await rightClickGround(client, { x: origin.x, y: origin.y, z: origin.z + 4 });
-    await waitUnits(client, server, "squad focused", value => value.units.some(unit => unit.kind === "SQUAD"
+    const squad = await waitUnits(client, server, "squad focused", value => value.units.some(unit => unit.kind === "SQUAD"
       && unit.id === value.focus));
+    expect(squad.units.find(unit => unit.id === squad.focus)?.members).toBe(2);
     await waitForElement(client, { id: WINDOW });
     await frames(client, 5);
     await shoot("02-squad-window");
@@ -166,12 +192,17 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
     await frames(client, 5);
     await shoot("06-mixed-selection");
 
-    // The colony owns an aircraft once it is crewed; each airframe has its own card, several show what they share.
+    // The colony owns an aircraft once its crew is called; each airframe has its own card, several show what they share.
+    // Whoever is called counts as on foot until seated, so each crew takes its seats before the next is called.
     for (const aircraft of [heli, jet]) {
       await selectVehicles(client, [aircraft]);
       await clickElement(client, { id: UNIT + "board" });
       await waitUnits(client, server, "the aircraft is a facility", value =>
-        value.units.find(unit => unit.id === aircraft)?.facility === true, 1600);
+        value.units.find(unit => unit.id === aircraft)?.facility === true);
+      await waitUnits(client, server, "the aircraft's crew seated", value => {
+        const unit = value.units.find(entry => entry.id === aircraft);
+        return unit !== undefined && unit.aboard > 0 && unit.aboard === unit.reserved;
+      }, 1600);
     }
     const altitudes = ["altitude_low", "altitude_cruise", "altitude_high"];
     for (const [ids, shot, present, absent] of [
@@ -236,6 +267,45 @@ async function expectCard(client: MinecraftClient, present: string[], absent: st
   }
 }
 
+const HOLD_STILL = defineTask<{ entities: string; held: boolean }, boolean>({
+  name: "folkways.rts-vehicle-window.hold-still", side: "server",
+  source: javaTask({
+    imports: ["java.util.UUID", "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.Mob"],
+    body: `
+var level = ((MinecraftServer) ctx.server()).overworld();
+for (String id : Args.of(ctx).string("entities").split(",")) {
+  ((Mob) level.getEntity(UUID.fromString(id))).setNoAi(Args.of(ctx).flag("held", true));
+}
+return true;
+`,
+  }),
+});
+
+const PLACES = defineTask<{ entities: string }, { x: number; z: number }[]>({
+  name: "folkways.rts-vehicle-window.places", side: "client",
+  source: javaTask({
+    imports: ["java.util.ArrayList", "net.minecraft.client.Minecraft"],
+    body: `
+var bodies = new java.util.HashMap<String, net.minecraft.world.entity.Entity>();
+for (var entity : Minecraft.getInstance().level.entitiesForRendering()) { bodies.put(entity.getUUID().toString(), entity); }
+var places = new ArrayList<Map<String, Object>>();
+for (String id : Args.of(ctx).string("entities").split(",")) {
+  var body = bodies.get(id);
+  places.add(Map.of("x", body == null ? 1e9 : body.getX(), "z", body == null ? 1e9 : body.getZ()));
+}
+return places;
+`,
+  }),
+});
+
+const RENEW_SELECTION = defineTask<void, boolean>({
+  name: "folkways.rts-vehicle-window.renew-selection", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.command.combat.net.CombatPackets"],
+    body: `return CombatPackets.heartbeat();`,
+  }),
+});
+
 async function waitUnits(client: MinecraftClient, server: MinecraftServer, what: string,
   done: (value: Units) => boolean, maxTicks = 200): Promise<Units> {
   let last: Units | undefined;
@@ -244,6 +314,9 @@ async function waitUnits(client: MinecraftClient, server: MinecraftServer, what:
     if (done(last)) {
       return last;
     }
+    // The server drops a selection its client has not renewed for 100 ticks. The client renews by its own clock, which
+    // sprinting leaves behind.
+    await client.run(RENEW_SELECTION, undefined);
     await tick.sprint(server, 10);
     await frames(client, 3);
   }
@@ -266,6 +339,32 @@ async function dragAround(client: MinecraftClient, origin: Vec, entities: string
   const to = { x: Math.max(...boxes.map(box => box.right)) + 6, y: Math.max(...boxes.map(box => box.bottom)) + 6 };
   await input.drag(client, { from, to, steps: 8, button: "left" });
 }
+
+// On a smaller X display GLFW clamps the pointer to the monitor edge, even when the screenshot
+// contains the entire window. Keep the profile's 800 x 450 logical layout at single scale there.
+const FIT_WINDOW = defineTask<void, boolean>({
+  name: "folkways.rts-vehicle-window.fit-display", side: "client",
+  source: javaTask({
+    imports: ["net.minecraft.client.Minecraft", "org.lwjgl.glfw.GLFW"],
+    body: `
+var mc = Minecraft.getInstance();
+var window = mc.getWindow();
+var monitor = window.findBestMonitor();
+if (monitor == null) return false;
+var mode = monitor.getCurrentMode();
+if (mode == null || (window.getScreenWidth() <= mode.getWidth() && window.getScreenHeight() <= mode.getHeight())) {
+  return false;
+}
+int width = Math.min(window.getGuiScaledWidth(), mode.getWidth());
+int height = Math.min(window.getGuiScaledHeight(), mode.getHeight());
+window.setWindowed(width, height);
+GLFW.glfwSetWindowPos(window.getWindow(), monitor.getX() + (mode.getWidth() - width) / 2,
+    monitor.getY() + (mode.getHeight() - height) / 2);
+mc.options.guiScale().set(1);
+mc.resizeDisplay();
+return true;`,
+  }),
+});
 
 const ON_FOOT = defineTask<{ residents: string[] }, string[]>({
   name: "folkways.rts-vehicle-window.on-foot", side: "server",

@@ -2,17 +2,19 @@
 
 ## Bundled in the mod jars
 
-These libraries are nested in a Folkways jar through NeoForge's Jar-in-Jar. Each one's
+These libraries are nested in a Folkways jar through the loader's Jar-in-Jar. Each one's
 license text ships in that jar under `META-INF/licenses/`, and in this repository under
 that mod's `src/main/resources/META-INF/licenses/`
-([Core](../mods/core/src/main/resources/META-INF/licenses/),
-[Vanilla](../mods/vanilla/src/main/resources/META-INF/licenses/),
-[Assistant](../mods/assistant/src/main/resources/META-INF/licenses/)).
+([Core](../mods/common/core/src/main/resources/META-INF/licenses/),
+[Vanilla](../mods/common/vanilla/src/main/resources/META-INF/licenses/),
+[Assistant](../mods/common/assistant/src/main/resources/META-INF/licenses/)).
 
 | Component                | Version         | In                        | License    | Copyright         | Source                                                                                                |
 | ------------------------ | --------------- | ------------------------- | ---------- | ----------------- | ----------------------------------------------------------------------------------------------------- |
+| [Taffy Java](../mods/loader/fabric/core/src/main/resources/META-INF/licenses/Taffy-MIT.txt) | 1.1.4 (Fabric) | Folkways Core | MIT | 2026 vfyjxf | [vfyjxf/taffy-java](https://github.com/vfyjxf/taffy-java) |
 | Starlark (Java)          | 4.2.1           | Folkways Core             | Apache-2.0 | The Bazel Authors | [bazelbuild/bazel](https://github.com/bazelbuild/bazel), packaged as `com.eed3si9n.starlark:starlark` and instrumented by Folkways for allocation limits |
-| Ponder                   | 1.0.82+mc1.21.1 | Folkways Core             | MIT        | The Create Team   | [Creators-of-Create/Ponder](https://github.com/Creators-of-Create/Ponder)                             |
+| [MixinExtras](../mods/forge1201/core/src/main/resources/META-INF/licenses/MixinExtras-LICENSE.txt) | 0.5.0 (Forge) | Folkways Core | MIT | LlamaLad7 | [LlamaLad7/MixinExtras](https://github.com/LlamaLad7/MixinExtras) |
+| Ponder                   | 1.0.82+mc1.21.1 (NeoForge), 1.0.92 (Forge) | Folkways Core             | MIT        | The Create Team   | [Creators-of-Create/Ponder](https://github.com/Creators-of-Create/Ponder)                             |
 | Flywheel                 | 1.0.6           | Folkways Core             | MIT        | Jozufozu          | [Engine-Room/Flywheel](https://github.com/Engine-Room/Flywheel)                                       |
 | Saecularia Caudices Core | 21.1.11         | Folkways Core             | MIT        | Communi Suggestu  | [Communi-Suggestu/Saecularia-Caudices](https://github.com/Communi-Suggestu/Saecularia-Caudices)       |
 
@@ -34,7 +36,9 @@ Players install these separately. Folkways only compiles against them.
 
 | Component                                         | License                                   | Use                                                                                                                                                             |
 | ------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LDLib2                                            | see upstream                              | Required: the UI toolkit for every Folkways screen                                                                                                              |
+| LDLib2 | see upstream | UI toolkit for Forge and NeoForge |
+| [Elementa](https://github.com/SparkUniverse/Elementa), [UniversalCraft](https://github.com/SparkUniverse/UniversalCraft) | LGPL-3.0 | Fabric client UI and Minecraft adapters |
+| [Fabric Language Kotlin](https://github.com/FabricMC/fabric-language-kotlin) | Apache-2.0 | Kotlin runtime for the Fabric UI and integrations |
 | Create, Sable, Modular Golems, GeckoLib, JEI, EMI | see upstream                              | Optional Core and Vanilla integrations; Create and Sable are required by Folkways Airline                        |
 | [Create Big Cannons](https://github.com/Cannoneers-of-Create/CreateBigCannons), [Ritchie’s Projectile Library](https://github.com/Wagers-of-Industrial-Warfare/RitchiesProjectileLib) | CBC MIT and CC BY-NC-SA, RPL MIT | Optional Core cannon mount integration and its runtime dependency |
 | Kaleidoscope Cookery                              | code BSD-3-Clause, assets CC BY-NC-SA 4.0 | Optional Core and Vanilla integration: native appliances, crops and equipment. Models and textures stay in the player-installed mod; none are bundled     |

@@ -53,7 +53,7 @@ test("cookery: cooks make dishes and set them on the table", async ({}, testInfo
     const table = await tableGroup(scene, 7, -4, 8, -2);
     const area = { id: "kitchen-table", cells: areaCells(scene, 5, -6, 10, 0), tables: table.tables, foods: MENU, servings: 2 };
 
-    const cast = await castColony(scene, [...Object.values(stations), pantry, utensils, bench], 7, i => i < 4 ? ["crafting", "hauling"] : [], at(-8, 15));
+    const cast = await castColony(scene, [...Object.values(stations), pantry, utensils, bench], 7, i => i < 4 ? ["crafting", "hauling"] : []);
     run.note("cast", cast);
     const cooks = cast.residents.slice(0, 4), diners = cast.residents.slice(4);
     await setVitals(server, cast.colony_id, cast.residents.map(uuid => ({ uuid, food: 20, tired: 0 })));

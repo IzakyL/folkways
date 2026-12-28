@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.vanilla.mixin",
+  "compatibilityLevel": "JAVA_${javaVersion}",
+  "client": ["TerminalBounds"],
+  "mixins": ["CropGrowthMixin", "CombatTrackerMixin", "NightSkipMixin"]
+}

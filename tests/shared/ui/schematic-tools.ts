@@ -1,13 +1,14 @@
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { input, media, screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
+import { deployedSchematic } from "../../platforms/create";
 import { clickElement } from "../../ldlib2";
 import type { Vec } from "../colony/colony-founding";
 import { drawTexts, type DrawCaptureResult } from "../capture/draw-capture";
 import { drainActionBar, readActionBar } from "./zone-receipt";
 import { clickUnverified, frames, isSafeFailure, safeAction, safeScreen, screenName, softly, waitForElement } from "../harness/bw-helpers";
 
-export const SCHEMATIC_ITEM = "create:schematic";
+export { deployedSchematic, SCHEMATIC_ITEM } from "../../platforms/create";
 
 export const TOOL_MENU_KEY = 342;
 
@@ -20,15 +21,6 @@ export function placeSchematicFile(client: MinecraftClient, source: string, name
   mkdirSync(dir, { recursive: true });
   copyFileSync(source, path.join(dir, name));
   return { name, dir, path: path.join(dir, name) };
-}
-
-export function deployedSchematic(name: string, owner: string, anchor: Vec, bounds: Vec) {
-  return (
-    `${SCHEMATIC_ITEM}[create:schematic_file="${name}",create:schematic_owner="${owner}",` +
-    `create:schematic_deployed=true,create:schematic_anchor=[I;${anchor.x},${anchor.y},${anchor.z}],` +
-    `create:schematic_bounds=[I;${bounds.x},${bounds.y},${bounds.z}],` +
-    `create:schematic_rotation="none",create:schematic_mirror="none"]`
-  );
 }
 
 export async function equipHandoffTool(client: MinecraftClient, options: { whileFocused?: () => Promise<void> } = {}) {

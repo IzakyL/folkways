@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.core.mixin",
+  "compatibilityLevel": "JAVA_${javaVersion}",
+  "mixins": [
+    "EntityUpgradeMixin",
+    "BlockEntityUpgradeMixin",
+    "BlockStateInterestMixin",
+    "BlockWatchSectionMixin",
+    "BlockWatchChunkMixin",
+    "BlockWatchChunkCacheMixin",
+    "ChunkMapAccessor",
+    "LevelMixin",
+    "LoosePackMixin",
+    "BlockChangesMixin",
+    "PlayerPlacementMixin",
+    "ExplosionDamageMixin",
+    "ResidentTickMixin",
+    "PathNavigationMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

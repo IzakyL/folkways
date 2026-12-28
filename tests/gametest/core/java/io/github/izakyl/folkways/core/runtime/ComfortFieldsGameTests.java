@@ -28,7 +28,8 @@ public final class ComfortFieldsGameTests {
         event.register(ComfortFieldsGameTests.class);
     }
 
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    // Every reader in the level shares one tick's scan budget, and a single reading here takes nearly all of it.
+    @GameTest(template = "empty", templateNamespace = "folkways_core", batch = "comfort_fields")
     public static void blockComfort(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(2, 12, 2));

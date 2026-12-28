@@ -1,0 +1,38 @@
+// Recipe displays replaced the registry-only result lookup. The mechanics index has
+// registry access only, while workshop discovery can use the full level context.
+def context = "net.minecraft.world.item.crafting.display.SlotDisplayContext"
+def map = "net.minecraft.util.context.ContextMap"
+def registryContext = project.name == "26.4.1"
+    ? "${map}.builder().set(${context}.REGISTRIES, registries).build()"
+    : "new ${map}.Builder().withParameter(${context}.REGISTRIES, registries).create(${context}.CONTEXT)"
+def mappings = [
+    "return entry.id();": "return entry.id().identifier();",
+    "var output = recipe.getResultItem(registries);":
+        "var output = io.github.izakyl.folkways.core.plan.api.RecipeDisplays.result(recipe, ${registryContext});",
+    "Set<ItemSpec> products = new LinkedHashSet<>();":
+        "var displayContext = ${context}.fromLevel(level);\n        Set<ItemSpec> products = new LinkedHashSet<>();",
+    "RecipeEntries.value(recipe).getResultItem(level.registryAccess())":
+        "RecipeDisplays.result(RecipeEntries.value(recipe), displayContext)",
+    "for (Ingredient ingredient : recipe.getIngredients())":
+        "for (Ingredient ingredient : recipe.placementInfo().ingredients())",
+    "level.isNight()": "level.isDarkOutside()",
+    ".isSolidRender(level, pos)": ".isSolidRender()",
+    ".isSolidRender(level, under)": ".isSolidRender()"
+]
+if (project.name == "26.1.2") {
+    // Preserve RS2's live task IDs while filtering only the list of craftable resources.
+    mappings["new GridData(data.active(), data.resources(), Set.copyOf(visible))"] =
+        "new GridData(data.active(), data.resources(), Set.copyOf(visible), data.currentlyAutocrafting())"
+    mappings["grid.isGridActive(), List.of(), grid.getAutocraftableResources()"] =
+        "grid.isGridActive(), List.of(), grid.getAutocraftableResources(), grid.getCurrentlyAutocrafting()"
+}
+mappings.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped.toString())
+    }
+}
+// PlacementInfo omits absent optional template and addition slots.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/List\.<Predicate<ItemStack>>of\(smithing::isTemplateIngredient,\s*smithing::isBaseIngredient, smithing::isAdditionIngredient\)/,
+        "smithing.placementInfo().ingredients()")
+}

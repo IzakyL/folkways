@@ -1,3 +1,5 @@
+import { rules } from "../platforms/game-rules";
+import { stackCount, bodyState } from "../platforms/items";
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
@@ -34,7 +36,7 @@ const PROTECTED_WHEAT = 128;
 const PRODUCTION_TICKS = 8_000;
 
 type Layout = ReturnType<typeof farming>;
-type Stack = { id?: string; count?: number; Slot?: number };
+type Stack = { id?: string; count?: number; Count?: number; Slot?: number };
 type Inventory = { totals: Record<string, number>; chests: unknown[]; residents: unknown[]; drops: unknown[] };
 type FarmState = { soil: string; root: string; middle: string; top: string; compost: number;
   wearArmor: boolean; hatResidents: Array<{ uuid: string; x: number; y: number; z: number }>;
@@ -74,7 +76,7 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
     evidence.founding = founded.evidence;
     layout = farming(origin);
     containers = [founded.foodChest, layout.supply, layout.seedTarget];
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "gamerule randomTickSpeed 0", "difficulty peaceful", "time set day"]) {
+    for (const command of [rules.fixedTime, rules.noMobSpawning, rules.randomTickSpeed(0), "difficulty peaceful", "time set day"]) {
       await world.command(server, command);
     }
     await world.command(server, `gamemode survival ${player}`);
@@ -125,7 +127,7 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
     expect((evidence.planted as FarmState).root).toContain("waterlogged=true");
     expect((evidence.planted as FarmState).hatResidents).toHaveLength(0);
 
-    await world.command(server, "gamerule randomTickSpeed 1024");
+    await world.command(server, rules.randomTickSpeed(1024));
     let matureSeen = false;
     let harvested: Inventory | undefined;
     const riceStates: unknown[] = [];
@@ -139,7 +141,7 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
       await tick.sprint(server, step);
       elapsed += step;
     }
-    await world.command(server, "gamerule randomTickSpeed 0");
+    await world.command(server, rules.randomTickSpeed(0));
     evidence.riceStates = riceStates;
     evidence.harvested = harvested;
     expect(matureSeen, "maturity must come from native random ticking, never an age write").toBe(true);
@@ -158,12 +160,20 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
     expect(initial.totals[BONE_MEAL] ?? 0, "all bone meal must come from the real composter").toBe(0);
     await server.run(SET_WHEAT_RESERVE, { count: PROTECTED_WHEAT });
     let level7Seen = false, level8Seen = false, collectedSeen = false;
+    let pendingTicks = 0;
     const observations: unknown[] = [];
     for (let elapsed = 0; elapsed <= PRODUCTION_TICKS;) {
       const sample = await state(server, stage, layout);
       const stock = await inventory(server, stage, containers);
-      expect(sample.complete, "all fixture inventory must stay loaded").toBe(true);
-      expect(sample.wheatPhysical, "standing orders protect their full high-water count before any seed enters compost").toBeGreaterThanOrEqual(PROTECTED_WHEAT);
+      // An item replacement or transfer invalidates the budget until the next inventory observation.
+      // Keep checking the actual loaded containers and resident pack during that interval.
+      if (sample.complete) {
+        pendingTicks = 0;
+        expect(sample.wheatPhysical, "standing orders protect their full high-water count before any seed enters compost").toBeGreaterThanOrEqual(PROTECTED_WHEAT);
+      } else {
+        expect(sample.wheatCompostable, "pending inventory permits no seed consumption").toBe(0);
+        expect(pendingTicks, "inventory observations must catch up after a transfer").toBeLessThan(100);
+      }
       expect(stock.totals[WHEAT_SEED] ?? 0, "physical chest, pack and drop accounting also retains the protected wheat").toBeGreaterThanOrEqual(PROTECTED_WHEAT);
       expect(stock.totals[HAT], "composting never consumes or copies the shared hat").toBe(1);
       expect(sample.hatResidents, "composting and dry-bank rice work need no borrowed clothes").toHaveLength(0);
@@ -171,12 +181,14 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
       level8Seen ||= sample.compost === 8;
       collectedSeen ||= level8Seen && sample.compost < 7;
       observations.push({ elapsed, ...sample, totals: stock.totals });
-      if (level7Seen && level8Seen && collectedSeen && (stock.totals[BONE_MEAL] ?? 0) > 0) break;
+      if (sample.complete && level7Seen && level8Seen && collectedSeen && (stock.totals[BONE_MEAL] ?? 0) > 0) break;
       const step = sample.compost >= 6 ? 5 : 10;
+      if (!sample.complete) pendingTicks += step;
       await tick.sprint(server, step);
       elapsed += step;
     }
     evidence.compostCycle = { level7Seen, level8Seen, collectedSeen, observations };
+    expect(pendingTicks, "final inventory observation must be complete").toBe(0);
     expect(level7Seen, "native compost reaches the scheduled maturing stage").toBe(true);
     expect(level8Seen, "the native scheduled tick reaches collectable compost").toBe(true);
     expect(collectedSeen, "a resident extracts the real bone meal and empties the composter").toBe(true);
@@ -259,7 +271,7 @@ const SET_WHEAT_RESERVE = defineTask<{ count: number }, number>({
   source: javaTask({
     imports: ["io.github.izakyl.folkways.core.colony.api.Colonies",
       "io.github.izakyl.folkways.vanilla.compost.CompostSettings", "net.minecraft.world.item.Items"],
-    body: `var colony=Colonies.all(ctx.server()).getFirst(); CompostSettings.reserve(colony, Items.WHEAT_SEEDS, (int)Args.of(ctx).integer("count")); return CompostSettings.reserve(colony, Items.WHEAT_SEEDS);`,
+    body: `var colony=Colonies.all(ctx.server()).get(0); CompostSettings.reserve(colony, Items.WHEAT_SEEDS, (int)Args.of(ctx).integer("count")); return CompostSettings.reserve(colony, Items.WHEAT_SEEDS);`,
   }),
 });
 
@@ -279,7 +291,7 @@ const READ_FARM = defineTask<{ rice: Vec; composter: Vec }, FarmState>({
     body: `
 var args=Args.of(ctx); var level=ctx.server().overworld(); var root=pos(args.value("rice"));
 var compost=level.getBlockState(pos(args.value("composter")));
-var colony=Colonies.all(ctx.server()).getFirst(); var settings=Fronts.of(colony).settings(CookeryContent.ID);
+var colony=Colonies.all(ctx.server()).get(0); var settings=Fronts.of(colony).settings(CookeryContent.ID);
 var budget=colony.service(CompostContent.ID,CompostPresence.class).orElseThrow().budget(level);
 var hats=new ArrayList<Object>(); for(var resident:colony.residents()) {
   var entity=level.getEntity(resident.id()); if(entity==null)continue;
@@ -313,7 +325,7 @@ async function putStock(server: MinecraftServer, stage: Stage, chest: Vec, item:
 
 async function inventory(server: MinecraftServer, stage: Stage, containers: Vec[]): Promise<Inventory> {
   const totals: Record<string, number> = {};
-  const add = (stack: Stack) => { if (stack.id) totals[stack.id] = (totals[stack.id] ?? 0) + (stack.count ?? 1); };
+  const add = (stack: Stack) => { if (stack.id) totals[stack.id] = (totals[stack.id] ?? 0) + stackCount(stack); };
   const chests = await Promise.all(containers.map(async (cell) => { const items = await stacksAt(server, stage.at(cell)); items.forEach(add); return { cell, items }; }));
   const sample = await world.entities(server, { dimension: "minecraft:overworld", types: [RESIDENT, ITEM], nbt: true, limit: 1_000 });
   expect(sample.limited).toBe(false);
@@ -322,7 +334,7 @@ async function inventory(server: MinecraftServer, stage: Stage, containers: Vec[
   for (const entity of sample.entities) {
     const nbt = entity.nbt as Record<string, any> | undefined;
     if (entity.type === RESIDENT) {
-      const pack = nbt?.["neoforge:attachments"]?.["folkways_core:body_state"]?.Pack;
+      const pack = bodyState(nbt)?.Pack;
       expect(Array.isArray(pack?.Items), "actual resident pack must be readable").toBe(true);
       for (const entry of pack.Items) add(entry.Stack);
       expect(Array.isArray(nbt?.ArmorItems), "native equipment slots must be readable").toBe(true);

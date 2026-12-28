@@ -1,0 +1,11 @@
+// Resident model snapshots replace live entities in render layers.
+def names = [
+    "rest.x, rest.y, rest.z": "rest.x(), rest.y(), rest.z()",
+    // The fishing rod property is evaluated by FishingRodCast on modern clients.
+    "modBus.addListener(CastLineDrawing::install);": " "
+]
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

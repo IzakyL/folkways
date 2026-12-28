@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "io.github.izakyl.folkways.vanilla.person.mixin.cast",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "FishingRodCastMixin",
+    "RodLayers",
+    "RodTransform"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

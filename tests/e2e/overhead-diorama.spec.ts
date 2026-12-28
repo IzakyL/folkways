@@ -1,3 +1,5 @@
+import { wheelUp } from "../platforms/overlays";
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, screen, tick } from "@izakyl/blockwright-minecraft";
 import { mkdirSync } from "node:fs";
@@ -19,7 +21,7 @@ const ZOOM_OUT = defineTask<{ notches: number }, Lens>({
   name: "folkways.overhead-diorama.zoom", side: "client",
   source: javaTask({ imports: [
     "net.minecraft.client.Minecraft",
-    "net.neoforged.fml.ModList",
+    java.runtime,
     "io.github.izakyl.folkways.core.front.client.Overhead",
   ], body: `
 var minecraft = Minecraft.getInstance();
@@ -36,12 +38,12 @@ if (left != 0) {
   dolly.invoke(null, -left);
 }
 var out = new LinkedHashMap<String, Object>();
-out.put("diorama", ModList.get().isLoaded("diorama"));
+out.put("diorama", GameRuntime.isLoaded("diorama"));
 out.put("on", Overhead.camera().isPresent());
 out.put("notches", notches);
 out.put("renderDistance", minecraft.options.renderDistance().get());
 out.put("effective", minecraft.options.getEffectiveRenderDistance());
-out.put("compiled", minecraft.levelRenderer.countRenderedSections());
+out.put("compiled", minecraft.levelRenderer.${java.renderedSections});
 Overhead.camera().ifPresent(camera -> { out.put("yaw", camera.yaw()); out.put("pitch", camera.pitch()); });
 Overhead.lens(minecraft).ifPresent(view -> {
   out.put("span", view.span()); out.put("fov", view.fov());
@@ -182,7 +184,7 @@ var hit = mc.level.clip(new ClipContext(ray.origin(), ray.origin().add(ray.direc
   ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
 if (hit.getType() != HitResult.Type.BLOCK) throw new IllegalStateException("Pointer must be over terrain");
 var before = Overhead.camera().orElseThrow().position();
-mc.screen.mouseScrolled(x, y, 0, 1);
+mc.screen.mouseScrolled(x, y, ${wheelUp});
 var after = Overhead.camera().orElseThrow().position();
 var target = hit.getLocation();
 return Map.of("error", target.subtract(after).normalize().distanceTo(ray.direction()),

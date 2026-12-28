@@ -25,9 +25,7 @@ test("focused debug cards for a resident and a store", async ({}, testInfo) => {
     const grounded = await waitForGroundedPlayer(server);
     const player = grounded.name;
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
-    await world.command(server, `gamemode creative ${player}`);
     const founding = await foundColonyFast(server, client, player, { origin, residentCount: 1 });
-    await world.command(server, `gamemode survival ${player}`);
     await screen.dismiss(client);
     await client.run(SET_GUI_SCALE, { scale: 1 });
     await client.run(QUIET_TOASTS);

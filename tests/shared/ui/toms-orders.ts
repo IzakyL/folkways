@@ -1,3 +1,5 @@
+import { tomsPrefix } from "../../platforms/storage";
+import { java } from "../../platforms/java";
 import { defineTask, input, javaTask, player, screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask, type ColonyTaskValue } from "../colony/colony-tasks";
 import { frames } from "../harness/bw-helpers";
@@ -55,7 +57,7 @@ export const STAGE_TOMS_NETWORK = defineTask<{ player: string; terminal: Vec; st
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.Direction",
       "net.minecraft.core.registries.BuiltInRegistries",
-      "net.minecraft.resources.ResourceLocation",
+      "net.minecraft.server.level.ServerLevel",
       "net.minecraft.world.Container",
       "net.minecraft.world.item.ItemStack",
       "net.minecraft.world.level.block.Blocks",
@@ -64,15 +66,17 @@ export const STAGE_TOMS_NETWORK = defineTask<{ player: string; terminal: Vec; st
 var server = ctx.server();
 var args = Args.of(ctx);
 var player = server.getPlayerList().getPlayerByName(args.string("player"));
-var level = player.serverLevel();
+var level = (ServerLevel) player.level();
 var t = (Map<?, ?>) args.value("terminal");
 BlockPos terminal = new BlockPos(((Number) t.get("x")).intValue(), ((Number) t.get("y")).intValue(),
     ((Number) t.get("z")).intValue());
 BlockPos connector = terminal.south();
-level.setBlockAndUpdate(connector, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("toms_storage:inventory_connector")).defaultBlockState());
+level.setBlockAndUpdate(connector, BuiltInRegistries.BLOCK
+    .getOptional(${java.parseId}("toms_storage:${tomsPrefix}inventory_connector")).orElseThrow().defaultBlockState());
 level.setBlockAndUpdate(connector.east(), Blocks.BARREL.defaultBlockState());
 level.setBlockAndUpdate(connector.east(2), Blocks.BARREL.defaultBlockState());
-level.setBlockAndUpdate(terminal, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("toms_storage:storage_terminal"))
+level.setBlockAndUpdate(terminal, BuiltInRegistries.BLOCK
+    .getOptional(${java.parseId}("toms_storage:${tomsPrefix}storage_terminal")).orElseThrow()
     .defaultBlockState().setValue(AbstractStorageTerminalBlock.FACING, Direction.SOUTH));
 BlockPos chest = connector.west(2);
 BlockPos furnace = connector.west(3);
@@ -82,7 +86,7 @@ var stock = (Map<?, ?>) args.value("stock");
 int slot = 0;
 for (var entry : stock.entrySet()) {
     ((Container) level.getBlockEntity(chest)).setItem(slot++, new ItemStack(
-        BuiltInRegistries.ITEM.get(ResourceLocation.parse(String.valueOf(entry.getKey()))),
+        BuiltInRegistries.ITEM.getOptional(${java.parseId}(String.valueOf(entry.getKey()))).orElseThrow(),
         ((Number) entry.getValue()).intValue()));
 }
 Colony colony = CurrentColony.of(player).orElseGet(() -> {
@@ -112,6 +116,7 @@ export const ENROLL_TOMS_NETWORK = defineTask<{ player: string; colony_id: strin
       "io.github.izakyl.folkways.core.colony.api.Colonies",
       "io.github.izakyl.folkways.core.front.engine.colony.MemberToggle",
       "net.minecraft.core.BlockPos",
+      "net.minecraft.server.level.ServerLevel",
     ],
     body: `
 var server = ctx.server();
@@ -124,7 +129,7 @@ Map<String, Object> out = new LinkedHashMap<String, Object>();
 for (var entry : Map.of("terminal", new BlockPos(((Number) t.get("x")).intValue(), ((Number) t.get("y")).intValue(),
         ((Number) t.get("z")).intValue()), "chest", new BlockPos(((Number) c.get(0)).intValue(),
         ((Number) c.get(1)).intValue(), ((Number) c.get(2)).intValue())).entrySet()) {
-    out.put(entry.getKey(), String.valueOf(MemberToggle.toggleAt(player.serverLevel(), colony, entry.getValue(), player)));
+    out.put(entry.getKey(), String.valueOf(MemberToggle.toggleAt((ServerLevel) player.level(), colony, entry.getValue(), player)));
 }
 return out;
 `,

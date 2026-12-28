@@ -1,3 +1,5 @@
+import { java } from "../platforms/java";
+import { hud } from "../platforms/overlays";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, media, screen, tick } from "@izakyl/blockwright-minecraft";
 import { mkdirSync } from "node:fs";
@@ -11,17 +13,14 @@ import { frames, tryCommand } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 import { GROUND } from "../shared/harness/stage";
 
-type Drawn = { appleskin: boolean; food: number; layers: Record<string, number> };
+type Drawn = { appleskin: boolean; food?: number; layers: Record<string, number> };
 
 // Counts the HUD layers the game actually drew since the last reading: a layer whose Pre event was cancelled never
 // reaches Post. The counts live in the system properties, where a listener added once outlives the task class.
 const DRAWN_LAYERS = defineTask<void, Drawn>({
   name: "folkways.overhead-appleskin.layers", side: "client",
   source: javaTask({ imports: [
-    "net.neoforged.neoforge.common.NeoForge",
-    "net.neoforged.neoforge.client.event.RenderGuiLayerEvent",
-    "net.neoforged.neoforge.client.gui.VanillaGuiLayers",
-    "net.neoforged.fml.ModList",
+    ...hud.imports, java.runtime,
     "java.util.concurrent.ConcurrentHashMap",
     "java.util.concurrent.atomic.AtomicInteger",
   ], body: `
@@ -31,18 +30,13 @@ var counts = (Map<String, AtomicInteger>) props.get("folkways.overhead-appleskin
 if (counts == null) {
   var fresh = new ConcurrentHashMap<String, AtomicInteger>();
   props.put("folkways.overhead-appleskin.counts", fresh);
-  NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Post event) -> {
-    var name = event.getName();
-    if (name.getNamespace().equals("appleskin") || name.equals(VanillaGuiLayers.FOOD_LEVEL)) {
-      fresh.computeIfAbsent(name.toString(), key -> new AtomicInteger()).incrementAndGet();
-    }
-  });
+  ${hud.listen}
   counts = fresh;
 }
 var seen = new LinkedHashMap<String, Object>();
 counts.forEach((name, count) -> seen.put(name, count.getAndSet(0)));
-return Map.of("appleskin", ModList.get().isLoaded("appleskin"),
-  "food", seen.getOrDefault(VanillaGuiLayers.FOOD_LEVEL.toString(), 0), "layers", seen);
+return Map.of("appleskin", GameRuntime.isLoaded("appleskin"),
+  ${hud.food ? `"food", seen.getOrDefault(${hud.food}.toString(), 0),` : ""} "layers", seen);
 ` }),
 });
 
@@ -72,7 +66,7 @@ test("the view from above puts AppleSkin's overlays away with the food and healt
 
     const firstPerson = await client.run(DRAWN_LAYERS);
     expect(firstPerson.appleskin, "the appleskin profile installs AppleSkin").toBe(true);
-    expect(firstPerson.food, "out of the player's own eyes the food bar is drawn").toBeGreaterThan(0);
+    if (hud.food) expect(firstPerson.food, "out of the player's own eyes the food bar is drawn").toBeGreaterThan(0);
     const dressing = Object.keys(firstPerson.layers).filter(name => name.startsWith("appleskin:"));
     expect(dressing, "AppleSkin's layers are drawn beside it").toContain("appleskin:saturation_level");
     await media.screenshot(client, { path: path.join(shots, "01-first-person.png") });
@@ -83,7 +77,7 @@ test("the view from above puts AppleSkin's overlays away with the food and healt
     await client.run(DRAWN_LAYERS);
     await frames(client, 10);
     const above = await client.run(DRAWN_LAYERS);
-    expect(above.food, "the view from above puts the food bar away").toBe(0);
+    if (hud.food) expect(above.food, "the view from above puts the food bar away").toBe(0);
     expect(Object.entries(above.layers).filter(([name, count]) => name.startsWith("appleskin:") && count > 0),
       "and every AppleSkin layer with it").toEqual([]);
     await media.screenshot(client, { path: path.join(shots, "02-view-from-above.png") });

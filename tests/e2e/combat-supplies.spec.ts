@@ -1,9 +1,13 @@
+import { combat } from "../platforms/combat";
+import { rules } from "../platforms/game-rules";
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { BIND_COLONY, MARK_MEMBERS, runColonyTask } from "../shared/colony/colony-tasks";
 import { BUDGET } from "../shared/harness/budgets";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
+import { tracePath } from "../shared/harness/out-paths";
 import { newRunId } from "../shared/harness/run-id";
 import { layFloor } from "../shared/combat/overhead";
 
@@ -11,7 +15,7 @@ type Scene = { colony: string; resident: string; stockX: number; stockY: number;
 type Reading = {
   x: number; z: number; health: number; stockBows: number; stockArrows: number;
   carriedBows: number; arrows: number; bowDamage: number; drawn: boolean;
-  order: string; mode: string; status: string; supply: string; reason: string;
+  order: string; mode: string; status: string; supply: string; reason: string; inventoryState: string;
   sourceDistance: number; targetHealth: number; hitByResident: boolean; bowAllowed: boolean;
   stockSwords: number; carriedSwords: number; swordDamage: number; reservedAtSource: number;
 };
@@ -24,7 +28,7 @@ test("guards walk to real registered storage for their kit: a melee guard collec
     const run = newRunId();
     pair = await launchPair({
       config: "blockwright.toml#rts",
-      server: { instance: `combat-supplies-server-${run}` },
+      server: { instance: `combat-supplies-server-${run}`, trace: tracePath("e2e", "combat-supplies-server") },
       client: { instance: `combat-supplies-client-${run}` },
       snapshot: () => ({ containers: scene ? [{ x: scene.stockX, y: scene.stockY, z: scene.stockZ }] : [], entityTypes: ["folkways_vanilla:resident", "minecraft:zombie", "minecraft:arrow"] }),
     });
@@ -32,8 +36,8 @@ test("guards walk to real registered storage for their kit: a melee guard collec
     const player = await waitForGroundedPlayer(server);
     const x = Math.round(player.pos.x) + 5, y = Math.round(player.pos.y), z = Math.round(player.pos.z) + 5;
     const stock = { x: x - 5, y, z };
-    await world.command(server, "gamerule doMobSpawning false");
-    await world.command(server, "gamerule doDaylightCycle false");
+    await world.command(server, rules.noMobSpawning);
+    await world.command(server, rules.fixedTime);
     await world.command(server, "time set midnight");
     await world.command(server, "difficulty normal");
     await layFloor(server, { x: x - 10, z: z - 8 }, { x: x + 25, z: z + 8 }, y);
@@ -128,39 +132,63 @@ test("guards walk to real registered storage for their kit: a melee guard collec
 // Samples one guard every 4 ticks into `seen` until `done`, holding `invariant` on every sample.
 function watching(server: MinecraftServer, scene: Scene, seen: Reading[], invariant: (value: Reading) => void) {
   return async (stage: string, done: (value: Reading) => boolean, budget = 640): Promise<Reading> => {
-    for (let elapsed = 0; elapsed < budget; elapsed += 4) {
-      await tick.sprint(server, 4);
+    // The server counts the ticks it stands frozen between two sprints, so short sprints of one length can step over
+    // a sweep's tick in every period. Every fifth sprint runs a whole period.
+    for (let elapsed = 0, turn = 1, step = 4; elapsed < budget; elapsed += step, turn++) {
+      step = turn % 5 === 0 ? 20 : 4;
+      await tick.sprint(server, step);
       const value = await server.run(READ, scene);
       seen.push(value);
       invariant(value);
       if (done(value)) return value;
     }
-    throw new Error(`${stage} timed out: ${JSON.stringify(seen.at(-1))}`);
+    const report = await server.run(SUPPLY_REPORT, scene).catch(String);
+    throw new Error(`${stage} timed out: ${JSON.stringify(seen.at(-1))}\n${JSON.stringify(report)}`);
   };
 }
 
 const IMPORTS = [
+  combat.zombie,
+  "io.github.izakyl.folkways.core.colony.api.KitRules", "io.github.izakyl.folkways.core.vocation.api.Vocations",
+  "io.github.izakyl.folkways.vanilla.patrol.PatrolContent",
+  "io.github.izakyl.folkways.core.base.PlatformIds",
   "net.minecraft.server.MinecraftServer", "net.minecraft.core.BlockPos", "net.minecraft.world.Container",
-  "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.Items",
+  "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.Items",
   "net.minecraft.world.phys.Vec3", "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.colony.api.Claimed",
   "io.github.izakyl.folkways.core.world.api.WorldSpaces", "io.github.izakyl.folkways.vanilla.person.PersonContent",
   "io.github.izakyl.folkways.vanilla.person.PersonBody", "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
   "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles", "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile",
-  "io.github.izakyl.folkways.core.item.api.ItemSpec", "net.neoforged.neoforge.common.Tags",
+  "io.github.izakyl.folkways.core.item.api.ItemSpec",
   "io.github.izakyl.folkways.core.command.combat.command.ResidentCommands", "io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies",
 ];
+
+const SUPPLY_REPORT = defineTask<Scene, Record<string, string>>({
+  name: "folkways.combat.supplies.report", side: "server",
+  source: javaTask({ imports: [...IMPORTS, "io.github.izakyl.folkways.core.runtime.Labor"], body: `
+var args = Args.of(ctx); var server = (MinecraftServer)ctx.server(); var level = server.overworld();
+var colony = Colonies.of(server, UUID.fromString(args.string("colony"))).orElseThrow();
+var resident = UUID.fromString(args.string("resident"));
+var stock = WorldSpaces.at(level, new BlockPos((int)args.number("stockX"), (int)args.number("stockY"), (int)args.number("stockZ")));
+var inventory = colony.inventory().snapshot();
+var labor = Labor.site(colony.id(), level.dimension()).orElseThrow();
+return Map.of("coverage", inventory.coverage().toString(),
+ "observedStock", inventory.store(stock).map(store -> store.entries().toString()).orElse("missing"),
+ "resident", labor.debugResident(level, resident).toString(), "site", labor.debugSite(level, stock).toString(),
+ "planner", labor.snapshot(level) + " stalls=" + labor.stalls() + " short=" + labor.diagnosis().shortfalls());
+` }),
+});
 
 const SETUP = defineTask<Omit<Scene, "resident"> & { bow: boolean }, Scene>({
   name: "folkways.combat.supplies.setup", side: "server",
   source: javaTask({ imports: IMPORTS, body: `
 var args = Args.of(ctx); var server = (MinecraftServer)ctx.server(); var level = server.overworld();
 var colony = Colonies.of(server, UUID.fromString(args.string("colony"))).orElseThrow();
-var resident = PersonBody.RESIDENT.get().create(level);
-resident.moveTo(args.number("homeX"), args.number("stockY"), args.number("homeZ"));
+var resident = PersonBody.RESIDENT.get().create(${combat.spawn});
+resident.${combat.move}(args.number("homeX"), args.number("stockY"), args.number("homeZ"));
 resident.setPersistenceRequired();
 level.addFreshEntity(resident);
 colony.hold(PersonContent.ID, Claimed.Entity.of(resident)).orElseThrow();
-resident.joinColony(colony.id());
+colony.entered(resident);
 if (args.flag("bow", false)) {
   var profiles = LoadoutProfiles.of(colony);
   var bow = profiles.add(profiles.create("Bow").id(), LoadoutProfile.Entry.weapon(ItemSpec.of(Items.BOW)));
@@ -194,7 +222,8 @@ int swords = body.pack().count(Items.IRON_SWORD) + (drawn && hand.is(Items.IRON_
 int swordDamage = drawn && hand.is(Items.IRON_SWORD) ? hand.getDamageValue()
  : body.pack().contents().stream().filter(item -> item.is(Items.IRON_SWORD)).mapToInt(item -> item.getDamageValue()).findFirst().orElse(0);
 var order = ResidentCommands.of(colony).current(body.id()); var state = PatrolSupplies.of(colony).status(body.id());
-var target = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class, body.getBoundingBox().inflate(32))
+var observed = colony.inventory().snapshot().residents().get(body.id());
+var target = level.getEntitiesOfClass(Zombie.class, body.getBoundingBox().inflate(32))
  .stream().findFirst().orElse(null);
 return Map.ofEntries(Map.entry("x", body.getX()), Map.entry("z", body.getZ()), Map.entry("health", body.getHealth()),
  Map.entry("stockBows", stockBows), Map.entry("stockArrows", stockArrows), Map.entry("carriedBows", bows),
@@ -203,7 +232,8 @@ return Map.ofEntries(Map.entry("x", body.getX()), Map.entry("z", body.getZ()), M
  Map.entry("status", order.map(value -> value.status().name()).orElse("NONE")), Map.entry("supply", state.state().name()), Map.entry("reason", state.reason()),
  Map.entry("sourceDistance", body.position().distanceTo(Vec3.atCenterOf(stockAt))), Map.entry("targetHealth", target == null ? 100 : target.getHealth()),
  Map.entry("hitByResident", target != null && target.getLastHurtByMob() == body),
- Map.entry("bowAllowed", io.github.izakyl.folkways.core.colony.api.KitRules.allows(colony, io.github.izakyl.folkways.core.vocation.api.Vocations.required(io.github.izakyl.folkways.vanilla.patrol.PatrolContent.VOCATION), Items.BOW)),
+ Map.entry("inventoryState", observed == null ? "ABSENT" : observed.state().name()),
+ Map.entry("bowAllowed", KitRules.allows(colony, Vocations.required(PatrolContent.VOCATION), Items.BOW)),
  Map.entry("stockSwords", stockSwords), Map.entry("carriedSwords", swords), Map.entry("swordDamage", swordDamage),
  Map.entry("reservedAtSource", colony.reservedInputs(level).stream().filter(claim -> claim.store()
   .filter(WorldSpaces.at(level, stockAt)::equals).isPresent()).mapToLong(claim -> claim.count()).sum()));
@@ -217,7 +247,7 @@ var args = Args.of(ctx); var server = (MinecraftServer)ctx.server(); var level =
 var colony = Colonies.of(server, UUID.fromString(args.string("colony"))).orElseThrow();
 var body = (ResidentEntity)level.getEntity(UUID.fromString(args.string("resident")));
 var profiles = LoadoutProfiles.of(colony);
-var melee = profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(ItemSpec.of(Tags.Items.MELEE_WEAPON_TOOLS)));
+var melee = profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(${java.melee}));
 profiles.assign(List.of(body.id()), Optional.of(melee.id()));
 ResidentCommands.of(colony).guard(body, WorldSpaces.at(level,
  new BlockPos((int)Math.floor(args.number("homeX")), (int)args.integer("stockY"), (int)Math.floor(args.number("homeZ")))), new Vec3(1, 0, 0));
@@ -229,9 +259,11 @@ const TARGET = defineTask<Scene, { done: boolean }>({
   name: "folkways.combat.supplies.target", side: "server",
   source: javaTask({ imports: IMPORTS, body: `
 var args = Args.of(ctx); var level = ((MinecraftServer)ctx.server()).overworld();
-var target = EntityType.ZOMBIE.create(level); target.setNoAi(true); target.setPersistenceRequired();
+var target = ${combat.entityTypes}.ZOMBIE.create(${combat.spawn}); target.setNoAi(true); target.setPersistenceRequired();
+// At midnight the passive target must remain visible to the guard across the firing range.
+target.setGlowingTag(true);
 target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100); target.setHealth(100);
-target.moveTo(args.number("homeX") + 6, args.number("stockY"), args.number("homeZ")); level.addFreshEntity(target);
+target.${combat.move}(args.number("homeX") + 6, args.number("stockY"), args.number("homeZ")); level.addFreshEntity(target);
 return Map.of("done", true);
 ` }),
 });
@@ -253,7 +285,7 @@ const CLEANUP = defineTask<Scene & { raze: boolean }, { done: boolean }>({
   source: javaTask({ imports: IMPORTS, body: `
 var args = Args.of(ctx); var server = (MinecraftServer)ctx.server(); var level = server.overworld();
 var body = level.getEntity(UUID.fromString(args.string("resident"))); if (body != null) body.discard();
-for (var enemy : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class,
+for (var enemy : level.getEntitiesOfClass(Zombie.class,
  new net.minecraft.world.phys.AABB(args.number("homeX") - 32, args.number("stockY") - 4, args.number("homeZ") - 32,
  args.number("homeX") + 32, args.number("stockY") + 8, args.number("homeZ") + 32))) enemy.discard();
 if (args.flag("raze", false)) Colonies.of(server, UUID.fromString(args.string("colony"))).ifPresent(colony -> colony.raze());

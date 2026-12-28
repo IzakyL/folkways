@@ -1,0 +1,13 @@
+// The layout engine has no dependency on Minecraft. Only Core embeds it.
+dependencies {
+    def layoutEngine = "dev.vfyjxf:taffy:1.1.4"
+    compileOnly(layoutEngine) { transitive = false }
+    if (project.name == "core") include layoutEngine
+}
+
+if (project.name == "core") {
+    platformOverrides.add("io/github/izakyl/folkways/core/build/BlueprintPreview.java")
+    if (minecraft_version in ["1.21.11", "26.4.1"]) {
+        platformOverrides.add("io/github/izakyl/folkways/core/elementa/gui/ui/WidgetBoundary.java")
+    }
+}

@@ -51,7 +51,7 @@ test("a colony assembled into a Sable ship keeps every block it held, at the shi
 
     const before = await readColony(server, colonyId, STOCK_ITEM);
     evidence.before = before;
-    expect(before.cells.length, "the colony holds its beds, food chest and store before it goes aboard").toBeGreaterThan(0);
+    expect(before.cells.length, "the colony holds its food chest and store before it goes aboard").toBeGreaterThan(0);
     expect(before.cells.filter((cell) => cell.frame), "nothing is aboard before the assembly").toEqual([]);
     expect(before.stock).toBe(STOCK);
 

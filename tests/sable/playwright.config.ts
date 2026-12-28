@@ -7,7 +7,7 @@ export default defineConfig({
   globalSetup: "./global-setup.ts",
   outputDir: "../out/sable/playwright",
   timeout: DEFAULT_BUDGET,
-  workers: 4,
+  workers: 1,
   fullyParallel: true,
   retries: 0,
   projects: [

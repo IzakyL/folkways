@@ -187,6 +187,51 @@ public final class CartRestGameTests {
             .thenSucceed();
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core", batch = "cart_rest_wall", timeoutTicks = 1000)
+    public static void aPullerAgainstAWallDrawsTheCartOn(GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        int[] lap = {0};
+        helper.startSequence()
+            .thenWaitUntil(scene::assertHalfway)
+            .thenExecute(() -> {
+                lap[0] = scene.state.lapNumber;
+                // Between the house and the line: the cart cannot follow along the wall, only out from it.
+                scene.body.getNavigation().stop();
+                scene.body.moveTo(scene.start.offset(12, 0, 3).getBottomCenter());
+                scene.cart.moveTo(scene.start.offset(11, 0, 2).getBottomCenter());
+                scene.replan();
+                helper.assertTrue(scene.pulled(), "the cart is still in hand" + scene.told());
+            })
+            .thenWaitUntil(() -> scene.assertCarriedOn(lap[0]))
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", batch = "cart_rest_alley", timeoutTicks = 1000)
+    public static void aPullerComingOutOfAnAlleyDrawsTheCartOn(GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        BlockPos alley = scene.start.offset(8, 0, 5);
+        for (BlockPos at : BlockPos.betweenClosed(alley.offset(-1, 0, -3), alley.offset(1, 2, 1))) {
+            if (at.getX() != alley.getX() || at.getZ() > alley.getZ()) {
+                scene.level.setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
+            }
+        }
+        int[] lap = {0};
+        helper.startSequence()
+            .thenWaitUntil(scene::assertHalfway)
+            .thenExecute(() -> {
+                lap[0] = scene.state.lapNumber;
+                scene.cart.setPulling(null);
+                scene.body.getNavigation().stop();
+                scene.body.moveTo(alley.getBottomCenter());
+            })
+            .thenWaitUntil(() -> helper.assertFalse(scene.pulled(), "the cart is let go" + scene.told()))
+            .thenWaitUntil(() -> helper.assertTrue(scene.pulled(), "the cart is taken in hand again" + scene.told()))
+            // The work laid out before the hitch may carry the puller off; a plan made after it has to as well.
+            .thenExecute(scene::replan)
+            .thenWaitUntil(() -> scene.assertCarriedOn(lap[0]))
+            .thenSucceed();
+    }
+
     private static void drown(Scene scene, boolean ordered) {
         GameTestHelper helper = scene.helper;
         boolean[] escaping = {false};
@@ -352,6 +397,12 @@ public final class CartRestGameTests {
         private void resume() {
             labor = new LaborFixture(colony, level);
             open = true;
+        }
+
+        /** Labour starts over, with no work in hand or laid out. */
+        private void replan() {
+            labor.close();
+            resume();
         }
 
         private ResidentEntity join(BlockPos at) {

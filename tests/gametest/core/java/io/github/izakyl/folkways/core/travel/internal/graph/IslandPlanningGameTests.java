@@ -4,18 +4,26 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.inventory.internal.Stands;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
+import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.plan.internal.PlanningFixture;
 import io.github.izakyl.folkways.core.plan.internal.Situation;
 import io.github.izakyl.folkways.core.plan.internal.Stock;
+import io.github.izakyl.folkways.core.work.api.Node;
+import io.github.izakyl.folkways.core.work.api.NodeSpec;
+import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
+import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.Stand;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -76,6 +84,50 @@ public final class IslandPlanningGameTests {
                 "the hauler must skip both the closer remote store and the remote delivery: " + visits);
         }
         solver.closed();
+        helper.succeed();
+    }
+
+    // A gun is fired from its seat, and the firing agreed wherever its worker is. Both have the gun's own cell for a
+    // site, which nobody walks to and which may be explored as an island by itself.
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void workWithoutFootingsNeedsNoWayToItsSite(GameTestHelper helper) {
+        PlanningFixture fixture = new PlanningFixture(helper);
+        WorldPos home = fixture.source;
+        WorldPos site = fixture.target.at(fixture.target.cell().south(2));
+        Waypoints net = new Waypoints();
+        path(net, home, fixture.target);
+        net.pin(site.cell().asLong(), 0);
+        var resident = fixture.worker.resident();
+        Sort sort = new Sort(resident.routeKind(), new Bulk(1, 2));
+        WayGraph ways = new WayGraph(Map.of(resident.routeKind(), sort),
+            Map.of(new Tract(sort, home.realm()), net.freeze(1)), List.of(),
+            Map.of(sort, List.of(home, site)), new Asked(), new Trodden(), List.of(), 1);
+        helper.assertTrue(ways.island(home) != null && ways.island(site) != null
+            && !ways.island(home).equals(ways.island(site)), "the site must be a known island of its own");
+        Situation situation = new Situation(ways, new Stock(List.of(), Map.of()), List.of(), Stands.building().done());
+        for (Stances stances : List.of(Stances.WHEREVER, new Stances.Seat(UUID.randomUUID(), 0))) {
+            NodeSpec spec = NodeSpec.of(UUID.randomUUID(), PlanningFixture.Rounds.OWNER, new WorkSite.AtBlock(site),
+                stances, Workload.Once.of(0)).done();
+            Node work = new Node() {
+                @Override
+                public NodeSpec spec() {
+                    return spec;
+                }
+
+                @Override
+                public Outcome commit(ServerLevel level, Worker who) {
+                    return Outcome.done();
+                }
+            };
+            var solver = new PlanningFixture.Rounds();
+            for (int tick : List.of(1, 21, 41)) {
+                var plan = solver.solve(situation, fixture.crew, List.of(Grown.of(work)), List.of(), tick);
+                var tour = plan.schedule().tours().get(resident.id());
+                helper.assertTrue(tour != null && tour.nodes().contains(spec.id()),
+                    "the worker must take work without footings: " + stances);
+            }
+            solver.closed();
+        }
         helper.succeed();
     }
 

@@ -1,0 +1,30 @@
+{
+    "required": true,
+    "minVersion": "0.8",
+    "package": "io.github.izakyl.folkways.core.mixin",
+    "plugin": "io.github.izakyl.folkways.core.ForgeMixinPlugin",
+    "compatibilityLevel": "JAVA_17",
+    "refmap": "folkways_core.refmap.json",
+    "mixins": [
+        "BlockEntityUpgradeMixin",
+        "EntityUpgradeMixin",
+        "ResidentTickMixin",
+        "CombatInvulnerabilityMixin",
+        "CuriosResidentSlotsMixin",
+        "RsCraftingManagerMixin",
+        "accessor.BackpackInventoryProviderAccessor",
+        "BlockEntityMemberMixin",
+        "LevelMixin",
+        "PathNavigationMixin",
+        "FenceGateSounds",
+        "BlockStateInterestMixin",
+        "BlockWatchChunkCacheMixin",
+        "ChunkMapAccessor",
+        "BlockWatchChunkMixin",
+        "BlockWatchHolderMixin",
+        "BlockWatchSectionMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

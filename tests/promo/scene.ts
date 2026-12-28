@@ -77,7 +77,7 @@ export type SiteLayout = {
   bounds: { min: Vec; max: Vec };
   standBlock: Vec;
   lane: { min: Vec; max: Vec };
-  quarters: { bedFeet: Vec[]; foodChest: Vec; toolChest: Vec };
+  quarters: { bench: Vec; toolChest: Vec };
   farm: {
     plots: FarmPlot[];
     tilth: Vec[];
@@ -121,7 +121,6 @@ export type Store = { name: string; at: Vec; items: Array<[string, number]>; dou
 export function memberChests(layout: SiteLayout): Vec[] {
   const seen = new Set<string>();
   return [
-    layout.quarters.foodChest,
     layout.quarters.toolChest,
     layout.pasture.dairy.at,
     ...layout.camp.demands.map((demand) => demand.at),
@@ -326,11 +325,6 @@ export function siteLayout(origin: Vec): SiteLayout {
   const without = (cells: Cell[], taken: Set<string>) => cells.filter((cell) => !taken.has(cellKey(cell)));
   const window = (cells: Cell[], w: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
     cells.filter((cell) => cell.x >= w.minX && cell.x <= w.maxX && cell.z >= w.minZ && cell.z <= w.maxZ);
-
-  const bedFeet: Vec[] = [];
-  for (let row = 0; row < 10; row++) {
-    for (let i = 0; i < 4; i++) bedFeet.push(at(26 + i * 3, 4 + row * 2));
-  }
 
   const wheatField = window(
     shape(
@@ -616,7 +610,7 @@ export function siteLayout(origin: Vec): SiteLayout {
     stores,
     patrol,
     scenery: scenery(at),
-    quarters: { bedFeet, foodChest: at(46, 6), toolChest: at(46, 9) },
+    quarters: { bench: at(26, 4), toolChest: at(46, 9) },
     track: {
       start: at(-3, 0, origin.y + LANE_HEIGHT),
       stop: at(68, 0, origin.y + LANE_HEIGHT),
@@ -790,7 +784,6 @@ async function layScene(
   await world.command(server, `item replace entity ${playerName} weapon.mainhand with folkways_core:colony_book`);
   await tick.sprint(server, 5);
   const founded = await foundPromoColonyFast(server, playerName, [
-    ...layout.quarters.bedFeet,
     ...memberChests(layout),
     ...layout.camp.stations.map(one => one.at),
   ]);
@@ -820,7 +813,7 @@ async function layScene(
     evidence.steps.push(await markZone(server, client, playerName, layout, zone, "fish", []));
   }
 
-  await stockChests(server, layout, options.residents);
+  await stockChests(server, layout);
   const admitted = await admitPromoSettlersFast(server, playerName, founded.colony_id, options.residents);
   const residents = admitted.residents;
   evidence.steps.push(admitted);
@@ -1009,11 +1002,12 @@ async function place(server: any, uuid: string, at: Vec, yaw: number, holdItem: 
 
 async function benchIdle(server: any, layout: SiteLayout, standing: Standing[], staged: Set<string>) {
   const benched: string[] = [];
-  const feet = layout.quarters.bedFeet;
+  const bench = layout.quarters.bench;
   for (const one of standing) {
     if (staged.has(one.uuid)) continue;
-    const home = feet[benched.length % feet.length];
-    await tryCommand(server, `tp ${one.uuid} ${home.x + 0.5} ${home.y} ${home.z + 0.5}`);
+    const x = bench.x + (benched.length % 4) * 3;
+    const z = bench.z + Math.floor(benched.length / 4) * 2;
+    await tryCommand(server, `tp ${one.uuid} ${x + 0.5} ${bench.y} ${z + 0.5}`);
     await tryCommand(server, `data merge entity ${one.uuid} {NoAI:1b}`);
     benched.push(one.uuid);
   }
@@ -1102,11 +1096,6 @@ async function stageGround(server: any, layout: SiteLayout) {
 
 async function stageStructures(server: any, layout: SiteLayout) {
   const origin = layout.origin;
-
-  for (const foot of layout.quarters.bedFeet) {
-    await world.command(server, `setblock ${commandPos(foot)} minecraft:red_bed[part=foot,facing=east]`);
-    await world.command(server, `setblock ${commandPos({ x: foot.x + 1, y: foot.y, z: foot.z })} minecraft:red_bed[part=head,facing=east]`);
-  }
 
   await fillCells(server, layout.farm.tilth, "minecraft:farmland");
   await fillCells(server, layout.farm.fallow, "minecraft:grass_block");
@@ -1211,14 +1200,8 @@ async function outfitCrew(server: any, layout: SiteLayout) {
   return { crew: crew.length, handed, wanted: crewTotal(), licensed: licensed.licensed };
 }
 
-async function stockChests(server: any, layout: SiteLayout, residents: number) {
-  const food = Math.max(2, Math.ceil((residents * 16) / 64));
+async function stockChests(server: any, layout: SiteLayout) {
   let slot = 0;
-  for (let i = 0; i < food; i++) {
-    await world.command(server, `item replace block ${commandPos(layout.quarters.foodChest)} container.${slot++} with ${FOOD} 64`);
-  }
-
-  slot = 0;
   for (const [tool, count] of [
     ["minecraft:wooden_hoe", 2],
     ["minecraft:shears", 1],

@@ -1,3 +1,7 @@
+import { rules } from "../platforms/game-rules";
+import { saveItem } from "../platforms/items";
+import { boardOrders, kitchenTick } from "../platforms/cookery";
+import { namedTool } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { defineTask, javaTask, screen, tick, world, type MinecraftServer, type MinecraftClient } from "@izakyl/blockwright-minecraft";
@@ -20,12 +24,10 @@ import { frames, waitForElement } from "../shared/harness/bw-helpers";
 
 const K = "kaleidoscope_cookery:";
 const KNIFE = K + "iron_kitchen_knife";
-const NOODLES = K + "raw_noodles";
-const MEAT = K + "raw_cut_small_meats";
-const DOUGH = K + "raw_dough";
+const { first, second } = boardOrders;
 const INITIAL_DAMAGE = 17;
 const BATCHES = 8;
-const SERVINGS = BATCHES * 3;
+const SERVINGS = BATCHES * boardOrders.servings;
 const MAX_TICKS = 14000;
 
 type Tool = { id: string; name: string; damage: number; shape: string; where: string; owner: string };
@@ -52,14 +54,13 @@ const OBSERVE = defineTask<{ mode: string; player: string; rack: Vec; boards: Ve
       "io.github.izakyl.folkways.core.work.api.NodeState",
       "io.github.izakyl.folkways.core.world.api.WorldPos",
       "io.github.izakyl.folkways.vanilla.cookery.CookeryContent",
+      "io.github.izakyl.folkways.vanilla.cookery.KitchenFeatures",
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.registries.BuiltInRegistries",
       "net.minecraft.server.level.ServerLevel",
       "net.minecraft.world.Container",
       "net.minecraft.world.entity.item.ItemEntity",
       "net.minecraft.world.item.ItemStack",
-      "net.neoforged.neoforge.common.NeoForge",
-      "net.neoforged.neoforge.event.tick.ServerTickEvent",
     ],
     members: `
 private static Colony colony;
@@ -72,7 +73,8 @@ private static String previous = "";
 private static String observerFailure = "";
 private static final List<Object> rows = new ArrayList<>();
 private static int physicalSamples;
-private static java.util.function.Consumer<ServerTickEvent.Post> listener;
+private static boolean subscribed;
+private static java.util.function.Consumer<${kitchenTick.event}> listener;
 
 private static BlockPos pos(Object raw) {
     var value = (Map<?,?>) raw;
@@ -88,7 +90,7 @@ private static void add(ItemStack stack, String where, String owner, Map<String,
         var normalized = stack.copy();
         normalized.setDamageValue(0);
         tools.add(Map.of("id", id, "name", stack.getHoverName().getString(), "damage", stack.getDamageValue(),
-            "shape", normalized.save(level.registryAccess()).toString(), "where", where, "owner", owner));
+            "shape", ${saveItem("normalized")}.toString(), "where", where, "owner", owner));
     }
 }
 private static Map<String,Object> sample() throws Exception {
@@ -137,14 +139,14 @@ private static Map<String,Object> sample() throws Exception {
     for (var at : boards) {
         var board = (ChoppingBoardBlockEntity)level.getBlockEntity(at);
         if (board == null) throw new IllegalStateException("board missing: " + at);
-        nativeBoards.add(Map.of("input", BuiltInRegistries.ITEM.getKey(board.getCurrentCutStack().getItem()).toString(),
+        nativeBoards.add(Map.of("input", BuiltInRegistries.ITEM.getKey(KitchenFeatures.current(board).getItem()).toString(),
             "cuts", board.getCurrentCutCount(), "maximum", board.getMaxCutCount(),
             "job", boardJobs.getOrDefault(at, ""), "worker", boardWorkers.getOrDefault(at, "")));
     }
     var targetCounts = new ArrayList<Long>();
     for (int index = 0; index < targets.size(); index++) {
         var store = colony.store(level, WorldPos.of(level, targets.get(index))).orElseThrow();
-        String wanted = index == 0 ? "kaleidoscope_cookery:raw_noodles" : "kaleidoscope_cookery:raw_cut_small_meats";
+        String wanted = index == 0 ? "${first.output}" : "${second.output}";
         long count = 0;
         for (int slot = 0; slot < store.getContainerSize(); slot++) {
             var stack = store.getItem(slot);
@@ -169,7 +171,7 @@ var args = Args.of(ctx);
 String mode = args.string("mode");
 if (mode.equals("stop") && colony == null) return Map.of("observerFailure", "observer class was reloaded", "rows", List.of());
 if (mode.equals("start")) {
-    if (listener != null) NeoForge.EVENT_BUS.unregister(listener);
+    if (listener != null) { ${kitchenTick.unregister} }
     var player = ctx.server().getPlayerList().getPlayerByName(args.string("player"));
     colony = Books.acting(player).orElseThrow();
     level = ctx.server().overworld();
@@ -177,14 +179,14 @@ if (mode.equals("start")) {
     boards = ((List<?>)args.value("boards")).stream().map(value -> pos(value)).toList();
     targets = ((List<?>)args.value("targets")).stream().map(value -> pos(value)).toList();
     rows.clear(); physicalSamples = 0; previous = ""; observerFailure = "";
-    listener = event -> { try { sample(); } catch (Throwable broken) { observerFailure = broken.toString(); } };
-    NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, listener);
+    listener = event -> { ${kitchenTick.guard} try { sample(); } catch (Throwable broken) { observerFailure = broken.toString(); } };
+    ${kitchenTick.register}
 }
 phase = args.string("phase");
 var current = sample();
 var result = Map.of("current", current, "rows", new ArrayList<>(rows), "observerFailure", observerFailure);
 rows.clear();
-if (mode.equals("stop") && listener != null) { NeoForge.EVENT_BUS.unregister(listener); listener = null; }
+if (mode.equals("stop") && listener != null) { ${kitchenTick.unregister} }
 return result;
 `,
   }),
@@ -204,7 +206,7 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
       config: "blockwright.toml#" + (stage.kind === "ground" ? "cookery" : "cookery-sable"),
       server: { trace: tracePath("e2e", stage.name("cookery-tools-server-" + runId)), instance: seededServer(stage.name("cookery-tools-server-" + runId)) },
       client: { trace: tracePath("e2e", stage.name("cookery-tools-client-" + runId)), instance: stage.name("cookery-tools-client-" + runId) },
-      snapshot: () => ({ containers: cells ? [cells.supply, cells.noodles, cells.meat].map(at => stage.at(at)) : [],
+      snapshot: () => ({ containers: cells ? [cells.supply, cells.firstTarget, cells.secondTarget].map(at => stage.at(at)) : [],
         entityTypes: ["folkways_vanilla:resident", "minecraft:item"] }),
     });
     const { server, client } = pair;
@@ -219,18 +221,18 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
     evidence.founding = founding.evidence;
     evidence.roles = await cookingRoles(server, client, playerName, founding.standBlock, stage);
     await tick.sprint(server, 40);
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "difficulty peaceful", "time set day"]) {
+    for (const command of [rules.fixedTime, rules.noMobSpawning, "difficulty peaceful", "time set day"]) {
       await world.command(server, command);
     }
     cells = kitchen(origin);
     const block = (at: Vec) => commandPos(stage.at(at));
-    for (const at of [cells.supply, cells.noodles, cells.meat]) await world.command(server, "setblock " + block(at) + " minecraft:chest{Items:[]}");
+    for (const at of [cells.supply, cells.firstTarget, cells.secondTarget]) await world.command(server, "setblock " + block(at) + " minecraft:chest{Items:[]}");
     for (const at of cells.boards) await world.command(server, "setblock " + block(at) + " " + K + "chopping_board");
     await world.command(server, "setblock " + block(cells.table) + " minecraft:crafting_table");
-    const knife = { id: KNIFE, count: 1, components: { "minecraft:custom_name": '{"text":"Shared Cookery Knife"}', "minecraft:damage": INITIAL_DAMAGE } };
+    const knife = namedTool(KNIFE, "Shared Cookery Knife", INITIAL_DAMAGE);
     await world.command(server, "setblock " + block(cells.rack) + " " + K + "kitchenware_racks[facing=south]{LeftItem:" + JSON.stringify(knife) + "}");
     await tick.sprint(server, 5);
-    for (const at of [cells.supply, cells.noodles, cells.meat, cells.table, ...cells.boards]) {
+    for (const at of [cells.supply, cells.firstTarget, cells.secondTarget, cells.table, ...cells.boards]) {
       await optInViaBook(server, client, playerName, at, "worksite", stage);
     }
     evidence.rackMarked = await markSouthRack(server, client, playerName, cells.rack, stage);
@@ -252,11 +254,19 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
     expect(original.where).toBe("rack"); expect(original.name).toBe("Shared Cookery Knife");
     expect(original.damage).toBe(INITIAL_DAMAGE);
     evidence.orders = [
-      await deliverOrderViaCard(server, client, playerName, cells.noodles, NOODLES, SERVINGS, stage),
-      await deliverOrderViaCard(server, client, playerName, cells.meat, MEAT, SERVINGS, stage),
+      await deliverOrderViaCard(server, client, playerName, cells.firstTarget, first.output, SERVINGS, stage),
+      await deliverOrderViaCard(server, client, playerName, cells.secondTarget, second.output, SERVINGS, stage),
     ];
-    await put(server, stage, cells.supply, 2, DOUGH, BATCHES);
-    await put(server, stage, cells.supply, 3, "minecraft:chicken", BATCHES);
+    // One resident may do all the cutting it can reach. Once the first order is done, whoever cut it stops crafting,
+    // so the second order needs another borrower.
+    await put(server, stage, cells.supply, 2, first.input, BATCHES);
+    await waitFor(server, read, "one", sample => sample.target[0] === SERVINGS
+      && sample.tools.length === 1 && sample.tools[0].where === "rack");
+    const cutters = borrowersOf((evidence.samples as Sample[]).filter(sample => sample.phase === "one"));
+    const resting = cutters.size === 1 ? [...cutters] : [];
+    evidence.resting = resting;
+    for (const resident of resting) await runColonyTask(server, CRAFTS, { player: playerName, resident, allowed: false });
+    await put(server, stage, cells.supply, 3, second.input, BATCHES);
     evidence.first = await waitFor(server, read, "one", sample => sample.target.every(count => count === SERVINGS)
       && sample.tools.length === 1 && sample.tools[0].where === "rack");
     const firstRows = (evidence.samples as Sample[]).filter(sample => sample.phase === "one");
@@ -265,13 +275,14 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
       expect(row.tools[0].shape, "borrowing preserves every component other than native damage").toBe(original.shape);
       expect(row.totals["minecraft:iron_ingot"] ?? 0, "the automatic pool never spends spare iron while its knife exists").toBe(3);
     }
-    const borrowers = new Set(firstRows.flatMap(row => row.tools.filter(tool => tool.where === "resident").map(tool => tool.owner)));
+    for (const resident of resting) await runColonyTask(server, CRAFTS, { player: playerName, resident, allowed: true });
+    const borrowers = borrowersOf(firstRows);
     expect(borrowers.size, "at least two residents actually borrow the same physical knife").toBeGreaterThanOrEqual(2);
     expect(returnedBetweenBorrowers(firstRows), "one worker returns the knife to the real rack before another worker borrows it").toBe(true);
-    assertWear(firstRows, INITIAL_DAMAGE, BATCHES * 2 * 5);
-    expect(evidence.first.totals[NOODLES]).toBe(SERVINGS); expect(evidence.first.totals[MEAT]).toBe(SERVINGS);
-    expect(evidence.first.totals["minecraft:bone"]).toBe(BATCHES);
-    expect(evidence.first.totals[DOUGH] ?? 0).toBe(0); expect(evidence.first.totals["minecraft:chicken"] ?? 0).toBe(0);
+    assertWear(firstRows, INITIAL_DAMAGE, BATCHES * 2 * boardOrders.cuts);
+    expect(evidence.first.totals[first.output]).toBe(SERVINGS); expect(evidence.first.totals[second.output]).toBe(SERVINGS);
+    expect(evidence.first.totals["minecraft:bone"] ?? 0).toBe(boardOrders.bones * BATCHES);
+    expect(evidence.first.totals[first.input] ?? 0).toBe(0); expect(evidence.first.totals[second.input] ?? 0).toBe(0);
 
     await read("read", "maintain");
     await aimSouthRack(server, client, playerName, cells.rack, stage);
@@ -283,16 +294,39 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
     // Supply enough real materials to expose accidental replenishment while both maintained tools are borrowed.
     await put(server, stage, cells.supply, 0, "minecraft:iron_ingot", 6);
     await put(server, stage, cells.supply, 1, "minecraft:oak_planks", 2);
-    await read("read", "two");
-    // A one-shot delivery raises the target stock to its count; the first 24 dishes are still real stock.
-    evidence.parallelOrders = [
-      await deliverOrderViaCard(server, client, playerName, cells.noodles, NOODLES, SERVINGS * 2, stage),
-      await deliverOrderViaCard(server, client, playerName, cells.meat, MEAT, SERVINGS * 2, stage),
-    ];
-    await put(server, stage, cells.supply, 2, DOUGH, BATCHES);
-    await put(server, stage, cells.supply, 3, "minecraft:chicken", BATCHES);
-    evidence.final = await waitFor(server, read, "two", sample => sample.target.every(count => count === SERVINGS * 2)
-      && sample.tools.length === 2 && sample.tools.every(tool => tool.where === "rack"));
+    // A bulk order can book every board in its own FIFO queue before the other
+    // order is planned. File independent pairs of single batches so both boards
+    // can be used, without overriding the planner's choice of worker or station.
+    const start = await read("read", "two");
+    evidence.parallelOrders = [];
+    for (let batch = 1; batch <= BATCHES; batch++) {
+      // Deliveries specify the target stock, including the servings already delivered.
+      const count = SERVINGS + batch * boardOrders.servings;
+      evidence.parallelOrders.push(
+        await deliverOrderViaCard(server, client, playerName, cells.firstTarget, first.output, count, stage),
+        await deliverOrderViaCard(server, client, playerName, cells.secondTarget, second.output, count, stage),
+      );
+      await put(server, stage, cells.supply, 2, first.input, 1);
+      let suppliedSecond = false;
+      while (true) {
+        const sample = await read("read", "two");
+        if (sample.tick - start.tick > MAX_TICKS) {
+          throw new Error(`cookery-tools phase two exceeded ${MAX_TICKS} ticks in batch ${batch}: ${JSON.stringify(sample)}`);
+        }
+        // Borrowing commits the first worker to a board. Waiting until the ingredient
+        // is on the board would leave less time than the second worker's trip to the rack.
+        if (!suppliedSecond && sample.tools.some(tool => tool.where === "resident")) {
+          await put(server, stage, cells.supply, 3, second.input, 1);
+          suppliedSecond = true;
+        }
+        if (sample.target.every(amount => amount === count)
+            && sample.tools.length === 2 && sample.tools.every(tool => tool.where === "rack")) {
+          evidence.final = sample;
+          break;
+        }
+        await tick.sprint(server, suppliedSecond ? 80 : 20);
+      }
+    }
     const secondRows = (evidence.samples as Sample[]).filter(sample => sample.phase === "two");
     for (const row of secondRows) expect(row.tools, "a promised physical return satisfies the maintained stock without making spare copies").toHaveLength(2);
     expect(secondRows.some(row => new Set(row.tools.filter(tool => tool.where === "resident").map(tool => tool.owner)).size === 2),
@@ -302,8 +336,8 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
     const named = evidence.final.tools.filter((tool: Tool) => tool.name === original.name);
     expect(named).toHaveLength(1); expect(named[0].shape).toBe(original.shape);
     expect(evidence.final.totals["minecraft:iron_ingot"] ?? 0).toBe(6);
-    expect(evidence.final.totals[NOODLES]).toBe(SERVINGS * 2); expect(evidence.final.totals[MEAT]).toBe(SERVINGS * 2);
-    expect(evidence.final.totals["minecraft:bone"]).toBe(BATCHES * 2);
+    expect(evidence.final.totals[first.output]).toBe(SERVINGS * 2); expect(evidence.final.totals[second.output]).toBe(SERVINGS * 2);
+    expect(evidence.final.totals["minecraft:bone"] ?? 0).toBe(boardOrders.bones * BATCHES * 2);
     expect(evidence.final.tools.every((tool: Tool) => tool.where === "rack")).toBe(true);
     await screen.dismiss(client);
   } catch (error) {
@@ -320,6 +354,28 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
       await testInfo.attach("cookery-tools-evidence", { path, contentType: "application/json" });
     } finally { await pair?.teardown(testInfo); }
   }
+});
+
+const CRAFTS = defineTask<{ player: string; resident: string; allowed: boolean }, { allowed: boolean }>({
+  name: "folkways.cookery-tools.crafts",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.base.PlatformIds",
+      "io.github.izakyl.folkways.core.front.api.Books",
+      "io.github.izakyl.folkways.core.front.engine.operation.WorkLevel",
+      "io.github.izakyl.folkways.core.resident.api.Bodies",
+      "io.github.izakyl.folkways.core.vocation.api.Vocations",
+    ],
+    body: `
+var args = Args.of(ctx);
+var body = Bodies.of(ctx.server().overworld().getEntity(UUID.fromString(args.string("resident")))).orElseThrow();
+var crafting = Vocations.of(PlatformIds.parse("folkways_vanilla:crafting")).orElseThrow();
+var level = WorkLevel.of(body);
+level.set(crafting, level.own(crafting).allow(Boolean.TRUE.equals(args.value("allowed"))));
+return Map.of("allowed", level.allowed(crafting));
+`,
+  }),
 });
 
 const ROLES = defineTask<{ player: string }, { residents: string[]; vocations: string[] }>({
@@ -365,7 +421,7 @@ async function cookingRoles(server: MinecraftServer, client: MinecraftClient, pl
 function kitchen(origin: Vec) {
   const at = (x: number, z: number, y = 0): Vec => ({ x: origin.x + x, y: origin.y + y, z: origin.z + z });
   return { supply: at(0, 6), rack: at(0, 9, 1), table: at(0, 12), boards: [at(-8, 9), at(8, 9)],
-    noodles: at(-11, 9), meat: at(11, 9) };
+    firstTarget: at(-11, 9), secondTarget: at(11, 9) };
 }
 
 async function put(server: MinecraftServer, stage: Stage, at: Vec, slot: number, item: string, count: number) {
@@ -382,7 +438,7 @@ async function put(server: MinecraftServer, stage: Stage, at: Vec, slot: number,
 
 async function observe(server: MinecraftServer, stage: Stage, cells: Layout, player: string, mode: string, phase: string) {
   return (await runColonyTask(server, OBSERVE, { mode, player, rack: stage.at(cells.rack), boards: cells.boards.map(at => stage.at(at)),
-    targets: [cells.noodles, cells.meat].map(at => stage.at(at)), phase })) as unknown as Reading;
+    targets: [cells.firstTarget, cells.secondTarget].map(at => stage.at(at)), phase })) as unknown as Reading;
 }
 
 async function waitFor(server: MinecraftServer, read: (mode: string, phase: string) => Promise<Sample>, phase: string,
@@ -403,6 +459,10 @@ function overlappingBoardWork(rows: Sample[]) {
     .map(board => board.job)));
   return rows.some(({ boards: [first, second] }) => first.worker !== second.worker
     && cutJobs.has(first.job) && cutJobs.has(second.job));
+}
+
+function borrowersOf(rows: Sample[]) {
+  return new Set(rows.flatMap(row => row.tools.filter(tool => tool.where === "resident").map(tool => tool.owner)));
 }
 
 function returnedBetweenBorrowers(rows: Sample[]) {

@@ -1,0 +1,41 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/IzakyL/folkways/issues"
+
+[[mods]]
+modId = "folkways_talk"
+version = "${version}"
+displayName = "Folkways Talk"
+displayURL = "https://github.com/IzakyL/folkways"
+description = "Residents share conversations about colony life."
+authors = "IzakyL"
+
+[[dependencies.folkways_talk]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.20.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.folkways_talk]]
+modId = "forge"
+mandatory = true
+versionRange = "[47.4.10,48)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.folkways_talk]]
+modId = "folkways_core"
+mandatory = true
+reason = "The colony engine and screens used by this extension are provided by Folkways Core."
+versionRange = "[${version}]"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_talk]]
+modId = "jpimini"
+mandatory = true
+versionRange = "[0.1.2,0.2.0)"
+ordering = "AFTER"
+side = "BOTH"

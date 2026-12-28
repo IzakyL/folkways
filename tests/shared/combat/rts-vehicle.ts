@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 import type { Vec } from "./rts-fixtures";
 
@@ -8,7 +9,7 @@ export const SPAWN = defineTask<{ type: string } & Vec, string>({
       "net.minecraft.server.MinecraftServer"],
     body: `
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();
-var entity=BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(a.string("type"))).create(level);
+var entity=BuiltInRegistries.ENTITY_TYPE.get(${java.parseId}(a.string("type"))).create(level);
 entity.moveTo(a.integer("x")+0.5,a.integer("y"),a.integer("z")+0.5,180,0);
 level.addFreshEntity(entity);return entity.getUUID().toString();`,
   }),

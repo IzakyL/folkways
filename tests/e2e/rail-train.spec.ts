@@ -1,3 +1,5 @@
+import { rules } from "../platforms/game-rules";
+import { persistentData } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import {
   commandPos,
@@ -24,7 +26,7 @@ import { introspect } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 
 const RESIDENT_TYPE = "folkways_vanilla:resident";
-const CONFIG_PATH = "blockwright.toml";
+const CONFIG_PATH = "blockwright.toml#create";
 
 type Vec = { x: number; y: number; z: number };
 
@@ -73,7 +75,7 @@ test("a real Create train, assembled on real track, between two named stations",
     const playerUuid = (await world.players(server)).find((p: any) => p.name === player.name)?.uuid;
     expect(playerUuid, "need the player UUID - assemble uses it as the train owner").toBeTruthy();
 
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     await tryCommand(server, `gamemode creative ${player.name}`);
 
@@ -355,7 +357,7 @@ test("a real Create train, assembled on real track, between two named stations",
 
     const boardingPosition = (await carriagePos())!;
     const destination = await tryCommand(server,
-      `data get entity ${passengerUuid} NeoForgeData."folkways_core:ride_destination"`);
+      `data get entity ${passengerUuid} ${persistentData()}."folkways_core:ride_destination"`);
     expect(Math.hypot(boardingPosition.x - posBeforeDeparture.x, boardingPosition.z - posBeforeDeparture.z),
       "the builder passenger must board at Alpha's outbound or return stop").toBeLessThan(ALPHA_STOP_RADIUS);
     expect(destination.output?.[0], "the builder passenger's destination must be Beta").toContain(`"${STATION_B}"`);

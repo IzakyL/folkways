@@ -1,0 +1,82 @@
+// 26.4 folds source and flowing states into a single fluid type. Bucket items
+// are now referenced by key, and block break hooks receive the acting entity.
+def palette = "io.github.izakyl.folkways.core.base.PaletteStates"
+def names = [
+    // 26.4 uses id/properties. Keep Name/Properties on disk for Folkways palettes,
+    // while the temporary StructureTemplate in SchematicPlacement stays native.
+    "NbtUtils.readBlockState(": "${palette}.read(",
+    "states.add(NbtUtils.writeBlockState(": "states.add(${palette}.write(",
+    ".blob(TAG_STATE, NbtUtils.writeBlockState(": ".blob(TAG_STATE, ${palette}.write(",
+
+    // Item stacks need the data-driven defaults normally bound during world loading.
+    "Bootstrap.bootStrap();": "Bootstrap.bootStrap();\n" +
+        "        net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS\n" +
+        "            .build(net.minecraft.data.registries.VanillaRegistries.createWorldLookup())\n" +
+        "            .forEach(pending -> pending.apply());",
+    "RedStoneWireBlock": "RedstoneWireBlock",
+    "                double offset = catapult.start().cell().getCenter().subtract(site.position().cell().getCenter())":
+        "                double offset = net.minecraft.world.phys.Vec3.atCenterOf(catapult.start().cell())" +
+            ".subtract(net.minecraft.world.phys.Vec3.atCenterOf(site.position().cell()))",
+    "Items.WHITE_BANNER": "Items.BANNER.white()",
+    "Blocks.GRAY_CONCRETE": "Blocks.CONCRETE.gray()",
+    "Blocks.WHITE_CONCRETE": "Blocks.CONCRETE.white()",
+    "Blocks.YELLOW_CONCRETE": "Blocks.CONCRETE.yellow()",
+    ".requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))":
+        ".requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))",
+    "Item bucket = state.getType().getBucket()":
+        "Item bucket = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValueOrThrow(state.getType().getBucket())",
+    "!state.getFluidState().getType().isSame(fluid)": "state.getFluidState().getType() != fluid",
+    "current.getFluidState().getType().isSame(expected.getFluidState().getType())":
+        "current.getFluidState().getType() == expected.getFluidState().getType()",
+    'blockPos("size", new BlockPos(size))': 'blockPos("size", BlockPos.ZERO.offset(size))',
+    "state.spawnAfterBreak(level, pos, tool, true)": "state.spawnAfterBreak(level, pos, tool, true, who.body())",
+    "state.spawnAfterBreak(level, cell, tool, true)": "state.spawnAfterBreak(level, cell, tool, true, body)",
+    "StructureTemplate template = new StructureTemplate();\n        template.load(":
+        "StructureTemplate template = StructureTemplate.load(",
+    "state.is(BlockTags.COAL_ORES)": "state.is(Blocks.COAL_ORE) || state.is(Blocks.DEEPSLATE_COAL_ORE)",
+
+    // Block entity updates accept a read-only holder getter. Keep generated
+    // supply data private by retaining the filtering override.
+    "public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {\n        CompoundTag tag =":
+        "public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider lookup) {\n        CompoundTag tag =",
+    "Fluids.WATER.getSource(false)": "Fluids.WATER.getSource()",
+    "PathType.TRAPDOOR, PathType.OPEN": "PathType.DROP_DOWN, PathType.OPEN",
+    // LivingEntity.baseTick now advances every living entity's swing.
+    "updateSwingTime();": "// The swing clock advances in baseTick.",
+    ".getMessage(line, false)": ".getMessages(false).get(line)",
+    ".getMessage(line, true)": ".getMessages(true).get(line)",
+    "text.getMessage(line % 4, filtered)": "text.getMessages(filtered).get(line % 4)",
+    "text.setMessage(line, name)": "text.asMutable().setLine(line, name).asImmutable()",
+
+    // Ore features now carry their own configuration. Evaluate position-aware
+    // replacement tests at the same cell whose biome and height we sampled.
+    "import net.minecraft.world.level.levelgen.WorldGenerationContext;": "// Replaced by VerticalAnchor.Context",
+    "import net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration;":
+        "import net.minecraft.world.level.levelgen.feature.AbstractOreFeature;",
+    "placed.feature().value().config() instanceof OreConfiguration ore":
+        "placed.feature().value() instanceof AbstractOreFeature ore",
+    "ore.size * height": "ore.size() * height",
+    "ore.targetStates)": "ore.targetStates())",
+    "target.state.is(MINERALS) && target.target.test(stone, RandomSource.create(0))":
+        "target.state().is(MINERALS) && target.target().test(stone, pos, RandomSource.create(0))",
+    "new Candidate(target.state, weight)": "new Candidate(target.state(), weight)",
+    "WorldGenerationContext context": "VerticalAnchor.Context context",
+    "new WorldGenerationContext(level.getChunkSource().getGenerator(), level)":
+        "VerticalAnchor.Context.from(level.getChunkSource().getGenerator(), level)",
+
+    // Preserve the two exceptions in the former BlockState.blocksMotion predicate.
+    "private Interests() {": """private static boolean blocksMotion(BlockState state) {
+        return state.isSolid() && !state.is(net.minecraft.world.level.block.Blocks.COBWEB)
+            && !state.is(net.minecraft.world.level.block.Blocks.BAMBOO_SAPLING);
+    }
+
+    private Interests() {""",
+    "BlockState::blocksMotion": "Interests::blocksMotion",
+    "state -> !state.blocksMotion()": "state -> !blocksMotion(state)",
+    "before.blocksMotion() == after.blocksMotion()": "blocksMotion(before) == blocksMotion(after)"
+]
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

@@ -208,7 +208,7 @@ async function isWarded(server: MinecraftServer, playerName: string, at: Vec): P
   const uuid = players.find((one: any) => one.name === playerName)?.uuid ?? players[0]?.uuid;
   const level = await reflect.invoke(server, {
     target: { kind: "entity", uuid },
-    method: "serverLevel",
+    method: "level",
     returnHandle: true,
     limits: { maxDepth: 1, maxFields: 1, maxNodes: 8 },
   });

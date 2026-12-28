@@ -17,7 +17,7 @@ import { sleepMs, take } from "./promo-kit";
 // camera, and the second shot flies along the finished section from the station to the junction.
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
-  "mods/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
+  "mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
 const QUESTION = `${STATION_NAME}还没接上西边的干线 帮我修一段接过去 从站线西头出来 拐个弯并进干线 往北走`;
 // FOLKWAYS_PROMO_RAIL_PREDEFINE=1 skips the conversation and commissions the route directly, to work on the stage and
 // the second shot without asking the model.
@@ -33,18 +33,11 @@ test("assistant: connect a station to the line and hand the railway to the colon
     const o = s.at(0, 0, -20);
     const site = railLayout(o);
     run.note("rail", await buildRail(server, client, player, o));
-    // The colony's yard lies south of the station: beds, a pantry and the builders' supplies.
+    // The builders' supplies lie south of the station.
     const yard = (x: number, z: number) => ({ x: o.x + x, y: o.y, z: o.z + z });
     const supply = yard(12, 10);
     await world.command(server, `setblock ${supply.x} ${supply.y} ${supply.z} folkways_vanilla:creative_supply_box`);
-    const beds = [yard(14, 16), yard(16, 16), yard(18, 16)];
-    for (const bed of beds) {
-      await world.command(server, `setblock ${bed.x} ${bed.y} ${bed.z} minecraft:white_bed[part=foot,facing=north]`);
-      await world.command(server, `setblock ${bed.x} ${bed.y} ${bed.z - 1} minecraft:white_bed[part=head,facing=north]`);
-    }
-    const pantry = yard(12, 16);
-    await world.command(server, `setblock ${pantry.x} ${pantry.y} ${pantry.z} minecraft:chest[facing=north]{Items:[{Slot:0b,id:"minecraft:bread",count:64}]}`);
-    const cast = await castColony(s, [...beds, pantry, supply], 3, [yard(10, 8), yard(13, 9), yard(15, 8)]);
+    const cast = await castColony(s, [supply], 3, [yard(10, 8), yard(13, 9), yard(15, 8)]);
     run.note("cast", cast);
     s.provider.values.COLONY = cast.colony_id;
 

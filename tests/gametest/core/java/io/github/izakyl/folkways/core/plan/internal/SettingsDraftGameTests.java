@@ -75,11 +75,11 @@ public final class SettingsDraftGameTests {
                 && Operators.read(f.view()).own(f.first, true).equals(Optional.of(Access.NONE)),
                 "the pages already show a new group's settings reaching the resident put in it");
             var review = f.press("review", tag -> { }).detail();
-            helper.assertValueEqual(review.getList("lines", Tag.TAG_STRING).size(), 4, "a line for each change");
-            helper.assertTrue(review.getList("effects", Tag.TAG_STRING).toString().contains("folkways.effects.deserted"),
+            helper.assertValueEqual(review.getList("lines", Tag.TAG_COMPOUND).size(), 4, "a line for each change");
+            helper.assertTrue(review.getList("effects", Tag.TAG_COMPOUND).toString().contains("folkways.effects.deserted"),
                 "a facility left with nobody is told of");
             helper.assertValueEqual(f.count(), 4, "what the book says is waiting");
-            helper.assertTrue(f.press("save", tag -> { }).detail().getList("skipped", Tag.TAG_STRING).isEmpty(),
+            helper.assertTrue(f.press("save", tag -> { }).detail().getList("skipped", Tag.TAG_COMPOUND).isEmpty(),
                 "everything could be saved");
             helper.assertTrue(ResidentGroups.read(f.colony).groupOf(f.resident).orElseThrow().id().equals(crew)
                 && !ResidentSettings.read(f.colony).engage(f.resident).value()
@@ -109,7 +109,7 @@ public final class SettingsDraftGameTests {
             f.name(crew, "Night");
             f.name(crew, "Night crew");
             helper.assertValueEqual(f.count(), 2, "one line for the priority and one for the name");
-            String lines = f.press("review", tag -> { }).detail().getList("lines", Tag.TAG_STRING).toString();
+            String lines = f.press("review", tag -> { }).detail().getList("lines", Tag.TAG_COMPOUND).toString();
             helper.assertTrue(lines.contains("Crew") && lines.contains("Night crew") && !lines.contains("\"Night\""),
                 "told from what it was to what it becomes: " + lines);
             // What goes with a deleted group is told by its deletion alone.
@@ -141,9 +141,9 @@ public final class SettingsDraftGameTests {
                 "the draft follows the colony");
             helper.assertValueEqual(f.count(), 4, "the two that can no longer be made still count");
             var review = f.press("review", tag -> { }).detail();
-            helper.assertValueEqual(review.getList("skipped", Tag.TAG_STRING).size(), 2, "told before saving");
+            helper.assertValueEqual(review.getList("skipped", Tag.TAG_COMPOUND).size(), 2, "told before saving");
             var saved = f.press("save", tag -> { }).detail();
-            helper.assertValueEqual(saved.getList("skipped", Tag.TAG_STRING).size(), 2, "and told when saved");
+            helper.assertValueEqual(saved.getList("skipped", Tag.TAG_COMPOUND).size(), 2, "and told when saved");
             var group = ResidentGroups.read(f.colony).groups().get(crew);
             helper.assertTrue(group.name().equals("Night") && group.icon().equals(icon),
                 "a new name leaves the icon another keeper chose");

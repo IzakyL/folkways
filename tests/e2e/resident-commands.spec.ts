@@ -1,3 +1,5 @@
+import { combat } from "../platforms/combat";
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -31,7 +33,7 @@ test("resident commands and a four-person formation survive a real world restart
     const y = Math.round(player.pos.y);
     const z = Math.round(player.pos.z) + 4;
     await mustCommand(server, `gamemode spectator ${player.name}`);
-    await mustCommand(server, "gamerule doMobSpawning false");
+    await mustCommand(server, rules.noMobSpawning);
     await mustCommand(server, `fill ${x - 5} ${y - 1} ${z - 5} ${x + 30} ${y - 1} ${z + 25} minecraft:stone`);
     await tryCommand(server, `fill ${x - 5} ${y} ${z - 5} ${x + 30} ${y + 5} ${z + 25} minecraft:air`);
     let scene = await server.run(SETUP, { x: String(x), y: String(y), z: String(z) });
@@ -110,8 +112,8 @@ var level = ((MinecraftServer)ctx.server()).overworld();
 int x = Integer.parseInt(args.string("x")), y = Integer.parseInt(args.string("y")), z = Integer.parseInt(args.string("z"));
 var colony = Colonies.mint(level.getServer());
 for (int n = 0; n < 4; n++) {
-  var body = PersonBody.RESIDENT.get().create(level);
-  body.moveTo(x + 2.5, y, z + 7.5 + n * 2);
+  var body = PersonBody.RESIDENT.get().create(${combat.spawn});
+  body.${combat.move}(x + 2.5, y, z + 7.5 + n * 2);
   body.pack().insert(new ItemStack(Items.IRON_INGOT, 8));
   var axe = new ItemStack(Items.IRON_AXE); axe.setDamageValue(7); body.pack().insert(axe);
   level.addFreshEntity(body);
@@ -131,7 +133,7 @@ var colony = Colonies.of(level.getServer(), UUID.fromString(args.string("colony"
 var bodies = colony.residents().stream().sorted(Comparator.comparing(resident -> resident.id().toString()))
   .map(resident -> (Body)level.getEntity(resident.id())).toList();
 var commands = ResidentCommands.of(colony);
-var body = bodies.getFirst();
+var body = bodies.get(0);
 int x = Integer.parseInt(args.string("x")), y = Integer.parseInt(args.string("y")), z = Integer.parseInt(args.string("z"));
 String groupId = args.string("group");
 switch (args.string("op")) {
@@ -166,8 +168,8 @@ var result = new LinkedHashMap<String, Object>();
 result.put("phase", group == null ? "NONE" : group.phase().name());
 result.put("members", group == null ? 0 : group.members().size());
 result.put("active", bodies.stream().filter(body -> commands.current(body.id()).isPresent()).count());
-result.put("actor", commands.current(bodies.getFirst().id()).map(order -> order.status().name()).orElse("NONE"));
-result.put("actorX", bodies.getFirst().mob().getX()); result.put("actorZ", bodies.getFirst().mob().getZ());
+result.put("actor", commands.current(bodies.get(0).id()).map(order -> order.status().name()).orElse("NONE"));
+result.put("actorX", bodies.get(0).mob().getX()); result.put("actorZ", bodies.get(0).mob().getZ());
 result.put("ingots", bodies.stream().map(body -> body.pack().count(Items.IRON_INGOT)).toList());
 result.put("axes", bodies.stream().map(body -> body.pack().count(Items.IRON_AXE)).toList());
 result.put("toolState", bodies.stream().flatMap(body -> body.pack().contents().stream())

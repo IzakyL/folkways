@@ -13,7 +13,7 @@ import { frames, commandPos, tryCommand, waitForElement } from "../shared/harnes
 import { mkdirSync } from "node:fs";
 import { newRunId } from "../shared/harness/run-id";
 
-const CONFIG_PATH = "blockwright.toml";
+const CONFIG_PATH = "blockwright.toml#emi";
 
 type IndexCell = { x: number; y: number; id: string; name: string };
 
@@ -35,7 +35,7 @@ for (int y = 28; y < window.getGuiScaledHeight() - 20; y += 8) {
         if (hovered.isEmpty() || hovered.getStack().getEmiStacks().size() != 1) {
             continue;
         }
-        var stack = hovered.getStack().getEmiStacks().getFirst().getItemStack();
+        var stack = hovered.getStack().getEmiStacks().get(0).getItemStack();
         if (!stack.isEmpty()) {
             return Map.of("cell", Map.of("x", x, "y", y,
                 "id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),

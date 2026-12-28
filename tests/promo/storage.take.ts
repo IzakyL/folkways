@@ -93,16 +93,6 @@ async function stage(pair: PromoPair, run: Run) {
   await fill(at(-22, -6, -1), at(24, 26, -1), "minecraft:smooth_stone");
   await fill(at(-22, -6, 0), at(24, 26, 6), "minecraft:air");
 
-  // Out of every shot: the beds and the larder that let settlers in.
-  const beds: Vec[] = [];
-  for (let i = 0; i < CREW_SIZE; i++) beds.push(at(-6 + i * 2, -4));
-  for (const bed of beds) {
-    await set(bed, "minecraft:red_bed[part=foot,facing=north]");
-    await set({ ...bed, z: bed.z - 1 }, "minecraft:red_bed[part=head,facing=north]");
-  }
-  const larder = at(4, -4);
-  await set(larder, "minecraft:chest[facing=south]");
-
   // 1 — stores from several mods along one row, fronts to the south, where the camera walks.
   const row: Array<{ name: string; at: Vec; block: string; items: Array<[string, number]> }> = [
     { name: "colossal", at: at(-13, 8), block: "colossalchests:colossal_chest_wood",
@@ -181,17 +171,14 @@ async function stage(pair: PromoPair, run: Run) {
   await world.command(server, `item replace entity ${player} hotbar.0 with folkways_core:colony_book`);
   await world.command(server, `item replace entity ${player} hotbar.1 with minecraft:air`);
   await tick.sprint(server, 10);
-  const founded = await foundPromoColonyFast(server, player, [...beds, larder, ...furnaces]);
+  const founded = await foundPromoColonyFast(server, player, furnaces);
   const colony_id = founded.colony_id;
-  await world.command(server, `item replace block ${commandPos(larder)} container.0 with minecraft:bread 64`);
-  await world.command(server, `item replace block ${commandPos(larder)} container.1 with minecraft:cooked_beef 64`);
-  await tick.sprint(server, 5);
   const admitted = await admitPromoSettlersFast(server, player, colony_id, CREW_SIZE);
   const uuids = (await world.entities(server, { types: ["folkways_vanilla:resident"], limit: 16 })).entities.map(one => one.uuid);
   if (uuids.length !== CREW_SIZE) throw new Error(`Expected ${CREW_SIZE} residents, found ${uuids.length}`);
   for (const uuid of uuids) await world.command(server, `data merge entity ${uuid} {Invulnerable:1b}`);
   run.note("service", await server.run(NETWORK_SERVICE, { uuids }));
-  // The crew waits well behind the first shots' camera, by the beds.
+  // The crew waits well behind the first shots' camera.
   for (const [i, uuid] of uuids.entries()) {
     const p = at(-6 + i * 2, -9);
     await world.command(server, `tp ${uuid} ${p.x + 0.5} ${p.y} ${p.z + 0.5}`);
@@ -460,9 +447,9 @@ async function movementBackpack(run: Run, pair: PromoPair, s: Stage) {
     + "to a resident", async (mark) => {
       await sleepMs(500);
       steps.open = await rightClick(client);
-      const opened = await softly(() => screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 4_000 }));
+      const opened = await softly(() => screen.waitFor(client, "PanelScreenView", { timeoutMs: 4_000 }));
       if (!opened || (opened as any).status === "refused") steps.openByTask = await server.run(OPEN_PANEL, { player: s.player });
-      await softly(() => screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 8_000 }));
+      await softly(() => screen.waitFor(client, "PanelScreenView", { timeoutMs: 8_000 }));
       await safeAction(() => frames(client, 10));
       mark("panel");
       let cursor = await screenCentre(client);

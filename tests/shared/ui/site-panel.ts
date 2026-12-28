@@ -175,8 +175,10 @@ export function cellTextIn(elements: Element[], token: string): string | null {
     return null;
   }
   for (let at = press.index + 1; at < elements.length && elements[at].depth > press.depth; at++) {
-    if (/(^|\.)Label$/.test(elements[at].className)) {
-      return elements[at].text ?? "";
+    // Elementa keeps the hidden default label before the cell’s own label after Button.noText().
+    const child = elements[at];
+    if (child.displayed && child.visible && /(^|\.)Label$/.test(child.className)) {
+      return child.text ?? "";
     }
   }
   return null;
@@ -314,13 +316,16 @@ function scrollViewAround(elements: Element[], row: Element) {
 }
 
 function horizontalTrack(elements: Element[], scroller: Element) {
+  // LDLib2 has a Horizontal subclass. Elementa uses the same Scroller class for
+  // both axes and lays its horizontal bar across the bottom of the viewport.
   const bar = childrenOf(elements, scroller).find(element =>
-    element.className.includes("Scroller$Horizontal") && element.displayed && element.width > 0);
+    element.displayed && element.width > 0 && element.height > 0
+    && (element.className.includes("Scroller$Horizontal")
+      || (element.className.endsWith(".Scroller") && element.width > element.height)));
   if (!bar) {
     throw new Error(`panel: no visible horizontal scrollbar in ${scroller.id ?? scroller.className}`);
   }
-  // The Horizontal element includes the two arrow buttons. Only its middle child is the track;
-  // clicking the arrows moves one step, so those positions cannot calibrate the scroll range.
+  // Use the track child directly. LDLib2 also has two arrows that only move by a single step.
   const track = childrenOf(elements, bar).find(element =>
     element.className.endsWith(".UIElement") && element.width > 0 && element.height > 0);
   if (!track) {

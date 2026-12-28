@@ -78,7 +78,7 @@ public final class CraftPerkGameTests {
         RecipeHolder<CraftingRecipe> sticks = (RecipeHolder<CraftingRecipe>) helper.getLevel().getRecipeManager()
             .byKey(ResourceLocation.withDefaultNamespace("stick")).orElseThrow();
         SimpleContainer pool = new SimpleContainer(new ItemStack(Items.OAK_PLANKS, 2));
-        var made = Assembly.grid(sticks, List.copyOf(sticks.value().getIngredients()), 1, 2)
+        var made = Assembly.grid(RecipeInputs.entry(sticks), Ingredients.grid(sticks.value()), 1, 2)
             .runOnce(helper.getLevel(), pool, worker()).orElseThrow();
         helper.assertTrue(pool.isEmpty(), "the recipe still consumes both ingredients normally");
         helper.assertValueEqual(made.stream().filter(stack -> stack.is(Items.OAK_PLANKS))

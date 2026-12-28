@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo;
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModBlocks;
+import com.atsuishio.superbwarfare.tools.OBB;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
@@ -94,6 +95,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -124,7 +126,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
@@ -1464,7 +1465,7 @@ public final class VehicleCommandGameTests {
         Cleanup.on(helper, player::stopRiding);
         f.vehicle.setForwardInputDown(true);
         f.vehicle.setMouseMoveSpeedX(4);
-        WarfareVehicles.tick(new EntityTickEvent.Pre(f.vehicle));
+        WarfareVehicles.tick(f.vehicle);
         AtomicInteger calls = new AtomicInteger();
         DirectVehicleMotion.work(new EngineInfo.Wheel() {
             @Override
@@ -2595,9 +2596,12 @@ public final class VehicleCommandGameTests {
         helper.onEachTick(() -> helper.assertTrue(f.labor.route(f.body).stream()
             .noneMatch(node -> node.spec().owner().equals(owner) && !node.spec().needs().isEmpty()),
             "mounted driver never reserves the supply receipt"));
-        helper.runAfterDelay(100, () -> {
-            ResidentEntity hauler = f.person(f.start.add(5, 0, 8));
-            helper.onEachTick(() -> {
+        // onEachTick inside a delayed callback grows the map GameTestInfo is iterating and can crash the server.
+        AtomicReference<ResidentEntity> hired = new AtomicReference<>();
+        helper.runAfterDelay(100, () -> hired.set(f.person(f.start.add(5, 0, 8))));
+        helper.onEachTick(() -> {
+            ResidentEntity hauler = hired.get();
+            if (hauler != null) {
                 if (f.tick() > 0 && f.tick() % 100 == 0) {
                     f.log("supply hauler=" + hauler.position().subtract(f.start) + " riding=" + hauler.isPassenger()
                         + " doing=" + hauler.doing() + " balk=" + hauler.balk() + " diagnosis=" + f.labor.diagnosis()
@@ -2611,7 +2615,7 @@ public final class VehicleCommandGameTests {
                     "the supply hauler has no boarding duty");
                 helper.assertFalse(hauler.isPassenger(), "the supply hauler works on foot");
                 helper.assertTrue(f.body.getVehicle() == f.vehicle, "the driver retains the mounted duty during supply");
-            });
+            }
         });
         helper.succeedWhen(() -> {
             helper.assertValueEqual(VehicleSupply.count(f.vehicle, profiles.assigned(f.vehicle).orElseThrow().stock()
@@ -2818,7 +2822,7 @@ public final class VehicleCommandGameTests {
         Scene wreck = new Scene(helper, "lav_150", 96, 64, false);
         wreck.bindDriver();
         wreck.vehicle.setWreck(true);
-        WarfareVehicles.tick(new EntityTickEvent.Pre(wreck.vehicle));
+        WarfareVehicles.tick(wreck.vehicle);
         helper.assertFalse(WarfareCrew.picked(wreck.body.getUUID()), "wreck releases crew work");
         helper.assertTrue(VehicleSeats.owner(wreck.vehicle).isEmpty(), "wreck loses ownership");
         Scene removed = new Scene(helper, "lav_150", 96, 64, false);
@@ -2908,6 +2912,35 @@ public final class VehicleCommandGameTests {
             helper.assertFalse(((Workload.Continuous) retry.spec().workload()).holds(f.level, TestWorker.of(f.body)),
                 "repeated refusal expires");
             helper.assertTrue(WarfareCrew.pickAt(f.vehicle, 0).isEmpty(), "expired mount releases work");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands")
+    public static void residentUnderAParkedWingStaysOnTheFloor(GameTestHelper helper) {
+        Scene f = new Scene(helper, "a_10a", 96, 64, false);
+        f.body.stopRiding();
+        AtomicInteger covered = new AtomicInteger();
+        AtomicReference<Double> parked = new AtomicReference<>();
+        helper.runAfterDelay(20, () -> {
+            // The wing spans more than six blocks to each side and hangs lower than a resident's head.
+            Vec3 aside = Vec3.directionFromRotation(0, f.vehicle.getYRot() + 90);
+            f.body.moveTo(f.vehicle.position().add(aside.scale(4)));
+            parked.set(f.vehicle.getY());
+        });
+        helper.onEachTick(() -> {
+            Double floor = parked.get();
+            if (floor != null) {
+                if (f.vehicle.getOBBs().stream().anyMatch(part ->
+                        OBB.isColliding(part, f.body.getBoundingBox().inflate(.05)))) {
+                    covered.incrementAndGet();
+                }
+                helper.assertTrue(f.body.getY() > floor - .01, "the wing pushed the resident into the floor: "
+                    + f.body.position() + " floor=" + floor);
+            }
+        });
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(covered.get() > 0, "the resident stood under the wing");
             helper.succeed();
         });
     }

@@ -16,6 +16,8 @@ import {
   type Element,
   type PanelRead,
 } from "./index.ts";
+import { SCREEN_ACCESS } from "../platforms/ui.ts";
+import { target } from "../shared/harness/platform.ts";
 import { LDLIB2 } from "./module.ts";
 import { ELEMENT_ROUTES, LDLIB2_SYMBOLS, PANEL_ROUTES, symbolPath } from "./routes.ts";
 import { anchorOf, resolveAnchor } from "./rules.ts";
@@ -219,15 +221,26 @@ test("verify checks every declared LDLib2 member and names what is missing", asy
 });
 
 test("every element route and every path the Java walks is declared, so a renamed member goes red up front", () => {
+  assert.equal(symbolPath(SCREEN_ACCESS), target().version === "26.4.1" ? "gui.screen()" : "screen");
   const declared = new Set(LDLIB2_SYMBOLS);
   for (const route of Object.values(ELEMENT_ROUTES)) {
     for (const symbol of route) assert.ok(declared.has(symbol), `${symbol.as} is declared`);
   }
-  assert.deepEqual(PANEL_ROUTES.holders, { screen: "modularUI", container: "menu.getModularUI()" });
-  assert.equal(PANEL_ROUTES.root, "ui.rootElement");
+  if (target().loader === "fabric") {
+    assert.deepEqual(PANEL_ROUTES.holders, { screen: "modularUI" });
+    assert.equal(PANEL_ROUTES.root, "ui.getRootElement()");
+    for (const symbol of declared) {
+      assert.match(symbol.className, /^io\.github\.izakyl\.folkways\.core\.elementa\./);
+      assert.doesNotMatch(symbol.descriptor ?? "", /lowdraglib2/);
+    }
+  } else {
+    assert.deepEqual(PANEL_ROUTES.holders, { screen: "modularUI", container: "menu.getModularUI()" });
+    assert.equal(PANEL_ROUTES.root, "ui.rootElement");
+  }
   assert.equal(PANEL_ROUTES.children, "getChildren()");
   assert.equal(PANEL_ROUTES.select.opacity, "getStyle().opacity()");
-  assert.equal(PANEL_ROUTES.select.overflowVisible, "getStyle().overflowVisible()");
+  assert.equal(PANEL_ROUTES.select.overflowVisible, target().version === "26.1.2"
+    ? "getStyle().clip()" : "getStyle().overflowVisible()");
   assert.equal(PANEL_ROUTES.select.contentHeight, symbolPath(ELEMENT_ROUTES.contentHeight!));
 });
 
@@ -291,7 +304,8 @@ test("a click waits for the target in the game, hovers it, presses only on it, a
   const done = await clickElement(mc, { id: "confirm" }, { button: "right", modifiers: ["shift"] });
   assert.deepEqual({ x: done.x, y: done.y }, { x: 30, y: 26 });
   assert.equal((instance.args("Ldlib2.check")[0]!.args as any).target, true);
-  assert.deepEqual(instance.args("Ldlib2.hover"), [{ x: 30, y: 26, frames: 2 }]);
+  assert.deepEqual(instance.args("Ldlib2.hover"), [{ x: 30, y: 26, frames: 2 }, { x: 30, y: 26, frames: 5 }],
+    "the cursor is placed, then the target has to stand still");
   const [press, release] = instance.args("Mouse.buttonTask");
   const { hovered: { timeoutMs, ...hovered }, ...rest } = press as Record<string, any>;
   assert.deepEqual({ ...rest, hovered }, {
@@ -307,7 +321,7 @@ test("a click waits for the target in the game, hovers it, presses only on it, a
 test("the press waits for a lingering hover in the game: one press, no re-hover round trips", async () => {
   const { instance, mc } = pointer((args) => (args.action === "release" ? answered({ action: "release" }) : pressed("h7")));
   await clickElement(mc, { id: "confirm" }, { timeoutMs: 4_000 });
-  assert.deepEqual(instance.args("Ldlib2.hover").map((args) => args.frames), [2]);
+  assert.deepEqual(instance.args("Ldlib2.hover").map((args) => args.frames), [2, 5]);
   assert.deepEqual(instance.args("Mouse.buttonTask").map((args) => args.action), ["press", "release"]);
   assert.ok((instance.args("Mouse.buttonTask")[0] as any).hovered.timeoutMs <= 4_000);
 });
@@ -328,7 +342,7 @@ test("a detached target is resolved again before any press, using the replacemen
       return answered({ value: replaced ? replacement : TARGET, ticks: 0, elapsedMs: 1 });
     }
     if (task.source.includes("Ldlib2.stillAimed")) {
-      return answered(false);
+      return answered(!replaced || (task.args as Record<string, any>).x === replacement.aim.x);
     }
     if (task.source.includes("Mouse.buttonTask")) {
       const args = task.args as Record<string, any>;
@@ -342,11 +356,29 @@ test("a detached target is resolved again before any press, using the replacemen
   });
   const done = await clickElement(mc, { id: "confirm" });
   assert.deepEqual({ x: done.x, y: done.y }, replacement.aim);
-  assert.deepEqual(instance.args("Ldlib2.hover").map(({ x, y }) => ({ x, y })), [TARGET.aim, replacement.aim]);
-  assert.deepEqual(instance.args("Ldlib2.stillAimed").map(({ x, y }) => ({ x, y })), [TARGET.aim]);
+  assert.deepEqual(instance.args("Ldlib2.hover").map(({ x, y }) => ({ x, y })),
+    [TARGET.aim, TARGET.aim, replacement.aim, replacement.aim]);
+  assert.deepEqual(instance.args("Ldlib2.stillAimed").map(({ x, y }) => ({ x, y })), [TARGET.aim, TARGET.aim, replacement.aim]);
   assert.deepEqual(instance.args("Mouse.buttonTask").filter(args => args.action === "press")
     .map(args => args.hovered.within), [TARGET.subtree, replacement.subtree]);
   assert.deepEqual(instance.args("Ldlib2.release"), [{ handles: ["h8"] }, { handles: ["h17"] }]);
+});
+
+test("a target that moves before it settles is resolved again without a press where it was", async () => {
+  const moved = { ...TARGET, aim: { x: 60, y: 40 }, subtree: ["h17"], owned: ["h17"] };
+  let asked = 0;
+  const { instance, mc } = fake((task) => {
+    if (task.source.includes("Ldlib2.check")) return answered({ value: asked ? moved : TARGET, ticks: 0, elapsedMs: 1 });
+    if (task.source.includes("Ldlib2.stillAimed")) return answered(asked++ > 0);
+    if (task.source.includes("Mouse.buttonTask")) {
+      return (task.args as Record<string, any>).action === "press" ? pressed("h17") : answered({ action: "release" });
+    }
+    return answered({});
+  });
+  const done = await clickElement(mc, { id: "confirm" });
+  assert.deepEqual({ x: done.x, y: done.y }, moved.aim);
+  assert.deepEqual(instance.args("Mouse.buttonTask").filter(args => args.action === "press")
+    .map(args => args.hovered.within), [moved.subtree]);
 });
 
 test("a mouse-down LDLib2 hands to something outside the target fails the click, after releasing", async () => {
@@ -404,6 +436,15 @@ test("each re-read settles on the caller's timeoutMs, and a re-read that times o
   });
   await assert.rejects(scrollElementIntoView(slow.mc, { id: "row" }, { timeoutMs: 800 }),
     /did not stop moving within 800 ms after wheel turn 0: it was last at y 240\.\.260 in a viewport y 100\.\.200 \(turn 0: element y 260/);
+});
+
+test("a newly attached scroller gets its first layout before choosing a wheel target", async () => {
+  const reads = [located(0, { x: 502, y: 223, width: -502, height: -223 }), located(260), located(170)];
+  const { instance, mc } = fake(task => task.source.includes("Ldlib2.locate") ? reads.shift()! : answered({}));
+  const row = await scrollElementIntoView(mc, { id: "row" }, { turns: 1 });
+  assert.equal(row.y, 170);
+  assert.deepEqual(instance.args("Ldlib2.locate").map(args => args.afterFrames), [undefined, 2, 2]);
+  assert.deepEqual(instance.args("Ldlib2.wheel"), [{ x: 50, y: 150, yOffset: -1, count: 1 }]);
 });
 
 test("a row above the viewport is wheeled up, and a wheel that moves it the wrong way flips", async () => {

@@ -1,3 +1,4 @@
+import { benchEvents } from "../../platforms/bench-events";
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask } from "../../shared/colony/colony-tasks";
 
@@ -18,9 +19,6 @@ const INSTALL = defineTask<{ colony_id: string; path: string }, Record<string, a
       "java.nio.file.Files",
       "java.nio.file.Path",
       "java.nio.file.StandardOpenOption",
-      "net.neoforged.bus.api.EventPriority",
-      "net.neoforged.neoforge.common.NeoForge",
-      "net.neoforged.neoforge.event.tick.ServerTickEvent",
       "io.github.izakyl.folkways.core.runtime.LaborCensus",
     ],
     body: `
@@ -32,9 +30,8 @@ var path = Path.of(args.string("path"));
 Files.createDirectories(path.getParent());
 var out = Files.newBufferedWriter(path, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
 var taken = new long[1];
-NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, event -> {
-  var server = event.getServer();
-  if (!server.tickRateManager().runsNormally()) return;
+${benchEvents.endTick}
+  ${benchEvents.skipFrozen}
   var level = server.overworld();
   long now = level.getGameTime();
   if (now % 20 != 0) return;

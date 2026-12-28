@@ -1,0 +1,6 @@
+plugins {
+    id "net.neoforged.moddev" version "2.0.141"
+}
+
+ext.platformRoot = file("..")
+apply from: new File(platformRoot, "neoforge1211/neoforge.gradle")

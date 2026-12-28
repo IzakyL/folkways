@@ -1,3 +1,6 @@
+import { java } from "../../platforms/java";
+import { blockColonyPath, playerColonyPath } from "../../platforms/items";
+import { stackNbt } from "../../platforms/items";
 import { scrollCellIntoView, wheelCell } from "../ui/site-panel";
 import { BOOK_TABS, cardRows, panelSection } from "../ui/book-cards";
 import { saveDraft } from "../ui/draft";
@@ -16,7 +19,7 @@ import {
 } from "@izakyl/blockwright-minecraft";
 import { errorSummary } from "@izakyl/blockwright-client";
 import { clickElement, panelElements, scrollElementIntoView } from "../../ldlib2";
-import { ADMIT_SETTLERS, BIND_COLONY, MARK_MEMBERS, runColonyTask } from "./colony-tasks";
+import { ADMIT_CREATIVE, ADMIT_SETTLERS, BIND_COLONY, MARK_MEMBERS, runColonyTask } from "./colony-tasks";
 import {
   commandPos,
   frames,
@@ -62,7 +65,7 @@ export function toolChestItems(tools: readonly string[], residents: number, firs
   const entries: string[] = [];
   for (let resident = 0; resident < residents; resident++) {
     for (const tool of tools) {
-      entries.push(`{Slot:${firstSlot + entries.length}b,id:"${tool}",count:1}`);
+      entries.push(`{Slot:${firstSlot + entries.length}b,${stackNbt(tool, 1)}}`);
     }
   }
   return entries.join(",");
@@ -83,7 +86,7 @@ export async function stockToolsForResidents(
   return { chest, tools: [...tools], sets, slots: [firstSlot, slot - 1] };
 }
 
-const PANEL_SCREEN = /ModularUIContainerScreen/;
+const PANEL_SCREEN = /PanelScreenView/;
 
 const RESIDENT_TYPE = "folkways_vanilla:resident";
 const BOOK_ITEM = "folkways_core:colony_book";
@@ -123,20 +126,11 @@ export type FoundingResult = {
   evidence: any;
 };
 
-export async function foundColonyWithResidents(
-  server: MinecraftServer,
-  client: MinecraftClient,
-  playerName: string,
-  layout: FoundingLayout,
-): Promise<FoundingResult> {
-  const origin = layout.origin;
-  const foodItem = layout.foodItem ?? DEFAULT_FOOD;
-  const n = layout.residentCount;
-  const stage = layout.stage ?? GROUND;
-  const evidence: any = { origin, residentCount: n, foodItem, steps: [] };
-
+async function prepareFoundingSet(
+  server: MinecraftServer, playerName: string, origin: Vec, stage: Stage, bedCount: number,
+) {
   const bedFeet: Vec[] = [];
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < bedCount; i++) {
     bedFeet.push({ x: origin.x + i * 2, y: origin.y, z: origin.z });
   }
   const foodChest: Vec = { x: origin.x - 2, y: origin.y, z: origin.z };
@@ -158,12 +152,43 @@ export async function foundColonyWithResidents(
   await tryCommand(server, `item replace entity ${playerName} weapon.mainhand with ${BOOK_ITEM}`);
   await tick.sprint(server, 5);
 
-  evidence.steps.push(await createColonyViaBook(server, client, playerName, standBlock, stage));
+  return { bedFeet, foodChest, standBlock };
+}
 
+async function placeBeds(server: MinecraftServer, stage: Stage, bedFeet: Vec[]) {
   for (const foot of bedFeet) {
     await tryCommand(server, `setblock ${commandPos(stage.at(foot))} minecraft:red_bed[part=foot,facing=east]`);
     await tryCommand(server, `setblock ${commandPos(stage.at({ x: foot.x + 1, y: foot.y, z: foot.z }))} minecraft:red_bed[part=head,facing=east]`);
   }
+}
+
+async function stockFoundingChest(
+  server: MinecraftServer, stage: Stage, foodChest: Vec, foodItem: string, residents: number,
+) {
+  const foodStacks = Math.max(2, Math.ceil((residents * 16) / 64));
+  for (let slot = 0; slot < foodStacks; slot++) {
+    await tryCommand(server, `item replace block ${commandPos(stage.at(foodChest))} container.${slot} with ${foodItem} 64`);
+  }
+  await tick.sprint(server, 5);
+}
+
+export async function foundColonyWithResidents(
+  server: MinecraftServer,
+  client: MinecraftClient,
+  playerName: string,
+  layout: FoundingLayout,
+): Promise<FoundingResult> {
+  const origin = layout.origin;
+  const foodItem = layout.foodItem ?? DEFAULT_FOOD;
+  const n = layout.residentCount;
+  const stage = layout.stage ?? GROUND;
+  const evidence: any = { origin, residentCount: n, foodItem, steps: [] };
+
+  const { bedFeet, foodChest, standBlock } = await prepareFoundingSet(server, playerName, origin, stage, n);
+
+  evidence.steps.push(await createColonyViaBook(server, client, playerName, standBlock, stage));
+
+  await placeBeds(server, stage, bedFeet);
   await tick.sprint(server, 3);
   for (const foot of bedFeet) {
     evidence.steps.push(await optInViaBook(server, client, playerName, foot, "bed", stage));
@@ -172,11 +197,7 @@ export async function foundColonyWithResidents(
   await tryCommand(server, `setblock ${commandPos(stage.at(foodChest))} minecraft:chest{Items:[]}`);
   await tick.sprint(server, 3);
   evidence.steps.push(await optInViaBook(server, client, playerName, foodChest, "chest", stage));
-  const foodStacks = Math.max(2, Math.ceil((n * 16) / 64));
-  for (let slot = 0; slot < foodStacks; slot++) {
-    await tryCommand(server, `item replace block ${commandPos(stage.at(foodChest))} container.${slot} with ${foodItem} 64`);
-  }
-  await tick.sprint(server, 5);
+  await stockFoundingChest(server, stage, foodChest, foodItem, n);
 
   const residents = await admitSettlers(server, client, playerName, standBlock, n, n * 2 + 4, evidence, stage);
   evidence.finalResidents = residents;
@@ -207,11 +228,12 @@ async function shelterFoundingBeds(server: MinecraftServer, origin: Vec, count: 
   await tick.sprint(server, 20);
 }
 
+/** Recruit in creative by default. withBeds stages housing and uses the player's current admission rules. */
 export async function foundColonyFast(
   server: MinecraftServer,
   client: MinecraftClient,
   playerName: string,
-  layout: FoundingLayout,
+  layout: FoundingLayout & { withBeds?: boolean },
 ): Promise<FoundingResult> {
   const origin = layout.origin;
   const foodItem = layout.foodItem ?? DEFAULT_FOOD;
@@ -219,28 +241,8 @@ export async function foundColonyFast(
   const stage = layout.stage ?? GROUND;
   const evidence: any = { origin, residentCount: n, foodItem, path: "task", steps: [] };
 
-  const bedFeet: Vec[] = [];
-  for (let i = 0; i < n; i++) {
-    bedFeet.push({ x: origin.x + i * 2, y: origin.y, z: origin.z });
-  }
-  const foodChest: Vec = { x: origin.x - 2, y: origin.y, z: origin.z };
-  const standBlock: Vec = { x: origin.x - 4, y: origin.y, z: origin.z };
-
-  const minX = origin.x - FOUNDING_PAD;
-  const maxX = origin.x + FOUNDING_PAD;
-  const minZ = origin.z - FOUNDING_PAD;
-  const maxZ = origin.z + FOUNDING_PAD;
-  const fill = (from: Vec, to: Vec, block: string) =>
-    tryCommand(server, `fill ${commandPos(stage.at(from))} ${commandPos(stage.at(to))} ${block}`);
-  await fill({ x: minX, y: origin.y, z: minZ }, { x: maxX, y: origin.y + FOUNDING_HEIGHT, z: maxZ }, "minecraft:air");
-  await fill({ x: minX, y: origin.y, z: minZ }, { x: maxX, y: origin.y + WALL_HEIGHT, z: minZ }, "minecraft:smooth_stone");
-  await fill({ x: minX, y: origin.y, z: maxZ }, { x: maxX, y: origin.y + WALL_HEIGHT, z: maxZ }, "minecraft:smooth_stone");
-  await fill({ x: minX, y: origin.y, z: minZ }, { x: minX, y: origin.y + WALL_HEIGHT, z: maxZ }, "minecraft:smooth_stone");
-  await fill({ x: maxX, y: origin.y, z: minZ }, { x: maxX, y: origin.y + WALL_HEIGHT, z: maxZ }, "minecraft:smooth_stone");
-
-  await tryCommand(server, `give ${playerName} ${BOOK_ITEM}`);
-  await tryCommand(server, `item replace entity ${playerName} weapon.mainhand with ${BOOK_ITEM}`);
-  await tick.sprint(server, 5);
+  const bedCount = layout.withBeds ? n : 0;
+  const { bedFeet, foodChest, standBlock } = await prepareFoundingSet(server, playerName, origin, stage, bedCount);
 
   const bind = await runColonyTask(server, BIND_COLONY, { player: playerName });
   const colonyId = String(bind.colony_id);
@@ -252,14 +254,11 @@ export async function foundColonyFast(
   }
   evidence.colonyId = colonyId;
 
-  if (n > 5 && !(await probe(server, `if entity @a[name=${playerName},gamemode=creative]`))) {
+  if (bedCount > 5 && !(await probe(server, `if entity @a[name=${playerName},gamemode=creative]`))) {
     await shelterFoundingBeds(server, origin, n, stage);
   }
 
-  for (const foot of bedFeet) {
-    await tryCommand(server, `setblock ${commandPos(stage.at(foot))} minecraft:red_bed[part=foot,facing=east]`);
-    await tryCommand(server, `setblock ${commandPos(stage.at({ x: foot.x + 1, y: foot.y, z: foot.z }))} minecraft:red_bed[part=head,facing=east]`);
-  }
+  await placeBeds(server, stage, bedFeet);
   await tryCommand(server, `setblock ${commandPos(stage.at(foodChest))} minecraft:chest{Items:[]}`);
   await tick.sprint(server, 3);
 
@@ -279,22 +278,28 @@ export async function foundColonyFast(
     }
   }
 
-  const foodStacks = Math.max(2, Math.ceil((n * 16) / 64));
-  for (let slot = 0; slot < foodStacks; slot++) {
-    await tryCommand(server, `item replace block ${commandPos(stage.at(foodChest))} container.${slot} with ${foodItem} 64`);
-  }
-  await tick.sprint(server, 5);
+  await stockFoundingChest(server, stage, foodChest, foodItem, n);
 
-  let residents = await countResidents(server);
-  for (let call = 0; call < n + ADMIT_CALLS && residents < n; call++) {
-    const admitted = await runColonyTask(server, ADMIT_SETTLERS, {
-      player: playerName,
-      colony_id: colonyId,
-      count: n - residents,
-    });
+  let residents: number;
+  if (n === 0) {
+    residents = await countResidents(server);
+  } else if (!layout.withBeds) {
+    const admitted = await runColonyTask(server, ADMIT_CREATIVE, { player: playerName, colony_id: colonyId, count: n });
+    evidence.steps.push({ step: "admit", via: "creative", ...admitted });
     await tick.sprint(server, 20);
     residents = await countResidents(server);
-    evidence.steps.push({ step: "admit", via: "task", call, residents, ...admitted });
+  } else {
+    residents = await countResidents(server);
+    for (let call = 0; call < n + ADMIT_CALLS && residents < n; call++) {
+      const admitted = await runColonyTask(server, ADMIT_SETTLERS, {
+        player: playerName,
+        colony_id: colonyId,
+        count: n - residents,
+      });
+      await tick.sprint(server, 20);
+      residents = await countResidents(server);
+      evidence.steps.push({ step: "admit", via: "task", call, residents, ...admitted });
+    }
   }
   evidence.finalResidents = residents;
   if (residents < n) {
@@ -323,7 +328,7 @@ export async function razeFoundingSet(server: MinecraftServer, origin: Vec, stag
 
 /** Whether the player has a colony they act for: the one any colony book in hand reaches. */
 export function actsForColony(server: MinecraftServer, playerName: string): Promise<boolean> {
-  return probe(server, `if data entity ${playerName} "neoforge:attachments"."folkways_core:current_colony"`);
+  return probe(server, `if data entity ${playerName} ${playerColonyPath()}`);
 }
 
 export async function createColonyViaBook(server: MinecraftServer, client: MinecraftClient, playerName: string, standBlock: Vec,
@@ -528,7 +533,7 @@ export async function openColonyPanelViaBook(server: MinecraftServer, client: Mi
   await tick.sprint(server, 5);
   await screen.dismiss(client);
   await safeAction(() => player.useBlock(client, stage.at(standBlock), { face: "up" }));
-  await softly(() => screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 10_000 }));
+  await softly(() => screen.waitFor(client, "PanelScreenView", { timeoutMs: 10_000 }));
   const panel = await safeScreen(client);
   if (isSafeFailure(panel)) {
     throw new Error(
@@ -545,8 +550,8 @@ const PRIORITY_NOTCHES = 4;
 
 async function vocationHandle(server: MinecraftServer, vocation: string): Promise<string> {
   const parsed = await reflect.invoke(server, {
-    target: { kind: "static", className: "net.minecraft.resources.ResourceLocation" },
-    method: "parse",
+    target: { kind: "static", className: java.idClass },
+    method: "tryParse",
     args: [vocation],
     argTypes: ["java.lang.String"],
     returnHandle: true,
@@ -554,13 +559,13 @@ async function vocationHandle(server: MinecraftServer, vocation: string): Promis
   });
   const id = parsed?.handle;
   if (!id) {
-    throw new Error(`vocation ${vocation}: ResourceLocation.parse returned no handle (${JSON.stringify(parsed)})`);
+    throw new Error(`vocation ${vocation}: ${java.idType}.tryParse returned no handle (${JSON.stringify(parsed)})`);
   }
   const required = await reflect.invoke(server, {
     target: { kind: "static", className: "io.github.izakyl.folkways.core.vocation.api.Vocations" },
     method: "required",
     args: [{ $handle: id }],
-    argTypes: ["net.minecraft.resources.ResourceLocation"],
+    argTypes: [java.idClass],
     returnHandle: true,
     limits: { maxDepth: 1 },
   });
@@ -856,12 +861,16 @@ export async function countResidents(server: MinecraftServer): Promise<number> {
 }
 
 export async function isColonyMember(server: MinecraftServer, target: Vec, stage: Stage = GROUND): Promise<boolean> {
-  if (await world.probe(server, `if data block ${commandPos(stage.at(target))} "neoforge:attachments"."folkways_core:colony_member"`)) return true;
-  // Native points have no block entity to carry NBT. Read the actual public colony ledger.
-  return (await runColonyTask(server, POINT_MEMBERSHIP, { target: stage.at(target) })).member === true;
+  const at = stage.at(target);
+  const point = await runColonyTask(server, POINT_MEMBERSHIP, { target: at });
+  // A composter or stove can be a ledger point without a block entity. On 1.20.1
+  // asking for its NBT is an invalid command, even when the point is not claimed.
+  if (!point.hasBlockEntity) return point.member;
+  const marked = await world.probe(server, `if data block ${commandPos(at)} ${blockColonyPath()}`);
+  return marked || point.member;
 }
 
-const POINT_MEMBERSHIP = defineTask<{ target: Vec }, { member: boolean }>({
+const POINT_MEMBERSHIP = defineTask<{ target: Vec }, { member: boolean; hasBlockEntity: boolean }>({
   name: "folkways.shared.colony-point-membership",
   side: "server",
   source: javaTask({
@@ -869,10 +878,14 @@ const POINT_MEMBERSHIP = defineTask<{ target: Vec }, { member: boolean }>({
       "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.colony.api.Claimed"],
     body: `var raw=(Map<?,?>)Args.of(ctx).value("target");
 var cell=new BlockPos(((Number)raw.get("x")).intValue(),((Number)raw.get("y")).intValue(),((Number)raw.get("z")).intValue());
-var at=WorldPos.of(ctx.server().overworld(),cell);
+var level=ctx.server().overworld();
+if (!level.isInWorldBounds(cell) || !level.hasChunkAt(cell)) {
+    throw new IllegalArgumentException("Cannot inspect colony membership outside the loaded world at " + cell);
+}
+var at=WorldPos.of(level,cell);
 boolean member=Colonies.all(ctx.server()).stream().flatMap(colony->colony.claimAt(at).stream())
   .anyMatch(holding->holding.what() instanceof Claimed.Point);
-return Map.of("member",member);`,
+return Map.of("member", member, "hasBlockEntity", level.getBlockState(cell).hasBlockEntity());`,
   }),
 });
 

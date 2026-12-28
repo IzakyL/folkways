@@ -66,7 +66,7 @@ public final class ColonyMemberWritesGameTests {
         var tag = new net.minecraft.nbt.CompoundTag();
         tag.putInt("schemaVersion", DataVersion.BASELINE - 1);
         var original = tag.copy();
-        var registry = ColonyRegistry.load(tag, helper.getLevel().registryAccess());
+        var registry = ColonyRegistry.load(tag);
         registry.setDirty();
         helper.assertFalse(registry.isDirty(), "a rejected registry cannot schedule a write");
         for (Runnable mutation : List.<Runnable>of(
@@ -94,7 +94,7 @@ public final class ColonyMemberWritesGameTests {
             var tag = Writer.of().children("colonies", List.of(colony), row -> row).uuids("razed", Set.of()).tag();
             tag.putInt("schemaVersion", DataVersion.CURRENT);
             var original = tag.copy();
-            var registry = ColonyRegistry.load(tag, provider);
+            var registry = ColonyRegistry.load(tag);
             registry.setDirty();
             helper.assertFalse(registry.isDirty(), "an unreadable row cannot schedule a write: " + missing);
             boolean refused = false;
@@ -109,7 +109,7 @@ public final class ColonyMemberWritesGameTests {
         var malformed = Writer.of().uuids("razed", Set.of()).tag();
         malformed.putInt("schemaVersion", DataVersion.CURRENT);
         malformed.putString("colonies", "wrong type");
-        var registry = ColonyRegistry.load(malformed, provider);
+        var registry = ColonyRegistry.load(malformed);
         registry.setDirty();
         helper.assertFalse(registry.isDirty(), "an exception reading the registry also seals it");
         helper.succeed();
@@ -144,7 +144,7 @@ public final class ColonyMemberWritesGameTests {
             CompoundTag saved = Writer.of().children("colonies", List.of(colony), row -> row)
                 .uuids("razed", Set.of()).tag();
             saved.putInt("schemaVersion", DataVersion.CURRENT);
-            ColonyRegistry registry = ColonyRegistry.load(saved, helper.getLevel().registryAccess());
+            ColonyRegistry registry = ColonyRegistry.load(saved);
             boolean refused = false;
             try {
                 registry.save(new CompoundTag(), helper.getLevel().registryAccess());

@@ -1,3 +1,4 @@
+import { bodyState, henKinds, stackCount } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import {
@@ -36,13 +37,14 @@ const RESIDENT_COUNT = 4;
 const DEFAULT_PASTURE_TARGET = 4;
 const WOOL_ITEM = "minecraft:white_wool";
 const HEN_TARGET = 6;
-const EGG_ITEM = "minecraft:egg";
 
 // Sheep must be sheared, their wool gathered and a lamb bred within this window.
 const HERDING_TICKS = 3_000;
 // Vanilla hens lay on their own eggTime; once an egg shows, residents get this long to collect it.
 const MAX_LAY_TICKS = 16_000;
 const COLLECT_TICKS = 2_400;
+// The hens of other climates lay sooner, so waiting for their eggs adds nothing to the wait above.
+const CLIMATE_HEN_LAY_TICKS = 1_200;
 
 for (const stage of twins()) test(stage.title("pasture end-to-end: player carves a sheep pasture and a hen run through the real panel, residents shear, breed and collect eggs"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);
@@ -108,9 +110,10 @@ for (const stage of twins()) test(stage.title("pasture end-to-end: player carves
     expect(henZone.created, pastureZoneFailure(henZone, "chicken", HEN_TARGET)).toBe(true);
 
     const stores = [pen.supplyChest, founding.foodChest].map((chest) => stage.at(chest));
+    const kinds = henKinds();
     const baseline = await observeEggs(server, henRun, stores);
-    expect(baseline.stored + baseline.dropped,
-      "before the hens lay, neither the site nor colony stock should already hold eggs").toBe(0);
+    expect(kinds.filter(({ egg }) => baseline.stored(egg) + baseline.dropped(egg) > 0).map(({ egg }) => egg),
+      "before the hens lay, neither the site nor colony stock should already hold eggs").toEqual([]);
 
     const sheepPositions = [
       { x: pen.min.x + 0.5, y: origin.y, z: pen.min.z + 0.5 },
@@ -127,8 +130,10 @@ for (const stage of twins()) test(stage.title("pasture end-to-end: player carves
       { x: henRun.min.x + 1.5, z: henRun.max.z + 0.5 },
       { x: henRun.max.x + 0.5, z: henRun.max.z + 0.5 },
     ];
-    for (const spot of henSpots) {
-      await mustCommand(server, `summon minecraft:chicken ${spot.x} ${origin.y} ${spot.z} {Age:0,PersistenceRequired:1b}`);
+    for (const [index, spot] of henSpots.entries()) {
+      const { nbt } = kinds[index % kinds.length];
+      const laying = nbt && `${nbt}EggLayTime:${CLIMATE_HEN_LAY_TICKS},`;
+      await mustCommand(server, `summon minecraft:chicken ${spot.x} ${origin.y} ${spot.z} {${laying}Age:0,PersistenceRequired:1b}`);
     }
     await tryCommand(server, `tp ${playerName} ${founding.standBlock.x + 0.5} ${stage.stand(founding.standBlock).y} ${founding.standBlock.z + 1.5} 180 30`);
     await tick.sprint(server, 20);
@@ -136,7 +141,7 @@ for (const stage of twins()) test(stage.title("pasture end-to-end: player carves
     await stockToolsForResidents(
       server, stage.at(pen.supplyChest), TRADE_TOOLS.herding, RESIDENT_COUNT, 1);
 
-    const { herding, eggs } = await observePasture(server, pen, henRun, stores);
+    const { herding, eggs } = await observePasture(server, pen, henRun, stores, kinds.map(({ egg }) => egg));
     const reasons: string[] = [];
     if (!herding.sheared_observed) {
       reasons.push(
@@ -151,10 +156,11 @@ for (const stage of twins()) test(stage.title("pasture end-to-end: player carves
     if (!herding.bred_observed) {
       reasons.push(`no breeding observed: the pasture stayed at ${herding.max_sheep} sheep (target ${DEFAULT_PASTURE_TARGET}, expected >= 3)`);
     }
-    if (!eggs.collected) {
-      reasons.push(eggs.firstEggTick === undefined
-        ? "no eggs laid in the hen run and no new eggs in stock"
-        : `eggs seen in the hen run at ${eggs.firstEggTick} ticks, but no new eggs in packs or chests within ${COLLECT_TICKS} ticks`);
+    for (const { egg, firstTick, collected } of eggs) {
+      if (collected) continue;
+      reasons.push(firstTick === undefined
+        ? `no ${egg} laid in the hen run and none in stock`
+        : `${egg} seen in the hen run at ${firstTick} ticks, but none in packs or chests within ${COLLECT_TICKS} ticks`);
     }
     expect(reasons, reasons.join(" | ")).toEqual([]);
   } catch (error) {
@@ -168,13 +174,12 @@ for (const stage of twins()) test(stage.title("pasture end-to-end: player carves
 type PastureFixture = Pen & { supplyChest: Vec };
 
 // The sheep and the hens in one loop: the hens' egg wait overlaps shearing and breeding.
-async function observePasture(server: any, pen: PastureFixture, henRun: Pen, stores: Vec[]) {
+async function observePasture(server: any, pen: PastureFixture, henRun: Pen, stores: Vec[], eggItems: string[]) {
   let shearedObserved = false;
   let woolGathered = false;
   let shearsEquipped = false;
   let maxSheep = 0;
-  let firstEggTick: number | undefined;
-  let collected = false;
+  const eggs = eggItems.map((egg) => ({ egg, firstTick: undefined as number | undefined, collected: false }));
 
   for (let ticks = 0; ; ticks += 20) {
     if (ticks > 0) await tick.sprint(server, 20);
@@ -187,13 +192,15 @@ async function observePasture(server: any, pen: PastureFixture, henRun: Pen, sto
       shearsEquipped ||= await packHasItem(server, "minecraft:shears");
     }
     const sheepDone = !herding || (shearedObserved && woolGathered && maxSheep >= 3);
-    if (!collected) {
+    if (eggs.some((kind) => !kind.collected)) {
       const sample = await observeEggs(server, henRun, stores);
-      if (firstEggTick === undefined && (sample.inPen > 0 || sample.stored > 0)) firstEggTick = ticks;
-      collected = sample.stored > 0;
+      for (const kind of eggs) {
+        kind.collected ||= sample.stored(kind.egg) > 0;
+        if (kind.collected || sample.inPen(kind.egg) > 0) kind.firstTick ??= ticks;
+      }
     }
-    const eggsDone = collected
-      || (firstEggTick === undefined ? ticks >= MAX_LAY_TICKS : ticks - firstEggTick >= COLLECT_TICKS);
+    const eggsDone = eggs.every(({ firstTick, collected }) => collected
+      || (firstTick === undefined ? ticks >= MAX_LAY_TICKS : ticks - firstTick >= COLLECT_TICKS));
     if (sheepDone && eggsDone) break;
   }
 
@@ -205,7 +212,7 @@ async function observePasture(server: any, pen: PastureFixture, henRun: Pen, sto
       bred_observed: maxSheep >= 3,
       max_sheep: maxSheep,
     },
-    eggs: { firstEggTick, collected },
+    eggs,
   };
 }
 
@@ -217,24 +224,24 @@ async function observeEggs(server: MinecraftServer, pen: Pen, stores: Vec[]) {
   const result = await world.entities(server, { nbt: true, limit: 1000 });
   expect(result.limited, "drop sampling should not be truncated").toBe(false);
   const entities: any[] = result.entities;
-  const drops = entities.filter((e: any) => e.type === "minecraft:item" && e.nbt?.Item?.id === EGG_ITEM)
-    .map((e: any) => ({ count: e.nbt.Item.count as number,
+  const drops = entities.filter((e: any) => e.type === "minecraft:item")
+    .map((e: any) => ({ id: e.nbt?.Item?.id, count: stackCount(e.nbt?.Item ?? {}),
       inPen: Math.floor(e.position.x) >= pen.min.x && Math.floor(e.position.x) <= pen.max.x
         && Math.floor(e.position.z) >= pen.min.z && Math.floor(e.position.z) <= pen.max.z
         && Math.floor(e.position.y) >= pen.min.y && Math.floor(e.position.y) <= pen.max.y + 4 }));
-  const packed = entities.filter((e: any) => e.type === "folkways_vanilla:resident")
-    .flatMap((e: any) => e.nbt?.["neoforge:attachments"]?.["folkways_core:body_state"]?.Pack?.Items ?? [])
-    .reduce((n: number, item: any) => n + (item.Stack?.id === EGG_ITEM ? item.Stack.count : 0), 0);
-  let chested = 0;
+  const stored: any[] = entities.filter((e: any) => e.type === "folkways_vanilla:resident")
+    .flatMap((e: any) => bodyState(e.nbt)?.Pack?.Items ?? [])
+    .flatMap((item: any) => item.Stack ? [item.Stack] : []);
   for (const store of stores) {
     const container: any = await world.container(server, store, { nbt: true });
     expect(container.found, `sampling the colony chest must succeed: ${container.reason ?? ""}`).toBe(true);
     expect(container.nbt?.Items, "chest inventory NBT must be readable").toBeDefined();
-    chested += container.nbt.Items.reduce((n: number, item: any) => n + (item.id === EGG_ITEM ? item.count : 0), 0);
+    stored.push(...container.nbt.Items);
   }
+  const total = (counts: number[]) => counts.reduce((sum, count) => sum + count, 0);
   return {
-    stored: chested + packed,
-    dropped: drops.reduce((n, d) => n + d.count, 0),
-    inPen: drops.filter((d) => d.inPen).reduce((n, d) => n + d.count, 0),
+    stored: (egg: string) => total(stored.filter((stack) => stack.id === egg).map(stackCount)),
+    dropped: (egg: string) => total(drops.filter((drop) => drop.id === egg).map((drop) => drop.count)),
+    inPen: (egg: string) => total(drops.filter((drop) => drop.id === egg && drop.inPen).map((drop) => drop.count)),
   };
 }

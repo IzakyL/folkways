@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.pasture;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.testing.Proxies;
@@ -53,7 +54,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -96,7 +96,7 @@ public final class PastureBreedingGameTests {
                 helper.assertTrue(ordinary != null, "vanilla creates the ordinary offspring for the real birth event");
                 ordinary.setAge(-24000);
                 ordinary.setPos(first.position());
-                BreedingPerks.born(new BabyEntitySpawnEvent(first, second, ordinary));
+                BreedingPerks.born(first, second, ordinary);
                 int bonus = currentTarget - 3;
                 helper.assertValueEqual(rig.pen().stock(rig.level).size(), 2 + bonus,
                     "the callback adds a real twin only when both children fit the edited target");
@@ -360,7 +360,7 @@ public final class PastureBreedingGameTests {
                 instanceof Outcome.Done, "the pair takes its golden carrots");
             var foal = horses.getFirst().getBreedOffspring(rig.level, horses.getLast());
             helper.assertTrue(foal instanceof Horse, "two horses make a horse");
-            BreedingPerks.born(new BabyEntitySpawnEvent(horses.getFirst(), horses.getLast(), foal));
+            BreedingPerks.born(horses.getFirst(), horses.getLast(), foal);
             Horse born = (Horse) foal;
             helper.assertTrue(born.isTamed(), "a foal bred in the pen is born tame");
             helper.assertValueEqual(born.getOwnerUUID(), owner, "it is tame to its parent's owner");
@@ -583,6 +583,34 @@ public final class PastureBreedingGameTests {
         helper.succeed();
     }
 
+    // A fence post is thinner than its block, so what comes to rest against it is over the fence's own cell.
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void anEggAgainstTheInsideOfTheFenceIsGathered(GameTestHelper helper) {
+        double inner = 0.75D;
+        for (boolean small : List.of(true, false)) {
+            int wide = small ? 4 : 12;
+            int deep = small ? 4 : 6;
+            for (Vec3 spot : List.of(new Vec3(inner, 1, 2.5D), new Vec3(wide + 1 - inner, 1, 2.5D),
+                    new Vec3(2.5D, 1, inner), new Vec3(2.5D, 1, deep + 1 - inner), new Vec3(inner, 1, inner))) {
+                Rig rig = new Rig(helper, wide, deep);
+                rig.keeps = Livestock.named(PlatformIds.vanilla("chicken")).orElseThrow();
+                ItemEntity egg = rig.egg(spot);
+                List<Node> nodes = rig.nodes(Herd.Job.GLEAN);
+                helper.assertValueEqual(nodes.size(), 1, "gathering jobs for the egg at " + spot + ", small " + small);
+                Node node = nodes.getFirst();
+                helper.assertTrue(Commit.run(rig.level, node, rig.worker(node, new SimpleContainer(4)))
+                    instanceof Outcome.Done, "the egg is picked up from " + spot);
+                helper.assertFalse(egg.isAlive(), "the gathered egg leaves the ground");
+                ItemEntity beyond = rig.egg(new Vec3(1 - inner, 1, 2.5D));
+                helper.assertTrue(rig.nodes(Herd.Job.GLEAN).isEmpty(), "an egg against the outside is not the pen's");
+                beyond.discard();
+                rig.herd.close();
+                rig.clear();
+            }
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void smallPenWorkplacesFollowARotatedFrame(GameTestHelper helper) {
         Rig rig = new Rig(helper, 5, 4);
@@ -712,6 +740,13 @@ public final class PastureBreedingGameTests {
             cow.setAge(age);
             level.addFreshEntity(cow);
             animals.add(cow);
+        }
+
+        ItemEntity egg(Vec3 spot) {
+            Vec3 at = Vec3.atLowerCornerOf(floor).add(spot);
+            ItemEntity egg = new ItemEntity(level, at.x, at.y, at.z, new ItemStack(Items.EGG), 0, 0, 0);
+            level.addFreshEntity(egg);
+            return egg;
         }
 
         Enclosure survey() {

@@ -230,8 +230,8 @@ public final class ImmigrationTierGameTests {
     public static void waitingSiblingsJoinTogether(GameTestHelper helper) throws Exception {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
-        var family = config("FAMILY_ARRIVAL_CHANCE");
-        var cousin = config("COUSIN_CHANCE");
+        ModConfigSpec.DoubleValue family = FolkwaysVanillaConfig.SPEC.getValues().get("immigration.familyArrivalChance");
+        ModConfigSpec.DoubleValue cousin = FolkwaysVanillaConfig.SPEC.getValues().get("immigration.cousinChance");
         double oldFamily = family.get(), oldCousin = cousin.get();
         try {
             family.set(1.0);
@@ -273,11 +273,5 @@ public final class ImmigrationTierGameTests {
             colony.raze();
         }
         helper.succeed();
-    }
-
-    private static ModConfigSpec.DoubleValue config(String name) throws Exception {
-        var field = FolkwaysVanillaConfig.class.getDeclaredField(name);
-        field.setAccessible(true);
-        return (ModConfigSpec.DoubleValue) field.get(null);
     }
 }

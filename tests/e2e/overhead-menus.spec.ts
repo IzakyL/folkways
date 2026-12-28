@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test, type TestInfo } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
 import { isHittable, panelElements, waitForElement } from "../ldlib2";
@@ -33,7 +34,7 @@ test("overhead marks open menus that stay, close those a new one would cover, an
     const { server, client } = pair;
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
-    for (const command of ["difficulty peaceful", "gamerule doMobSpawning false", "gamerule doDaylightCycle false",
+    for (const command of ["difficulty peaceful", rules.noMobSpawning, rules.fixedTime,
       "time set noon"]) {
       await mustCommand(server, command);
     }
@@ -85,8 +86,10 @@ test("overhead marks open menus that stay, close those a new one would cover, an
     expect(visible.some(element => element.text === "Port")).toBe(true);
     expect(visible.some(element => element.id === "folkways.window.close.folkways_menu")).toBe(false);
     expect(visible.some(element => element.text === "Idle" || element.text?.startsWith("Running:"))).toBe(false);
-    const portMenu = (await menus()).find(menu => menu.title === "Port")!;
-    expect(portMenu.bottom - portMenu.top).toBeLessThan(50);
+    // The menu takes its final size a few frames after it opens.
+    const readPortMenu = async () => (await menus()).find(menu => menu.title === "Port")!;
+    await expect.poll(async () => { const menu = await readPortMenu(); return menu.bottom - menu.top; }).toBeLessThan(50);
+    const portMenu = await readPortMenu();
     expect(Math.hypot(Math.max(portMenu.left - port.x, 0, port.x - portMenu.right),
       Math.max(portMenu.top - port.y, 0, port.y - portMenu.bottom)),
       "the menu stands by its mark").toBeLessThan(24);

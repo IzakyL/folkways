@@ -5,6 +5,8 @@ import static blockwright.minecraft.core.Values.obj;
 import blockwright.minecraft.core.Args;
 import blockwright.minecraft.core.Fail;
 import blockwright.minecraft.core.Reflect;
+import blockwright.minecraft.core.client.ClientGame;
+import dev.blockwright.api.TaskException;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -259,7 +261,10 @@ public final class Panel {
                 node.active = flag(read(target, active), true);
                 node.displayed = flag(read(target, displayed), true);
                 node.opacity = number(read(target, opacity), 1);
-                node.overflowVisible = flag(read(target, overflowVisible), true);
+                // Newer LDLib2 exposes Clip.NONE or a clipping mode instead of a boolean.
+                Object overflow = read(target, overflowVisible);
+                node.overflowVisible = overflow instanceof Enum<?> mode
+                    ? mode.name().equals("NONE") : flag(overflow, true);
             }
         }
     }
@@ -289,17 +294,23 @@ public final class Panel {
             if (screen == null) {
                 return "no screen is open";
             }
-            return "the open screen " + screen + " holds no LDLib2 ModularUI (" + String.join("; ", refusals) + ")";
+            return "the open screen " + screen + " holds no ModularUI (" + String.join("; ", refusals) + ")";
         }
     }
 
     /** The first holder route that resolves on the open screen, in the order declared. */
     public static Located locate(Minecraft mc, Routes routes) {
-        Object screen = mc.screen;
-        List<String> refusals = new ArrayList<>();
-        if (screen == null) {
-            return new Located(null, null, null, refusals);
+        // The two-argument accessor also works with the released SDK. An absent screen is a normal probe result.
+        Object screen;
+        try {
+            screen = ClientGame.screen(mc, "inspect the panel");
+        } catch (TaskException failure) {
+            if (!Fail.UNAVAILABLE.equals(failure.code())) {
+                throw failure;
+            }
+            return new Located(null, null, null, List.of());
         }
+        List<String> refusals = new ArrayList<>();
         for (Map.Entry<String, String> holder : routes.holders().entrySet()) {
             try {
                 Object ui = Reflect.navigate(screen, holder.getValue());
@@ -316,7 +327,8 @@ public final class Panel {
         if (screen instanceof net.minecraft.client.gui.screens.Screen vanilla) {
             Object first = null;
             for (Object child : vanilla.children()) {
-                if (!child.getClass().getName().endsWith("ModularUI$ModularUIWidget")) {
+                // LDLib2 on 26.1 moved the widget out of ModularUI. Both classes expose getModularUI().
+                if (!child.getClass().getSimpleName().equals("ModularUIWidget")) {
                     continue;
                 }
                 try {

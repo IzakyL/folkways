@@ -1,0 +1,64 @@
+// Modern Fabric supplies input events instead of separate coordinates and codes.
+def events = [
+    "(target, x, y, button) ->": "(target, click) ->",
+    "!window.pressed(target, x, y, button)": "!window.pressed(target, click.x(), click.y(), click.button())",
+    "!window.released(target, x, y, button)": "!window.released(target, click.x(), click.y(), click.button())",
+    "(target, key, scan, modifiers) ->": "(target, key) ->",
+    "!window.keyed(target, key, scan, modifiers)": "!window.keyed(target, key.key(), key.scancode(), key.modifiers())",
+    "!FolkwaysClientGameEvents.closeWindow(target, key, scan)": "!FolkwaysClientGameEvents.closeWindow(target, key.key(), key.scancode())"
+]
+if (project.name == "26.4.1") {
+    events.putAll([
+        "!window.keyed(target, key, scan, modifiers)": "!window.keyed(target, key.key(), key.keycode(), key.modifiers())",
+        "!FolkwaysClientGameEvents.closeWindow(target, key, scan)": "!FolkwaysClientGameEvents.closeWindow(target, key.key(), key.keycode())",
+        "client.screen == screen": "client.gui.screen() == screen",
+        "net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper":
+            "net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper",
+        "KeyBindingHelper.registerKeyBinding(": "KeyMappingHelper.registerKeyMapping(",
+        "net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback":
+            "net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry",
+        "HudRenderCallback.EVENT.register((graphics, delta) ->": 'HudElementRegistry.addLast(net.minecraft.resources.Identifier.parse("folkways_core:hints"), graphics ->',
+        "TooltipComponentCallback": "ClientTooltipComponentCallback",
+        "ScreenEvents.afterRender(screen).register((target, graphics, x, y, delta) ->":
+            "ScreenEvents.afterExtract(screen).register((target, graphics) ->"
+    ])
+}
+events.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), java.util.regex.Matcher.quoteReplacement(mapped))
+    }
+}
+
+// The modern dispatcher indexes every binding for a key. Leave vanilla's list
+// intact apart from the shortcuts handled independently by the RTS screen.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/Map<InputConstants\.Key, KeyMapping> MAP;/, "Map<InputConstants.Key, java.util.List<KeyMapping>> MAP;")
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/(?s)if \(MAP\.values\(\)\.removeIf\(mapping -> mapping\.getName\(\)\.startsWith\("key\.folkways\.rts\."\)\)\) \{.*?\n        \}/,
+        'MAP.values().forEach(list -> list.removeIf(mapping -> mapping.getName().startsWith("key.folkways.rts.")));')
+}
+
+// FishingRodCastMixin supplies the fishing line predicate on modern item models.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/(?s)static void install\(\) \{\s*(?:Identifier|ResourceLocation) cast = PlatformIds\.vanilla\("cast"\);.*?\n    \}/,
+        "// FishingRodCastMixin supplies the cast predicate.")
+}
+stonecutter.replacements.string(true) { rule ->
+    rule.replace("CastLineDrawing.install();", "// FishingRodCastMixin supplies the cast predicate.")
+}
+
+// ServerExplosion now applies damage and removes blocks in one operation.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/(?s)@Mixin\(Explosion\.class\)\s*abstract class SandboxExplosionMixin \{.*?\n\}/,
+        java.util.regex.Matcher.quoteReplacement('''@Mixin(net.minecraft.world.level.ServerExplosion.class)
+abstract class SandboxExplosionMixin {
+    @Inject(method = "explode", at = @At("HEAD"), cancellable = true)
+    private void folkways$suppressDamage(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Integer> result) {
+        if (Sandbox.is(((net.minecraft.world.level.ServerExplosion) (Object) this).level())) {
+            SandboxPlatform.suppressedExplosion();
+            result.setReturnValue(0);
+        }
+    }
+}'''))
+}

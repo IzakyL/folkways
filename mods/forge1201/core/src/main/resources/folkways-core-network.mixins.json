@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "io.github.izakyl.folkways.core.shell.crafting.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "folkways_core.refmap.json",
+  "plugin": "io.github.izakyl.folkways.core.ForgeMixinPlugin",
+  "mixins": [
+    "Ae2CraftingInsertMixin",
+    "Ae2TerminalMenuMixin",
+    "Ae2CommissionMixin"
+  ],
+  "client": [
+    "Ae2TerminalScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

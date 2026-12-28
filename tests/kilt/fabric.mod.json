@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "folkways_kilt_starlark",
+  "version": "${version}",
+  "name": "Folkways Starlark runtime for Kilt tests"
+}

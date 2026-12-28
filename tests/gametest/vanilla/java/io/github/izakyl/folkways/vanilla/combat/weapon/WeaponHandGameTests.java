@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.AfterBatch;
@@ -324,6 +325,12 @@ public final class WeaponHandGameTests {
         WeaponAttack attack = ResidentWeapons.open(worker(body)).orElseThrow();
         helper.assertTrue(attack.reload(), "an actual crossbow begins native reload");
         AtomicInteger seen = ticking(helper, fixture, attack);
+        AtomicReference<WeaponAttack> reloaded = new AtomicReference<>();
+        helper.onEachTick(() -> {
+            if (reloaded.get() != null) {
+                reloaded.get().tick();
+            }
+        });
         helper.runAfterDelay(
             30,
             () -> {
@@ -352,7 +359,7 @@ public final class WeaponHandGameTests {
                 helper.assertTrue(
                     loaded.fire(fixture.target()),
                     "the saved charged crossbow fires without fresh ammo consumption");
-                helper.onEachTick(loaded::tick);
+                reloaded.set(loaded);
                 helper.runAfterDelay(
                     12,
                     () -> {

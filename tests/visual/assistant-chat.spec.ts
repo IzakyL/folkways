@@ -90,7 +90,7 @@ test(`Assistant chat (${locale})`, async ({}, testInfo) => {
       await run.shot(client, name, { subject, worldState: { locale }, hard: true });
     };
     const catalog: Record<string, string> = JSON.parse(readFileSync(
-      `mods/assistant/src/main/resources/assets/folkways_assistant/lang/${locale}.json`, "utf8"));
+      `mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/${locale}.json`, "utf8"));
     const status = async () => (await panelElements(client)).find(element => element.id === prefix + "status")?.text;
     const settle = async () => {
       await tick.sprint(server, 5);
