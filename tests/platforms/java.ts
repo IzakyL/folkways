@@ -37,6 +37,7 @@ export const java = {
   commandResultArgs: is1201() ? "command, success, value" : "success, value",
   idClass: usesValueInput() ? "net.minecraft.resources.Identifier" : "net.minecraft.resources.ResourceLocation",
   idType: usesValueInput() ? "Identifier" : "ResourceLocation",
+  utilClass: usesValueInput() ? "net.minecraft.util.Util" : "net.minecraft.Util",
   parcelSlots: target().loader === "fabric" ? "getSlotCount()" : "getSlots()",
   parcelHasOrder: is1201()
     ? 'stack.hasTag() && stack.getTag().contains("Fragment", net.minecraft.nbt.Tag.TAG_COMPOUND)'

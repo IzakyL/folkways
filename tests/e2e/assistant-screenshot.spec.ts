@@ -10,6 +10,7 @@ import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { markSeeded, seededServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
 import { ensureOut, outAbs, REPO_ROOT, tracePath } from "../shared/harness/out-paths";
+import { frames } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 import { foundColonyFast, openColonyPanelViaBook } from "../shared/colony/colony-founding";
 
@@ -33,6 +34,37 @@ var client = Minecraft.getInstance();
 return client.getCameraEntity() == client.player && client.options.getCameraType().isFirstPerson();
 ` }),
 });
+
+// Terrain is built on the shared background workers. Holds them all until the first capture has been drawing for a
+// while, as a loaded machine would.
+const KEEP_BUILDERS_BUSY = defineTask<void, boolean>({
+  name: "folkways.assistant.keep-builders-busy", side: "client",
+  source: javaTask({ imports: [java.utilClass], body: `
+var capturing = Class.forName("io.github.izakyl.folkways.assistant.client.ScreenshotCapture").getDeclaredMethod("capturing");
+capturing.setAccessible(true);
+long deadline = System.nanoTime() + 30_000_000_000L;
+var release = new java.util.concurrent.CompletableFuture<Void>();
+var watch = new Thread(() -> {
+  try {
+    while (!(boolean) capturing.invoke(null) && System.nanoTime() < deadline) { Thread.sleep(1); }
+    Thread.sleep(300);
+  } catch (Exception failure) {
+    release.completeExceptionally(failure);
+  }
+  release.complete(null);
+});
+watch.setDaemon(true);
+watch.start();
+for (int i = 0; i < Runtime.getRuntime().availableProcessors() * 2; i++) {
+  Util.backgroundExecutor().execute(() -> {
+    while (!release.isDone()) { java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L); }
+  });
+}
+return true;
+` }),
+});
+
+const KEY_ENTER = 257;
 
 type Request = { tools: Array<{ function: { name: string } }>; messages: Array<{
   role: string; content: string | Array<{ type: string; image_url?: { url: string } }>;
@@ -122,9 +154,12 @@ test("local assistant uses a bounded camera and reads the captured player view",
     const z = Math.floor(player.position.z);
     await world.command(server, `fill ${x - 8} ${y - 4} ${z - 10} ${x + 8} ${y + 8} ${z + 8} minecraft:air`);
     await world.command(server, `fill ${x - 8} ${y - 3} ${z - 10} ${x + 8} ${y - 3} ${z + 8} minecraft:stone`);
+    // The wall goes up out of the player's view, far enough back that no part of its terrain is drawn: the client has the
+    // blocks but builds them first for the captures.
+    await world.command(server, `tp ${player.name} ${x + 0.5} ${y - 3} ${z - 32.5} 180 0`);
+    await frames(client, 5);
     await world.command(server, `fill ${x - 5} ${y - 2} ${z + 8} ${x + 5} ${y + 6} ${z + 8} minecraft:red_concrete`);
     await world.command(server, `setblock ${x + 2} ${y} ${z} minecraft:stone`);
-    await world.command(server, `tp ${player.name} ${x + 0.5} ${y - 2} ${z - 2.5} 180 0`);
     poses = [
       { position: [x + 0.5, y + 0.5, z + 0.5], look_at: [x + 0.5, y + 0.5, z + 8] },
       { position: [x - 1.5, y + 0.5, z + 0.5], yaw: 0, pitch: 0, fov: 60 },
@@ -135,7 +170,9 @@ test("local assistant uses a bounded camera and reads the captured player view",
     await screen.dismiss(client);
     await input.key(client, { keybind: "key.folkways.assistant" });
     await waitForElement(client, { id: "folkways.assistant.input" });
-    await typeIntoElement(client, { id: "folkways.assistant.input" }, "Inspect behind me.", { submit: true });
+    await typeIntoElement(client, { id: "folkways.assistant.input" }, "Inspect behind me.");
+    await client.run(KEEP_BUILDERS_BUSY, undefined);
+    await input.key(client, { keyCode: KEY_ENTER });
     await expect.poll(() => requests.length, { timeout: 60_000 }).toBe(6);
     expect(requests[0].tools.map(tool => tool.function.name)).toEqual(["run"]);
     expect(requests[0].messages.find(message => message.role === "user")?.content).toBe("Inspect behind me.");

@@ -12,6 +12,12 @@ record AssistantFrame(float partial) {
         minecraft.gameRenderer.renderLevel(partial, System.nanoTime(), new PoseStack());
     }
 
+    /** The workers free to build terrain, or -1 while sections still wait for one or for their upload. */
+    static int idleBuilders(Minecraft minecraft) {
+        var renderer = minecraft.levelRenderer;
+        return renderer.hasRenderedAllChunks() ? renderer.getChunkRenderDispatcher().getFreeBufferCount() : -1;
+    }
+
     static ClipContext cameraClip(Vec3 edge, Vec3 ideal) {
         return new ClipContext(edge, ideal, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, null);
     }

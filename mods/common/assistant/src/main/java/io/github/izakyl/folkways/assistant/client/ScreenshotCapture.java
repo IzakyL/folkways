@@ -7,7 +7,9 @@ import io.github.izakyl.jpi.ai.CancellationToken;
 import java.awt.image.BufferedImage;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
+import net.minecraft.Util;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -23,6 +25,10 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 final class ScreenshotCapture {
+
+    private static final long SETTLED_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
+    // A shot over wide unseen terrain goes out as far as it got, rather than holding the game up.
+    private static final long SETTLE_LIMIT_NANOS = TimeUnit.SECONDS.toNanos(2);
 
     private static Pending pending;
 
@@ -166,8 +172,7 @@ final class ScreenshotCapture {
             eye.setOldPosAndRot();
             minecraft.setCameraEntity(eye);
             minecraft.levelRenderer.needsUpdate();
-            frame.render(minecraft);
-            frame.render(minecraft);
+            renderSettled(minecraft, frame);
             readFrame(minecraft, source -> complete(request, camera, pose, source));
         } catch (RuntimeException failure) {
             request.result().complete(ScreenshotImage.error("screenshot_failed"));
@@ -178,6 +183,39 @@ final class ScreenshotCapture {
             minecraft.hitResult = previousHit;
             minecraft.crosshairPickEntity = previousEntity;
             minecraft.levelRenderer.needsUpdate();
+        }
+    }
+
+    /**
+     * Terrain out of the player's view is only rebuilt once a frame shows it, by workers that finish some frames later.
+     * The same workers first find which sections the new camera sees. Draws until they have caught up with both, so the
+     * shot shows the blocks that are there now.
+     */
+    private static void renderSettled(Minecraft minecraft, AssistantFrame frame) {
+        int workers = AssistantFrame.idleBuilders(minecraft);
+        long started = System.nanoTime();
+        Long settled = null;
+        CompletableFuture<Void> begun = null;
+        while (true) {
+            frame.render(minecraft);
+            if (begun == null) {
+                // Queued behind the search that this first draw started.
+                begun = CompletableFuture.runAsync(() -> { }, Util.backgroundExecutor());
+            }
+            int idle = AssistantFrame.idleBuilders(minecraft);
+            workers = Math.max(workers, idle);
+            long now = System.nanoTime();
+            if (idle < 0 || idle < workers || !begun.isDone()) {
+                settled = null;
+            } else if (settled == null) {
+                settled = now;
+            } else if (now - settled >= SETTLED_NANOS) {
+                return;
+            }
+            if (now - started >= SETTLE_LIMIT_NANOS) {
+                return;
+            }
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(5));
         }
     }
 

@@ -18,6 +18,12 @@ record AssistantFrame(DeltaTracker delta) {
         minecraft.gameRenderer.renderLevel(delta);
     }
 
+    /** The workers free to build terrain, or -1 while sections still wait for one or for their upload. */
+    static int idleBuilders(Minecraft minecraft) {
+        var renderer = minecraft.levelRenderer;
+        return renderer.hasRenderedAllSections() ? renderer.getSectionRenderDispatcher().getFreeBufferCount() : -1;
+    }
+
     static ClipContext cameraClip(Vec3 edge, Vec3 ideal) {
         return new ClipContext(edge, ideal, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, CollisionContext.empty());
     }

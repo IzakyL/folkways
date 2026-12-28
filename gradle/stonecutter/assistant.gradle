@@ -50,6 +50,7 @@ if (project.name.startsWith("26.")) {
 if (project.name == "26.4.1") {
     names["receive.accept(Screenshot.takeScreenshot(minecraft.getMainRenderTarget()))"] =
         "Screenshot.takeScreenshot(minecraft.gameRenderer.mainRenderTarget(), receive)"
+    names["renderer.getSectionRenderDispatcher()"] = "renderer.sectionRenderDispatcher()"
     names["Minecraft.getInstance().getTimer()"] = "Minecraft.getInstance().getDeltaTracker()"
     names["net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents"] =
         "net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents"
