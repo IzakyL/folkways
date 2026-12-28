@@ -45,7 +45,7 @@ Worktrees share the heavy dependencies of the main checkout. The reference setup
 
 ## Where to look
 
-- [README.md](README.md): what the mods do, the mods table, installation and in-game debugging.
+- [README.md](README.md): what the mods do, the mods table and installation.
   Consult for player-facing behavior and which mod owns a feature.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the core mechanisms (nodes, controls, facilities), the systems built on
   them, the migration engine and which module owns what. Consult before adding a mechanism or gameplay, or deciding

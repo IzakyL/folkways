@@ -66,7 +66,6 @@ Every extension requires Core. Airline also requires Vanilla.
 | Folkways Airline   | `airline`        | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
 | Folkways Assistant | `assistant`      | Core; install on both client and server         | An AI agent powered by a large language model (LLM) that checks colony status, answers questions and proposes changes                                          |
 | Folkways Talk      | `talk`           | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
-| [Lootr and When Dungeons Arise](docs/INTEGRATIONS.md#lootr) | External mods | Core | Use **Loot area** in a bandit village to collect the ordering player’s personal loot and mine spawners |
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,
@@ -125,21 +124,6 @@ On Forge 1.20.1 the book founds the colony when first used in the air. Use it on
 your off hand to set a stock target, or on a bed to recruit a resident.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
-
-### Investigating residents
-
-Turn on **Debug logs** on the **Settings** page to have work interruptions and failures reported in chat, with
-planning status every 10 seconds. While it is on, look at a resident or a registered block within 32 blocks to show
-a debug card at the right edge of the screen; hold Alt and scroll to page through it.
-
-- **Residents**: standing and work stage, queued work and why it has not started, urges, what they carry and
-  reserve, and recent events. Numbered lines lead to where they go next.
-- **Registered blocks**: the store's record state and how it differs from the real contents, reservations, and the
-  work planned there with its residents.
-
-Nearby registered stores are outlined by how current the colony's record is: green read, yellow due for update, grey
-not yet read, blue unloaded, red unsupported; a red corner mark means the record and the contents differ. The nearby
-waypoint graph is drawn too. Only you see this, and disconnecting turns it off.
 
 ## More documentation
 

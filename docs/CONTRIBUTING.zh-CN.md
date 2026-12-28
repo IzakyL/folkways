@@ -12,7 +12,8 @@
 
 使用[问题报告表单](https://github.com/IzakyL/folkways/issues/new?template=bug_report.yml)，写明复现步骤、预期结果与实际现象。
 列出 Minecraft、加载器和界面库版本、所有 Folkways jar 及其他模组，并附上 `logs/latest.log`（崩溃时再附 `crash-reports/` 中的报告）。
-居民行为异常时附上调试卡片截图，用法见[排查居民行为](README.zh-CN.md#排查居民行为)。
+居民行为异常时附上调试卡片截图：在**设置**页开启**调试日志**，注视 32 格内的居民或已纳入方块即可显示卡片，按住 Alt 滚动滚轮可翻页。
+任务中断和失败也会出现在聊天栏。
 
 新功能请用[功能建议表单](https://github.com/IzakyL/folkways/issues/new?template=feature_request.yml)提出。
 

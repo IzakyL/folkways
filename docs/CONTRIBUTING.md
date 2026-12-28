@@ -15,7 +15,8 @@ code fits together see [Architecture](ARCHITECTURE.md).
 Use the [bug report form](https://github.com/IzakyL/folkways/issues/new?template=bug_report.yml) with reproduction
 steps, what you expected and what happened. List Minecraft, loader and UI library versions, every Folkways jar and your
 other mods, and attach `logs/latest.log` (plus the `crash-reports/` file after a crash). For resident behaviour, attach
-a screenshot of the debug card; see [Investigating residents](../README.md#investigating-residents).
+a screenshot of the debug card: turn on **Debug logs** on the **Settings** page and look at a resident or registered block
+within 32 blocks. Hold Alt and scroll to page through the card. Work interruptions and failures also appear in chat.
 
 Suggest new capabilities with the
 [feature request form](https://github.com/IzakyL/folkways/issues/new?template=feature_request.yml).
