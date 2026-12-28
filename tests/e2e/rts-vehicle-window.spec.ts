@@ -81,11 +81,13 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
     // crew the vehicles.
     const spots = residents.map((_, index) => index < 2 ? { x: origin.x - 0.5 + index * 2, z: origin.z + 5.5 }
       : { x: origin.x + 6.5 + (index % 2) * 2, z: origin.z + 4.5 + Math.floor(index / 2) * 2 });
+    await server.run(HOLD_STILL, { entities: residents.join(","), held: true });
     for (const [index, resident] of residents.entries()) {
       await mustCommand(server, `tp ${resident} ${spots[index].x} ${origin.y} ${spots[index].z}`);
     }
-    await tick.sprint(server, 2);
-    // The client glides a moved body to its place over some ticks of its own.
+    // The client glides a moved body to its place over some ticks of its own. From 1.20.3 on it runs none in a frozen
+    // world, nor while the server sprints: only stepping gives it the same ticks.
+    await tick.step(server, 10);
     let before = "";
     await expect.poll(async () => {
       await frames(client, 10);
@@ -95,6 +97,7 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
       return still && places.every((place, index) =>
         Math.hypot(place.x - spots[index].x, place.z - spots[index].z) < 1);
     }, { timeout: 30_000, intervals: [100] }).toBe(true);
+    await server.run(HOLD_STILL, { entities: residents.join(","), held: false });
     // A squad forms once a selection is ordered; its command card sits at the bottom right.
     await dragAround(client, origin, residents.slice(0, 2));
     await rightClickGround(client, { x: origin.x, y: origin.y, z: origin.z + 4 });
@@ -263,6 +266,20 @@ async function expectCard(client: MinecraftClient, present: string[], absent: st
     expect(elements.some(element => element.id === UNIT + name), name).toBe(false);
   }
 }
+
+const HOLD_STILL = defineTask<{ entities: string; held: boolean }, boolean>({
+  name: "folkways.rts-vehicle-window.hold-still", side: "server",
+  source: javaTask({
+    imports: ["java.util.UUID", "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.Mob"],
+    body: `
+var level = ((MinecraftServer) ctx.server()).overworld();
+for (String id : Args.of(ctx).string("entities").split(",")) {
+  ((Mob) level.getEntity(UUID.fromString(id))).setNoAi(Args.of(ctx).flag("held", true));
+}
+return true;
+`,
+  }),
+});
 
 const PLACES = defineTask<{ entities: string }, { x: number; z: number }[]>({
   name: "folkways.rts-vehicle-window.places", side: "client",
