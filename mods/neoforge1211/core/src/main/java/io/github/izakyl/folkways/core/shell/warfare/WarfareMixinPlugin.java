@@ -25,7 +25,7 @@ public final class WarfareMixinPlugin extends FolkwaysMixinPlugin {
             return List.of();
         }
         var mixins = new ArrayList<>(List.of("VehicleFireMixin", "VehicleQueueMixin",
-            "VehicleMotionMixin", "VehicleTargetMixin", "CatapultMotionMixin", "CatapultRailMixin", "ProjectileReceiptMixin", "MortarShotMixin", "VehicleDamageMixin"));
+            "VehicleMotionMixin", "VehicleFootroomMixin", "VehicleTargetMixin", "CatapultMotionMixin", "CatapultRailMixin", "ProjectileReceiptMixin", "MortarShotMixin", "VehicleDamageMixin"));
         if (FMLEnvironment.dist.isClient()) {
             if (LoadingModList.get().getModFileById("iris") != null
                 && LoadingModList.get().getModFileById("simplebedrockmodel") != null) {

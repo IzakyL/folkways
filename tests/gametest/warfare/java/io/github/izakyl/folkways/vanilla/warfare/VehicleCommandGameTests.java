@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo;
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModBlocks;
+import com.atsuishio.superbwarfare.tools.OBB;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
@@ -2907,6 +2908,31 @@ public final class VehicleCommandGameTests {
             helper.assertFalse(((Workload.Continuous) retry.spec().workload()).holds(f.level, TestWorker.of(f.body)),
                 "repeated refusal expires");
             helper.assertTrue(WarfareCrew.pickAt(f.vehicle, 0).isEmpty(), "expired mount releases work");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands")
+    public static void residentUnderAParkedWingStaysOnTheFloor(GameTestHelper helper) {
+        Scene f = new Scene(helper, "a_10a", 96, 64, false);
+        f.body.stopRiding();
+        AtomicInteger covered = new AtomicInteger();
+        helper.runAfterDelay(20, () -> {
+            double floor = f.vehicle.getY();
+            // The wing spans more than six blocks to each side and hangs lower than a resident's head.
+            Vec3 aside = Vec3.directionFromRotation(0, f.vehicle.getYRot() + 90);
+            f.body.moveTo(f.vehicle.position().add(aside.scale(4)));
+            helper.onEachTick(() -> {
+                if (f.vehicle.getOBBs().stream().anyMatch(part ->
+                        OBB.isColliding(part, f.body.getBoundingBox().inflate(.05)))) {
+                    covered.incrementAndGet();
+                }
+                helper.assertTrue(f.body.getY() > floor - .01, "the wing pushed the resident into the floor: "
+                    + f.body.position() + " floor=" + floor);
+            });
+        });
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(covered.get() > 0, "the resident stood under the wing");
             helper.succeed();
         });
     }
