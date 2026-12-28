@@ -52,12 +52,12 @@
     "promo:talk:film": "python3 tests/promo/film/talk.py"
   },
   "devDependencies": {
-    "@izakyl/blockwright-cinema": "0.1.0-alpha.3",
-    "@izakyl/blockwright-client": "0.1.0-alpha.3",
-    "@izakyl/blockwright-mcp": "0.1.0-alpha.3",
-    "@izakyl/blockwright-minecraft": "0.1.0-alpha.3",
-    "@izakyl/blockwright-test": "0.1.0-alpha.3",
-    "@izakyl/blockwright-ui": "0.1.0-alpha.3",
+    "@izakyl/blockwright-cinema": "0.2.0",
+    "@izakyl/blockwright-client": "0.2.0",
+    "@izakyl/blockwright-mcp": "0.2.0",
+    "@izakyl/blockwright-minecraft": "0.2.0",
+    "@izakyl/blockwright-test": "0.2.0",
+    "@izakyl/blockwright-ui": "0.2.0",
     "@playwright/test": "^1.60.0",
     "@types/node": "^20.0.0",
     "typescript": "^5.0.0"

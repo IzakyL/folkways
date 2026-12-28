@@ -41,7 +41,7 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config blockwright-forge.toml` 生成清单。
 
 按[源码分层说明](ARCHITECTURE.zh-CN.md)选择目录。共享代码兼容 Java 17，修改后请检查 NeoForge 1.21.1、Forge 1.20.1 和四个 Fabric 目标。
-准备七个目标的测试环境时，参照 Blockwright 的 `CONTRIBUTING.md` 中的 “Versioned development agents”，
+`npm ci` 安装的 Blockwright 支持全部七个目标。需要用未发布的 Blockwright 测试时，参照 Blockwright 的 `CONTRIBUTING.md` 中的 “Versioned development agents”，
 在该仓库依次执行 `npm run build:native`、`npm run build:agents -- --all` 和 `npm run build:dev`。
 将 `BLOCKWRIGHT_ROOT` 指向该工作区，每次构建 SDK 后在 Folkways 中
 执行 `npm run setup:sdk`，将开发包部署到当前工作区的 `tests/node_modules`。
@@ -79,19 +79,19 @@ done
 省略项目参数会运行全部七个目标。请分开使用存档。Fabric 26.4.1 需要 Vulkan。
 Fabric 1.20.1 的 `storage_createStorage` 服务端测试使用依赖 Java 21 的 Refabricated，请设置 `JAVA21_HOME`。
 
-接受 Minecraft EULA 后，在无显示器的 Linux 上运行 `xvfb-run -a npm run test:e2e -- --project=neoforge1211`。
+接受 Minecraft EULA 后，运行 `npm run test:e2e -- --project=neoforge1211`。Linux 客户端离屏运行，不需要显示器。
 测试 Forge 时使用 `--project=forge1201`。NeoForge 26.1.2、Fabric 1.21.11 和 Fabric 26.4.1 若使用 GeckoLib 5 渲染居民模型，需在两端安装。
 以下命令复测木井图纸和建立殖民地。
 
 ```sh
-xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 --project=neoforge2612 \
+npm run test:e2e -- --project=fabric1201 --project=fabric1211 --project=neoforge2612 \
   server-integrations.spec.ts colony-charter-blackbox.spec.ts -g "packaged timber well|a player founds"
 ```
 
 以下命令在七个目标上验证面板的建城、切换和解散流程。Stonecutter 检查和平台构建共用生成源码，请依次执行。
 
 ```sh
-xvfb-run -a npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --workers=1
+npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --workers=1
 ```
 
 有兼容版本的配方浏览器在 Fabric 清单中各有独立的测试配置。请求缺失的 profile 会在启动时报错。

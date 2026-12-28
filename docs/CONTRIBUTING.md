@@ -48,8 +48,8 @@ can also generate it with `blockwright mods sync --config blockwright-forge.toml
 
 Follow the [source layout](ARCHITECTURE.md). Keep common sources compatible with Java 17.
 After shared changes, check NeoForge 1.21.1, Forge 1.20.1 and all four Fabric targets.
-For all seven targets, follow “Versioned development agents”
-in Blockwright's `CONTRIBUTING.md`. In that checkout run `npm run build:native`, `npm run build:agents -- --all`
+`npm ci` installs a Blockwright that runs all seven targets. To test against an unreleased Blockwright,
+follow “Versioned development agents” in Blockwright's `CONTRIBUTING.md`. In that checkout run `npm run build:native`, `npm run build:agents -- --all`
 and `npm run build:dev` in order. Set `BLOCKWRIGHT_ROOT` to that checkout and run `npm run setup:sdk`
 in Folkways after each SDK build. This stages the development SDK in this checkout's `tests/node_modules`.
 
@@ -90,13 +90,13 @@ Without a project flag the run includes all seven targets.
 Keep separate worlds. Fabric 26.4.1 needs Vulkan.
 Set `JAVA21_HOME` for the Fabric 1.20.1 `storage_createStorage` server test because Refabricated uses Java 21.
 
-After accepting the Minecraft EULA, run `xvfb-run -a npm run test:e2e -- --project=neoforge1211` on headless
-Linux. Use `--project=forge1201` for Forge. When using GeckoLib 5 for resident models on NeoForge 26.1.2,
+After accepting the Minecraft EULA, run `npm run test:e2e -- --project=neoforge1211`. Linux clients
+run offscreen and need no display. Use `--project=forge1201` for Forge. When using GeckoLib 5 for resident models on NeoForge 26.1.2,
 Fabric 1.21.11 or Fabric 26.4.1, install it on both sides.
 Run the timber well and colony founding checks together with this command.
 
 ```sh
-xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 --project=neoforge2612 \
+npm run test:e2e -- --project=fabric1201 --project=fabric1211 --project=neoforge2612 \
   server-integrations.spec.ts colony-charter-blackbox.spec.ts -g "packaged timber well|a player founds"
 ```
 
@@ -104,7 +104,7 @@ Run the panel smoke test across all seven targets with the command below. It cov
 and dissolving colonies. Run Stonecutter checks and platform builds in sequence because they share generated sources.
 
 ```sh
-xvfb-run -a npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --workers=1
+npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --workers=1
 ```
 
 The Fabric manifests define isolated recipe browser profiles where a compatible artifact exists.
