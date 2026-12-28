@@ -12,17 +12,6 @@ Folkways is a colony mod for **NeoForge 1.21.1** and **Forge 1.20.1**. Found a c
 mark its blocks and work areas, and rank each resident's trades. The colony plans
 what to fetch, make, haul and build to keep the settlement running.
 
-**Forge 1.20.1** — All five mods target Java 17 and Forge 47.4.10.
-Use matching Core and Vanilla jars with LDLib2 Forge 2.2.46.b and Kotlin for Forge 4.13.0.
-Airline requires Create 6.0.8. Assistant and Talk are optional. Start a fresh world and keep
-your NeoForge saves separate. The installation table below describes NeoForge.
-See [Forge development setup](docs/CONTRIBUTING.md#development-setup) and
-[integration versions](docs/INTEGRATIONS.md).
-
-On Forge, use the Colony Book in the air to found a colony, then use it again to open the panel.
-Left-click a chest or barrel to register it. Hold a stack in your off hand and use the book on
-a registered container to set its target. Use the book on a bed to recruit a resident.
-
 **Pre-release:** saves, data pack formats and the Java API may change between
 versions. Back up your world before trying a nightly build.
 
@@ -60,18 +49,13 @@ All seven targets share gameplay in `mods/common/` and select [game and loader a
 
 | Loader and Minecraft version | Current status |
 | --- | --- |
-| NeoForge 1.21.1 | Reference build. Follow the installation instructions below. |
-| Forge 1.20.1 | Builds all five mods. See the Forge dependencies above. |
-| Fabric 1.20.1, 1.21.1, 1.21.11 and 26.4.1 | Development builds. All four use Elementa for client screens. |
+| NeoForge 1.21.1 | Reference build. |
+| Forge 1.20.1 | Builds all five mods. |
+| Fabric 1.20.1, 1.21.1, 1.21.11 and 26.4.1 | Development builds, without in-game lessons on 1.21.11 and 26.4.1. |
 | NeoForge 26.1.2 | Development build. All five mods build. The timber well and colony founding tests passed. |
 
-Fabric clients need Elementa 787, UniversalCraft 555 for the corresponding Minecraft version and Fabric Language
-Kotlin 1.14.4. Vanilla requires GeckoLib 4 on 1.20.1 and 1.21.1, and GeckoLib 5 on 1.21.11 and 26.4.1.
-The matching `blockwright-fabric*.toml` lists download links. Fabric 1.21.11 and 26.4.1
-omit the Lessons page because Ponder has no matching builds.
-
-Integration availability varies by version. See [development setup and test coverage](docs/CONTRIBUTING.md#development-setup)
-before trying the Fabric builds.
+Integration availability [varies by version](docs/INTEGRATIONS.md). See
+[development setup](docs/CONTRIBUTING.md#development-setup) before trying the Fabric or NeoForge 26.1.2 builds.
 
 Every extension requires Core. Airline also requires Vanilla.
 
@@ -100,15 +84,17 @@ Get pre-release jars from the upstream
 [Versioned releases](https://github.com/IzakyL/folkways/releases?q=-tag%3Anightly)
 are listed separately from nightly builds.
 
-| Requirement                              | Version                             |
-| ---------------------------------------- | ----------------------------------- |
-| Minecraft                                | 1.21.1                              |
-| [NeoForge](https://neoforged.net/)       | 21.1.233 or newer                   |
-| [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 or newer; install separately |
+| Requirement                              | NeoForge 1.21.1   | Forge 1.20.1      |
+| ---------------------------------------- | ----------------- | ----------------- |
+| Java                                     | 21                | 17                |
+| Loader                                   | [NeoForge](https://neoforged.net/) 21.1.233 or newer | Forge 47.4.10 or newer |
+| [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 or newer   | Forge 2.2.46.b    |
+| Kotlin for Forge                         | —                 | 4.13.0            |
+| Create, for Airline                      | 6.0.10–6.0.x      | 6.0.8             |
 
-Install **Core and Vanilla**, then add Airline, Assistant or Talk if you want them.
+Install the requirements separately, then **Core and Vanilla**, and add Airline, Assistant or Talk if you want them.
 **All Folkways jars must come from the same build.** Ponder, Flywheel and the Starlark interpreter are bundled in
-Core.
+Core. Keep a separate world for each Minecraft version and loader.
 
 ## Getting started
 
@@ -134,6 +120,9 @@ Core.
    Edge markers point to off-screen facilities with warnings or open menus. Opening a menu also shows the
    facility's position markers. When a control asks for a position, pick it directly in the world;
    hold Shift to queue several, and the facility visits them in order. Pick an earlier one again to patrol the loop.
+
+On Forge 1.20.1 the book founds the colony when first used in the air. Use it on a registered container with a stack in
+your off hand to set a stock target, or on a bed to recruit a resident.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
 

@@ -69,9 +69,10 @@ JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge261
 ```
 
 A successful build puts five jars in `mods/<target>/build/libs/`. Fabric Core bundles the Taffy layout engine.
-`mods sync` downloads Elementa, UniversalCraft and Fabric Language Kotlin from the manifest. Use the
+`mods sync` downloads Elementa 787, UniversalCraft 555 and Fabric Language Kotlin 1.14.4 from the manifest. Use the
 UniversalCraft artifact matching the game, including `1.21` for 1.21.1 and `26.4` for 26.4.1.
-Elementa and UniversalCraft load only on clients.
+Elementa and UniversalCraft load only on clients. Vanilla needs GeckoLib 4 on 1.20.1 and 1.21.1, and GeckoLib 5 on
+1.21.11 and 26.4.1. Fabric 1.21.11 and 26.4.1 omit the Lessons page because Ponder has no matching builds.
 The `ports` entries in [the integration source list](../gradle/integrations.json) identify which ports compile
 each group of sources. Before running an integration test, check the dependencies and profiles in the matching
 `blockwright-<target>.toml` as well.

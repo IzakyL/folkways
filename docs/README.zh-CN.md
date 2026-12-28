@@ -11,14 +11,6 @@
 Folkways 是面向 **NeoForge 1.21.1** 和 **Forge 1.20.1** 的聚落模组。
 建立聚落，纳入方块和工作区域，再为居民设置工种优先级；聚落会规划取料、生产、搬运和建造。
 
-**Forge 1.20.1** 的五个模组均使用 Java 17 和 Forge 47.4.10。请安装同一次构建的 Core 与 Vanilla，
-另装 LDLib2 Forge 2.2.46.b 和 Kotlin for Forge 4.13.0。Airline 需要机械动力 6.0.8，助手与 Talk 按需安装。
-请新建世界，与 NeoForge 存档分开使用。下方安装表对应 NeoForge，
-另见 [Forge 开发环境](CONTRIBUTING.zh-CN.md#开发环境)和[联动版本](INTEGRATIONS.zh-CN.md)。
-
-在 Forge 上，手持聚落之书对空使用建立聚落，再次使用打开面板。左击箱子或木桶即可将其纳入储物点。
-副手拿着目标数量的物品，用聚落之书右击已纳入的容器设置库存。用聚落之书右击床招募居民。
-
 **预发布阶段：** 存档、数据包格式与 Java API 仍可能随版本变化。体验 nightly 构建前，请备份世界。
 
 [模组一览](#模组一览) · [安装](#安装) · [快速上手](#快速上手) · [模组联动](INTEGRATIONS.zh-CN.md) · [参与贡献](CONTRIBUTING.zh-CN.md)
@@ -44,16 +36,12 @@ Folkways 是面向 **NeoForge 1.21.1** 和 **Forge 1.20.1** 的聚落模组。
 
 | 加载器与 Minecraft 版本 | 当前进度 |
 | --- | --- |
-| NeoForge 1.21.1 | 基准版本，使用下方安装说明。 |
-| Forge 1.20.1 | 可构建五个模组，依赖见页首。 |
-| Fabric 1.20.1、1.21.1、1.21.11、26.4.1 | 开发版，四个版本的客户端界面均使用 Elementa。 |
+| NeoForge 1.21.1 | 基准版本。 |
+| Forge 1.20.1 | 可构建五个模组。 |
+| Fabric 1.20.1、1.21.1、1.21.11、26.4.1 | 开发版，1.21.11 和 26.4.1 没有游戏内教程。 |
 | NeoForge 26.1.2 | 开发版，五个模块均已构建，已通过木井图纸和建立聚落测试。 |
 
-Fabric 客户端需要 Elementa 787、与游戏版本对应的 UniversalCraft 555 和 Fabric Language Kotlin 1.14.4。Vanilla 在 1.20.1 和 1.21.1 上需要 GeckoLib 4，在 1.21.11 和 26.4.1 上需要 GeckoLib 5。
-各版本的 `blockwright-fabric*.toml` 列出了下载地址。
-Fabric 1.21.11 和 26.4.1 缺少对应的 Ponder 构建，因此不显示教程页。
-
-各版本可用的联动不同。试用 Fabric 开发构建前，请查看[开发环境和验证范围](CONTRIBUTING.zh-CN.md#开发环境)。
+各版本可用的[联动](INTEGRATIONS.zh-CN.md)不同。试用 Fabric 或 NeoForge 26.1.2 开发版前，请查看[开发环境](CONTRIBUTING.zh-CN.md#开发环境)。
 
 所有扩展都需要 Core，Airline 还需要 Vanilla。
 
@@ -78,14 +66,16 @@ Fabric 1.21.11 和 26.4.1 缺少对应的 Ponder 构建，因此不显示教程�
 从上游的 [nightly 构建](https://github.com/IzakyL/folkways/releases/tag/nightly)下载预发布文件。
 [正式版本](https://github.com/IzakyL/folkways/releases?q=-tag%3Anightly)与 nightly 分开列出。
 
-| 运行条件                                 | 版本                          |
-| ---------------------------------------- | ----------------------------- |
-| Minecraft                                | 1.21.1                        |
-| [NeoForge](https://neoforged.net/)       | 21.1.233 或更新版本           |
-| [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 或更新版本，需单独安装 |
+| 运行条件                                 | NeoForge 1.21.1      | Forge 1.20.1         |
+| ---------------------------------------- | -------------------- | -------------------- |
+| Java                                     | 21                   | 17                   |
+| 加载器                                   | [NeoForge](https://neoforged.net/) 21.1.233 或更新版本 | Forge 47.4.10 或更新版本 |
+| [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 或更新版本    | Forge 版 2.2.46.b    |
+| Kotlin for Forge                         | —                    | 4.13.0               |
+| 机械动力（Airline 需要）                 | 6.0.10–6.0.x         | 6.0.8                |
 
-**Core 和 Vanilla 必装**，Airline、Assistant 和 Talk 按需安装。**所有 Folkways jar 必须来自同一次构建。**
-Core 已内置 Ponder、Flywheel 和 Starlark 解释器。
+先单独安装上表中的依赖。**Core 和 Vanilla 必装**，Airline、Assistant 和 Talk 按需安装。**所有 Folkways jar 必须来自同一次构建。**
+Core 已内置 Ponder、Flywheel 和 Starlark 解释器。请为不同的 Minecraft 版本和加载器分别新建世界。
 
 ## 快速上手
 
@@ -104,6 +94,8 @@ Core 已内置 Ponder、Flywheel 和 Starlark 解释器。
    可以同时打开多个菜单。若新菜单会遮挡已有菜单，后者会自动关闭。再次点击标记可关闭菜单，按 Esc 可关闭最近打开的菜单。
    有警告或已打开菜单的设施移出视野后，屏幕边缘会显示提示。打开菜单还会显示设施的位置标记，需要输入位置时，可直接在场景中选点；
    按住 Shift 可连续选取多个地点，设施会依次前往；再次选取路线上较早的地点，即可循环巡逻。
+
+在 Forge 1.20.1 上，首次手持聚落之书对空使用即可建立聚落。副手拿着目标数量的物品，用书右键点击已纳入的容器可设置库存目标，右键点击床可招募居民。
 
 面板的**教程**页提供各个系统的游戏内教程。
 

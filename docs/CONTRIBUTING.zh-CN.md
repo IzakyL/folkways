@@ -62,8 +62,10 @@ JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge261
 ```
 
 构建成功后，五个 jar 位于 `mods/<目标>/build/libs/`。Fabric 版 Core 内置 Taffy 布局引擎。
-`mods sync` 会按清单下载 Elementa、UniversalCraft 和 Fabric Language Kotlin。按游戏版本选择
+`mods sync` 会按清单下载 Elementa 787、UniversalCraft 555 和 Fabric Language Kotlin 1.14.4。按游戏版本选择
 UniversalCraft 构建，1.21.1 使用 `1.21`，26.4.1 使用 `26.4`。Elementa 和 UniversalCraft 仅在客户端加载。
+Vanilla 在 1.20.1 和 1.21.1 上需要 GeckoLib 4，在 1.21.11 和 26.4.1 上需要 GeckoLib 5。
+Fabric 1.21.11 和 26.4.1 缺少对应的 Ponder 构建，因此不显示教程页。
 [联动源码清单](../gradle/integrations.json)中的 `ports` 指明哪些移植目标会编译对应源码。
 运行联动测试前，还需在对应的 `blockwright-<目标>.toml` 中确认依赖和测试配置。
 
