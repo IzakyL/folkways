@@ -37,6 +37,14 @@ record Pen(UUID zone, Livestock keeps, int target, boolean shear, WorldPos ancho
 
     private static final int OVER_THE_FENCE = Mth.ceil(Reach.PLAYER_BLOCK_REACH);
 
+    // How far into the fence's own cell still counts as inside the pen: the middle of the post.
+    private static final double AT_THE_FENCE = 0.5D;
+
+    // Straight across the fence before its corners.
+    private static final List<Vec3> TOWARD_THE_PEN = List.of(
+        new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, 0, -1),
+        new Vec3(1, 0, 1), new Vec3(1, 0, -1), new Vec3(-1, 0, 1), new Vec3(-1, 0, -1));
+
     static List<Pen> markedOut(ColonyView colony, FrontView front) {
         List<Pen> found = new ArrayList<>();
         for (ZoneView zone : front.zonesIn(colony.level())) {
@@ -91,7 +99,23 @@ record Pen(UUID zone, Livestock keeps, int target, boolean shear, WorldPos ancho
 
     Optional<WorldPos> locate(Entity subject) {
         return WorldSpaces.relative(subject.level(), anchor.realm(), subject.position())
-            .map(local -> anchor.at(BlockPos.containing(local)));
+            .map(this::cellOf);
+    }
+
+    // A fence post is thinner than its block: an egg or a hen against the inside of the fence is over the fence's own
+    // cell, on the half toward the pen, and counts as on the pen's ground beside it.
+    private WorldPos cellOf(Vec3 local) {
+        WorldPos over = anchor.at(BlockPos.containing(local));
+        if (holds(over)) {
+            return over;
+        }
+        for (Vec3 toward : TOWARD_THE_PEN) {
+            WorldPos beside = anchor.at(BlockPos.containing(local.add(toward.scale(AT_THE_FENCE))));
+            if (holds(beside)) {
+                return beside;
+            }
+        }
+        return over;
     }
 
     boolean holds(WorldPos cell) {
@@ -176,7 +200,7 @@ record Pen(UUID zone, Livestock keeps, int target, boolean shear, WorldPos ancho
                 Math.max(high.getZ(), cell.getZ()));
         }
         AABB local = new AABB(low.getX(), minY, low.getZ(),
-            high.getX() + 1.0D, maxY + 1.0D + HEADROOM, high.getZ() + 1.0D);
+            high.getX() + 1.0D, maxY + 1.0D + HEADROOM, high.getZ() + 1.0D).inflate(AT_THE_FENCE, 0, AT_THE_FENCE);
         if (!(anchor.realm() instanceof Realm.Frame frame)) {
             return local;
         }
