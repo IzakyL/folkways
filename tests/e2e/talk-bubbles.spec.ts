@@ -1,4 +1,5 @@
-import { target, usesValueInput } from "../shared/harness/platform";
+import { target } from "../shared/harness/platform";
+import { entityNameNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { seedInstance } from "@izakyl/blockwright-client";
 import { createServer } from "node:http";
@@ -68,8 +69,7 @@ test("resident conversations render alternating localized speech bubbles", async
     }
     expect(seen[0]).toBe(seen[3]); expect(seen[1]).toBe(seen[2]); expect(seen[0]).not.toBe(seen[1]);
     // A visible custom name exercises the gap between the vanilla nameplate and the bubble.
-    const speaker = usesValueInput() ? '"Speaker"' : `'{"text":"Speaker"}'`;
-    await world.command(server, `data merge entity ${seen[3]} {CustomName:${speaker},CustomNameVisible:1b}`);
+    await world.command(server, `data merge entity ${seen[3]} {CustomName:${entityNameNbt("Speaker")},CustomNameVisible:1b}`);
     await expect.poll(async () => { await tick.step(server, 5); await frames(client, 2);
       return client.run(NAME_VISIBLE, { uuid: seen[3] }); }, { timeout: 30_000 }).toBe(true);
     await media.screenshot(client, { path: `${SHOTS}/nameplate.png`, settleTerrain: false });

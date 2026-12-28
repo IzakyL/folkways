@@ -9,6 +9,7 @@ import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 import { mustCommand } from "../shared/ui/world-ui";
+import { entityNameNbt } from "../platforms/items";
 
 const WINDOW = "folkways.window.resident";
 const RESIDENT = "folkways_vanilla:resident";
@@ -37,8 +38,8 @@ test("the book used on a resident opens that resident's window, and on any other
     const [x, y, z] = [origin.x + 0.5, origin.y, origin.z + 5.5];
     await mustCommand(server, `execute as @e[type=${RESIDENT}] run data merge entity @s {NoAI:1b}`);
     await mustCommand(server, `tag @e[type=${RESIDENT},limit=1] add aimed`);
-    await mustCommand(server, `data merge entity @e[tag=aimed,limit=1] {CustomName:'"Aimed At"'}`);
-    await mustCommand(server, `data merge entity @e[type=${RESIDENT},tag=!aimed,limit=1] {CustomName:'"Someone Else"'}`);
+    await mustCommand(server, `data merge entity @e[tag=aimed,limit=1] {CustomName:${entityNameNbt("Aimed At")}}`);
+    await mustCommand(server, `data merge entity @e[type=${RESIDENT},tag=!aimed,limit=1] {CustomName:${entityNameNbt("Someone Else")}}`);
     // Out of the line of sight, wherever the founding left it.
     await mustCommand(server, `tp @e[type=${RESIDENT},tag=!aimed,limit=1] ${x + 5} ${y} ${z - 4}`);
 

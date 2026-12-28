@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blockColonyPath, bodyState, bodyStateNbt, bodyStatePath, persistentData, playerColonyPath } from "./items.ts";
+import { blockColonyPath, bodyState, bodyStateNbt, bodyStatePath, entityNameNbt, persistentData, playerColonyPath } from "./items.ts";
 import { PLATFORMS, target } from "../shared/harness/platform.ts";
 
 test("resident probes read and write the same attachment in every game version", () => {
@@ -35,6 +35,20 @@ test("resident probes read and write the same attachment in every game version",
         forge: "ForgeData",
         neoforge: "NeoForgeData",
       }[loader], name);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.FW_PLATFORM;
+    else process.env.FW_PLATFORM = previous;
+  }
+});
+
+test("an entity's name is written as the game version reads it", () => {
+  const previous = process.env.FW_PLATFORM;
+  try {
+    for (const name of PLATFORMS) {
+      process.env.FW_PLATFORM = name;
+      const json = ["neoforge1211", "forge1201", "fabric1201", "fabric1211"].includes(name);
+      assert.equal(entityNameNbt("Aimed At"), json ? `'"Aimed At"'` : '"Aimed At"', name);
     }
   } finally {
     if (previous === undefined) delete process.env.FW_PLATFORM;

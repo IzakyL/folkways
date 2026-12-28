@@ -25,6 +25,11 @@ export function parseItem(tag: string) {
     : `net.minecraft.world.item.ItemStack.parseOptional(level.registryAccess(), ${tag})`;
 }
 
+/** The value of an entity's CustomName tag: a text component as SNBT, or as JSON in a string before 1.21.5. */
+export function entityNameNbt(name: string) {
+  return usesValueInput() ? JSON.stringify(name) : `'${JSON.stringify(name)}'`;
+}
+
 // SNBT fragments omit outer braces so callers can supply sibling fields such as Slot.
 export function stackNbt(item: string, count: number) {
   return `id:"${item}",` + (is1201() ? `Count:${count}b` : `count:${count}`);
