@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.base.persist;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -120,7 +121,9 @@ public final class Reader {
         return tag.contains(key, Tag.TAG_COMPOUND) ? Optional.of(tag.getCompound(key)) : Optional.empty();
     }
 
+    // Copied: Palladium replaces a compound's key set with one that compares strings by identity, so contains() misses
+    // every key read from disk or the network.
     public Set<String> keys() {
-        return tag.getAllKeys();
+        return new LinkedHashSet<>(tag.getAllKeys());
     }
 }
