@@ -64,4 +64,4 @@ Development builds get less testing and support fewer integrations. Keep a separ
 
 When upgrading, remove the old **folkways-carts**, **folkways-carving**, **folkways-chiselsandbits**, **folkways-cookery**, **folkways-create**, **folkways-epicfight**, **folkways-firearms** and **folkways-golems** jars. Core and Vanilla now provide these integrations.
 
-Back up your world before opening it with this build. Saves from releases and earlier nightlies upgrade automatically to Folkways data version 5. Downgrades are unsupported.`);
+Back up your world before opening it with this build. Saves from releases and earlier nightlies upgrade automatically. Downgrades are unsupported.`);
