@@ -26,6 +26,9 @@ test("resident conversations render alternating localized speech bubbles", async
       client: { instance: `talk-client-${run}`, trace: tracePath("e2e", "talk-client") },
       snapshot: { entityTypes: ["folkways_vanilla:resident"] } });
     const { server, client } = pair;
+    // Residents side by side may strike up a conversation of their own in any tick. The client takes none until the
+    // staged one starts, which then keeps the pair from another for longer than the test runs.
+    expect(await client.run(ENABLE, { enabled: false })).toBe(false);
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
     const colony = await foundColonyFast(server, client, player.name, { origin, residentCount: 2 });
@@ -39,6 +42,7 @@ test("resident conversations render alternating localized speech bubbles", async
     await expect.poll(async () => { await tick.step(server, 5); await frames(client, 2); return client.run(SCENE, scene); },
       { timeout: 30_000, intervals: [100] }).toBe(true);
     const start = { colony: String(colony.evidence.colonyId), first: scene.first, second: scene.second };
+    expect(await client.run(ENABLE, { enabled: true })).toBe(true);
     expect(await server.run(START, start)).toBe(true);
     await expect.poll(async () => { await frames(client, 2); return (await client.run(EXCHANGE, undefined)).count; },
       { timeout: 30_000, intervals: [100] }).toBe(1);
@@ -138,6 +142,7 @@ test("AI conversations use generated bubbles and fall back safely", async ({}, t
       client: { instance: clientName, trace: tracePath("e2e", "talk-ai-client") },
       snapshot: { entityTypes: ["folkways_vanilla:resident"] } });
     const { server, client } = pair;
+    expect(await client.run(ENABLE, { enabled: false }), "no conversation but the staged ones").toBe(false);
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
     const colony = await foundColonyFast(server, client, player.name, { origin, residentCount: 2 });
@@ -153,6 +158,7 @@ test("AI conversations use generated bubbles and fall back safely", async ({}, t
     // The first frames are off-screen: the exchange must wait rather than ask AI or choose templates.
     await world.command(server, `tp ${player.name} ${scene.x} ${origin.y} ${scene.z - 7} 180 0`);
     await tick.step(server, 5); await frames(client, 4);
+    expect(await client.run(ENABLE, { enabled: true })).toBe(true);
     expect(await server.run(START, start)).toBe(true);
     await expect.poll(async () => { await frames(client, 2); return (await client.run(EXCHANGE, undefined)).mode; }).toBe("pending");
     expect(requests).toHaveLength(0);

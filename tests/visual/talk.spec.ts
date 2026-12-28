@@ -11,7 +11,7 @@ import { tracePath } from "../shared/harness/out-paths";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { waitForResourceReload } from "../shared/harness/resource-reload";
 import { newRunId } from "../shared/harness/run-id";
-import { EXCHANGE, LANGUAGE, PLACE, SCENE, START } from "../shared/talk/talk-tasks";
+import { ENABLE, EXCHANGE, LANGUAGE, PLACE, SCENE, START } from "../shared/talk/talk-tasks";
 
 const KEY_ESCAPE = 256;
 
@@ -57,6 +57,7 @@ test("resident talk: speech bubbles in the world, then its settings and AI profi
     });
     const { server, client } = pair;
     await client.run(RESIZE, { width: 1920, height: 1080, scale: 2 });
+    expect(await client.run(ENABLE, { enabled: false }), "no conversation but the staged ones").toBe(false);
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
     const colony = await foundColonyFast(server, client, player.name, { origin, residentCount: 2 });
@@ -72,6 +73,7 @@ test("resident talk: speech bubbles in the world, then its settings and AI profi
     await expect.poll(async () => { await tick.step(server, 5); await frames(client, 2); return client.run(SCENE, scene); },
       { timeout: 30_000, intervals: [100] }).toBe(true);
     const start = { colony: String(colony.evidence.colonyId), first: scene.first, second: scene.second };
+    expect(await client.run(ENABLE, { enabled: true })).toBe(true);
     expect(await server.run(START, start)).toBe(true);
     for (let line = 0; line < 2; line++) {
       if (line > 0) {
