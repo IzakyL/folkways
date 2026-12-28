@@ -17,13 +17,16 @@ import { ASSISTANT_SCRIPT_TRANSCRIPT, type ScriptQuestion } from "../shared/ui/a
 
 const READ_QUESTION = "How many residents do I have and what are they doing?";
 const KEY_ENV = "FOLKWAYS_ASSISTANT_LIVE_DEEPSEEK_KEY";
+// The key alone does not start this check: it stays in .env for the promo takes, and each run here is billed.
+const LIVE_ENV = "FOLKWAYS_ASSISTANT_LIVE";
 
 function isToolActivity(element: Element) {
   return element.id === "folkways.assistant.runs.count" || element.classes?.includes("folkways_assistant_tool") === true;
 }
 
 test("live DeepSeek assistant reads a colony and confirms a rename", async ({}, testInfo) => {
-  test.skip(!process.env[KEY_ENV], "Set FOLKWAYS_ASSISTANT_LIVE_DEEPSEEK_KEY for this opt-in live check.");
+  test.skip(process.env[LIVE_ENV] !== "1", `Set ${LIVE_ENV}=1 to run this check against the paid DeepSeek API.`);
+  expect(process.env[KEY_ENV], `${KEY_ENV} must hold the key`).toBeTruthy();
   test.setTimeout(BUDGET.standard);
   ensureOut("e2e");
   const run = newRunId();
