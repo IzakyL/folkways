@@ -1,3 +1,6 @@
+import { combat } from "../platforms/combat";
+import { rules } from "../platforms/game-rules";
+import { dataPack } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -23,10 +26,9 @@ type TagState = { probe: boolean; silverfish: boolean; spiderIgnored: boolean };
 
 const IMPORTS = [
   "net.minecraft.server.MinecraftServer",
-  "net.minecraft.world.entity.EntityType",
   "net.minecraft.world.entity.Mob",
   "net.minecraft.world.entity.EquipmentSlot",
-  "net.minecraft.world.entity.projectile.AbstractArrow",
+  combat.arrow,
   "net.minecraft.world.item.ItemStack",
   "net.minecraft.world.item.Items",
   "net.minecraft.tags.DamageTypeTags",
@@ -58,8 +60,8 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     const z = Math.round(player.pos.z) + 4;
     await world.command(server, `gamemode spectator ${player.name}`);
     await world.command(server, "difficulty normal");
-    await world.command(server, "gamerule doMobSpawning false");
-    await world.command(server, "gamerule doDaylightCycle false");
+    await world.command(server, rules.noMobSpawning);
+    await world.command(server, rules.fixedTime);
     // Iron cannot be infested, so the silverfish remains a live target through the tag reload.
     await world.command(server, `fill ${x - 15} ${y - 1} ${z - 15} ${x + 30} ${y - 1} ${z + 20} minecraft:iron_block`);
     await world.command(server, `fill ${x - 15} ${y} ${z - 15} ${x + 30} ${y + 8} ${z + 20} minecraft:air`, { allowFailure: true });
@@ -145,10 +147,13 @@ test("resident hostility follows native behavior and live data-pack policy", asy
       throw new Error(`could not resolve the world's data-pack directory: ${JSON.stringify(pack)}`);
     }
     const packRoot = path.join(pack.dir, packName);
-    const tagRoot = path.join(packRoot, "data", "folkways_vanilla", "tags", "entity_type");
+    const tagRoot = path.join(packRoot, "data", "folkways_vanilla", "tags", dataPack.entityTags);
     mkdirSync(tagRoot, { recursive: true });
     writeFileSync(path.join(packRoot, "pack.mcmeta"), JSON.stringify({
-      pack: { pack_format: pack.format, description: "Folkways hostility policy e2e" },
+      pack: {
+        ...dataPack.metadata(pack.format),
+        description: "Folkways hostility policy e2e",
+      },
     }, null, 2) + "\n");
     const writeTag = (name: string, values: string[]) => writeFileSync(
       path.join(tagRoot, `${name}.json`), JSON.stringify({ replace: false, values }, null, 2) + "\n",
@@ -165,6 +170,12 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     // A covered midnight scene provides real low-light conditions for vanilla spider AI.
     await world.command(server, "time set midnight");
     await world.command(server, `fill ${x - 12} ${y + 6} ${z - 10} ${x + 20} ${y + 6} ${z + 12} minecraft:stone`);
+    // Silverfish roam without rest, and out of their 16-block follow range nothing brings them back. This pen keeps the
+    // resident in range and in sight for as long as the scene lasts.
+    const pen = (block: string) => Promise.all([
+      [x, z - 3, x + 12, z - 3], [x, z + 4, x + 12, z + 4], [x, z - 3, x, z + 4], [x + 12, z - 3, x + 12, z + 4],
+    ].map(([x0, z0, x1, z1]) => world.command(server, `fill ${x0} ${y} ${z0} ${x1} ${y + 2} ${z1} ${block}`)));
+    await pen("minecraft:iron_block");
     const silverfish = await spawn("silverfish");
     await tick.sprint(server, 64);
     const beforeInclude = await server.run(READ, silverfish);
@@ -182,6 +193,7 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     const afterRemove = await settle(silverfish);
     expect(afterRemove.targeted, "removing a type from the tag must release its live target").toBe(false);
     await remove(silverfish);
+    await pen("minecraft:air");
 
     const spider = await spawn("spider");
     await waitFor("dark spider attack", spider, reading => reading.targeted && reading.health < 20);
@@ -235,7 +247,7 @@ const DATAPACK_DIR = defineTask<void, { dir?: unknown; format?: unknown }>({
     body: `
 return Map.of(
   "dir", ctx.server().getWorldPath(LevelResource.DATAPACK_DIR).toAbsolutePath().toString(),
-  "format", SharedConstants.getCurrentVersion().getPackVersion(PackType.SERVER_DATA));
+  "format", SharedConstants.getCurrentVersion().${dataPack.serverFormat});
 `,
   }),
 });
@@ -256,17 +268,18 @@ const READ_TAGS = defineTask<void, TagState>({
   side: "server",
   source: javaTask({
     imports: [
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "net.minecraft.core.registries.Registries",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.tags.TagKey",
-      "net.minecraft.world.entity.EntityType",
     ],
     body: `
-var probe = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "policy_probe"));
-var residentEnemies = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "resident_enemies"));
-var ignored = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "ignored_resident_enemies"));
-return Map.of("probe", EntityType.BAT.is(probe), "silverfish", EntityType.SILVERFISH.is(residentEnemies),
-  "spiderIgnored", EntityType.SPIDER.is(ignored));
+var probe = TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "policy_probe"));
+var residentEnemies = TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "resident_enemies"));
+var ignored = TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "ignored_resident_enemies"));
+return Map.of(
+  "probe", ${combat.entityTypes}.BAT.builtInRegistryHolder().is(probe),
+  "silverfish", ${combat.entityTypes}.SILVERFISH.builtInRegistryHolder().is(residentEnemies),
+  "spiderIgnored", ${combat.entityTypes}.SPIDER.builtInRegistryHolder().is(ignored));
 `,
   }),
 });
@@ -282,20 +295,20 @@ String kind = args.string("kind");
 // The default-policy cases stand the resident a little further off, and only the worker that must flee thinks.
 boolean byDefault = List.of("zombie", "skeleton", "flee").contains(kind);
 var colony = Colonies.mint(level.getServer());
-var resident = PersonBody.RESIDENT.get().create(level);
+var resident = PersonBody.RESIDENT.get().create(${combat.spawn});
 resident.setNoAi(!kind.equals("flee"));
-resident.moveTo(x + (byDefault ? 12.5 : 10.5), y, z + .5);
+resident.${combat.move}(x + (byDefault ? 12.5 : 10.5), y, z + .5);
 level.addFreshEntity(resident);
 colony.hold(PersonContent.ID, Claimed.Entity.of(resident)).orElseThrow();
 Mob monster = switch (kind) {
-  case "zombie", "flee" -> EntityType.ZOMBIE.create(level);
-  case "skeleton" -> EntityType.SKELETON.create(level);
-  case "spider" -> EntityType.SPIDER.create(level);
-  case "silverfish" -> EntityType.SILVERFISH.create(level);
-  case "creeper" -> EntityType.CREEPER.create(level);
+  case "zombie", "flee" -> ${combat.entityTypes}.ZOMBIE.create(${combat.spawn});
+  case "skeleton" -> ${combat.entityTypes}.SKELETON.create(${combat.spawn});
+  case "spider" -> ${combat.entityTypes}.SPIDER.create(${combat.spawn});
+  case "silverfish" -> ${combat.entityTypes}.SILVERFISH.create(${combat.spawn});
+  case "creeper" -> ${combat.entityTypes}.CREEPER.create(${combat.spawn});
   default -> throw new IllegalArgumentException("unknown hostility fixture: " + kind);
 };
-monster.moveTo(x + 2.5, y, z + .5);
+monster.${combat.move}(x + 2.5, y, z + .5);
 monster.setPersistenceRequired();
 if (byDefault) monster.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
 if (kind.equals("skeleton")) monster.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));

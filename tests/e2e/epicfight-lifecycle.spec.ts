@@ -1,3 +1,6 @@
+import { rules } from "../platforms/game-rules";
+import { setCustomName, customName, saveItem, parseItem } from "../platforms/items";
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { lstatSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -12,7 +15,7 @@ import { mustCommand } from "../shared/ui/world-ui";
 type Scene = Vec & { colony: string; resident: string; monster: string; token: string; expected: string; duty: string; profile: string };
 type Gear = { name: string; item: string; count: number; damage: number; minimumDamage: number; place: string; matches: boolean; wearMatches: boolean };
 type Reading = { pid: number; tick: number; patch: boolean; held: boolean; controller: boolean; drawn: boolean; nativeController: boolean;
-  firing: boolean; attack: boolean; using: boolean; sprinting: boolean; handEmpty: boolean;
+  firing: boolean; attack: boolean; using: boolean; sprinting: boolean; handEmpty: boolean; presentation: boolean; hand: string;
   order: string; profile: string; dutyCount: number; targetHealth: number; targetMax: number; attacker: boolean;
   gear: Gear[]; expectedCount: number; health: number; x: number; z: number };
 type Evidence = Array<{ step: string; value: unknown }>;
@@ -76,8 +79,7 @@ test("Epic Fight saves a real borrowed weapon, fully exits and reloads the same 
       evidence.push({ step: `reloaded resident has no old native action at tick ${elapsed}`, value: row });
       physical(row, scene);
       expect(row.controller || row.attack || row.using).toBe(false);
-      // The resumed patrol may display a copy. physical() checks the unique real spear is in the pack.
-      expect(row.drawn).toBe(false);
+      expectHolstered(row);
       expect(row.order).toBe("NONE");
       await tick.sprint(pair.server, 1); await frames(pair.client, 2);
     }
@@ -109,6 +111,12 @@ test("Epic Fight saves a real borrowed weapon, fully exits and reloads the same 
     if (verified) for (const instance of [server.instance, client.instance]) removeTestInstance(instance);
   }
 });
+
+// Patrol work can resume before the player reconnects and show a transient copy in the native hand.
+function expectHolstered(row: Reading) {
+  expect(row.drawn).toBe(false);
+  expect(row.handEmpty || row.presentation, `unexpected physical hand stack: ${row.hand}`).toBe(true);
+}
 
 function physical(row: Reading, scene: Scene, exact = true) {
   expect(row.patch && row.held).toBe(true);
@@ -145,15 +153,15 @@ function removeTestInstance(instance: string) {
   rmSync(target, { recursive: true });
 }
 async function flat(pair: E2EPair, p: Vec) {
-  await mustCommand(pair.server, "difficulty normal"); await mustCommand(pair.server, "gamerule doMobSpawning false");
-  await mustCommand(pair.server, "gamerule doDaylightCycle false"); await mustCommand(pair.server, "time set noon");
+  await mustCommand(pair.server, "difficulty normal"); await mustCommand(pair.server, rules.noMobSpawning);
+  await mustCommand(pair.server, rules.fixedTime); await mustCommand(pair.server, "time set noon");
   await mustCommand(pair.server, `fill ${p.x - 12} ${p.y - 1} ${p.z - 12} ${p.x + 12} ${p.y - 1} ${p.z + 12} minecraft:stone`);
   const clear = await world.command(pair.server, `fill ${p.x - 12} ${p.y} ${p.z - 12} ${p.x + 12} ${p.y + 7} ${p.z + 12} minecraft:air`, { allowFailure: true });
   if (!clear.success && !clear.output.every(line => line.trim() === "No blocks were filled")) throw new Error(JSON.stringify(clear));
 }
 
 const IMPORTS = ["java.util.Set", "java.util.Optional", "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles", "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile", "io.github.izakyl.folkways.core.item.api.ItemSpec", "io.github.izakyl.folkways.vanilla.patrol.PatrolContent", "io.github.izakyl.folkways.vanilla.patrol.PatrolStaffing", "io.github.izakyl.folkways.core.combat.api.DefenseControl", "java.util.UUID", "java.util.List", "java.util.Map", "java.util.ArrayList", "java.util.LinkedHashMap",
-  "net.minecraft.server.MinecraftServer", "net.minecraft.resources.ResourceLocation", "net.minecraft.core.component.DataComponents",
+  "net.minecraft.server.MinecraftServer", "net.minecraft.resources.ResourceLocation",
   "net.minecraft.network.chat.Component", "net.minecraft.nbt.CompoundTag", "net.minecraft.nbt.TagParser",
   "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.EquipmentSlot", "net.minecraft.world.entity.Mob",
   "net.minecraft.world.entity.item.ItemEntity", "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.Items",
@@ -168,40 +176,51 @@ const SETUP = defineTask<Vec & { token: string }, Scene>({ name: "folkways.epicf
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var colony=Colonies.mint(level.getServer());
 var body=PersonBody.RESIDENT.get().create(level);body.moveTo(a.integer("x")+2.5,a.integer("y"),a.integer("z")+6.5,-90,0);
 var slots=List.of(EquipmentSlot.MAINHAND,EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET);
-var items=List.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse("epicfight:iron_spear")),Items.IRON_HELMET,Items.IRON_CHESTPLATE,Items.IRON_LEGGINGS,Items.IRON_BOOTS);
-for(int n=0;n<slots.size();n++){var slot=slots.get(n);var stack=new ItemStack(items.get(n));stack.setDamageValue(9+n);stack.set(DataComponents.CUSTOM_NAME,Component.literal(a.string("token")+"/"+slot.getName()));if(n==0)body.pack().insert(stack);else body.setItemSlot(slot,stack);}
-var shield=new ItemStack(Items.SHIELD);shield.setDamageValue(10);shield.set(DataComponents.CUSTOM_NAME,Component.literal(a.string("token")+"/supplyshield"));body.pack().insert(shield);
-var ammo=new ItemStack(Items.ARROW,16);ammo.set(DataComponents.CUSTOM_NAME,Component.literal(a.string("token")+"/ammo"));body.pack().insert(ammo);body.pack().insert(new ItemStack(Items.BREAD,16));
+var items=List.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(${java.parseId}("epicfight:iron_spear")),Items.IRON_HELMET,Items.IRON_CHESTPLATE,Items.IRON_LEGGINGS,Items.IRON_BOOTS);
+for(int n=0;n<slots.size();n++){var slot=slots.get(n);var stack=new ItemStack(items.get(n));stack.setDamageValue(9+n);${setCustomName("stack", 'Component.literal(a.string("token")+"/"+slot.getName())')};if(n==0)body.pack().insert(stack);else body.setItemSlot(slot,stack);}
+var shield=new ItemStack(Items.SHIELD);shield.setDamageValue(10);${setCustomName("shield", 'Component.literal(a.string("token")+"/supplyshield")')};body.pack().insert(shield);
+var ammo=new ItemStack(Items.ARROW,16);${setCustomName("ammo", 'Component.literal(a.string("token")+"/ammo")')};body.pack().insert(ammo);body.pack().insert(new ItemStack(Items.BREAD,16));
 if(!level.addFreshEntity(body))throw new IllegalStateException("resident spawn failed");colony.hold(PersonContent.ID,Claimed.Entity.of(body)).orElseThrow();body.joinColony(colony.id());
 var target=EntityType.ZOMBIE.create(level);target.setNoAi(true);target.setPersistenceRequired();target.moveTo(body.getX()+1.2,body.getY(),body.getZ());target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(160);target.setHealth(160);target.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.CARVED_PUMPKIN));level.addFreshEntity(target);
 var profiles=LoadoutProfiles.of(colony);var profile=profiles.create("Saved native spear patrol");profiles.add(profile.id(),LoadoutProfile.Entry.weapon(ItemSpec.of(items.get(0))));
 for(int n=1;n<slots.size();n++)profiles.add(profile.id(),LoadoutProfile.Entry.armor(slots.get(n),ItemSpec.of(items.get(n))));
 profiles.add(profile.id(),LoadoutProfile.Entry.supply(ItemSpec.of(Items.SHIELD),1,1));profiles.add(profile.id(),LoadoutProfile.Entry.supply(ItemSpec.of(Items.ARROW),16,16));profiles.add(profile.id(),LoadoutProfile.Entry.supply(ItemSpec.of(Items.BREAD),16,8));profiles.assign(List.of(body.id()),Optional.of(profile.id()));
 var route=colony.hold(PatrolContent.BEAT,new Claimed.Line(List.of(WorldPos.of(level,body.blockPosition()),WorldPos.of(level,body.blockPosition().offset(5,0,0))))).orElseThrow();PatrolStaffing.of(colony).configure(level,route.id(),Set.of(profile.id()),1);
-var out=new LinkedHashMap<String,Object>();out.put("colony",colony.id().toString());out.put("resident",body.id().toString());out.put("monster",target.getUUID().toString());out.put("token",a.string("token"));var initial=new CompoundTag();var all=new ArrayList<ItemStack>(body.pack().contents());for(var slot:EquipmentSlot.values())all.add(body.getItemBySlot(slot));for(var stack:all){var name=stack.get(DataComponents.CUSTOM_NAME);if(name!=null&&name.getString().startsWith(a.string("token")+"/"))initial.put(name.getString(),stack.save(level.registryAccess()));}out.put("expected",initial.toString());out.put("profile",profile.id().toString());out.put("duty",route.id().toString());for(var key:List.of("x","y","z"))out.put(key,a.integer(key));return out;` }) });
+var out=new LinkedHashMap<String,Object>();out.put("colony",colony.id().toString());out.put("resident",body.id().toString());out.put("monster",target.getUUID().toString());out.put("token",a.string("token"));var initial=new CompoundTag();var all=new ArrayList<ItemStack>(body.pack().contents());for(var slot:EquipmentSlot.values())all.add(body.getItemBySlot(slot));for(var stack:all){var name=${customName("stack")};if(name!=null&&name.getString().startsWith(a.string("token")+"/"))initial.put(name.getString(),${saveItem("stack")});}out.put("expected",initial.toString());out.put("profile",profile.id().toString());out.put("duty",route.id().toString());for(var key:List.of("x","y","z"))out.put(key,a.integer(key));return out;` }) });
 const SAVE = defineTask<Scene, { drawnBeforeSave: boolean; drawnAfterSave: boolean; result: number; expected: string }>({
   name: "folkways.epicfight.lifecycle.real-minecraft-save", side: "server", source: javaTask({ imports: IMPORTS, body: `
 var a=Args.of(ctx);var server=(MinecraftServer)ctx.server();var level=server.overworld();var body=(ResidentEntity)level.getEntity(UUID.fromString(a.string("resident")));
 boolean before=body.weaponDrawn();if(!before)throw new IllegalStateException("must save an actual drawn weapon");
 var expected=new CompoundTag();var stacks=new ArrayList<ItemStack>(body.pack().contents());for(var slot:EquipmentSlot.values())stacks.add(body.getItemBySlot(slot));
-for(var stack:stacks){var name=stack.get(DataComponents.CUSTOM_NAME);if(name!=null&&name.getString().startsWith(a.string("token")+"/"))expected.put(name.getString(),stack.save(level.registryAccess()));}
+for(var stack:stacks){var name=${customName("stack")};if(name!=null&&name.getString().startsWith(a.string("token")+"/"))expected.put(name.getString(),${saveItem("stack")});}
 if(expected.getAllKeys().size()!=7)throw new IllegalStateException("exact physical gear snapshot required");
 var target=level.getEntity(UUID.fromString(a.string("monster")));if(target!=null)target.discard();
-var result=new java.util.concurrent.atomic.AtomicInteger(-1);var source=server.createCommandSourceStack().withCallback((success,value)->result.set(success?value:-1));
+var result = new java.util.concurrent.atomic.AtomicInteger(-1);
+var source = server.createCommandSourceStack().withCallback((${java.commandResultArgs}) -> result.set(success ? value : -1));
 server.getCommands().performPrefixedCommand(source,"save-all flush");
 return Map.of("drawnBeforeSave",before,"drawnAfterSave",body.weaponDrawn(),"result",result.get(),"expected",expected.toString());` }) });
 const READ = defineTask<Scene, Reading>({ name: "folkways.epicfight.lifecycle.read-actual-gear", side: "server", source: javaTask({ imports: IMPORTS, body: `
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var body=(ResidentEntity)level.getEntity(UUID.fromString(a.string("resident")));if(body==null)throw new IllegalStateException("saved resident UUID is not loaded");
 var colony=Colonies.of(level.getServer(),UUID.fromString(a.string("colony"))).orElseThrow();var expected=a.string("expected").isEmpty()?new CompoundTag():TagParser.parseTag(a.string("expected"));
+var hand = body.getMainHandItem();
+var display = ResidentEntity.class.getDeclaredField("handIsPresentation");
+display.setAccessible(true);
+boolean presentation = display.getBoolean(body);
+if (presentation && !hand.isEmpty()) {
+  for (int slot = 0; slot < body.pack().getContainerSize(); slot++) {
+    if (body.pack().getItem(slot) == hand) throw new IllegalStateException("presentation aliases a real pack stack");
+  }
+}
 var stacks=new ArrayList<ItemStack>();var places=new ArrayList<String>();for(int n=0;n<body.pack().getContainerSize();n++){stacks.add(body.pack().getItem(n));places.add("pack:"+n);}
-for(var slot:List.of(EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND,EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET)){if(slot!=EquipmentSlot.MAINHAND||body.weaponDrawn()){stacks.add(body.getItemBySlot(slot));places.add(slot.getName());}}
+for(var slot:List.of(EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND,EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET)){if(slot!=EquipmentSlot.MAINHAND||!presentation){stacks.add(body.getItemBySlot(slot));places.add(slot.getName());}}
 for(var drop:level.getEntitiesOfClass(ItemEntity.class,body.getBoundingBox().inflate(48))){stacks.add(drop.getItem());places.add("drop:"+drop.getUUID());}
-var gear=new ArrayList<Map<String,Object>>();for(int n=0;n<stacks.size();n++){var stack=stacks.get(n);var name=stack.get(DataComponents.CUSTOM_NAME);if(name==null||!name.getString().startsWith(a.string("token")+"/"))continue;
-var original=ItemStack.parseOptional(level.registryAccess(),expected.getCompound(name.getString()));var normalized=stack.copy();if(!original.isEmpty())normalized.setDamageValue(original.getDamageValue());gear.add(Map.of("name",name.getString(),"item",net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),"count",stack.getCount(),"damage",stack.getDamageValue(),"minimumDamage",original.getDamageValue(),"place",places.get(n),"matches",ItemStack.matches(stack,original),"wearMatches",ItemStack.matches(normalized,original)));}
+var gear=new ArrayList<Map<String,Object>>();for(int n=0;n<stacks.size();n++){var stack=stacks.get(n);var name=${customName("stack")};if(name==null||!name.getString().startsWith(a.string("token")+"/"))continue;
+var original=${parseItem("expected.getCompound(name.getString())")};var normalized=stack.copy();if(!original.isEmpty())normalized.setDamageValue(original.getDamageValue());gear.add(Map.of("name",name.getString(),"item",net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),"count",stack.getCount(),"damage",stack.getDamageValue(),"minimumDamage",original.getDamageValue(),"place",places.get(n),"matches",ItemStack.matches(stack,original),"wearMatches",ItemStack.matches(normalized,original)));}
 var patch=ResidentEpicFightPatch.of(body);var field=ResidentEntity.class.getDeclaredField("weaponAttack");field.setAccessible(true);var controller=field.get(body);var target=(Mob)level.getEntity(UUID.fromString(a.string("monster")));
 var order=DefenseControl.of(colony).current(body.id()).orElse(null);var assigned=LoadoutProfiles.of(colony).assigned(body.id()).orElseThrow();
 var out=new LinkedHashMap<String,Object>();out.put("pid",ProcessHandle.current().pid());out.put("tick",level.getGameTime());out.put("patch",patch!=null);out.put("held",body.colonyId().filter(colony.id()::equals).isPresent()&&colony.claimOf(body.id()).isPresent());out.put("controller",controller!=null);out.put("drawn",body.weaponDrawn());out.put("nativeController",controller instanceof EpicFightWeaponAttack);out.put("firing",body.weaponDrawn()&&patch!=null&&patch.getTarget()!=null&&patch.getAnimator().getPlayerFor(null).getRealAnimation().get() instanceof AttackAnimation);
-out.put("attack",patch!=null&&patch.getAnimator().getPlayerFor(null).getRealAnimation().get() instanceof AttackAnimation);out.put("using",body.isUsingItem());out.put("sprinting",body.isSprinting());out.put("handEmpty",body.getMainHandItem().isEmpty());out.put("order",order==null?"NONE":order.getClass().getName());
+out.put("attack",patch!=null&&patch.getAnimator().getPlayerFor(null).getRealAnimation().get() instanceof AttackAnimation);out.put("using",body.isUsingItem());out.put("sprinting",body.isSprinting());out.put("handEmpty",hand.isEmpty());
+out.put("presentation",presentation);out.put("hand",hand.toString());out.put("order",order==null?"NONE":order.getClass().getName());
 out.put("profile",assigned.id().toString());out.put("dutyCount",PatrolStaffing.of(colony).count(UUID.fromString(a.string("duty"))));out.put("targetHealth",target==null?-1:target.getHealth());out.put("targetMax",target==null?-1:target.getMaxHealth());out.put("attacker",target!=null&&target.getLastDamageSource()!=null&&target.getLastDamageSource().getEntity()==body);out.put("gear",gear);out.put("expectedCount",expected.getAllKeys().size());out.put("health",body.getHealth());out.put("x",body.getX());out.put("z",body.getZ());return out;` }) });
 const NEW_THREAT = defineTask<Scene, string>({ name: "folkways.epicfight.lifecycle.fresh-autonomous-threat", side: "server", source: javaTask({ imports: IMPORTS, body: `
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var body=(ResidentEntity)level.getEntity(UUID.fromString(a.string("resident")));

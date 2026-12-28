@@ -1,0 +1,12 @@
+dependencies {
+    api project(":starlarkRuntime")
+    include project(":starlarkRuntime")
+    // OptionalIntegrations reads its switch file before the game initializes.
+    // Fabric does not supply Forge's version parser or TOML configuration library.
+    for (library in ["org.apache.maven:maven-artifact:3.9.9",
+                     "com.electronwill.night-config:core:3.8.3",
+                     "com.electronwill.night-config:toml:3.8.3"]) {
+        api(library) { transitive = false }
+        include library
+    }
+}

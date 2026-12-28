@@ -1,3 +1,6 @@
+import { combat } from "../platforms/combat";
+import { java } from "../platforms/java";
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
 import { clickElement, hoverElement, panelElements, selectElement, waitForElement } from "../ldlib2";
@@ -27,7 +30,7 @@ test("RTS facility card choices save a parameter and run a routine with the chos
     const { server, client } = pair;
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
-    for (const command of ["difficulty peaceful", "gamerule doMobSpawning false", "gamerule doDaylightCycle false",
+    for (const command of ["difficulty peaceful", rules.noMobSpawning, rules.fixedTime,
       "time set noon"]) {
       await mustCommand(server, command);
     }
@@ -131,6 +134,17 @@ test("RTS facility card choices save a parameter and run a routine with the chos
     await input.key(client, { keyCode: 256 });
     await waitForElement(client, high, { state: "absent" });
     await waitForElement(client, gear);
+    // They stay away though a changed status redraws the row under the resting pointer.
+    const told = await client.run(TOLD, { name: "Gearbox" });
+    await server.run(THROW_LEVER, { ...site, on: true });
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      await frames(client, 3);
+      return client.run(TOLD, { name: "Gearbox" });
+    }).not.toBe(told);
+    await frames(client, 60);
+    expect(selectElement(await card(), high), "a redraw must not bring dismissed choices back").toBeUndefined();
+    await server.run(THROW_LEVER, { ...site, on: false });
     expect((await server.run(READ_GEARBOX, site)).gear).toBe("low");
 
     // Choosing the option takes effect immediately, without a confirmation dialog.
@@ -181,7 +195,7 @@ const GUI_SCALE = defineTask<{ scale: number }, boolean>({
   source: javaTask({
     imports: ["net.minecraft.client.Minecraft"],
     body: `var mc = Minecraft.getInstance(); mc.options.guiScale().set((int) Args.of(ctx).number("scale"));
-mc.resizeDisplay(); mc.getToasts().clear(); return true;`,
+mc.${java.resizeGui}; mc.${combat.toasts}.clear(); return true;`,
   }),
 });
 
@@ -210,14 +224,14 @@ String name = "Gearbox";
 const SET_UP_GEARBOX = defineTask<Vec & { colony: string }, boolean>({
   name: "folkways.rts-facility-choice.set-up", side: "server",
   source: javaTask({
-    imports: [...SERVER_IMPORTS, "net.minecraft.resources.ResourceLocation",
+    imports: [...SERVER_IMPORTS, java.idClass,
       "io.github.izakyl.folkways.core.facility.api.Routine", "io.github.izakyl.folkways.core.facility.api.Routines",
       "io.github.izakyl.folkways.core.facility.api.control.Value", "io.github.izakyl.folkways.core.plan.api.Refinement",
       "net.minecraft.world.level.block.state.properties.AttachFace"],
     body: SCENE + `
-var shift = ResourceLocation.parse("folkways_core:e2e_choice_shift");
+var shift = ${java.idType}.tryParse("folkways_core:e2e_choice_shift");
 Routines.register(new Routine() {
-  public ResourceLocation id() { return shift; }
+  public ${java.idType} id() { return shift; }
 
   public Optional<Refinement.Change> expand(Call call) {
     if (!(call.arguments().get("gear") instanceof Value.Text gear)) {
@@ -235,7 +249,7 @@ for (int side = -2; side <= 2; side++) {
   level.setBlockAndUpdate(new BlockPos(column, y, z), Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
   var data = Map.of(
     "name", title,
-    "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
+    "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().${combat.dimensionId}.toString()),
       "min", List.of(column, y, z), "max", List.of(column, y, z)))),
     "controls", Map.of("lever", Map.of("part", "lever", "offset", List.of(0, 0, 0))),
     "parameters", Map.of("gear", "low"),
@@ -271,6 +285,26 @@ return Map.of("shell", parameters.get("shell"), "gear", parameters.get("gear"),
 });
 
 // Where a facility's mark stands on the screen, by its facility's name; y is -1 while it is not marked there.
+const THROW_LEVER = defineTask<Vec & { colony: string; on: boolean }, boolean>({
+  name: "folkways.rts-facility-choice.throw-lever", side: "server",
+  source: javaTask({ imports: SERVER_IMPORTS, body: SCENE + `
+return level.setBlockAndUpdate(lever, level.getBlockState(lever).setValue(LeverBlock.POWERED, args.flag("on", true)));`,
+  }),
+});
+
+/** What the server last told this client about a facility, as text that differs when it does. */
+const TOLD = defineTask<{ name: string }, string>({
+  name: "folkways.rts-facility-choice.told", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.command.combat.net.ClientUnits"],
+    body: `
+var name = Args.of(ctx).string("name");
+var id = ClientUnits.units().stream().filter(unit -> unit.name().getString().equals(name)).findFirst().orElseThrow().id();
+return String.valueOf(ClientUnits.facilityStatus(id).map(status -> status.readings()));
+`,
+  }),
+});
+
 const MARK = defineTask<{ title: string }, { x: number; y: number }>({
   name: "folkways.rts-facility-choice.mark", side: "client",
   source: javaTask({

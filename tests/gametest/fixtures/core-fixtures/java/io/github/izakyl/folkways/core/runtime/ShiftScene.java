@@ -214,6 +214,10 @@ public final class ShiftScene {
         return store.countItem(item);
     }
 
+    public LaborCensus census() {
+        return labor.census();
+    }
+
     public String told() {
         return " diagnosis=" + labor.diagnosis() + " census=" + labor.census() + " finished=" + finished
             + " made=" + made + " stored=" + stored(Items.OAK_PLANKS);

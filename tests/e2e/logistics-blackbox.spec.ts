@@ -1,3 +1,4 @@
+import { containerHas } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { MinecraftTimeoutError, tick, world } from "@izakyl/blockwright-minecraft";
 import { deliverOrderViaCard, optInContainerViaUI } from "../shared/colony/membership-optin";
@@ -90,7 +91,7 @@ test("a one-shot order delivers colony stock into the container it was filed on"
 async function pollDelivery(server: any, stage: Stage, sourceChest: any, targetChest: any) {
   await world.waitFor(
     server,
-    `if items block ${commandPos(stage.at(targetChest))} container.* ${PROVIDE_ITEM}`,
+    containerHas(commandPos(stage.at(targetChest)), PROVIDE_ITEM),
     { maxTicks: 1200, stepTicks: 5 },
   ).catch((error: unknown) => {
     // Running out is fine here: the assertions below say what did or did not arrive.

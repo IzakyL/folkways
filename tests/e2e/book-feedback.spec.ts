@@ -1,3 +1,6 @@
+import { rules, setDay } from "../platforms/game-rules";
+import { earlyKitchen } from "../platforms/cookery";
+import { stackNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, screen, tick, world, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements, waitForElement } from "../ldlib2";
@@ -24,7 +27,7 @@ const READ_TRANSLATION = defineTask<void, Record<string, string>>({
   name: "folkways.ui-feedback.read-translations", side: "client",
   source: javaTask({ imports: ["net.minecraft.network.chat.Component"], body: `
 var result=new LinkedHashMap<String,String>();
-for(var key:List.of("item.minecraft.diamond","block.kaleidoscope_cookery.tea_tree","folkways.doing.folkways_vanilla.taking_supplies.about","folkways.doing.folkways_vanilla.leaving_millstone"))
+for(var key:List.of("item.minecraft.diamond","block.kaleidoscope_cookery.tea_tree","block.kaleidoscope_cookery.stove","folkways.doing.folkways_vanilla.taking_supplies.about","folkways.doing.folkways_vanilla.leaving_millstone"))
  result.put(key,Component.translatable(key,Component.translatable("item.minecraft.diamond")).getString());
 return result;
 ` }),
@@ -47,10 +50,10 @@ for (const stage of twins()) test(stage.title("book feedback: bounded stock sear
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     await stage.lay(server, foundingBox(origin));
     const founded = await foundColonyFast(server, client, name, { origin, residentCount: 0, stage });
-    await world.command(server, "gamerule doDaylightCycle false"); await world.command(server, "time set day");
+    await world.command(server, rules.fixedTime); await setDay(server);
     const boxes: Vec[] = Array.from({ length: 3 }, (_, i) => ({ x: origin.x + 3 + i, y: origin.y, z: origin.z + 6 }));
     for (let box = 0; box < boxes.length; box++) {
-      const items = FIXTURE.slice(box * 27, box * 27 + 27).map((id, slot) => `{Slot:${slot}b,id:"${id}",count:${id.endsWith(":diamond") ? 13 : 7}}`);
+      const items = FIXTURE.slice(box * 27, box * 27 + 27).map((id, slot) => `{Slot:${slot}b,${stackNbt(id, id.endsWith(":diamond") ? 13 : 7)}}`);
       await world.command(server, `setblock ${commandPos(stage.at(boxes[box]!))} minecraft:barrel{Items:[${items.join(",")}]}`);
       expect((await optInViaBook(server, client, name, boxes[box]!, "chest", stage)).member).toBe(true);
     }
@@ -105,7 +108,8 @@ for (const stage of twins()) test(stage.title("book feedback: bounded stock sear
     await waitForResourceReload(client);
     await expect.poll(async () => (await client.run(READ_TRANSLATION, undefined))["item.minecraft.diamond"], { timeout: 30_000 }).toBe("钻石");
     const words = await client.run(READ_TRANSLATION, undefined); evidence.translations = words;
-    expect(words["block.kaleidoscope_cookery.tea_tree"]).toBe("茶树");
+    if (earlyKitchen) expect(words["block.kaleidoscope_cookery.stove"]).toBe("炉灶");
+    else expect(words["block.kaleidoscope_cookery.tea_tree"]).toBe("茶树");
     expect(words["folkways.doing.folkways_vanilla.taking_supplies.about"]).toBe("领取补给：钻石");
     expect(words["folkways.doing.folkways_vanilla.leaving_millstone"]).toBe("离开石磨");
     await openColonyPanelViaBook(server, client, name, founded.standBlock, stage);
@@ -116,8 +120,17 @@ for (const stage of twins()) test(stage.title("book feedback: bounded stock sear
     await world.command(server, `item replace block ${commandPos(stage.at(boxes[2]!))} container.26 with minecraft:diamond 23`);
     await clickElement(client, { id: "folkways.metrics.refresh" });
     await expect.poll(async () => {
-      const els = await panelElements(client); const root = els.find(e => e.id === PREFIX + "minecraft.diamond");
-      return root ? els.slice(root.index + 1).filter(e => e.depth > root.depth).some(e => e.text === "23") : false;
+      // Replacing a stack invalidates the inventory snapshot. Refresh queues observation,
+      // which needs server ticks even when the client keeps rendering the pending page.
+      await tick.sprint(server, 5);
+      const elements = await panelElements(client);
+      const root = elements.find(element => element.id === PREFIX + "minecraft.diamond");
+      if (!root) return false;
+      for (const child of elements.slice(root.index + 1)) {
+        if (child.depth <= root.depth) break;
+        if (child.text === "23") return true;
+      }
+      return false;
     }, { timeout: 10_000 }).toBe(true);
     evidence.filtered = await panelElements(client);
     await media.screenshot(client, { path: testInfo.outputPath("inventory-search-zh-cn.png") });

@@ -17,16 +17,17 @@ import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Hold;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Outcome;
-import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.support.Leaves;
 import io.github.izakyl.folkways.core.world.api.Realm;
+import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.List;
 import java.util.Optional;
@@ -101,7 +102,7 @@ public final class ChoppingBoardGameTests {
             ResourceLocation.withDefaultNamespace("paper"));
         var holder =
             new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "test/component_board"), recipe);
-        var job = ChoppingBoardWorkshops.Job.of(holder).orElseThrow();
+        var job = ChoppingBoardWorkshops.Job.of(KitchenRecipes.entry(holder)).orElseThrow();
         ItemStack named = ingredient.getItems()[0].copy();
         named.set(DataComponents.CUSTOM_NAME, Component.literal("Medicine"));
         helper.assertTrue(

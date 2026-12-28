@@ -104,7 +104,7 @@ for (const locale of ["en_us", "zh_cn"]) test(`living UI: beds, mood, dining, el
     const who = grounded.name;
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     const { x, y, z } = origin;
-    const founding = await foundColonyFast(server, client, who, { origin, residentCount: 1 });
+    const founding = await foundColonyFast(server, client, who, { origin, residentCount: 1, withBeds: true });
     await screen.dismiss(client);
     const command = (value: string) => world.command(server, value);
     // The bedroom walls can cover the random arrival position while the room survey advances.

@@ -1,0 +1,12 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        maven { url = "https://maven.neoforged.net/releases" }
+    }
+}
+
+rootProject.name = "folkways-neoforge2612"
+ext.platformDirectory = settingsDir
+apply from: new File(platformDirectory, "../../gradle/modules.gradle")
+includeBuild("../../gradle/stonecutter") { name = "folkways-sources" }

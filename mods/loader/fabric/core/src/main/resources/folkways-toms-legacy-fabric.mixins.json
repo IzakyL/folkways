@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.core.shell.mixin.toms",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "io.github.izakyl.folkways.core.shell.toms.TomsMixinPlugin",
+  "mixins": ["TomsMembersMixin", "TomsCableMixin"],
+  "client": ["TomsMenuAccessor", "TomsTerminalScreenAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -23,7 +23,7 @@ test("a colony train runs a loop drawn with the railway pattern", async ({}, tes
   let pair: E2EPair | undefined;
   try {
     pair = await launchPair({
-      config: "blockwright.toml",
+      config: "blockwright.toml#create",
       server: { trace: tracePath("e2e", "rail-drawn-server"), instance: seededServer(`rail-drawn-server-${runId}`) },
       client: { trace: tracePath("e2e", "rail-drawn-client"), instance: `rail-drawn-client-${runId}` },
     });

@@ -12,7 +12,7 @@ import { seededServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
 import { newRunId } from "../shared/harness/run-id";
 
-const CONFIG_PATH = "blockwright.toml";
+const CONFIG_PATH = "blockwright.toml#create";
 const RUN_TICKS = Number(process.env.FOLKWAYS_RAIL_CROSSING_TICKS ?? 6000);
 const SAMPLE_TICKS = 100;
 

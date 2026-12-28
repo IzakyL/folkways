@@ -69,7 +69,7 @@ test("the colony panel on LDLib2, on camera", async ({}, testInfo) => {
     await tick.sprint(server, 5);
 
     await safeAction(() => player.useItem(client));
-    await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 15_000 });
+    await screen.waitFor(client, "PanelScreenView", { timeoutMs: 15_000 });
 
     await tick.sprint(server, 20);
     await safeAction(() => frames(client, 4));

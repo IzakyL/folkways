@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
+import { rules } from "../platforms/game-rules";
 import { clickElement, waitForElement } from "../ldlib2";
 import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
 import { PREPARE_RESIDENTS, PROJECT, READ_CLIENT } from "../shared/combat/rts-fixtures";
@@ -27,8 +28,8 @@ test("the command card's Follow reaches the selected residents", async ({}, test
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
     await mustCommand(server, "difficulty peaceful");
-    await mustCommand(server, "gamerule doMobSpawning false");
-    await mustCommand(server, "gamerule doDaylightCycle false");
+    await mustCommand(server, rules.noMobSpawning);
+    await mustCommand(server, rules.fixedTime);
     await mustCommand(server, "time set noon");
     await layFloor(server, { x: origin.x - 19, z: origin.z - 19 }, { x: origin.x + 19, z: origin.z + 19 }, origin.y,
       "minecraft:smooth_stone", 6);
@@ -94,6 +95,7 @@ const READ = defineTask<{ colony: string; player: string; residents: string[] },
   name: "folkways.squad-follow.read", side: "server",
   source: javaTask({
     imports: ["java.util.Map", "java.util.UUID", "net.minecraft.server.MinecraftServer",
+      "net.minecraft.server.level.ServerLevel",
       "io.github.izakyl.folkways.core.colony.api.Colonies",
       "io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership",
       "io.github.izakyl.folkways.core.command.combat.group.UnitGroups"],
@@ -103,8 +105,8 @@ var player=server.getPlayerList().getPlayerByName(a.string("player"));
 var colony=Colonies.of(server,UUID.fromString(a.string("colony"))).orElseThrow();
 var ids=a.strings("residents").stream().map(UUID::fromString).toList();
 return Map.of(
-  "kind",UnitGroups.of(colony).ofResident(ids.getFirst()).map(squad->squad.commandKind().name()).orElse("NONE"),
+  "kind",UnitGroups.of(colony).ofResident(ids.get(0)).map(squad->squad.commandKind().name()).orElse("NONE"),
   "escort",CombatSelectionOwnership.of(colony).snapshot(player).groups().get(CombatSelectionOwnership.PLAYER_GROUP).size(),
-  "distances",ids.stream().map(id->(double)player.serverLevel().getEntity(id).distanceTo(player)).toList());`,
+  "distances",ids.stream().map(id->(double)((ServerLevel)player.level()).getEntity(id).distanceTo(player)).toList());`,
   }),
 });

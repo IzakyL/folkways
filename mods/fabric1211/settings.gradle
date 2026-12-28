@@ -1,0 +1,11 @@
+pluginManagement {
+    repositories {
+        maven { url = "https://maven.fabricmc.net/" }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "folkways-fabric1211"
+ext.platformDirectory = settingsDir
+apply from: new File(platformDirectory, "../../gradle/modules.gradle")

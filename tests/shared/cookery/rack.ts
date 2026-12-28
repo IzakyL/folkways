@@ -1,3 +1,4 @@
+import { blockColonyPath } from "../../platforms/items";
 import { player, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { setBookGesture } from "../colony/colony-founding";
 import { commandPos, frames } from "../harness/bw-helpers";
@@ -25,7 +26,7 @@ export async function markSouthRack(server: MinecraftServer, client: MinecraftCl
   await aimSouthRack(server, client, name, rack, stage);
   const click = await player.click(client, { button: "left", expect: { pos: stage.at(rack) } });
   await tick.sprint(server, 5);
-  if (!await world.probe(server, "if data block " + commandPos(stage.at(rack)) + " \"neoforge:attachments\".\"folkways_core:colony_member\"")) {
+  if (!await world.probe(server, "if data block " + commandPos(stage.at(rack)) + " " + blockColonyPath())) {
     throw new Error("the real book click hit the rack but did not register it: " + JSON.stringify(click));
   }
   return click;

@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
@@ -20,7 +21,6 @@ const STATE = defineTask<{ colony: string; reload?: boolean }, State>({
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.colony.internal.ColonyRegistry",
     "io.github.izakyl.folkways.core.front.engine.colony.ColonyFront",
-    "net.minecraft.resources.ResourceLocation",
     "net.minecraft.server.MinecraftServer",
   ], body: `
 var id=UUID.fromString(String.valueOf(ctx.arg("colony")));
@@ -28,7 +28,7 @@ if(Boolean.TRUE.equals(ctx.arg("reload")))ColonyFront.forget(id);
 var front=ColonyFront.of(ColonyRegistry.get((MinecraftServer)ctx.server()).find(id).orElseThrow().works());
 var result=new LinkedHashMap<String,Object>();
 for(var name:List.of("building","farming","crafting")) {
- var held=front.settings(ResourceLocation.fromNamespaceAndPath(name.equals("building") ? "folkways_core" : "folkways_vanilla",name));
+ var held=front.settings(${java.makeId}(name.equals("building") ? "folkways_core" : "folkways_vanilla",name));
  result.put(name,held.valueOf("tool").isPresent());
  if(!name.equals("crafting"))result.put(name+"Rules",held.entries("tool").size());
 }

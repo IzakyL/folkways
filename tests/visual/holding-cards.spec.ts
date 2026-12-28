@@ -103,7 +103,7 @@ test("cards for held blocks, points, routes and bodies", async ({}, testInfo) =>
     const { client, server } = pair;
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
-    const { evidence, standBlock, foodChest } = await foundColonyFast(server, client, player.name, { origin, residentCount: 1 });
+    const { evidence, standBlock, foodChest } = await foundColonyFast(server, client, player.name, { origin, residentCount: 1, withBeds: true });
     await client.run(QUIET_TOASTS);
     // Counts of one, two and three digits beside the food, so the store's card shows each size of corner count.
     const chest = `${foodChest.x} ${foodChest.y} ${foodChest.z}`;

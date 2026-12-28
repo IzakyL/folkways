@@ -20,7 +20,7 @@ class UpgradeBoundaryTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         (self.root / "tests/architecture").mkdir(parents=True)
-        for name in ("data-upgrades.py", "core-packages.py"):
+        for name in ("data-upgrades.py", "core-packages.py", "source_tree.py"):
             shutil.copyfile(ROOT / "tests/architecture" / name, self.root / "tests/architecture" / name)
         self.git("init", "-q")
         self.git("config", "user.email", "fixture@example.invalid")
@@ -112,6 +112,46 @@ public final class ComponentCodecs {}
         self.check(False)
         path.write_text(original)
         self.check()
+
+    def test_source_roots_do_not_change_release_identity(self):
+        step = self.step()
+        self.release()
+        version = self.root / BASE / "base/persist/upgrade/DataVersion.java"
+
+        def relocate(path, tree):
+            moved = self.root / tree / path.relative_to(self.root / "mods")
+            moved.parent.mkdir(parents=True, exist_ok=True)
+            return path.rename(moved)
+
+        relocate(version, "mods/common")
+        moved = relocate(step, "mods/neoforge1211")
+        self.check()
+        self.git("add", ".")
+        self.git("commit", "-qm", "move sources")
+        self.git("tag", "v0.3.0")
+        self.check()
+        old = self.root / "mods/neoforge1211"
+        for tree, tag in [("mods/minecraft/1.21.1", "v0.4.0"), ("mods/loader/neoforge", "v0.5.0")]:
+            other = self.root / tree / moved.relative_to(old)
+            other.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(moved, other)
+            self.check(False)  # Same logical source in two active layers.
+            moved.unlink()
+            moved = other
+            old = self.root / tree
+            self.check()
+            self.git("add", ".")
+            self.git("commit", "-qm", "split shared sources")
+            self.git("tag", tag)
+
+        # Unrelated game and loader trees must not participate in this check.
+        for tree in ("mods/minecraft/1.20.1", "mods/loader/fabric", "mods/neoforge2612"):
+            other = self.root / tree / moved.relative_to(old)
+            other.parent.mkdir(parents=True, exist_ok=True)
+            other.write_text("// unrelated")
+        self.check()
+        moved.write_text(moved.read_text() + "// changed\n")
+        self.check(False)
 
     def test_released_steps_survive_package_moves_only_unchanged(self):
         old = self.root / "mods/core/src/main/java/io/github/izakyl/folkways"

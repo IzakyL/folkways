@@ -42,7 +42,7 @@ test("the view from above: the book worked by mouse from a flying camera, and a 
     await cinematicWorld(server);
     await world.command(server, "time set 6500");
 
-    const site = await runColonyTask(server, STAGE, { base: BASE, field: FIELD, residents: RESIDENTS });
+    const site = await runColonyTask(server, STAGE, { base: BASE, field: FIELD });
     run.note("stage", site);
     const cells = [BASE, ...FIRST.cells.map(([x, z]) => ({ x, z }))];
     const surveyed = await runColonyTask(server, TOPS, { cells });
@@ -158,8 +158,7 @@ test("the view from above: the book worked by mouse from a flying camera, and a 
   }
 });
 
-// A small holding on the plain: chests by where the player stands, a wheat field, and the beds sealed in rock under
-// the meadow, out of the picture.
+// A wheat field and supply chests beside the player on the plain.
 const STAGE = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.promo.overhead-stage",
   side: "server",
@@ -174,12 +173,11 @@ const STAGE = defineTask<Record<string, any>, Record<string, any>>({
       "net.minecraft.world.item.ItemStack",
       "net.minecraft.world.item.Items",
       "net.minecraft.world.level.block.*",
-      "net.minecraft.world.level.block.state.properties.BedPart",
       "net.minecraft.world.level.levelgen.Heightmap",
     ],
     body: `
 var level=ctx.server().overworld();var args=Args.of(ctx);
-var base=(Map<?,?>)args.value("base");var field=(Map<?,?>)args.value("field");int residents=(int)args.integer("residents");
+var base=(Map<?,?>)args.value("base");var field=(Map<?,?>)args.value("field");
 int bx=n(base,"x"),bz=n(base,"z");int oy=top(level,bx,bz)+1;
 int x0=n(field,"minX"),x1=n(field,"maxX"),z0=n(field,"minZ"),z1=n(field,"maxZ");
 int fy=top(level,(x0+x1)/2,(z0+z1)/2);
@@ -209,15 +207,6 @@ for(int i=0;i<12;i++){
     for(int slot=0;slot<box.getContainerSize();slot++)box.setItem(slot,new ItemStack(Items.BREAD,64));
     box.setChanged();}
   else chests.add(cell);
-}
-int cellar=oy-10;
-for(int x=6;x<=22;x++)for(int y=-1;y<=1;y++)for(int z=-9;z<=-3;z++)
-  level.setBlock(new BlockPos(bx+x,cellar+y,bz+z),Blocks.STONE.defaultBlockState(),2);
-for(int i=0;i<residents;i++){
-  var foot=new BlockPos(bx+7+(i%8)*2,cellar,bz-7+(i/8)*3);
-  level.setBlock(foot,Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.PART,BedPart.FOOT),3);
-  level.setBlock(foot.north(),Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.PART,BedPart.HEAD),3);
-  members.add(Map.of("x",foot.getX(),"y",foot.getY(),"z",foot.getZ()));
 }
 return Sync.stamp(Map.of("ok",true,"y",oy,"field_y",fy,"members",members,"chests",chests));
 `,

@@ -38,7 +38,7 @@ public final class RegistryPurityGameTests {
         saved.putInt("schemaVersion", io.github.izakyl.folkways.core.base.persist.upgrade.DataVersion.CURRENT);
         saved.put("razed", new ListTag());
         colony.raze();
-        var loaded = ColonyRegistry.load(saved, server.registryAccess());
+        var loaded = ColonyRegistry.load(saved);
         var data = loaded.find(colony.id()).orElseThrow();
         var field = server.overworld().getDataStorage().getClass().getDeclaredField("cache");
         field.setAccessible(true);

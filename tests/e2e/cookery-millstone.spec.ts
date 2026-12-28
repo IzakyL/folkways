@@ -1,3 +1,6 @@
+import { rules } from "../platforms/game-rules";
+import { earlyKitchen } from "../platforms/cookery";
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { defineTask, javaTask, player, screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -23,6 +26,7 @@ const PLANKS = "minecraft:oak_planks";
 const CRAFTING = "folkways_vanilla:crafting";
 
 for (const stage of twins()) test(stage.title("millstone interruption: release, walk clear and resume the accepted native batch"), async ({}, testInfo) => {
+  test.skip(earlyKitchen, "Fabric Cookery 1.0.1 has no millstone.");
   test.setTimeout(BUDGET.heavy);
   const runId = newRunId();
   const evidence: Record<string, any> = { stage: stage.kind, samples: [], interruption: "crafting disabled and restored through the colony book" };
@@ -42,7 +46,7 @@ for (const stage of twins()) test(stage.title("millstone interruption: release, 
     await world.command(server, "fill " + commandPos(stage.at({ ...box.min, y: origin.y - 1 })) + " "
       + commandPos(stage.at({ ...box.max, y: origin.y - 1 })) + " minecraft:smooth_stone");
     evidence.founding = (await foundColonyFast(server, client, player.name, { origin, residentCount: 1, stage })).evidence;
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "difficulty peaceful", "time set day"]) await world.command(server, command);
+    for (const command of [rules.fixedTime, rules.noMobSpawning, "difficulty peaceful", "time set day"]) await world.command(server, command);
     cells = layout(origin); const block = (cell: Vec) => commandPos(stage.at(cell));
     for (const chest of [cells.supply, cells.flour, cells.next]) await world.command(server, "setblock " + block(chest) + " minecraft:chest{Items:[]}");
     const parts = [[-1,-1,"left_up"],[0,-1,"up"],[1,-1,"right_up"],[-1,0,"left_center"],[0,0,"center"],[1,0,"right_center"],[-1,1,"left_down"],[0,1,"down"],[1,1,"right_down"]] as const;
@@ -122,7 +126,7 @@ async function crafting(server: MinecraftServer, client: MinecraftClient, name: 
   try {
     // A marked chest opens its own site board. Use the actual book in air for the global residents page.
     await screen.dismiss(client); evidence.open = await player.useItem(client, { hand: "main-hand" });
-    await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 10000 });
+    await screen.waitFor(client, "PanelScreenView", { timeoutMs: 10000 });
     await clickElement(client, { id: "folkways.tab.residents" }); await waitForElement(client, { id: row }, { timeoutMs: 10000 });
     await showVocationColumn(server, client, "folkways.resident", CRAFTING, cell);
     await scrollCellIntoView(server, client, row, cell);
@@ -182,7 +186,7 @@ const MILL_READ = defineTask<Record<string, any>, Record<string, any>>({
 var level=ctx.server().overworld();var args=Args.of(ctx);var point=(Map<?,?>)args.value("mill");
 var at=new BlockPos(((Number)point.get("x")).intValue(),((Number)point.get("y")).intValue(),((Number)point.get("z")).intValue());
 if(!(level.getBlockEntity(at) instanceof MillstoneBlockEntity mill))throw new IllegalStateException("the native center block entity is missing at "+at);
-var station=WorldPos.of(level,at);var nbt=mill.saveWithoutMetadata(level.registryAccess());
+var station=WorldPos.of(level,at);var nbt=mill.${java.saveBlock};
 var bound=nbt.hasUUID("EntityId")?nbt.getUUID("EntityId"):Util.NIL_UUID;
 var residents=new ArrayList<Object>();var drops=new ArrayList<Object>();var outputs=new ArrayList<Object>();
 for(int slot=0;slot<mill.getOutputs().getSlots();slot++){var stack=mill.getOutputs().getStackInSlot(slot);if(!stack.isEmpty())outputs.add(Map.of("id",BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),"count",stack.getCount()));}
@@ -197,7 +201,7 @@ for(var entity:level.getAllEntities()){
     // rather than requiring arrival at an extra padding cell beyond the navigation tolerance.
     double half=entity.getBbWidth()/2.0;int cx=station.cell().getX(),cz=station.cell().getZ();
     row.put("outside",local.x+half<=cx-1||local.x-half>=cx+2||local.z+half<=cz-1||local.z-half>=cz+2);
-    row.put("exiting",entity.getPersistentData().contains("folkways.cookery.millstone.exit"));row.put("goods",goods);
+    row.put("exiting",io.github.izakyl.folkways.core.world.api.PersistentTags.get(entity).contains("folkways.cookery.millstone.exit"));row.put("goods",goods);
     row.put("doing",body.get().doing().map(Object::toString).orElse(""));
     row.put("balk",body.get().balk().map(reason->Map.of("doing",reason.doing().toString(),"why",reason.why().translationKey(),"at",reason.at())).orElse(Map.of()));
     row.put("licenses",body.get().licences().serializeNBT(level.registryAccess()).toString());residents.add(row);

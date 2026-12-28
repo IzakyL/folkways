@@ -295,8 +295,15 @@ public final class MaidLookGameTests {
         }
         helper.assertValueEqual(Molang.atRest("ysm.food_level <= 6 ? 0.7 : 1"), OptionalDouble.of(1),
             "a normal fed maid keeps full-sized eyelids");
-        helper.assertValueEqual(Molang.portable("ysm.food_level <= 6 ? -25 : 0"),
-            "variable.folkways_food_level <= 6 ? -25 : 0", "the hungry arm pose reads live hunger");
+        String arm = Molang.portable("ysm.food_level <= 6 ? -25 : 0");
+        // GeckoLib 4.8 reads <= as assignment. The portable form negates the opposite comparison.
+        helper.assertValueEqual(arm, "!(variable.folkways_food_level > 6) ? -25 : 0",
+            "the hungry arm pose reads live hunger");
+        for (int food : List.of(5, 6, 7)) {
+            String bound = arm.replace(ResidentMolang.FOOD_LEVEL.variable(), Integer.toString(food));
+            helper.assertValueEqual(MathParser.compileMolang(bound).get(), food <= 6 ? -25.0 : 0.0,
+                "the hungry arm pose includes the threshold at food level " + food);
+        }
         helper.assertValueEqual(Molang.portable("ysm.food_level ?? 0"), ResidentMolang.FOOD_LEVEL.variable(),
             "food is defined; it must not fall through to the starving default");
         helper.assertValueEqual(Molang.portable("query.position(0) - ysm.second_order('DroneX', query.position(0), 1, 1, 1)"),

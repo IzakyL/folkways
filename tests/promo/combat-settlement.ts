@@ -49,7 +49,7 @@ export async function openSettlement(scope: string, run: VisualRun) {
   const sources = Object.fromEntries(
     ["city_wall", "road", "arcade", "terraced_field", "dock", "arch_bridge", "materials", "grading"].map((id) => [
       `folkways_vanilla:${id}`,
-      readFileSync(`mods/vanilla/src/main/resources/data/folkways_vanilla/folkways/pattern/${id}.star`, "utf8"),
+      readFileSync(`mods/common/vanilla/src/main/resources/data/folkways_vanilla/folkways/pattern/${id}.star`, "utf8"),
     ]),
   );
   const points = (cells: number[][]) => cells.map(([x, z]) => [o.x + x, o.y, o.z + z]);

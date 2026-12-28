@@ -1,0 +1,102 @@
+// Changes to mod APIs on NeoForge 26.1.2. The integrations keep their original
+// storage, equipment, crafting and task logic in the shared layers.
+def aliases = [
+    "event.getNewTime() - level.getDayTime()": "ClockSkip.ticks(level, event.getAdjustment())",
+    "event.getNewTime() - level.getOverworldClockTime()": "ClockSkip.ticks(level, event.getAdjustment())",
+    "CuriosEntityManager": "CuriosSlotResources",
+    "appeng.client.gui.Icon": "appeng.util.Icon",
+    "golem.getServer()": "golem.level().getServer()",
+    "golem.getRemainingPersistentAngerTime()": "golem.getPersistentAngerEndTime()",
+    "golem.setRemainingPersistentAngerTime(0)": "golem.setPersistentAngerEndTime(net.minecraft.world.entity.NeutralMob.NO_ANGER_END_TIME)",
+    "patterns.getDouble(pattern)": "patterns.getDoubleOr(pattern, 0D)",
+    "playable.song().unwrap(level.registryAccess())": "Optional.of(playable.song())",
+    "Backpacks.penalty(levels)": "Backpacks.penalty(body.mob().registryAccess(), levels)",
+    "MobEffectInstance penalty(int levels)": "MobEffectInstance penalty(net.minecraft.core.RegistryAccess registries, int levels)",
+    "Config.SERVER.nerfsConfig.getEffect()": "Config.SERVER.nerfsConfig.getEffect(registries)",
+    "staged.extractItem(": "net.neoforged.neoforge.items.IItemHandler.of(staged).extractItem(",
+    "staged.insertItem(": "net.neoforged.neoforge.items.IItemHandler.of(staged).insertItem("
+]
+["inventory", "upgrades", "discs"].each { slots ->
+    aliases[slots + ".getSlotLimit(slot)"] = "net.neoforged.neoforge.items.IItemHandler.of(" + slots + ").getSlotLimit(slot)"
+}
+aliases.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+
+// Render stages are event subclasses. The extracted camera supplies culling and projection.
+def camera = "event.getLevelRenderState().cameraRenderState"
+def eventAliases = [
+    "event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS": "event instanceof RenderLevelStageEvent.AfterTranslucentBlocks",
+    "event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS": "!(event instanceof RenderLevelStageEvent.AfterTranslucentBlocks)",
+    "event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES": "event instanceof RenderLevelStageEvent.AfterOpaqueFeatures",
+    "event.getCamera().getPosition()": "${camera}.pos",
+    "event.getFrustum()": "${camera}.cullFrustum",
+    "event.getModelViewMatrix()": "new org.joml.Matrix4f(event.getModelViewMatrix())",
+    "event.getProjectionMatrix()": "${camera}.projectionMatrix",
+    "event.getPartialTick().getGameTimeDeltaPartialTick(false)": "net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false)",
+    "VanillaGuiLayers.EXPERIENCE_BAR": "VanillaGuiLayers.CONTEXTUAL_INFO_BAR_BACKGROUND",
+    "VanillaGuiLayers.JUMP_METER": "VanillaGuiLayers.CONTEXTUAL_INFO_BAR",
+    "RenderHighlightEvent.Block": "ExtractBlockOutlineRenderStateEvent",
+    "import net.neoforged.neoforge.client.event.RenderHighlightEvent;": "import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;",
+    "RenderTooltipEvent.Color": "RenderTooltipEvent.Texture"
+]
+eventAliases.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/event\.setBackground\(DeskTooltips\.PLATE\);\s+event\.setBorderStart\(0\);\s+event\.setBorderEnd\(0\);/,
+        'event.setTexture(net.minecraft.resources.Identifier.fromNamespaceAndPath("folkways_core", "desk"));')
+}
+
+// Keep the projection bound until every card vertex has been consumed.
+def cards = [
+    "RenderSystem.getProjectionMatrix()": "minecraft.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState.projectionMatrix",
+    "VertexSorting sorting = RenderSystem.getVertexSorting();": "RenderSystem.backupProjectionMatrix();",
+    "try (MemoryStack stack = MemoryStack.stackPush()) {":
+        'try (var matrixBuffer = new net.minecraft.client.renderer.ProjectionMatrixBuffer("Folkways card"); MemoryStack stack = MemoryStack.stackPush()) {',
+    "RenderSystem.setProjectionMatrix(new Matrix4f(projection).m22(-1.0F).m32(-depth), sorting);":
+        "RenderSystem.setProjectionMatrix(matrixBuffer.getBuffer(new Matrix4f(projection).m22(-1.0F).m32(-depth)), RenderSystem.getProjectionType());",
+    "RenderSystem.setProjectionMatrix(projection, sorting);": "RenderSystem.restoreProjectionMatrix();"
+]
+cards.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/minecraft\.getItemRenderer\(\)\.renderStatic\(stack, ItemDisplayContext\.GUI, (?:LightCoordsUtil|LightTexture)\.FULL_BRIGHT,\s+OverlayTexture\.NO_OVERLAY, poseStack, buffers, minecraft\.level, 0\);/,
+        "CardRender.drawItem(poseStack, buffers, stack);")
+}
+
+// Both directions now require a handler, including configuration payloads.
+def payloadHandlers = [
+    "Order.TYPE, Order.STREAM_CODEC, VocationOrder::received)":
+        "Order.TYPE, Order.STREAM_CODEC, VocationOrder::received, VocationOrder::received)",
+    "registrar.playBidirectional(type, codec, handler)": "registrar.playBidirectional(type, codec, handler, handler)"
+]
+
+// NeoForge rejects subscriptions to the abstract base event. The shared
+// overlay handler listens at two stages, the remaining listeners at one.
+def stageListeners = [
+    "void render(RenderLevelStageEvent event)": "void render(RenderLevelStageEvent.AfterTranslucentBlocks event)",
+    "(RenderLevelStageEvent event) ->": "(RenderLevelStageEvent.AfterTranslucentBlocks event) ->",
+    "public static void onRenderLevel(RenderLevelStageEvent event) {": """public static void translucent(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+        onRenderLevel(event);
+    }
+
+    @SubscribeEvent
+    public static void opaque(RenderLevelStageEvent.AfterOpaqueFeatures event) {
+        onRenderLevel(event);
+    }
+
+    private static void onRenderLevel(RenderLevelStageEvent event) {"""
+]
+(stageListeners + payloadHandlers).each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

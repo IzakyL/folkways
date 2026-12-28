@@ -1,0 +1,286 @@
+apply plugin: "base"
+ext.platformRoot = file("..")
+// 26.x ships official names. Earlier versions need an intermediary remap.
+def remap = !minecraft_version.startsWith("26.")
+def modern = minecraft_version in ["1.21.11", "26.4.1"]
+def loaderVersion = "0.20.1"
+ext.archiveTask = remap ? "remapJar" : "jar"
+apply from: "../../gradle/platforms.gradle"
+
+project(":starlarkRuntime") {
+    layout.buildDirectory = rootProject.layout.buildDirectory.dir("starlarkRuntime")
+}
+
+configure(platformMods) { mod ->
+    apply plugin: "java-library"
+    apply plugin: remap ? "net.fabricmc.fabric-loom-remap" : "net.fabricmc.fabric-loom"
+    ext.modName = "folkways-${name}"
+    ext.loaderName = "fabric"
+    // These Minecraft classes have extra constructors or fields on Forge and NeoForge.
+    if (name in ["core", "vanilla"] || (modern && name == "airline") || (!remap && name == "assistant")) {
+        def namespace = remap ? (modern ? "named-modern" : "named") : "official"
+        def access = rootProject.file("../loader/fabric/access/${namespace}")
+        if (name == "core") sourceSets.main.resources.srcDir access
+        loom.accessWidenerPath = new File(access, "folkways.accesswidener")
+    }
+    if (name == "core") {
+        ext.platformOverrides = ["io/github/izakyl/folkways/core/item/api/ItemStacks.java"]
+        platformOverrides.add("io/github/izakyl/folkways/core/build/mixin/FireDamageMixin.java")
+        platformOverrides.add("io/github/izakyl/folkways/core/shell/cookery/api/KitchenBindings.java")
+        if (minecraft_version == "1.20.1") {
+            platformOverrides.add("io/github/izakyl/folkways/core/shell/fxntstorage/StorageIntegration.java")
+        }
+        if (minecraft_version == "26.4.1" && name == "core") {
+            platformOverrides.add("io/github/izakyl/folkways/core/base/client/ClientScreen.java")
+            platformOverrides.add("io/github/izakyl/folkways/core/front/api/ui/VertexDelegate.java")
+        }
+        if (minecraft_version == "1.21.11") {
+            platformOverrides.add("io/github/izakyl/folkways/core/shell/diorama/MapLayer.java")
+            platformOverrides.add("io/github/izakyl/folkways/core/base/persist/DataFiles.java")
+        }
+        if (modern) {
+            platformOverrides.addAll([
+                "io/github/izakyl/folkways/core/base/GameVersion.java",
+                "io/github/izakyl/folkways/core/front/api/StructureModel.java",
+                "io/github/izakyl/folkways/core/build/district/client/WarningLines.java",
+                "io/github/izakyl/folkways/core/front/api/ui/OverlayVertices.java",
+                "io/github/izakyl/folkways/core/front/client/DebugLayers.java",
+                "io/github/izakyl/folkways/core/front/client/OverlayTiming.java",
+                "io/github/izakyl/folkways/core/front/client/GhostModels.java",
+                "io/github/izakyl/folkways/core/front/client/GhostBuffers.java",
+                "io/github/izakyl/folkways/core/front/client/Fading.java",
+                "io/github/izakyl/folkways/core/front/client/GuiQuads.java",
+                "io/github/izakyl/folkways/core/front/client/GhostPasses.java",
+                "io/github/izakyl/folkways/core/shell/chiselsandbits/CandBModel.java",
+                "io/github/izakyl/folkways/core/base/StackIdentity.java",
+                "io/github/izakyl/folkways/core/base/persist/Reader.java",
+                "io/github/izakyl/folkways/core/base/persist/Required.java",
+                "io/github/izakyl/folkways/core/base/persist/WorldData.java",
+                "io/github/izakyl/folkways/core/world/client/RoomRendering.java",
+                "io/github/izakyl/folkways/core/mixin/ExplosionDamageMixin.java",
+                "io/github/izakyl/folkways/core/world/api/BlockEntityData.java"
+            ])
+        }
+    }
+    if (name == "assistant" && modern) {
+        ext.platformOverrides = ["io/github/izakyl/folkways/assistant/sandbox/SandboxWorld.java"]
+    }
+    if (name == "airline") {
+        ext.platformOverrides = ["io/github/izakyl/folkways/airline/TowerLifecycle.java"]
+        if (modern) platformOverrides.add("io/github/izakyl/folkways/airline/MapVertices.java")
+    }
+    if (name == "vanilla") {
+        if (!modern) apply from: rootProject.file("../loader/fabric/cookery-scenes.gradle")
+        ext.platformOverrides = [
+            "io/github/izakyl/folkways/vanilla/cookery/CookeryRecipes.java",
+            "io/github/izakyl/folkways/vanilla/cookery/KitchenFeatures.java",
+            "io/github/izakyl/folkways/vanilla/cookery/dining/TableSlots.java"
+        ]
+        if (modern) {
+            platformOverrides.add("io/github/izakyl/folkways/vanilla/person/ResidentArmorRendering.java")
+            apply from: rootProject.file("../minecraft/26.1.2/renderers.gradle")
+        }
+        if (minecraft_version == "26.4.1") {
+            platformOverrides.add("io/github/izakyl/folkways/vanilla/farming/CropRules.java")
+        }
+    }
+    apply from: rootProject.file("../loader/fabric/ui.gradle")
+    apply from: rootProject.file("../../gradle/shared-mod.gradle")
+    apply from: rootProject.file("../loader/fabric/metadata.gradle")
+
+    if (minecraft_version == "1.20.1") {
+        apply from: rootProject.file("../minecraft/1.20.1/resources.gradle")
+    } else if (modern) {
+        apply from: rootProject.file("../minecraft/26.1.2/resources.gradle")
+    } else {
+        sourceSets.main.resources.srcDir new File(rootProject.platformRoot, "common/${name}/src/main/resources")
+    }
+
+    tasks.withType(Test).configureEach {
+        systemProperty "folkways.configDir", new File(temporaryDir, "config").absolutePath
+    }
+
+    repositories {
+        maven {
+            url = "https://maven.neoforged.net/releases/"
+            content {
+                includeGroup "org.apache.maven"
+                includeGroup "com.google.code.findbugs"
+            }
+        }
+    }
+    dependencies {
+        minecraft "com.mojang:minecraft:${minecraft_version}"
+        if (remap) {
+            mappings loom.officialMojangMappings()
+        }
+        def scope = remap ? "modImplementation" : "implementation"
+        add(scope, "net.fabricmc:fabric-loader:${loaderVersion}")
+        add(scope, "net.fabricmc.fabric-api:fabric-api:${fabric_api}")
+        compileOnly "com.google.code.findbugs:jsr305:3.0.2"
+        testImplementation "junit:junit:4.13.2"
+    }
+
+    // The same synchronized Fabric dependencies are used at compile time and by Blockwright.
+    def manifest = new File(rootProject.repositoryDir, ".blockwright/fabric/${minecraft_version}/mods.json")
+    if (manifest.isFile()) {
+        def mods = new groovy.json.JsonSlurper().parse(manifest)
+        mods.each { id, paths ->
+            if (id == "fabric_language_kotlin" || (minecraft_version == "1.20.1" && id == "chiselsandbits")) {
+                mod.dependencies.add("compileOnly", zipTree(mod.files(paths).singleFile).matching {
+                    include "META-INF/jars/lz4-pure-java-*.jar", "META-INF/jars/kotlin-stdlib-*.jar"
+                })
+            }
+            if (minecraft_version == "1.21.1" && id in ["ponder", "sophisticatedcore"]) {
+                mod.dependencies.add("modCompileOnly", zipTree(mod.files(paths).singleFile).matching {
+                    include "META-INF/jars/forgeconfigapiport-*.jar", "META-INF/jars/transfer-*.jar", "META-INF/jars/core-*.jar"
+                })
+            }
+            if (id == "create" && minecraft_version == "1.20.1") {
+                mod.ext.createBundle = mod.files(paths)
+                mod.apply from: rootProject.file("../loader/fabric/create.gradle")
+            } else if (minecraft_version == "1.20.1" && id == "geckolib") {
+                mod.ext.geckolibBundle = mod.files(paths)
+                mod.apply from: rootProject.file("../loader/fabric/geckolib.gradle")
+            } else if (id == "elementa") {
+                // Elementa is game-independent. UniversalCraft below must follow the game's mappings.
+                mod.dependencies.add("compileOnly", mod.files(paths))
+            } else if (!(id in ["fabric_api", "fabric_language_kotlin", "jecharacters5", "iris", "sodium"]) && !id.startsWith("folkways_")) {
+                mod.dependencies.add(remap ? "modCompileOnly" : "compileOnly", mod.files(paths))
+            }
+        }
+    }
+
+    processResources {
+        // Simulated has no Fabric release on these game versions.
+        exclude "data/folkways_core/recipe/*typewriter*.json",
+            "data/folkways_core/loot_table/blocks/anonymous_typewriter.json",
+            "data/folkways_core/loot_table/blocks/control_terminal.json"
+        if (mod.minecraft_version == "1.20.1") {
+            from(new File(rootProject.platformRoot, "common/${mod.name}/src/main/resources")) {
+                include "folkways-vanilla-cookery-stockpot.mixins.json", "folkways-vanilla-cookery-spit.mixins.json",
+                    "folkways-core-create-rail.mixins.json", "folkways-core-create-actuator.mixins.json",
+                    "folkways-core-create-build.mixins.json", "folkways-core-create-dispatch.mixins.json",
+                    "folkways-core-cbc.mixins.json"
+                filter { line -> line.replace("JAVA_21", "JAVA_17") }
+            }
+        }
+        def metadata = [version: project.version, minecraft: project.minecraft_version,
+                        loader: loaderVersion, javaVersion: project.java_release]
+        inputs.properties(metadata)
+        filesMatching(["fabric.mod.json", "folkways*fabric.mixins.json"]) {
+            expand metadata
+        }
+        // Loom also parses the input descriptors, so keep them valid before expansion.
+        if (mod.name in ["core", "vanilla"] || (mod.name == "assistant" && mod.minecraft_version == "1.20.1")) {
+            def missing = mod.absentIntegrations
+            inputs.property("missingIntegrations", missing.sort())
+            if ("kaleidoscope_cookery" in missing) exclude "folkways_core.cookery.mixins.json"
+            if ("kaleidoscope_cookery" in missing) exclude "folkways-vanilla-cookery-*.mixins.json"
+            if ("ponder" in missing) exclude "folkways-ponder-fabric.mixins.json"
+            if ("chiselsandbits" in missing) exclude "folkways-chiselsandbits-fabric.mixins.json"
+            doLast {
+                def update = { name, configure ->
+                    def file = new File(destinationDir, name)
+                    def descriptor = new groovy.json.JsonSlurper().parse(file, "UTF-8")
+                    configure(descriptor)
+                    file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(descriptor)) + "\n", "UTF-8")
+                }
+                if (mod.name == "assistant") {
+                    update("folkways-assistant-fabric.mixins.json") { it.mixins.add("PlayerLanguageMixin") }
+                    return
+                }
+                if (mod.name == "vanilla") {
+                    update("fabric.mod.json") {
+                        def vanilla = "io.github.izakyl.folkways.vanilla"
+                        if (!missing.contains("ponder")) it.entrypoints.client.add("${vanilla}.VanillaLessons")
+                        if (!missing.contains("chiselsandbits")) {
+                            it.entrypoints.folkways.add("${vanilla}.chiselsandbits.CandBPatterns::install")
+                        }
+                        if (!missing.contains("kaleidoscope_cookery")) {
+                            it.entrypoints.folkways.add("${vanilla}.cookery.CookeryPlugin::install")
+                            it.mixins.add("folkways-vanilla-cookery-stockpot.mixins.json")
+                            it.mixins.add("folkways-vanilla-cookery-spit.mixins.json")
+                        }
+                        if (!missing.contains("create")) it.entrypoints.folkways.add("${vanilla}.create.CreateEvents")
+                    }
+                    return
+                }
+                update("folkways-world-fabric.mixins.json") {
+                    if (modern) it.mixins.add("UpgradeInput")
+                    if (mod.minecraft_version != "1.20.1") it.mixins.add("PathfindingContextMixin")
+                }
+                update("folkways-fabric.mixins.json") {
+                    if (!missing.contains("sable")) it.mixins.add("SableAssemblyMixin")
+                    if (!missing.contains("accessories")) {
+                        it.mixins.addAll(["AccessoriesResidentSlotsMixin", "AccessoriesHolderAccessor"])
+                    }
+                    if (!missing.contains("storagedrawers")) {
+                        it.mixins.addAll(["DrawerControllerAccessor", "DrawerSlotAccessor"])
+                    }
+                }
+                update("fabric.mod.json") {
+                    def shell = "io.github.izakyl.folkways.core.shell"
+                    def hooks = it.entrypoints.folkways ?: []
+                    if (!missing.contains("ponder")) {
+                        it.mixins.add("folkways-ponder-fabric.mixins.json")
+                        it.entrypoints.client.add("io.github.izakyl.folkways.core.build.BuildScene::declare")
+                        it.entrypoints.client.add("io.github.izakyl.folkways.core.front.client.ponder.PonderEvents")
+                    }
+                    it.mixins.add(mod.minecraft_version == "1.20.1"
+                        ? "folkways-toms-legacy-fabric.mixins.json" : "folkways-toms-fabric.mixins.json")
+                    if (!missing.contains("diorama")) it.entrypoints.diorama = ["${shell}.diorama.DioramaOverhead"]
+                    if ("emi" in missing) it.entrypoints.remove("emi")
+                    if (!missing.contains("accessories")) {
+                        it.entrypoints.folkways_accessories = ["${shell}.accessories.AccessoriesIntegration::install"]
+                    }
+                    if (!missing.contains("storagedrawers")) {
+                        it.entrypoints.folkways_storagedrawers = ["${shell}.storage.drawers.DrawersIntegration::install"]
+                    }
+                    if (!missing.contains("colossalchests")) {
+                        it.entrypoints.folkways_colossalchests = ["${shell}.colossalchests.ChestsIntegration::install"]
+                    }
+                    if (!missing.contains("functionalstorage_fabric")) {
+                        it.entrypoints.folkways_functionalstorage = ["${shell}.storage.functionalfabric.FunctionalIntegration::install"]
+                    }
+                    if (!missing.contains("mekanism")) {
+                        it.entrypoints.folkways_mekanism = ["${shell}.mekanism.QioIntegration::install"]
+                    }
+                    if (!missing.contains("fxntstorage")) {
+                        it.entrypoints.folkways_fxntstorage_refabricated = ["${shell}.fxntstorage.StorageIntegration::install"]
+                    }
+                    if (!missing.contains("sophisticatedstorage")) {
+                        def storage = "${shell}.storage.sophisticated"
+                        it.entrypoints.folkways_sophisticatedstorage = ["${storage}.StorageIntegration::install"]
+                        it.entrypoints.folkways_sophisticatedbackpacks = ["${storage}.BackpacksIntegration::install"]
+                    }
+                    if (!missing.contains("chiselsandbits")) {
+                        it.mixins.add("folkways-chiselsandbits-fabric.mixins.json")
+                        hooks.add("${shell}.chiselsandbits.CandBIntegration::install")
+                    }
+                    if (!missing.contains("kaleidoscope_cookery")) {
+                        it.mixins.add("folkways_core.cookery.mixins.json")
+                        hooks.add("${shell}.cookery.FabricCookery")
+                    }
+                    if (!missing.contains("create")) {
+                        hooks.add("${shell}.create.CreateIntegration")
+                        ["rail", "actuator", "build", "dispatch"].each { feature ->
+                            it.mixins.add("folkways-core-create-${feature}.mixins.json")
+                        }
+                    }
+                    if (!missing.contains("createbigcannons")) it.mixins.add("folkways-core-cbc.mixins.json")
+                    if (!modern) it.mixins.add("folkways-network-fabric.mixins.json")
+                    if (mod.minecraft_version != "1.20.1") it.mixins.add("folkways-core-combat.mixins.json")
+                    if (!missing.contains("sable")) hooks.add("${shell}.structure.SableIntegration")
+                    if (!missing.contains("ae2")) hooks.add("${shell}.ae2.FabricNetworks")
+                    if (!missing.contains("refinedstorage")) hooks.add("${shell}.rs2.FabricNetworks")
+                    if (mod.minecraft_version == "1.20.1") {
+                        it.entrypoints.client.add("io.github.izakyl.folkways.core.front.api.ui.GlyphReload")
+                        hooks.add("${shell}.structure.FabricFrames")
+                    }
+                    if (hooks) it.entrypoints.folkways = hooks
+                }
+            }
+        }
+    }
+}

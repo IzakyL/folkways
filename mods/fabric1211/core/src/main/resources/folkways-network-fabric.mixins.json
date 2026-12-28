@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "io.github.izakyl.folkways.core.shell.crafting.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "io.github.izakyl.folkways.core.shell.crafting.NetworkMixinPlugin",
+  "mixins": [
+    "Rs2CraftingInsertMixin",
+    "Rs2CommissionMixin",
+    "Rs2TaskSnapshotMixin",
+    "Rs2TerminalMenuMixin",
+    "Rs2MenuOpenerMixin",
+    "Rs2GridDataMixin",
+    "Rs2RepositoryAccessor"
+  ],
+  "client": [
+    "Rs2TerminalScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

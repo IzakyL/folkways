@@ -104,8 +104,8 @@ test("residents build sealed interiors, a tower, a cantilever and an excavation 
 
 const HEIGHT = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.construction.height", side: "server", source: javaTask({
-    imports: ["net.minecraft.world.level.levelgen.Heightmap", "net.minecraft.core.BlockPos", "net.minecraft.core.Direction",
-      "net.minecraft.world.level.block.*", "net.minecraft.world.level.block.state.properties.BedPart",
+    imports: ["net.minecraft.world.level.levelgen.Heightmap", "net.minecraft.core.BlockPos",
+      "net.minecraft.world.level.block.Blocks",
       "net.minecraft.world.Container", "net.minecraft.world.item.*"],
     body: `
 var level=ctx.server().overworld();int y=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,0,0)+8;
@@ -116,10 +116,6 @@ var members=new ArrayList<Object>();
 for(int x:new int[]{-6,-8}){var at=new BlockPos(x,y,0);level.setBlock(at,Blocks.CHEST.defaultBlockState(),2);
  members.add(Map.of("x",x,"y",y,"z",0));
  if(x==-8){var chest=(Container)level.getBlockEntity(at);for(int slot=0;slot<27;slot++)chest.setItem(slot,new ItemStack(Items.BREAD,64));chest.setChanged();}}
-for(int i=0;i<3;i++){var at=new BlockPos(-8+i*3,y,-5);
- level.setBlock(at,Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.PART,BedPart.FOOT),3);
- level.setBlock(at.north(),Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH).setValue(BedBlock.PART,BedPart.HEAD),3);
- members.add(Map.of("x",at.getX(),"y",y,"z",at.getZ()));}
 return Sync.stamp(Map.of("y",y,"members",members));`,
   }),
 });

@@ -1,9 +1,11 @@
+import { target } from "../shared/harness/platform";
+import { entityNameNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { seedInstance } from "@izakyl/blockwright-client";
 import { createServer } from "node:http";
-import { defineTask, javaTask, media, tick, world } from "@izakyl/blockwright-minecraft";
+import { media, tick, world } from "@izakyl/blockwright-minecraft";
 import { mkdirSync } from "node:fs";
-import { ENABLE, EXCHANGE, LANGUAGE, NAME_VISIBLE, PLACE, SCENE, START } from "../shared/talk/talk-tasks";
+import { AI_ENABLE, ENABLE, EXCHANGE, LANGUAGE, NAME_VISIBLE, PLACE, SCENE, START } from "../shared/talk/talk-tasks";
 import { foundColonyFast, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { markSeeded, seededServer } from "../shared/harness/mod-settings";
@@ -24,6 +26,9 @@ test("resident conversations render alternating localized speech bubbles", async
       client: { instance: `talk-client-${run}`, trace: tracePath("e2e", "talk-client") },
       snapshot: { entityTypes: ["folkways_vanilla:resident"] } });
     const { server, client } = pair;
+    // Residents side by side may strike up a conversation of their own in any tick. The client takes none until the
+    // staged one starts, which then keeps the pair from another for longer than the test runs.
+    expect(await client.run(ENABLE, { enabled: false })).toBe(false);
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
     const colony = await foundColonyFast(server, client, player.name, { origin, residentCount: 2 });
@@ -37,6 +42,7 @@ test("resident conversations render alternating localized speech bubbles", async
     await expect.poll(async () => { await tick.step(server, 5); await frames(client, 2); return client.run(SCENE, scene); },
       { timeout: 30_000, intervals: [100] }).toBe(true);
     const start = { colony: String(colony.evidence.colonyId), first: scene.first, second: scene.second };
+    expect(await client.run(ENABLE, { enabled: true })).toBe(true);
     expect(await server.run(START, start)).toBe(true);
     await expect.poll(async () => { await frames(client, 2); return (await client.run(EXCHANGE, undefined)).count; },
       { timeout: 30_000, intervals: [100] }).toBe(1);
@@ -67,7 +73,7 @@ test("resident conversations render alternating localized speech bubbles", async
     }
     expect(seen[0]).toBe(seen[3]); expect(seen[1]).toBe(seen[2]); expect(seen[0]).not.toBe(seen[1]);
     // A visible custom name exercises the gap between the vanilla nameplate and the bubble.
-    await world.command(server, `data merge entity ${seen[3]} {CustomName:'{"text":"Speaker"}',CustomNameVisible:1b}`);
+    await world.command(server, `data merge entity ${seen[3]} {CustomName:${entityNameNbt("Speaker")},CustomNameVisible:1b}`);
     await expect.poll(async () => { await tick.step(server, 5); await frames(client, 2);
       return client.run(NAME_VISIBLE, { uuid: seen[3] }); }, { timeout: 30_000 }).toBe(true);
     await media.screenshot(client, { path: `${SHOTS}/nameplate.png`, settleTerrain: false });
@@ -97,12 +103,6 @@ test("resident conversations render alternating localized speech bubbles", async
   finally { await pair?.teardown(testInfo); }
 });
 
-const AI_ENABLE = defineTask<{ enabled: boolean }, boolean>({ name: "folkways.talk.e2e.ai-enabled", side: "client",
-  source: javaTask({ imports: ["io.github.izakyl.folkways.talk.TalkConfig", "net.neoforged.neoforge.common.ModConfigSpec"], body: `
-var field = TalkConfig.class.getDeclaredField("AI"); field.setAccessible(true);
-((ModConfigSpec.BooleanValue)field.get(null)).set(Args.of(ctx).flag("enabled", true)); return TalkConfig.ai();
-` }) });
-
 test("AI conversations use generated bubbles and fall back safely", async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);
   mkdirSync(SHOTS, { recursive: true });
@@ -124,7 +124,13 @@ test("AI conversations use generated bubbles and fall back safely", async ({}, t
   if (!address || typeof address === "string") { throw new Error("Missing provider address"); }
   const run = newRunId(); const clientName = `talk-ai-client-${run}`;
   const seed = seedInstance(clientName, { cwd: REPO_ROOT });
-  seed.write("config/folkways_talk-client.toml", "residentTalk = true\ngenerateWithAi = true\nmaxConcurrentRequests = 8\n");
+  if (target().loader === "fabric") {
+    seed.write("config/folkways/TalkSettings.json", JSON.stringify({
+      residentTalk: true, generateWithAi: true, maxConcurrentRequests: 8,
+    }));
+  } else {
+    seed.write("config/folkways_talk-client.toml", "residentTalk = true\ngenerateWithAi = true\nmaxConcurrentRequests = 8\n");
+  }
   // Talk reads the shared jpi-mini profile chosen for it, with the key stored under profile.<id>.
   seed.write("config/jpi-mini/profiles.json", JSON.stringify({ version: 1, profiles: [{ id: "talk-test", provider: "openai-compatible",
     name: "", baseUrl: `http://127.0.0.1:${address.port}/v1`, model: "test-model", imageInput: false }], selections: { folkways_talk: "talk-test" } }));
@@ -136,6 +142,7 @@ test("AI conversations use generated bubbles and fall back safely", async ({}, t
       client: { instance: clientName, trace: tracePath("e2e", "talk-ai-client") },
       snapshot: { entityTypes: ["folkways_vanilla:resident"] } });
     const { server, client } = pair;
+    expect(await client.run(ENABLE, { enabled: false }), "no conversation but the staged ones").toBe(false);
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
     const colony = await foundColonyFast(server, client, player.name, { origin, residentCount: 2 });
@@ -151,6 +158,7 @@ test("AI conversations use generated bubbles and fall back safely", async ({}, t
     // The first frames are off-screen: the exchange must wait rather than ask AI or choose templates.
     await world.command(server, `tp ${player.name} ${scene.x} ${origin.y} ${scene.z - 7} 180 0`);
     await tick.step(server, 5); await frames(client, 4);
+    expect(await client.run(ENABLE, { enabled: true })).toBe(true);
     expect(await server.run(START, start)).toBe(true);
     await expect.poll(async () => { await frames(client, 2); return (await client.run(EXCHANGE, undefined)).mode; }).toBe("pending");
     expect(requests).toHaveLength(0);

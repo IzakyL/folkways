@@ -304,17 +304,31 @@ public final class BlockWatchGameTests {
     public static void firstWriteDuringChunkLoad(GameTestHelper helper) {
         var level = helper.getLevel();
         ChunkPos origin = new ChunkPos(helper.absolutePos(BlockPos.ZERO));
+        // A chunk on its way out is not there now either, yet comes back without loading again. So the next one is tried
+        // until one loads.
         int x = origin.x + 8;
-        // A chunk still held in memory would come back without loading.
-        while (((BlockWatch.ChunkLookup) level.getChunkSource()).folkways$heldChunk(ChunkPos.asLong(x, origin.z)) != null) {
-            x++;
+        for (int tried = 0; tried < 16; tried++, x++) {
+            while (((BlockWatch.ChunkLookup) level.getChunkSource()).folkways$heldChunk(ChunkPos.asLong(x, origin.z)) != null) {
+                x++;
+            }
+            if (writtenWhileLoading(helper, new ChunkPos(x, origin.z))) {
+                helper.succeed();
+                return;
+            }
         }
-        ChunkPos target = new ChunkPos(x, origin.z);
+        helper.fail("no chunk loaded");
+    }
+
+    /** Whether the chunk loaded when asked for; its first write must then have been delivered. */
+    private static boolean writtenWhileLoading(GameTestHelper helper, ChunkPos target) {
+        var level = helper.getLevel();
         BlockPos at = target.getBlockAt(8, level.getMaxBuildHeight() - 2, 8);
         List<List<BlockWatch.Change>> batches = new ArrayList<>();
+        boolean[] loaded = {false};
         Consumer<ChunkEvent.Load> firstWrite = event -> {
             if (event.getLevel() == level && event.getChunk() instanceof LevelChunk chunk
                     && chunk.getPos().equals(target)) {
+                loaded[0] = true;
                 var attachment = (BlockWatch.Attachment) chunk.getSection(chunk.getSectionIndex(at.getY()));
                 helper.assertTrue(attachment.folkways$watch() != null, "watch attached before load event");
                 chunk.setBlockState(at, Blocks.STONE.defaultBlockState(), false);
@@ -328,11 +342,11 @@ public final class BlockWatchGameTests {
                 NeoForge.EVENT_BUS.unregister(firstWrite);
             }
             BlockWatch.flush(level.getServer());
-            helper.assertTrue(batches.stream().flatMap(List::stream).anyMatch(change ->
+            helper.assertTrue(!loaded[0] || batches.stream().flatMap(List::stream).anyMatch(change ->
                 !change.rebuild() && at.equals(change.cell()) && change.after().is(Blocks.STONE)),
                 "first loading-time write was delivered");
         }
-        helper.succeed();
+        return loaded[0];
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)

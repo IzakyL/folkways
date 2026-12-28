@@ -1,3 +1,4 @@
+import { containerHas } from "../platforms/items";
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
@@ -146,7 +147,7 @@ async function pollForOutput(server: any, watched: Vec[], maxTicks: number) {
     read: async (ticks) => {
       const reads = await settledAll(
         watched.map((at) => () =>
-          world.probe(server, `if items block ${commandPos(at)} container.* ${SMELT_OUTPUT}`)),
+          world.probe(server, containerHas(commandPos(at), SMELT_OUTPUT))),
       );
       for (let index = 0; index < reads.length; index++) {
         if (unwrapSettled(reads[index])) {

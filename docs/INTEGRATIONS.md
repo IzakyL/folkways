@@ -7,6 +7,11 @@ colony, how to start using it and what to expect. Install **Core and Vanilla** f
 jars must come from the same build. Unless a row says *client only*, install the mod on both the
 server and every client.
 
+Unqualified versions in the table refer to NeoForge. The [Forge 1.20.1 profiles](../blockwright-forge.toml)
+pin Create 6.0.8, AstikorCarts Redux 1.2.5, Modular Golems 2.7.9 and Chisels & Bits 20.1.20.
+The Forge build omits Create Simulated, Create: FireFighting Additions, Let it Walk!, Kaleidoscope Orchard and Sable.
+Drop pods, Create: Liberate and Lootr support, and Create Aeronautics airship control are available only on NeoForge 1.21.1.
+
 ## At a glance
 
 | Mod | Folkways jar | Adds |
@@ -14,15 +19,16 @@ server and every client.
 | [Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | Schematic building, trains, elevators, rail laying, ordering through package networks, fan stream readings for facilities |
 | Create Simulated 1.3.2+ (also bundled with Create Aeronautics), with Create | Core | Control hubs: an Anonymous Typewriter linking Control Terminals and facility stations to one resident seat |
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
-| [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
+| [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 (NeoForge), 5.11.4 (Forge) | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
 | [Lootr](https://modrinth.com/mod/lootr) 1.21.1-1.11.38.127 | Core | Lootr containers stay out of colony storage because their contents belong to individual players; **Loot area** collects the ordering player's personal loot |
 | [When Dungeons Arise](https://modrinth.com/mod/when-dungeons-arise) 1.21.1-2.1.68 | — | **Loot area** works on spawners and Lootr containers in bandit villages. |
 | [Sable](https://modrinth.com/mod/sable) | Core | Residents live and work aboard sub-levels such as Create Aeronautics ships |
+| [Valkyrien Skies 2](https://modrinth.com/mod/valkyrien-skies/version/pOkdwuUh) 2.4.11 (Forge 1.20.1) | Core | Track blocks and residents aboard moving ships |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | Walkers as facilities that residents drive to a picked spot |
-| Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline (required) | Airport patterns, surveys, towers and moving landing facilities |
+| NeoForge 1.21.1 — Sable 2.0.6 and Create [6.0.10,6.1) <br> Forge 1.20.1 — Create [6.0.8,6.1) | Folkways Airline (required) | Airport patterns, surveys, towers and moving landing facilities |
 | [AstikorCarts Redux](https://modrinth.com/mod/astikorcarts-redux) 1.2.2+ | Core + Vanilla | Cart lines between stations |
-| [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 | Core | Carved builds and voxel-detail patterns |
+| [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 (NeoForge), 20.1.20 (Forge) | Core | Carved builds and voxel-detail patterns |
 | [Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | A working colony kitchen and rice paddies |
 | [Kaleidoscope Tavern](https://github.com/KaleidoscopeMods/KaleidoscopeTavern) 1.2.0+ | Core + Vanilla | Vineyards, winemaking and bar counters |
 | [Kaleidoscope Orchard](https://modrinth.com/mod/kaleidoscope-orchard) 0.0.2+ | Vanilla | Fruit trees picked or felled, blueberry and strawberry fields |
@@ -41,15 +47,15 @@ server and every client.
 | [Mekanism QIO](https://modrinth.com/mod/mekanism) 10.7.0+ | Core | A QIO network reached through dashboards |
 | [Applied Energistics 2](https://modrinth.com/mod/ae2) 19.0.20-beta–19.x | Core | Terminals as stores, network autocrafting orders, and colony workshops serving the network |
 | [Refined Storage 2](https://modrinth.com/mod/refined-storage) 2.0.9–2.x | Core | Grids as stores, network autocrafting orders, and colony workshops serving the network |
-| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+ | Vanilla, *client only* | Bedrock-format resident models |
+| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+ (NeoForge 1.21.1), [4.8.4,5) (Forge 1.20.1) | Vanilla, *client only* | Bedrock-format resident models |
 | [Touhou Little Maid](https://modrinth.com/mod/touhou-little-maid) 1.5+ | Vanilla | Maid models as resident looks |
 | [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge) 2101.1+ | Core | Hand a colony to a party |
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core, *client only* | Drag items into Folkways filters |
 | [Just Enough Characters](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) [4.5,6) | Core, *client only* | Pinyin search |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core, *client only* | Colony Book aims along its crosshair |
-| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.16) | Core, *client only* | Distant map in the view from above |
-| [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core, *client only* | Its overlays hide in the View from above |
-| [Iris](https://modrinth.com/mod/iris) | Core, *client only* | Zone and path overlays cast no shader shadows |
+| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.16) (NeoForge 1.21.1), 0.15.1 (Forge, NeoForge 26.1.2 and Fabric through 1.21.11) | Core, *client only* | Distant map in the view from above |
+| [AppleSkin](https://modrinth.com/mod/appleskin) 2.5.x (Minecraft 1.20.1), 3.0.x (later versions) | Core, *client only* | Its overlays hide in the View from above |
+| [Iris](https://modrinth.com/mod/iris) | Core, *client only* | Zone, room and path overlays cast no shader shadows |
 
 ### Switching integrations off
 
@@ -109,7 +115,8 @@ hydrant cabinet, or borrow an extinguisher and refill it with water from the zon
 
 ### Create Big Cannons
 
-Supports CBC 5.11.7 with Create 6.0.7 through 6.0.x and Ritchie’s Projectile Library 2.1.2. Residents work a Cannon
+On Forge use CBC 5.11.4 with Create 6.0.8 and Ritchie’s Projectile Library 2.1.1.
+On NeoForge use CBC 5.11.7 with Create 6.0.7 through 6.0.x and Ritchie’s Projectile Library 2.1.2. Residents work a Cannon
 Mount, autocannon or drop mortar as a player does by hand, once the AI agent has made it a facility. Attach
 a Hand Crank to each axis a resident needs to aim. Residents load within CBC's own safety limits; breeches and the
 Cannon Loader are worked through the player's own levers and gearshifts, or loaded at the muzzle. Colony fire control
@@ -117,7 +124,7 @@ avoids colony entities and blocks.
 
 ### Drop pods
 
-With Create, Vanilla adds the **Launch Tube**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
+With Create on NeoForge 1.21.1, Vanilla adds the **Launch Tube**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
 Only a Create **Mechanical Piston** or **Sticky Mechanical Piston** can push a pod into the tube.
 A nearby container cannot load it. Each tube has its own `fire` control and predicted landing point.
 Ask the AI agent to define a facility that shows the landing point and lets you order a resident to fire.
@@ -144,11 +151,19 @@ Residents on high ground can spot enemies farther away and report them to colony
 
 ### Sable
 
+On Minecraft 1.21.1, install Sable 2.0.6 for your loader (Fabric or NeoForge) on the server and all clients.
+
 Residents walk onto and off ships and other sub-levels and keep working aboard while they move; registered blocks
 travel with the ship. Residents can hop between safe footholds within four blocks to cross between structures or to
 the shore.
 
-For a Create Aeronautics airship, tell the AI agent how you want residents to fly it. For example, ask for a
+### Valkyrien Skies 2
+
+On Forge 1.20.1, install Valkyrien Skies 2.4.11 and Kotlin for Forge on the server and every client.
+Core tracks blocks relative to the ship so it can find them as the ship moves or turns.
+To disable this integration, set `valkyrienskies` to `false` in `config/folkways_core-integrations.toml` and restart.
+
+For a Create Aeronautics airship on NeoForge 1.21.1, tell the AI agent how you want residents to fly it. For example, ask for a
 facility that lets you pick a destination on the ground while keeping the current altitude. The facility defines
 which orders appear in **Control**. Registering a barrel aboard or linking a typewriter creates no flight menu.
 
@@ -171,11 +186,14 @@ Jumping, flight and the Remote Controller are left to players.
 
 ### Airports (Folkways Airline)
 
-Airline adds airport drawing patterns, surveys, towers, runways, helipads, taxiways and stands, including moving
-airports on Sable structures. It requires Create 6.0.10 through 6.0.x and Sable 2.0.6. Runways are numbered by heading
-and marked like real ones; connected pavement is taxiable, and unreachable stands or runways are reported. A tower is
-staffed while a resident sits in its seat. Superb Warfare departures and landings queue for the runway in request
-order; bookings are not saved.
+Airline adds airport drawing patterns, surveys, towers, runways, helipads, taxiways and stands. On NeoForge 1.21.1
+it requires Create 6.0.10 through 6.0.x and Sable 2.0.6, including support for moving airports on Sable structures.
+On Forge 1.20.1, fixed airports require Create 6.0.8 through 6.0.x. To build an airport aboard a moving ship,
+also install Valkyrien Skies 2.4.11 and enable its integration in Core.
+
+Runways are numbered by heading and marked like real ones. Connected pavement is taxiable, and unreachable
+stands or runways are reported. A tower is staffed while a resident sits in its seat. Superb Warfare departures
+and landings queue for the runway in request order. Bookings are not saved.
 
 ### AstikorCarts Redux
 
@@ -203,6 +221,19 @@ Upgrading from the older Folkways × Chisels & Bits jar: see the note under [Mod
 
 ## Storage and carried equipment
 
+### Storage versions on Forge 1.20.1
+
+Use the Forge builds for Minecraft 1.20.1. The [Forge profiles](../blockwright-forge.toml) pin Storage Drawers 12.15.1,
+Functional Storage 1.2.14 with Titanium 3.8.37, Sophisticated Storage 1.5.29 and Backpacks 3.26.27 with
+Sophisticated Core 1.5.47, and Colossal Chests 1.8.7 with CyclopsCore 1.22.5. Create: Storage 1.2.7 supports
+storage boxes, placed backpacks and controllers. Its Forge build lacks reserve storage boxes and the compacting
+upgrade for simple boxes.
+
+The network profiles use Mekanism 10.4.16, AE2 15.4.12 with GuideME 20.1.15, Tom’s Simple Storage 1.7.1
+and Refined Storage 1.12.4. In Refined Storage 1, a colony starts an order only when the crafting queue is empty.
+Workshop processing patterns can have up to nine inputs and nine outputs, with 1–64 items per entry. Each ingredient
+uses a single matching item. The Refined Storage 2 instructions below apply to NeoForge 1.21.1.
+
 ### Lootr
 
 With **Loot area**, the squad opens Lootr chests, trapped chests, barrels and shulker boxes for the player who
@@ -223,12 +254,16 @@ their own. Residents may send goods through the network when that saves walking.
 - **Sophisticated Storage / Backpacks:** placed containers and backpacks are stores; controllers and storage IO are
   access points. Crafting, stonecutting and smithing upgrades work as workstations with Vanilla.
 - **Storage Drawers / Functional Storage:** each drawer is a store; controllers and extensions are access points.
+  Fabric 1.20.1 and 1.21.1 use [Functional Storage Fabric 2.0.1](https://modrinth.com/mod/functional-storage-fabric) without Titanium.
 - **Create: Storage:** storage boxes and placed backpacks are stores; its controller only takes goods in.
+  On Fabric 1.20.1, use [Create: Storage Refabricated 0.22](https://modrinth.com/mod/create-storage-refabricated)
+  with Create Fabric 6.0.8.1. Refabricated requires Java 21 on both the server and client.
 - **Tom’s Simple Storage:** connectors and terminals are access points. With Vanilla, a registered terminal gets
   **Colony goods**, to order anything the colony can make **Once** or **Keep in stock**, and **Colony orders**, to
   follow or cancel those requests.
 - **Colossal Chests:** a complete chest is one store.
 - **Mekanism QIO:** take in a QIO Dashboard; it and its drives must be in one dimension. QIO crafting is not used.
+  For QIO on Fabric 1.20.1, install [Mekanism for Fabric 0.1.1.12](https://modrinth.com/mod/mekanism-for-fabric) with Cloth Config.
 
 ### Applied Energistics 2 and Refined Storage 2
 
@@ -296,6 +331,12 @@ Lesson: Golems: put your Modular Golems to work.
 
 ### TACZ and Superb Warfare (Core and Vanilla)
 
+On Forge 1.20.1 the optional combat profiles target TACZ 1.2.0-hotfix2, Superb Warfare 0.8.9.2 and Epic Fight 20.15.3.
+Use the Forge builds of these mods. The [Forge profiles](../blockwright-forge.toml) default to GeckoLib 4.8.6 on
+the client for thread-safe animation variable lookup during parallel model loading. With Superb Warfare 0.8.9.2,
+install Kotlin for Forge 4.13.0 and GeckoLib 4.8.4 on both sides instead. Its client mixin reads model timing fields
+removed in GeckoLib 4.8.5. Install only one version of GeckoLib at a time.
+
 Put a supported gun in an **Equipment profile**'s inventory list, assign residents and keep matching ammunition in
 colony stores, then staff patrol routes or sentry posts or command residents directly. Residents load only real rounds
 and fire at the gun's own pace. Same-colony entities and member players cannot damage one another, and automatic fire
@@ -338,13 +379,15 @@ motions.
 - **FTB Teams:** on the **Members** tab, the founder can **Hand to FTB team**. Members are then
   managed through the party, and the party owner holds the founder's rights and can take the
   colony back.
+  On Fabric, use FTB Teams 2001.3.2 for 1.20.1, 2101.1.12 for 1.21.1 or 2111.1.1 for 1.21.11,
+  with FTB Library and Architectury. On NeoForge 26.1.2, use FTB Teams 26.1.2.5 with FTB Library 26.1.2.13.
 - **JEI / EMI:** drag items from the recipe viewer into Folkways filter and picker slots.
 - **Just Enough Characters:** pinyin search in item and folder pickers, Workforce and Storage.
   If the integration is disabled or incompatible, literal text search still works.
   Pinyin works with [picker syntax](DATAPACKS.md#config-files) and with name searches on the Workforce and Facilities pages, such as `name:zhang`.
 - **Shoulder Surfing Reloaded:** the Colony Book aims along its third-person crosshair.
 - **AppleSkin:** its overlays are hidden with the health and food bars in the View from above.
-- **Iris:** with a shader pack, Folkways zone and path overlays do not cast shadows.
+- **Iris:** with a shader pack, Folkways zone, room and path overlays do not cast shadows.
 
 ### Diorama
 

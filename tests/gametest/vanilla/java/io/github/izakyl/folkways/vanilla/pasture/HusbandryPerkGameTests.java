@@ -89,12 +89,12 @@ public final class HusbandryPerkGameTests {
         var pen = new Pen(UUID.randomUUID(), Livestock.COW, 3, true,
             io.github.izakyl.folkways.core.world.api.WorldPos.of(level, at), java.util.Set.of(at), at.getY(), at.getY());
         BreedingPerks.fed(level, worker(body, effects), first, second, pen);
-        BreedingPerks.born(new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first, second, EntityType.COW.create(level)));
+        BreedingPerks.born(first, second, EntityType.COW.create(level));
         helper.assertValueEqual(level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new net.minecraft.world.phys.AABB(at).inflate(1)).size(), 2,
             "normal child reserves the last target place; no bonus child appears");
         pen = new Pen(pen.zone(), Livestock.COW, 4, true, pen.anchor(), pen.floor(), pen.minY(), pen.maxY());
         BreedingPerks.fed(level, worker(body, effects), first, second, pen);
-        BreedingPerks.born(new net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent(first, second, EntityType.COW.create(level)));
+        BreedingPerks.born(first, second, EntityType.COW.create(level));
         helper.assertValueEqual(level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new net.minecraft.world.phys.AABB(at).inflate(1)).size(), 3,
             "bonus juvenile appears when both children fit the target");
         helper.succeed();

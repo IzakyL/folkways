@@ -14,7 +14,7 @@ const OPEN_TOWER = defineTask<void, Vec>({
   name: "folkways.visual.airport-tower", side: "server",
   source: javaTask({
     imports: [
-      "com.lowdragmc.lowdraglib2.gui.factory.BlockUIMenuType",
+      "io.github.izakyl.folkways.airline.AirportTowerBlock",
       "io.github.izakyl.folkways.airline.AirlineContent",
       "io.github.izakyl.folkways.airline.Airports",
       "net.minecraft.world.level.block.Blocks",
@@ -34,7 +34,7 @@ for (int along = 0; along < 48; along++) {
     }
 }
 Airports.request(level, tower);
-BlockUIMenuType.openUI(player, tower);
+AirportTowerBlock.openPanel(player, tower);
 return Map.of("x", tower.getX(), "y", tower.getY(), "z", tower.getZ());
 `,
   }),

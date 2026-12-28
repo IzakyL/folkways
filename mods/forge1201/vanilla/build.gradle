@@ -1,0 +1,20 @@
+dependencies {
+    api project(":core")
+    modCompileOnly "net.createmod.ponder:Ponder-Forge-1.20.1:1.0.92"
+    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+    compileOnly "io.github.llamalad7:mixinextras-common:0.5.0"
+    annotationProcessor "io.github.llamalad7:mixinextras-common:0.5.0"
+}
+
+mixin {
+    add sourceSets.main, "folkways_vanilla.refmap.json"
+}
+apply from: rootProject.file("mixins.gradle")
+registerMixins(["folkways-vanilla-wares.mixins.json"], ["folkways_vanilla.mixins.json"])
+
+apply from: "toms.gradle"
+apply from: "gecko.gradle"
+apply from: rootProject.file("cookery.gradle")
+apply from: rootProject.file("create.gradle")
+apply from: rootProject.file("weapons.gradle")
+apply from: "mobility.gradle"

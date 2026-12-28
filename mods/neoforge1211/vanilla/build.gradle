@@ -1,0 +1,106 @@
+plugins {
+    id "net.neoforged.moddev"
+    id "java-library"
+    id "maven-publish"
+}
+
+ext.modId = "folkways_vanilla"
+ext.modName = "folkways-vanilla"
+apply from: new File(rootProject.repositoryDir, "gradle/mod.gradle")
+evaluationDependsOn(":core")
+apply from: new File(rootProject.repositoryDir, "gradle/core-gametests.gradle")
+
+// These fixtures access package-private Vanilla types and load with Vanilla.
+sourceSets { vanillaGameTestFixtures }
+neoForge.addModdingDependenciesTo(sourceSets.vanillaGameTestFixtures)
+
+dependencies {
+    vanillaGameTestFixturesImplementation project(":core")
+    vanillaBuildTestImplementation sourceSets.vanillaGameTestFixtures.output
+    vanillaGameTestFixturesImplementation sourceSets.main.output
+    api project(":core")
+
+    compileOnly lib("create"), lib("createfirefightingadd")
+    compileOnly lib("toms_storage")
+    compileOnly lib("geckolib"), lib("epicfight")
+    compileOnly lib("tacz"), lib("superbwarfare"), lib("kotlinforforge")
+    compileOnly lib("kaleidoscope_cookery"), lib("kaleidoscope_tavern"), lib("kaleidoscope_orchard")
+    compileOnly lib("astikorcartsredux")
+    compileOnly("net.createmod.ponder:ponder-neoforge:${project.ponder_version}") {
+        transitive = false
+    }
+
+    gametestImplementation sourceSets.gameTestFixtures.output
+    gametestImplementation sourceSets.vanillaGameTestFixtures.output
+    // The draft tests use native Create tracks through the Core integration.
+    gametestCompileOnly lib("create")
+}
+
+// Optional suites stay out of the base Vanilla test source set.
+["cookeryIntegrationTest", "cookeryTest", "orchardTest", "cartsIntegrationTest"].each { name ->
+    def suite = sourceSets.create(name)
+    neoForge.addModdingDependenciesTo(suite)
+    configurations[suite.compileOnlyConfigurationName].extendsFrom(configurations.gametestCompileOnly)
+    configurations[suite.implementationConfigurationName].extendsFrom(configurations.gametestImplementation)
+    dependencies.add(suite.implementationConfigurationName, sourceSets.main.output)
+}
+dependencies {
+    cookeryTestImplementation sourceSets.gametest.output
+    cookeryTestImplementation sourceSets.cookeryIntegrationTest.output
+}
+
+// Main and test resources share one mod pack; an overlapping test tag must retain the shipped entries.
+tasks.named("processGametestResources") {
+    def forage = new File(rootProject.repositoryDir, "mods/common/vanilla/src/main/resources/data/folkways_vanilla/tags/block/forage.json")
+    def extraForage = sourceSets.gametest.resources.sourceDirectories.singleFile
+        .toPath().resolve("data/folkways_vanilla/tags/block/forage.json").toFile()
+    inputs.file(forage)
+    doLast {
+        def parser = new groovy.json.JsonSlurper()
+        def shipped = parser.parse(forage)
+        def extra = parser.parse(extraForage)
+        def merged = [replace: false, values: shipped.values + extra.values]
+        file("${destinationDir}/data/folkways_vanilla/tags/block/forage.json").text = groovy.json.JsonOutput.toJson(merged) + "\n"
+    }
+}
+
+// Native integration fixtures only join their selected GameTest profiles.
+["taczTest", "warfareTest", "liberateTest", "sableTest", "createTest", "coreCreateTest",
+    "createActuatorFixtures", "createAeronauticsTest", "firefightingTest", "saveUpgradeTest"].each { name ->
+    def suite = sourceSets.create(name)
+    neoForge.addModdingDependenciesTo(suite)
+    configurations[suite.compileOnlyConfigurationName].extendsFrom(configurations.gametestCompileOnly)
+    configurations[suite.implementationConfigurationName].extendsFrom(configurations.gametestImplementation)
+    dependencies.add(suite.implementationConfigurationName, sourceSets.main.output)
+}
+dependencies {
+    createTestImplementation sourceSets.gameTestFixtures.output
+    coreCreateTestImplementation sourceSets.createActuatorFixtures.output
+    createAeronauticsTestImplementation sourceSets.createActuatorFixtures.output
+    saveUpgradeTestCompileOnly lib("kaleidoscope_cookery"), lib("chiselsandbits"),
+        lib("chiselsandbits-api"), lib("chiselsandbits-core"), lib("scena-core")
+    firefightingTestCompileOnly lib("createfirefightingadd")
+    sableTestCompileOnly lib("sable"), lib("sable-companion")
+    warfareTestCompileOnly lib("sable"), lib("sable-companion")
+    warfareTestImplementation project(":airline")
+    // The walker and hull cannon fixtures also probe a copy in the Assistant's sandbox.
+    letItWalkTestImplementation project(":assistant")
+    cbcTestImplementation project(":assistant")
+    cbcTestImplementation sourceSets.letItWalkTest.output
+}
+
+sourceSets { epicfightTest }
+neoForge { addModdingDependenciesTo sourceSets.epicfightTest }
+configurations {
+    epicfightTestCompileOnly.extendsFrom gametestCompileOnly
+    epicfightTestImplementation.extendsFrom gametestImplementation
+}
+dependencies {
+    epicfightTestImplementation sourceSets.main.output
+}
+
+tasks.named("processSaveUpgradeTestResources") {
+    from(new File(rootProject.repositoryDir, "mods/common/core/src/main/resources/data/folkways_core/structure/empty.nbt")) {
+        into "data/folkways_save_upgrade/structure"
+    }
+}

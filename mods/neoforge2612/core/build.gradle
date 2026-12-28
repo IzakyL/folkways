@@ -1,0 +1,57 @@
+def corePath = "io/github/izakyl/folkways/core"
+ext.platformOverrides = [
+    "base/GameVersion.java",
+    "base/StackIdentity.java",
+    "base/persist/Reader.java",
+    "base/persist/Required.java",
+    "base/persist/WorldData.java",
+    "build/district/client/WarningLines.java",
+    "colony/charter/FtbTeamEvents.java",
+    "front/api/ui/OverlayVertices.java",
+    "front/client/DebugLayers.java",
+    "front/api/StructureModel.java",
+    "front/client/GhostModels.java",
+    "front/client/Fading.java",
+    "front/client/GuiQuads.java",
+    "front/client/GhostBuffers.java",
+    "front/client/GhostPasses.java",
+    "shell/chiselsandbits/CandBModel.java",
+    "shell/diorama/MapLayer.java",
+    "shell/crafting/mixin/Rs2TaskSnapshotMixin.java",
+    "item/api/NativeIngredients.java",
+    "resident/api/ResidentData.java",
+    "world/api/BlockEntityData.java"
+].collect { "${corePath}/${it}".toString() }
+
+// LDLib2 ships Taffy as a nested jar, which javac cannot read directly.
+configurations { ldlibBundle }
+def taffy = tasks.register("extractTaffy", Sync) {
+    from { zipTree(configurations.ldlibBundle.singleFile) }
+    include "META-INF/jarjar/taffy-*.jar"
+    into layout.buildDirectory.dir("ldlib")
+}
+
+dependencies {
+    api project(":starlarkRuntime")
+    jarJar project(":starlarkRuntime")
+    def ldlib = "com.lowdragmc.ldlib2:ldlib2-neoforge-26.1:${project.ldlib_version}"
+    api(ldlib) { transitive = false }
+    ldlibBundle(ldlib) { transitive = false }
+    api files(taffy.map { it.outputs.files.asFileTree.matching { include "**/*.jar" } })
+    jarJar(api("net.createmod.catnip:catnip-neoforge:${project.ponder_version}")) { transitive = false }
+    jarJar(api("net.createmod.ponder:ponder-neoforge:${project.ponder_version}")) { transitive = false }
+    jarJar(api("dev.engine-room.flywheel:flywheel-neoforge:${project.flywheel_version}")) { transitive = false }
+}
+
+def installLibrary = tasks.register("copyLdlib", Sync) {
+    from configurations.ldlibBundle
+    into rootProject.layout.buildDirectory.dir("deps")
+}
+rootProject.tasks.named("collectJars") { dependsOn installLibrary }
+
+processResources {
+    inputs.file(project.buildFile)
+    filesMatching("folkways-core-front.mixins.json") {
+        filter { line -> line.replace('"PonderUIMixin"', '"PonderUIMixin", "PonderConfigMixin"') }
+    }
+}

@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "folkways_vanilla",
+  "version": "${version}",
+  "name": "Folkways Vanilla",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "io.github.izakyl.folkways.vanilla.person.PersonClient",
+      "io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlMarks::install"
+    ],
+    "folkways": [
+      "io.github.izakyl.folkways.vanilla.toms.TomsOrdersPlugin",
+      "io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod"
+    ]
+  },
+  "mixins": [
+    "folkways-vanilla-fabric.mixins.json",
+    "folkways-person-fabric.mixins.json",
+    "folkways-wares-fabric.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
+    "java": ">=${javaVersion}",
+    "fabric-api": "*",
+    "folkways_core": "${version}"
+  }
+}

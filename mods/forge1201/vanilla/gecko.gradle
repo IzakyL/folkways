@@ -1,0 +1,37 @@
+// Compile the same optional client library installed by the Forge Blockwright profile.
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/aC5KMoNg/"
+                patternLayout { artifact "[artifact]-[revision].[ext]" }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule "software.bernie.geckolib", "geckolib-forge-1.20.1" }
+    }
+}
+def library = "software.bernie.geckolib:geckolib-forge-1.20.1:4.8.4"
+dependencies {
+    modCompileOnly library
+}
+
+// GeckoLib embeds its expression library via JarJar, but the Java compiler must see
+// the nested types referenced by animation keyframes on the compile classpath.
+configurations.create("geckoDistribution")
+dependencies {
+    geckoDistribution library
+}
+def extract = tasks.register("extractGeckoMath", Sync) {
+    from({ zipTree(configurations.geckoDistribution.singleFile) }) {
+        include "META-INF/jarjar/mclib-20.jar"
+    }
+    into layout.buildDirectory.dir("gecko")
+}
+def mathLibrary = files(layout.buildDirectory.file("gecko/META-INF/jarjar/mclib-20.jar")).builtBy(extract)
+legacyForge.addModdingDependenciesTo sourceSets.test
+dependencies {
+    compileOnly mathLibrary
+    testImplementation library
+    testImplementation mathLibrary
+}

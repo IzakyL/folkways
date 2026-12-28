@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.combat.api.Loadouts;
 import io.github.izakyl.folkways.core.equipment.internal.EquipmentPage;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysPlayerAttachments;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.shell.tacz.TaczGuns;
@@ -44,8 +45,8 @@ public final class TaczProfilePageGameTests {
         Charters.keep(colony, Charter.founded("Gun profiles", player.getUUID()));
         player.setData(FolkwaysPlayerAttachments.CURRENT_COLONY, Optional.of(colony.id()));
         var page = new EquipmentPage();
-        page.build(player);
         try {
+            PanelSession.openBook(player, Optional.empty(), Optional.empty(), page::connect);
             var profiles = LoadoutProfiles.of(colony);
             var profile = profiles.create("Pistols");
             ItemStack gun = new ItemStack(ModItems.MODERN_KINETIC_GUN.get());
@@ -73,6 +74,7 @@ public final class TaczProfilePageGameTests {
             ((IGun) gun.getItem()).setCurrentAmmoCount(gun, 7);
             helper.assertTrue(saved.entries().getFirst().matches(gun), "profile identity survives reloads");
         } finally {
+            PanelSession.forget(player);
             colony.raze();
         }
         helper.succeed();

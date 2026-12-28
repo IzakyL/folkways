@@ -1,0 +1,49 @@
+// Building plans read three-component NBT lists. Preserve the old defaults
+// without changing indexed access on primitive collections elsewhere.
+def names = [
+    "properties.getString(property.getName())": 'properties.getStringOr(property.getName(), "")',
+    "kind.fixed().getString(from)": 'kind.fixed().getStringOr(from, "")',
+    "flag.getAsByte()": "flag.byteValue()",
+    "count.getAsInt()": "count.intValue()",
+    "public int getMinBuildHeight()": "public int getMinY()",
+    ".getMinSection()": ".getMinSectionY()",
+    ".registryOrThrow(Registries.ENCHANTMENT)": ".lookupOrThrow(Registries.ENCHANTMENT)",
+    ".getHolderOrThrow(Enchantments.FORTUNE)": ".getOrThrow(Enchantments.FORTUNE)"
+]
+if (project.name.startsWith("26.")) {
+    names["DAMAGE_FIRE, DANGER_FIRE"] = "FIRE, FIRE_IN_NEIGHBOR"
+    names["DAMAGE_OTHER, DAMAGE_CAUTIOUS, DANGER_OTHER, DANGER_POWDER_SNOW"] =
+        "DAMAGING, DAMAGE_CAUTIOUS, DAMAGING_IN_NEIGHBOR, ON_TOP_OF_POWDER_SNOW"
+    names["IntProvider.CODEC"] = "net.minecraft.util.valueproviders.IntProviders.CODEC"
+}
+if (project.name == "26.4.1") {
+    names["getUncachedNoiseBiome("] = "getUncachedBiome("
+}
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/\b(size|pos|measured|at)\.getInt\(([012])\)/, '$1.getIntOr($2, 0)')
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/\bplayer\.server\b/, "player.level().getServer()")
+}
+
+// Sketch, LocalGround and PrinterLevel must sample attributes from the same
+// backing level as their biome queries. 26.4 removed the biome manager getter.
+def attributes = '''@Override
+    public net.minecraft.world.attribute.EnvironmentAttributeReader environmentAttributes() {
+        return $1.environmentAttributes();
+    }'''
+def readers = project.name == "26.4.1" ? attributes : '$0\n\n    ' + attributes
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/@Override\s+public BiomeManager getBiomeManager\(\) \{\s+return (world|watch\.level\(\)|level)\.getBiomeManager\(\);\s*\}/, readers)
+}
+if (project.name.startsWith("26.")) {
+    // Shading is now a client-only operation. Keep the renderer's own getter.
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/@Override\s+public float getShade\(Direction direction, boolean shade\) \{\s+return ((world|watch\.level\(\))\.getShade\(direction, shade\)|1\.0F);\s*\}/, "// Shading is a client-only operation.")
+    }
+}

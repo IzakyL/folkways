@@ -38,7 +38,7 @@ test("colony orders arrive through a Create logistics network", async ({}, testI
     await cinematicWorld(server);
     const origin = { x: Math.round(grounded.pos.x), y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) };
     const at = (x: number, z: number, dy = 0) => ({ x: origin.x + x, y: origin.y + dy, z: origin.z + z });
-    // Beds and the colony stand sit far behind the yard, out of shot.
+    // The colony stand sits far behind the yard, out of shot.
     const founded = await foundColonyFast(server, client, player, { origin: at(0, -46), residentCount: RESIDENTS });
     const colony_id = founded.evidence.colonyId;
     await cinematicWorld(server);
@@ -163,7 +163,7 @@ test("colony orders arrive through a Create logistics network", async ({}, testI
       ],
       stands: { crafting: at(14, 18), building: at(0, 12), farming: at(20, 10), herding: at(-2, -2), fishing: at(25, 18) } });
     run.note("roles", roles);
-    // Farmers, herders and fishers stay on their own ground between chores rather than going to bed.
+    // Farmers, herders and fishers stay on their own ground between chores rather than leaving the shot.
     const tending = new Set((roles.crew as Array<{ id: string; role: string }>)
       .filter(one => !["crafting", "building"].includes(one.role)).map(one => one.id));
     run.note("kits", await runColonyTask(server, KIT_UP, { colony_id, chests: kitChests }));
@@ -198,7 +198,7 @@ test("colony orders arrive through a Create logistics network", async ({}, testI
     await tick.sprint(server, 100);
     await world.command(server, `execute if items entity ${player} weapon.mainhand folkways_core:colony_book`);
     await world.command(server, `gamemode spectator ${player}`);
-    // Anyone left without work for a few seconds goes to bed far behind the yard, so only work stays in shot.
+    // Anyone left without work for a few seconds waits far behind the yard, so only work stays in shot.
     const benched: string[] = [];
     const idleFor = new Map<string, number>();
     const benchIdle = async () => {
@@ -208,8 +208,8 @@ test("colony orders arrive through a Create logistics network", async ({}, testI
         if (benched.includes(one.id) || tending.has(one.id) || !LEISURE.has(one.what)) { idleFor.delete(one.id); continue; }
         idleFor.set(one.id, (idleFor.get(one.id) ?? 0) + 1);
         if (idleFor.get(one.id)! < 6) continue;
-        const bed = at(benched.length * 2, -46);
-        await tryCommand(server, `tp ${one.id} ${bed.x + 0.5} ${bed.y} ${bed.z + 0.5}`);
+        const spot = at(benched.length * 2, -46);
+        await tryCommand(server, `tp ${one.id} ${spot.x + 0.5} ${spot.y} ${spot.z + 0.5}`);
         await runColonyTask(server, RETIRE, { id: one.id });
         await tryCommand(server, `data merge entity ${one.id} {NoAI:1b}`);
         benched.push(one.id);
@@ -296,7 +296,7 @@ return Map.of("ok",true,"crew",crew);
   }),
 });
 
-// Takes every licence away, so the colony stops handing work to a resident who has gone to bed.
+// Takes every licence away, so the colony stops handing work to a resident waiting off camera.
 // Opens more receiving frogports on the network, each hooked to its own pulley under its own address.
 const OPEN_PORTS = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.promo.logistics-ports",

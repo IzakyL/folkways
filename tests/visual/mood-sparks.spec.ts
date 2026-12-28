@@ -118,9 +118,7 @@ test("positive and negative mood events show a brief reaction without holding th
     const grounded = await waitForGroundedPlayer(server);
     const player = grounded.name;
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
-    await world.command(server, `gamemode creative ${player}`);
     const founding = await foundColonyFast(server, client, player, { origin, residentCount: 1 });
-    await world.command(server, `gamemode survival ${player}`);
     await screen.dismiss(client);
     await world.command(server, "weather clear");
     await world.command(server, "time set noon");

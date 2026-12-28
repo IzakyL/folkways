@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, media, tick, world } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements, typeIntoElement, visibleBox } from "../ldlib2";
+import { DROP_IN_PICKER, DROP_ON_CARD } from "../shared/ui/panel-tasks";
 import {
   foundColonyFast, foundingBox, openColonyPanelViaBook, optInViaBook, waitForGroundedPlayer,
 } from "../shared/colony/colony-founding";
@@ -17,7 +18,7 @@ const POOL = defineTask<void, string>({
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.colony.api.Colonies",
     "io.github.izakyl.folkways.vanilla.person.look.LookPool",
-  ], body: `return LookPool.of(Colonies.all(ctx.server()).getFirst()).save().toString();` }),
+  ], body: `return LookPool.of(Colonies.all(ctx.server()).get(0)).save().toString();` }),
 });
 const FIRST_LOOK = defineTask<void, string>({
   name: "folkways.picker-dialogs.first-look", side: "client",
@@ -31,47 +32,6 @@ return ResidentLooks.pool(Minecraft.getInstance().level.registryAccess()).keySet
 ` }),
 });
 
-const DROP = defineTask<void, string>({
-  name: "folkways.picker-dialogs.drop", side: "client",
-  source: javaTask({ imports: [
-    "net.minecraft.world.item.ItemStack",
-    "net.minecraft.world.item.Items",
-    "io.github.izakyl.folkways.core.front.api.ui.ItemDrops",
-    "com.lowdragmc.lowdraglib2.gui.ui.ModularUI",
-    "net.minecraft.client.Minecraft",
-    "net.minecraft.core.registries.BuiltInRegistries",
-  ], body: `
-var stack=new ItemStack(Items.OAK_LOG);
-var screen=Minecraft.getInstance().screen;
-// The picker's list, not the card's item button, which takes drops of its own.
-var target=ItemDrops.shown(ModularUI.of(screen)).stream().filter(one->one.drop().accepts(stack))
- .filter(one->one.element().getId()==null||!one.element().getId().startsWith("folkways.card."))
- .findFirst().orElseThrow();
-target.drop().take(stack);
-return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-` }),
-});
-
-// An item dragged from a recipe viewer onto the card's item button, with no picker open.
-const DROP_ON_CARD = defineTask<{ item: string }, boolean>({
-  name: "folkways.picker-dialogs.drop-on-card", side: "client",
-  source: javaTask({ imports: [
-    "io.github.izakyl.folkways.core.front.api.ui.ItemDrops",
-    "com.lowdragmc.lowdraglib2.gui.ui.ModularUI",
-    "net.minecraft.client.Minecraft",
-    "net.minecraft.core.registries.BuiltInRegistries",
-    "net.minecraft.resources.ResourceLocation",
-    "net.minecraft.world.item.ItemStack",
-  ], body: `
-var stack=new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(Args.of(ctx).string("item"))));
-var target=ItemDrops.shown(ModularUI.of(Minecraft.getInstance().screen)).stream()
- .filter(one->"${ORDER_ITEM}".equals(one.element().getId())).findFirst().orElseThrow();
-if(!target.drop().accepts(stack))return false;
-target.drop().take(stack);
-return true;
-` }),
-});
-
 const ORDER_SELECTION = defineTask<{ x: number; y: number; z: number }, string[]>({
   name: "folkways.picker-dialogs.order-selection", side: "server",
   source: javaTask({ imports: [
@@ -82,11 +42,11 @@ const ORDER_SELECTION = defineTask<{ x: number; y: number; z: number }, string[]
     "io.github.izakyl.folkways.core.item.api.Goods",
     "net.minecraft.core.registries.BuiltInRegistries",
   ], body: `
-var colony=Colonies.all(ctx.server()).getFirst();
+var colony=Colonies.all(ctx.server()).get(0);
 var args=Args.of(ctx);
 var cell=new BlockPos(((Number)args.value("x")).intValue(),((Number)args.value("y")).intValue(),((Number)args.value("z")).intValue());
-var player=ctx.server().getPlayerList().getPlayers().getFirst();
-var settings=ColonySettings.ofParameters(HeldFacilities.at(player.serverLevel(),colony,cell).orElseThrow().parameters());
+var player=ctx.server().getPlayerList().getPlayers().get(0);
+var settings=ColonySettings.ofParameters(HeldFacilities.at((net.minecraft.server.level.ServerLevel) player.level(),colony,cell).orElseThrow().parameters());
 return settings.items("item").map(Goods::members).orElse(Set.of()).stream()
  .map(item->BuiltInRegistries.ITEM.getKey(item).toString()).toList();
 ` }),
@@ -172,7 +132,7 @@ test("the single-item picker selects the concrete item from a dropped stack", as
     await clickElement(client, { id: ORDER_ITEM });
     await waitForElement(client, { id: "folkways.selector.close" });
     const before = await server.run(ORDER_SELECTION, chest);
-    const droppedItem = await client.run(DROP, undefined);
+    const droppedItem = await client.run(DROP_IN_PICKER, undefined);
     await frames(client, 3);
     expect(await server.run(ORDER_SELECTION, chest)).toEqual(before);
     await clickElement(client, { id: "folkways.selector.confirm" });
@@ -182,7 +142,7 @@ test("the single-item picker selects the concrete item from a dropped stack", as
     }).toEqual([droppedItem]);
     // The card's item button takes a dragged item as it is, without opening the picker.
     await waitForElement(client, { id: "folkways.selector.close" }, { state: "absent" });
-    expect(await client.run(DROP_ON_CARD, { item: "minecraft:oak_planks" })).toBe(true);
+    expect(await client.run(DROP_ON_CARD, { id: ORDER_ITEM, item: "minecraft:oak_planks" })).toBe(true);
     await expect.poll(async () => {
       await tick.sprint(server, 3);
       return server.run(ORDER_SELECTION, chest);

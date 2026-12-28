@@ -68,28 +68,17 @@ export async function openStage(scope: string): Promise<Stage> {
   return { pair, server, client, player, provider, o, at, set, fill };
 }
 
-/** A colony of `looks.length` residents with no trade, each wearing the look asked; beds and rations far behind the sets,
- * and the stores and stations named in `held` taken in as members. */
-export async function castColony(stage: Stage, looks: string[], dorm: Vec, held: Vec[] = []) {
+/** Stage the cast off camera and claim only the stores and stations used in the scenes. */
+export async function castColony(stage: Stage, looks: string[], staging: Vec, held: Vec[] = []) {
   const { server, player, o } = stage;
-  const members: Vec[] = [...held];
-  for (let i = 0; i < looks.length; i++) {
-    const foot = { ...dorm, x: dorm.x + i * 2 };
-    await stage.set(foot, "minecraft:white_bed[part=foot,facing=north]");
-    await stage.set({ ...foot, z: foot.z - 1 }, "minecraft:white_bed[part=head,facing=north]");
-    members.push(foot);
-  }
-  const rations = { ...dorm, x: dorm.x - 2 };
-  await stage.set(rations, `minecraft:chest[facing=north]{Items:[{Slot:0b,id:"minecraft:cooked_beef",count:64},{Slot:1b,id:"minecraft:bread",count:64}]}`);
-  members.push(rations);
-  await world.command(server, `tp ${player} ${dorm.x + 0.5} ${o.y} ${dorm.z + 3.5}`);
+  await world.command(server, `tp ${player} ${staging.x + 0.5} ${o.y} ${staging.z + 3.5}`);
   await world.command(server, `item replace entity ${player} weapon.mainhand with folkways_core:colony_book`);
   await tick.sprint(server, 10);
-  const founded = await foundPromoColonyFast(server, player, members);
+  const founded = await foundPromoColonyFast(server, player, held);
   await world.command(server, `item replace entity ${player} weapon.mainhand with minecraft:air`);
-  // Held into the colony as the motions review film holds its fishers: admission's waiting list takes too long.
+  // Assign each actor its scripted appearance before it enters the world.
   const residents: string[] = (await server.run(ENLIST, { colony: founded.colony_id, looks,
-    x: dorm.x + 0.5, y: dorm.y, z: dorm.z + 3.5 })).residents;
+    x: staging.x + 0.5, y: staging.y, z: staging.z + 3.5 })).residents;
   if (residents.length !== looks.length) throw new Error(`Expected ${looks.length} residents, found ${residents.length}`);
   await licenseCrewFast(server, residents.map(uuid => ({ uuid, trades: [] })));
   for (const uuid of residents) await world.command(server, `data merge entity ${uuid} {Invulnerable:1b}`);

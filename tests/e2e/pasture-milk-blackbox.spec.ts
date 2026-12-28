@@ -1,3 +1,4 @@
+import { containerHas } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { MinecraftTimeoutError, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import {
@@ -173,7 +174,7 @@ async function pollForItem(server: MinecraftServer, chest: Vec, itemId: string, 
   try {
     const r = await world.waitFor(
       server,
-      `if items block ${commandPos(chest)} container.* ${itemId}`,
+      containerHas(commandPos(chest), itemId),
       { maxTicks, stepTicks: BURST },
     );
     return { found: true, ticks: r.ticks as number | null };

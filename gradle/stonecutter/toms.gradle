@@ -1,0 +1,65 @@
+// Keep the order window and the terminal underneath it on the same screen API.
+def extract = project.name.startsWith("26.")
+def single = project.name == "26.4.1"
+def pipeline = single ? "net.minecraft.client.gui.GuiPipeline.TEXTURED" :
+    "net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED"
+def input = "net.minecraft.client.input"
+def terminal = [
+    "resize(Minecraft minecraft, int width, int height)": "resize(int width, int height)",
+    "terminal.resize(minecraft, width, height)": "terminal.resize(width, height)",
+    "super.resize(minecraft, width, height)": "super.resize(width, height)",
+    "button.onPress();": "button.onPress(new ${input}.MouseButtonEvent(x, y, new ${input}.MouseButtonInfo(key, 0)));",
+    "public boolean keyPressed(int key, int scan, int modifiers) {":
+        "public boolean keyPressed(${input}.KeyEvent event) {\n        int key = event.key();",
+    "super.keyPressed(key, scan, modifiers)": "super.keyPressed(event)",
+    'value == Mode.ONCE ? "once" : "keep")))': 'value == Mode.ONCE ? "once" : "keep")), mode)',
+    ".withInitialValue(mode)": " ",
+    "RenderSystem.defaultBlendFunc();": " ",
+    "graphics.blitSprite(SLOT_BUTTON.get(": "graphics.blitSprite(${pipeline}, SLOT_BUTTON.get(",
+    "graphics.blitSprite(image, left, top, width, height)": "graphics.blitSprite(${pipeline}, image, left, top, width, height)"
+]
+def parameters = "GuiGraphics graphics, int mouseX, int mouseY, float delta"
+def signature = single ? "GuiGraphics graphics" : parameters
+def contents = extract ? "extractContents" : "renderContents"
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/(?:renderWidget|extractWidgetRenderState)\(${parameters}\)(?= \{\s+TerminalSprites\.draw)/,
+        "${contents}(${signature})")
+}
+if (!extract) {
+    terminal["RenderSystem.enableBlend();"] = "// GUI_TEXTURED handles blending."
+} else {
+    terminal["public void render(${parameters})"] = "public void extractRenderState(${signature})"
+    terminal["terminal.render(graphics, -1, -1, delta)"] = single ?
+        "graphics.extractWithoutMouse(() -> terminal.extractRenderState(graphics))" :
+        "terminal.extractRenderState(graphics, -1, -1, delta)"
+    terminal["super.render(graphics, mouseX, mouseY, delta)"] = single ?
+        "super.extractRenderState(graphics)" : "super.extractRenderState(graphics, mouseX, mouseY, delta)"
+    terminal["button.render(graphics, x, y, delta)"] = single ?
+        "button.extractRenderState(graphics)" : "button.extractRenderState(graphics, x, y, delta)"
+}
+if (single) {
+    terminal["button.isHoveredOrFocused()"] = "button.isHighlighted()"
+    terminal["widget.visible"] = "widget.isVisible()"
+    terminal["button.visible = open;"] = "button.setVisible(open);"
+    terminal["button.visible"] = "button.isVisible()"
+    terminal["minecraft.setScreen(terminal)"] = "minecraft.gui.setScreen(terminal)"
+    terminal["Minecraft.getInstance().setScreen(new Toms"] = "Minecraft.getInstance().gui.setScreen(new Toms"
+    terminal["Minecraft.getInstance().screen != grid.terminal"] = "Minecraft.getInstance().gui.screen() != grid.terminal"
+    terminal["minecraft.screen == grid.terminal"] = "minecraft.gui.screen() == grid.terminal"
+    terminal["minecraft.screen instanceof Toms"] = "minecraft.gui.screen() instanceof Toms"
+    terminal["renderPanel(graphics, mouseX, mouseY, delta)"] =
+        "renderPanel(graphics, graphics.mouseX(), graphics.mouseY(), graphics.deltaTracker().getGameTimeDeltaPartialTick(false))"
+    terminal["button.renderHint(graphics, mouseX, mouseY)"] = "button.renderHint(graphics, graphics.mouseX(), graphics.mouseY())"
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/extractBackground\(${parameters}\)(?= \{\s+\/\/ The terminal)/, "extractBackground(${signature})")
+    }
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/extractWidgetRenderState\(${parameters}\)(?= \{\s+var font = Minecraft.getInstance\(\).font;\s+String shown)/,
+            "extractWidgetRenderState(${signature})")
+    }
+}
+terminal.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

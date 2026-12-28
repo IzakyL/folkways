@@ -1,0 +1,30 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+// Keep injection lists in their owning packages. Forge requires every injection and a module refmap.
+ext.registerMixins = { List shared, List local ->
+    def resources = rootProject.file("../common/${project.name}/src/main/resources")
+    def refmap = "folkways_${project.name}.refmap.json"
+    def output = layout.buildDirectory.dir("generated/forgeMixins")
+    def configs = tasks.register("generateForgeMixins") {
+        inputs.files(shared.collect { new File(resources, it) })
+        inputs.property("refmap", refmap)
+        outputs.files(shared.collect { output.get().file(it) })
+        doLast {
+            shared.each { name ->
+                def config = new JsonSlurper().parse(new File(resources, name))
+                config.compatibilityLevel = "JAVA_17"
+                config.refmap = refmap
+                config.required = true
+                config.injectors.defaultRequire = 1
+                output.get().file(name).asFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(config)), "UTF-8")
+            }
+        }
+    }
+    processResources {
+        from(configs)
+    }
+    tasks.named("jar") {
+        manifest.attributes("MixinConfigs": (local + shared).join(","))
+    }
+}

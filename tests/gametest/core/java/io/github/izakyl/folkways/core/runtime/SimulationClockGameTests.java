@@ -16,9 +16,9 @@ import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
 import io.github.izakyl.folkways.core.travel.internal.graph.WayGraph;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
-import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Workload;
+import io.github.izakyl.folkways.core.world.api.Stances;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +33,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -98,26 +97,25 @@ public final class SimulationClockGameTests {
         Labor labor = new Labor();
         var ticks = Labor.class.getDeclaredField("simulationTicks");
         ticks.setAccessible(true);
-        var event = new ServerTickEvent.Post(() -> true, server);
         try {
             clock.setFrozen(true);
             clock.setFrozenTicksToRun(0);
             clock.tick();
             for (int i = 0; i < 250; i++) {
-                labor.onServerTick(event);
+                labor.onServerTick(server);
             }
             helper.assertTrue(ticks.getInt(labor) == 0, "frozen server events must not advance labor");
             clock.stepGameIfPaused(1);
             clock.tick();
             helper.assertTrue(!clock.isSteppingForward(), "the final step has no remaining step ticks");
-            labor.onServerTick(event);
+            labor.onServerTick(server);
             helper.assertTrue(ticks.getInt(labor) == 1, "the final simulation step must run labor once");
             clock.tick();
-            labor.onServerTick(event);
+            labor.onServerTick(server);
             helper.assertTrue(ticks.getInt(labor) == 1, "labor must stop again after the step");
             clock.setFrozen(false);
             clock.tick();
-            labor.onServerTick(event);
+            labor.onServerTick(server);
             helper.assertTrue(ticks.getInt(labor) == 2, "unfreezing must resume labor");
         } finally {
             clock.setFrozen(frozen);

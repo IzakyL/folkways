@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { input, screen, tick, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { clickElement, waitForElement } from "../ldlib2";
@@ -35,7 +36,7 @@ test("view from above: the district tool paints, stops at or paints over other d
     const { server, client } = pair;
     const grounded = await waitForGroundedPlayer(server);
     const at = { x: Math.round(grounded.pos.x), y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) };
-    await tryCommand(server, "gamerule doMobSpawning false");
+    await tryCommand(server, rules.noMobSpawning);
     await layFloor(server, { x: at.x - 40, z: at.z - 40 }, { x: at.x + 40, z: at.z + 40 }, at.y,
       "minecraft:grass_block", 8);
     await tryCommand(server, `tp ${grounded.name} ${at.x + 0.5} ${at.y} ${at.z + 0.5} 0 0`);

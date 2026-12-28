@@ -1,5 +1,6 @@
 import { defineTask, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask } from "../colony/colony-tasks";
+import { trackSignal } from "../../platforms/create";
 import { commandPos, tryCommand } from "../colony/colony-founding";
 import { crossingsOf, straightsOf } from "./rail-footprint";
 export { crossingsOf, straightsOf } from "./rail-footprint";
@@ -109,11 +110,6 @@ export async function crossLoops(server: MinecraftServer, loop: LoopBounds, earl
   return { crossings: placed };
 }
 
-export const intArrayOf = (uuid: string) => {
-  const hex = uuid.replace(/-/g, "");
-  return `[I;${[0, 8, 16, 24].map((i) => (parseInt(hex.slice(i, i + 8), 16) | 0)).join(",")}]`;
-};
-
 /**
  * Signals on both lines either side of each crossing, `gap` blocks out, so the crossing is a block section of its own:
  * a train waits at the signal while another crosses, rather than meeting it there. Each point gets a signal for either
@@ -126,9 +122,8 @@ export async function signalCrossings(server: MinecraftServer, crossings: Array<
       const track = along === "z" ? { x: c.x, y, z: c.z + out } : { x: c.x + out, y, z: c.z };
       for (const side of [-1, 1]) {
         const at = along === "z" ? { x: track.x + side, y, z: track.z } : { x: track.x, y, z: track.z + side };
-        const rel = `[I;${track.x - at.x},0,${track.z - at.z}]`;
-        const nbt = `{TargetTrack:${rel},TargetDirection:${side > 0 ? 1 : 0}b,Ortho:0b,Id:${intArrayOf(crypto.randomUUID())}}`;
-        await tryCommand(server, `setblock ${commandPos(at)} create:track_signal${nbt}`);
+        const signal = trackSignal(track.x - at.x, track.z - at.z, side > 0);
+        await tryCommand(server, `setblock ${commandPos(at)} ${signal}`);
         placed.push({ at });
       }
     }

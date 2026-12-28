@@ -48,10 +48,7 @@ test("combat cards: status, failures, group slots and hover help at both window 
     }
     await mustCommand(server,
       `fill ${origin.x - 19} ${origin.y - 1} ${origin.z - 19} ${origin.x + 19} ${origin.y - 1} ${origin.z + 19} minecraft:smooth_stone`);
-    // This scene needs a full roster, not a test of the immigration tiers.
-    await mustCommand(server, `gamemode creative ${player.name}`);
     const founding = await foundColonyFast(server, client, player.name, { origin, residentCount: 14 });
-    await mustCommand(server, `gamemode survival ${player.name}`);
     const colony = String(founding.evidence.colonyId);
     await openColonyPanelViaBook(server, client, player.name, founding.standBlock);
     await screen.dismiss(client);

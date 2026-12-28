@@ -8,7 +8,7 @@
 
 English · [简体中文](docs/README.zh-CN.md)
 
-Folkways is a colony mod for **Minecraft 1.21.1** on **NeoForge**. Found a colony,
+Folkways is a colony mod for **NeoForge 1.21.1** and **Forge 1.20.1**. Found a colony,
 mark its blocks and work areas, and rank each resident's trades. The colony plans
 what to fetch, make, haul and build to keep the settlement running.
 
@@ -36,69 +36,65 @@ versions. Back up your world before trying a nightly build.
   Residents eat at tables and sleep in their own beds.
   They grow better at their trades. Mood, rooms and friendships nudge how fast they work.
 - **Equip and defend.** Choose who fights and who flees the threats reported to the colony.
-  Staff patrol routes and sentry posts, or command residents and golems directly.
+  Staff patrol routes and sentry posts.
+- **Command squads.** Select residents and golems from the overhead view and order them to move, attack
+  or patrol. Residents can also follow you or loot an area.
 - **Protect and restore buildings.** Damage-control areas put out fires and replace lost blocks from colony stores.
 - **Talk and ask.** With Talk, residents chat about what happened to them; with Assistant, an AI agent powered by a
   large language model (LLM) can answer questions about the colony and adjust settings ([details](docs/INTEGRATIONS.md#ai-agent)).
 
 ## Mods
 
-This repository builds five mods, one per directory under `mods/`. Each ships as
-`folkways-<directory>-*.jar`. Every extension requires Core; Airline also requires Vanilla.
+All seven targets share gameplay in `mods/common/` and select [game and loader adapters](docs/ARCHITECTURE.md).
 
-| Mod                | Directory        | Also requires                                   | What it does                                                                                                                                                   |
+| Loader and Minecraft version | Current status |
+| --- | --- |
+| NeoForge 1.21.1 | Reference build. |
+| Forge 1.20.1 | Builds all five mods. |
+| Fabric 1.20.1, 1.21.1, 1.21.11 and 26.4.1 | Development builds, without in-game lessons on 1.21.11 and 26.4.1. |
+| NeoForge 26.1.2 | Development build. All five mods build. The timber well and colony founding tests passed. |
+
+Integration availability [varies by version](docs/INTEGRATIONS.md). The Fabric
+and NeoForge 26.1.2 builds are less tested.
+
+Every extension requires Core. Airline also requires Vanilla.
+
+| Mod                | Module           | Also requires                                   | What it does                                                                                                                                                   |
 | ------------------ | ---------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Folkways Core      | `mods/core`      | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, stores, direct commands and squads, construction and blueprints |
-| Folkways Vanilla   | `mods/vanilla`   | Core                                            | Residents and their trades among vanilla blocks: farming, herding, fishing, crafting, hauling; built-in building patterns; weapons, equipment and patrols      |
-| Folkways Airline   | `mods/airline`   | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
-| Folkways Assistant | `mods/assistant` | Core; install on both client and server         | An AI agent powered by a large language model (LLM) that checks colony status, answers questions and proposes changes                                          |
-| Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
-| [Lootr and When Dungeons Arise](docs/INTEGRATIONS.md#lootr) | External mods | Core | Use **Loot area** in a bandit village to collect the ordering player’s personal loot and mine spawners |
-
-In Core's overhead view, giving a new order to a whole squad keeps its ID. Ordering a subset of the squad or
-a mix of units forms a new squad from the selected members. Clearing the selection or closing the card
-leaves the squad intact. To release the members, select the whole squad and choose **Disband squad** on its card.
-
-You can select the whole squad and give one order. Members move, patrol and attack independently without
-waiting to regroup. If one member gets stuck, the others keep going.
-
-**Follow** keeps the selected residents around you as you travel. They fight back when attacked, then catch up, and wait
-in place while you are dead, offline or in another dimension. Right-click the button to pick another player, a resident
-or a vehicle for them to follow. Pressing Ctrl+0 also has the selection follow you. Any new order replaces
-the current one.
-
-To loot an area, select a squad, choose **Loot area** and click two opposite corners of the area
-you want to loot. Squad members divide up the targets in loaded chunks, giving monster spawners priority
-over containers. Each member checks for a way in and out before setting off and puts loot in their
-own pack, on top of matching stacks first. They skip trial spawners, colony property,
-protected blocks and containers they cannot access. Once all packs are full, the squad stops collecting items
-but still mines the remaining spawners. The squad card then reports that all packs are full.
+| Folkways Core      | `core`           | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, stores, direct commands and squads, construction and blueprints    |
+| Folkways Vanilla   | `vanilla`        | Core                                            | Residents and their trades among vanilla blocks: farming, herding, fishing, crafting, hauling; built-in building patterns; weapons, equipment and patrols      |
+| Folkways Airline   | `airline`        | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
+| Folkways Assistant | `assistant`      | Core; install on both client and server         | An AI agent powered by a large language model (LLM) that checks colony status, answers questions and proposes changes                                          |
+| Folkways Talk      | `talk`           | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,
 `folkways-carving-*.jar`, `folkways-chiselsandbits-*.jar`, `folkways-cookery-*.jar`, `folkways-carts-*.jar`,
 `folkways-firearms-*.jar` and `folkways-create-*.jar`.
 
-With Create, Vanilla also adds [drop pods](docs/INTEGRATIONS.md#drop-pods). For a custom
+With Create on NeoForge 1.21.1, Vanilla also adds [drop pods](docs/INTEGRATIONS.md#drop-pods). For a custom
 [shipboard machine](docs/INTEGRATIONS.md#shipboard-machinery) or vehicle, tell the AI agent what you want
 residents to do. The agent can define a facility with those operations on its card.
 
 ## Installation
 
 Get pre-release jars from the upstream
-[nightly build](https://github.com/IzakyL/folkways/releases/tag/nightly).
+[nightly build](https://github.com/IzakyL/folkways/releases/tag/nightly), which lists the downloads and requirements for
+every loader and Minecraft version above.
 [Versioned releases](https://github.com/IzakyL/folkways/releases?q=-tag%3Anightly)
 are listed separately from nightly builds.
 
-| Requirement                              | Version                             |
-| ---------------------------------------- | ----------------------------------- |
-| Minecraft                                | 1.21.1                              |
-| [NeoForge](https://neoforged.net/)       | 21.1.233 or newer                   |
-| [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 or newer; install separately |
+| Requirement                              | NeoForge 1.21.1   | Forge 1.20.1      |
+| ---------------------------------------- | ----------------- | ----------------- |
+| Java                                     | 21                | 17                |
+| Loader                                   | [NeoForge](https://neoforged.net/) 21.1.233 or newer | Forge 47.4.10 or newer |
+| [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 or newer   | Forge 2.2.46.b    |
+| Kotlin for Forge                         | —                 | 4.13.0            |
+| Create, for Airline                      | 6.0.10–6.0.x      | 6.0.8             |
 
-Install **Core and Vanilla**, then add Airline, Assistant or Talk if you want them.
+Install the requirements separately, then **Core and Vanilla**, and add Airline, Assistant or Talk if you want them.
 **All Folkways jars must come from the same build.** Ponder, Flywheel and the Starlark interpreter are bundled in
-Core.
+Core. Keep a separate world for each Minecraft version and loader.
 
 ## Getting started
 
@@ -125,22 +121,10 @@ Core.
    facility's position markers. When a control asks for a position, pick it directly in the world;
    hold Shift to queue several, and the facility visits them in order. Pick an earlier one again to patrol the loop.
 
+On Forge 1.20.1 the book founds the colony when first used in the air. Use it on a registered container with a stack in
+your off hand to set a stock target, or on a bed to recruit a resident.
+
 The panel's **Lessons** tab holds in-game tutorials for each system.
-
-### Investigating residents
-
-Turn on **Debug logs** on the **Settings** page to have work interruptions and failures reported in chat, with
-planning status every 10 seconds. While it is on, look at a resident or a registered block within 32 blocks to show
-a debug card at the right edge of the screen; hold Alt and scroll to page through it.
-
-- **Residents**: standing and work stage, queued work and why it has not started, urges, what they carry and
-  reserve, and recent events. Numbered lines lead to where they go next.
-- **Registered blocks**: the store's record state and how it differs from the real contents, reservations, and the
-  work planned there with its residents.
-
-Nearby registered stores are outlined by how current the colony's record is: green read, yellow due for update, grey
-not yet read, blue unloaded, red unsupported; a red corner mark means the record and the contents differ. The nearby
-waypoint graph is drawn too. Only you see this, and disconnecting turns it off.
 
 ## More documentation
 

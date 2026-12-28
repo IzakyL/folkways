@@ -1,0 +1,11 @@
+def catalog = new groovy.json.JsonSlurper().parse(rootProject.file("../../.blockwright/forge/mods.json"))
+dependencies.add("compileOnly", files(catalog.toms_storage))
+
+processResources {
+    from(rootProject.file("../common/vanilla/src/main/resources")) {
+        include "chiselsandbits/**"
+        filesMatching("**/pack.mcmeta") {
+            filter { line -> line.replace('"pack_format": 48', '"pack_format": 15') }
+        }
+    }
+}

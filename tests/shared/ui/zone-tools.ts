@@ -386,6 +386,7 @@ export async function colonyRegistry(server: MinecraftServer): Promise<string> {
   }
   const host = await reflect.invoke(server, {
     target: { kind: "entity", uuid },
+    path: "level()",
     method: "getServer",
     returnHandle: true,
     limits: { maxDepth: 1, maxFields: 1, maxNodes: 8 },

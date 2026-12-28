@@ -4,11 +4,16 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.resident.api.Going;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.world.api.Closures;
+import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.travel.internal.Faring;
+import io.github.izakyl.folkways.core.travel.internal.graph.Roamer;
+import io.github.izakyl.folkways.core.travel.internal.graph.Roaming;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.core.work.support.walk.OnFoot;
 import io.github.izakyl.folkways.core.work.support.walk.Walking;
+import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -196,6 +201,54 @@ public final class SiteTravelGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
     public static void reachableSiteGoalIsWalked(GameTestHelper helper) {
         walkSite(helper, false, true);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
+    public static void aLedgeCutOffByAWorkAreaIsLeftThroughIt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos ledge = helper.absolutePos(new BlockPos(1, 2, 2));
+        BlockPos goal = ledge.offset(6, 0, 0);
+        for (BlockPos feet : BlockPos.betweenClosed(ledge, goal)) {
+            floor(level, feet);
+        }
+        ResidentEntity body = body(level, ledge);
+        level.addFreshEntity(body);
+        BoundingBox work = BoundingBox.fromCorners(ledge.offset(1, -1, -1), ledge.offset(4, 2, 1));
+        Set<WorldPos> goals = Set.of(WorldPos.of(level, goal));
+        Runnable wall = Closures.close(level, new Object(), new Realm.Dimension(level.dimension()), work, true);
+        try {
+            helper.assertTrue(journey(level, body, goals) instanceof Faring.No, "impassable ground cuts the ledge off");
+        } finally { wall.run(); }
+        Runnable reopen = Closures.close(level, work);
+        level.setBlockAndUpdate(ledge.offset(1, -1, 0), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(ledge.offset(2, -1, 0), Blocks.AIR.defaultBlockState());
+        helper.assertTrue(journey(level, body, goals) instanceof Faring.No, "a gap in the floor still cuts it off");
+        floor(level, ledge.offset(1, 0, 0));
+        floor(level, ledge.offset(2, 0, 0));
+        Faring fare = journey(level, body, goals);
+        helper.assertTrue(fare instanceof Faring.Yes, "the way out leads through the work area, got " + fare);
+        OnFoot movement = new OnFoot(1, LOST);
+        movement.setOut(level, body, goals);
+        boolean[] arrived = {false};
+        helper.runAfterDelay(190, reopen);
+        helper.onEachTick(() -> {
+            if (!arrived[0]) {
+                Going progress = movement.step(level, body, goals);
+                helper.assertFalse(progress instanceof Going.Failed, "the resident walks out through the work area");
+                arrived[0] = progress instanceof Going.Arrived;
+            }
+        });
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(arrived[0], "the goal is reached"))
+            .thenExecute(() -> {
+                movement.release(level, body);
+                reopen.run();
+                body.discard();
+            }).thenSucceed();
+    }
+
+    private static Faring journey(ServerLevel level, ResidentEntity body, Set<WorldPos> goals) {
+        return new Roaming(level).answered(ways -> ways.journey(body.resident(), WorldPos.of(level, body.blockPosition()),
+            goals), List.of(new Roamer(body.routeKind(), body.locomotion(), body)), List.of(), level.getGameTime());
     }
 
     private static void walkSite(GameTestHelper helper, boolean obstructed, boolean inside) {

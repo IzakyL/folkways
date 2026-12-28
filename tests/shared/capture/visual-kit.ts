@@ -190,7 +190,7 @@ export class VisualRun {
       return null;
     }
     const open = screenName(await safeScreen(client));
-    const elements = /ModularUI|SelectorWindow|LonePanel/.test(open) ? await panelElements(client) : [];
+    const elements = /PanelScreenView|ModularUI|SelectorWindow|LonePanel/.test(open) ? await panelElements(client) : [];
     const visibleWindows = elements.filter(element =>
       [element, ...ancestorsOf(elements, element)].every(one => one.displayed !== false && one.visible !== false) && visibleBox(elements, element)
       && element.id?.startsWith("folkways.window.close.")).map(element => element.id);

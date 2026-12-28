@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.assistant.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": ["ServerLevelsAccessor", "SandboxEntityMixin", "SandboxExplosionMixin", "SandboxSaveMixin", "SandboxTickMixin"],
+  "client": ["CaptureMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

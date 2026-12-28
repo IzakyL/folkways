@@ -6,6 +6,7 @@ import {
   waitForGroundedPlayer,
   type Vec,
 } from "../shared/colony/colony-founding";
+import { observeOverlayBoxes } from "../platforms/overlay-capture";
 import { createMarkedZone, setBookGesture } from "../shared/ui/zone-tools";
 import { aimAndWorldLeftClick } from "../shared/ui/world-ui";
 import {
@@ -242,9 +243,14 @@ async function captureWorld(
     await sleepMs(1200);
     await tick.sprint(server, 5);
   }
-  const capture = await media.startDraws(client, { channel: "world", maxFrames: 30 });
-  await frames(client, options.renderFrames);
-  return (await capture.stop()) as DrawCaptureResult;
+  await observeOverlayBoxes(client, true);
+  try {
+    const capture = await media.startDraws(client, { channel: "world", maxFrames: 30 });
+    await frames(client, options.renderFrames);
+    return (await capture.stop()) as DrawCaptureResult;
+  } finally {
+    await observeOverlayBoxes(client, false);
+  }
 }
 
 function eyeOf(at: any) {
