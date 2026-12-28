@@ -5,6 +5,8 @@ import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.front.api.FrontView;
 import io.github.izakyl.folkways.core.front.api.PastDay;
+import io.github.izakyl.folkways.core.item.api.Goods;
+import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
@@ -32,7 +34,6 @@ import net.minecraft.world.entity.Shearable;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.Item;
 
 final class Herd {
 
@@ -242,9 +243,9 @@ final class Herd {
         return List.copyOf(found);
     }
 
-    private List<Quarry> glean(ServerLevel level, Pen pen, Enclosure enclosure, Item produce) {
+    private List<Quarry> glean(ServerLevel level, Pen pen, Enclosure enclosure, ItemSpec produce) {
         List<ItemEntity> lying = level.getEntitiesOfClass(ItemEntity.class, pen.reach(level),
-            drop -> drop.isAlive() && !drop.isRemoved() && drop.getItem().is(produce)
+            drop -> drop.isAlive() && !drop.isRemoved() && Goods.matches(drop.getItem(), produce)
                 && pen.holds(drop));
         Map<UUID, ItemEntity> drops = new LinkedHashMap<>();
         lying.forEach(drop -> drops.put(drop.getUUID(), drop));

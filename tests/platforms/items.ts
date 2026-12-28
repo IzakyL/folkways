@@ -30,6 +30,16 @@ export function entityNameNbt(name: string) {
   return usesValueInput() ? JSON.stringify(name) : `'${JSON.stringify(name)}'`;
 }
 
+/** The hens this game has, as summon fields, each with the egg it lays: climate variants arrived in 1.21.5. */
+export function henKinds(): { nbt: string; egg: string }[] {
+  const temperate = { nbt: "", egg: "minecraft:egg" };
+  return usesValueInput() ? [
+    temperate,
+    { nbt: 'variant:"minecraft:warm",', egg: "minecraft:brown_egg" },
+    { nbt: 'variant:"minecraft:cold",', egg: "minecraft:blue_egg" },
+  ] : [temperate];
+}
+
 // SNBT fragments omit outer braces so callers can supply sibling fields such as Slot.
 export function stackNbt(item: string, count: number) {
   return `id:"${item}",` + (is1201() ? `Count:${count}b` : `count:${count}`);
