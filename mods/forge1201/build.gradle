@@ -34,6 +34,7 @@ configure(platformMods) {
         options.compilerArgs.addAll(["-Xmaxerrs", "3000"])
     }
     processResources {
+        inputs.property("version", project.version)
         filesMatching("META-INF/mods.toml") {
             expand(version: project.version)
         }
