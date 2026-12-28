@@ -94,8 +94,8 @@ try {
     try (var input = Files.newInputStream(path)) { disk.load(input); }
     boolean persisted = disk.getProperty("pattern/folkways_vanilla:memory_a").equals(a.toString())
         && disk.getProperty("pattern/folkways_vanilla:memory_b").equals(b.toString());
-    boolean isolated = readMemory(load, "pattern/folkways_vanilla:memory_a").orElseThrow().equals(a)
-        && readMemory(load, "pattern/folkways_vanilla:memory_b").orElseThrow().equals(b)
+    boolean isolated = readMemory(load, "pattern/folkways_vanilla:memory_a").equals(Optional.of(a))
+        && readMemory(load, "pattern/folkways_vanilla:memory_b").equals(Optional.of(b))
         && readMemory(load, "folkways_vanilla:memory_a").isEmpty();
     var stone = PlatformIds.parse("minecraft:stone");
     var dirt = PlatformIds.parse("minecraft:dirt");
@@ -121,10 +121,11 @@ try {
     save.invoke(null, "pattern/folkways_vanilla:memory_a", b);
     boolean disabledWrite = java.util.Arrays.equals(written, Files.readAllBytes(path));
     FolkwaysClientConfig.rememberDrawingSettings(true);
-    boolean preserved = settledMemory(load, "pattern/folkways_vanilla:memory_a", true).orElseThrow().equals(a);
+    boolean preserved = settledMemory(load, "pattern/folkways_vanilla:memory_a", true).equals(Optional.of(a));
+    boolean switchedOn = FolkwaysClientConfig.rememberDrawingSettings();
     return Map.of("persisted", persisted, "isolated", isolated, "restored", restoredValues,
         "conformed", conformed, "disabledRead", disabledRead, "disabledWrite", disabledWrite,
-        "preserved", preserved);
+        "preserved", preserved, "switchedOn", switchedOn);
 } finally {
     FolkwaysClientConfig.rememberDrawingSettings(enabled);
     if (before == null) Files.deleteIfExists(path); else Files.write(path, before);
@@ -237,7 +238,7 @@ for (const stage of twins()) test(stage.title("a pattern is automatically previe
     if (stage.kind === "ground") {
       expect(await client.run(MEMORY, undefined, { timeoutMs: 20_000 }), "drawing memory keeps each pattern's own settings")
         .toEqual({ persisted: true, isolated: true, restored: true, conformed: true,
-          disabledRead: true, disabledWrite: true, preserved: true });
+          disabledRead: true, disabledWrite: true, preserved: true, switchedOn: true });
     }
   } catch (error) {
     pair?.failing(error);
