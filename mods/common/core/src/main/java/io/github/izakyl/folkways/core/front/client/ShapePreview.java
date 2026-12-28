@@ -104,6 +104,7 @@ public final class ShapePreview {
         if (level == null) {
             return;
         }
+        GHOSTS.drawModels(level, frame);
         Vec3 camera = frame.camera();
         PoseStack poseStack = frame.poseStack();
         poseStack.pushPose();
@@ -111,7 +112,6 @@ public final class ShapePreview {
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         float partialTick = frame.partialTick();
 
-        GHOSTS.drawModels(level, camera, partialTick);
         GHOSTS.drawFills(level, poseStack, buffers.getBuffer(RenderType.debugFilledBox()), partialTick);
         buffers.endBatch(RenderType.debugFilledBox());
         GHOSTS.drawOutlines(level, poseStack, buffers.getBuffer(RenderType.lines()), partialTick);

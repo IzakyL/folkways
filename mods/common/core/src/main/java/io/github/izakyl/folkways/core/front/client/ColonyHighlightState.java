@@ -226,18 +226,17 @@ public final class ColonyHighlightState {
             return;
         }
 
+        Level level = minecraft.level;
+        boolean works = Layer.WORKS.shown();
+        if (works) {
+            OWED.drawModels(level, frame);
+        }
         Vec3 camera = frame.camera();
         PoseStack poseStack = frame.poseStack();
         poseStack.pushPose();
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         float partialTick = frame.partialTick();
-        Level level = minecraft.level;
-
-        boolean works = Layer.WORKS.shown();
-        if (works) {
-            OWED.drawModels(level, camera, partialTick);
-        }
 
         VertexConsumer fills = ModeOverlays.vertices(
             buffers.getBuffer(RenderType.debugFilledBox()), OverheadTools.BUILD);

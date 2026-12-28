@@ -80,14 +80,15 @@ final class GhostRenderer {
         return shown.isEmpty();
     }
 
-    void drawModels(Level level, Vec3 camera, float partialTick) {
+    /** Takes the frame's own pose, before any move to the camera: up to 1.20.4 it is what turns the world to the view. */
+    void drawModels(Level level, OverlayFrame frame) {
         if (stale) {
             remesh(level);
         }
         if (meshes.isEmpty()) {
             return;
         }
-        List<Matrix4f> views = meshes.stream().map(mesh -> mesh.view(level, camera, partialTick)).toList();
+        List<Matrix4f> views = meshes.stream().map(mesh -> mesh.view(level, frame)).toList();
         List<GhostPasses> buffers = meshes.stream().map(Mesh::buffer).toList();
         GhostPasses.pass(false, buffers, views, 1.0F);
         GhostPasses.pass(true, buffers, views, ModeOverlays.alpha(OverheadTools.BUILD));
@@ -178,10 +179,11 @@ final class GhostRenderer {
 
     private record Mesh(BlockPos origin, GhostPasses buffer) {
 
-        Matrix4f view(Level level, Vec3 camera, float partialTick) {
-            Placed placed = Placed.at(level, origin, partialTick);
-            Vec3 at = placed.origin().subtract(camera);
+        Matrix4f view(Level level, OverlayFrame frame) {
+            Placed placed = Placed.at(level, origin, frame.partialTick());
+            Vec3 at = placed.origin().subtract(frame.camera());
             return new Matrix4f(RenderSystem.getModelViewMatrix())
+                .mul(frame.poseStack().last().pose())
                 .translate((float) at.x, (float) at.y, (float) at.z)
                 .mul(new Matrix4f(placed.turn()));
         }
