@@ -9,8 +9,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
+import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** Current, local places to perform a piece from; independent of the shape or type of the building. */
 final class SiteApproach {
@@ -70,6 +72,28 @@ final class SiteApproach {
             selected.add(feet);
         }
         return List.copyOf(selected);
+    }
+
+    /**
+     * Where a worker may come to the site for an operation. A place in reach but outside the {@code site}, such as the
+     * top of the cliff it is built against, may have no way up, and nothing carries a worker there. When all are such
+     * places, the ground underneath is offered too, for the worker to raise its own way from.
+     */
+    static List<BlockPos> entries(ServerLevel level, BlockPos focus, Set<BlockPos> changes, List<BlockPos> planned,
+            @Nullable BoundingBox site, Predicate<BlockPos> standing) {
+        List<BlockPos> current = stances(level, focus, changes, planned, standing);
+        if (current.isEmpty()) {
+            current = planned.stream().filter(standing).toList();
+        }
+        if (current.isEmpty()) {
+            return below(focus, standing);
+        }
+        if (site == null || current.stream().anyMatch(site::isInside)) {
+            return current;
+        }
+        Set<BlockPos> entries = new LinkedHashSet<>(current);
+        entries.addAll(below(focus, standing));
+        return List.copyOf(entries);
     }
 
     // The planner's fallback when nothing is in reach: the nearest usable ground underneath the operation.

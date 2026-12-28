@@ -8,6 +8,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -67,5 +68,29 @@ public final class SiteApproachGameTests {
         helper.assertTrue(!SiteApproach.stances(level, focus, Set.of(focus), List.of(current)).contains(current),
             "a footing closed in by later work is no longer offered");
         helper.succeed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void aCliffTopOutsideTheSiteDoesNotHideTheGroundUnderTheWork(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos ground = helper.absolutePos(new BlockPos(8, 2, 8));
+        BlockPos focus = ground.above(8);
+        BlockPos top = focus.offset(0, 3, -2);
+        level.setBlock(ground.below(), Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(top.below(), Blocks.STONE.defaultBlockState(), 3);
+        BoundingBox site = new BoundingBox(focus).inflatedBy(2);
+        helper.assertValueEqual(entries(level, focus, site), Set.of(top, ground),
+            "with only the cliff top in reach, the worker may also start from the ground");
+        helper.assertValueEqual(entries(level, focus, site.inflatedBy(1)), Set.of(top),
+            "a place in reach inside the site is enough");
+        level.setBlock(top.below(), Blocks.AIR.defaultBlockState(), 3);
+        helper.assertValueEqual(entries(level, focus, site), Set.of(ground), "with nothing in reach the ground is left");
+        helper.succeed();
+    }
+
+    private static Set<BlockPos> entries(ServerLevel level, BlockPos focus, BoundingBox site) {
+        Set<BlockPos> changes = Set.of(focus);
+        return Set.copyOf(SiteApproach.entries(level, focus, changes, List.of(), site,
+            feet -> SiteApproach.stands(level, feet, changes)));
     }
 }

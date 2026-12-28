@@ -51,8 +51,8 @@ final class Look {
         LongPredicate local = here instanceof Ground.Open ? landing
             : storage -> here.toLocal(BlockPos.of(storage)).map(cell -> landing.test(cell.asLong())).orElse(false);
         return Optional.of(new TerrainReading(here, Sweep.from(region, roamer.body(),
-            roamer.locomotion().newEvaluator(Search.from(at)), ends, local, shut(level, realm, here), here.toStorage(aim),
-            wide, limit)));
+            roamer.locomotion().newEvaluator(Search.from(at)), ends, local, closed(level, realm, here, true),
+            closed(level, realm, here, false), here.toStorage(aim), wide, limit)));
     }
 
     /** Verify the native part of a journey through a changing work area, without adding public waypoints. */
@@ -78,11 +78,11 @@ final class Look {
             .filter(at -> barriers.stream().anyMatch(barrier -> barrier.box().isInside(at))).isPresent();
         PathfindingLoad.searchStarting(level);
         return Sweep.from(region, roamer.body(), roamer.locomotion().newEvaluator(Search.from(start)), Set.of(end),
-            cell -> false, blocked, end, false, Sweep.MOST_VISITED).reached();
+            cell -> false, blocked, cell -> false, end, false, Sweep.MOST_VISITED).reached();
     }
 
-    private static LongPredicate shut(ServerLevel level, Realm realm, Ground here) {
-        var boxes = Closures.in(level).stream().filter(one -> one.realm().equals(realm))
+    private static LongPredicate closed(ServerLevel level, Realm realm, Ground here, boolean impassable) {
+        var boxes = Closures.in(level).stream().filter(one -> one.impassable() == impassable && one.realm().equals(realm))
             .map(Closures.Closed::box).toList();
         if (boxes.isEmpty()) {
             return cell -> false;

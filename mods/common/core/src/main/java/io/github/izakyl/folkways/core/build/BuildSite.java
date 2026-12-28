@@ -1006,14 +1006,8 @@ final class BuildSite {
             reads.add(feet.below());
             return SiteApproach.stands(level, feet, piece.cells());
         };
-        List<BlockPos> current = SiteApproach.stances(level, piece.work().focus(), piece.cells(),
-            piece.work().stances(), stands);
-        if (current.isEmpty()) {
-            current = piece.work().stances().stream().filter(stands).toList();
-        }
-        if (current.isEmpty()) {
-            current = SiteApproach.below(piece.work().focus(), stands);
-        }
+        List<BlockPos> current = SiteApproach.entries(level, piece.work().focus(), piece.cells(),
+            piece.work().stances(), siteBounds, stands);
         watch(stanceWatches, piece.id(), level, reads, geometryInterest(), () -> {
             terrainChanged = true;
             piece.stanceDirty = true;

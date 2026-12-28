@@ -183,8 +183,11 @@ public class ResidentMoveControl extends MoveControl {
     // Vanilla jumps out of collision at the feet, except for doors and fences. A shut fence gate is neither:
     // the body reaches its cell before the doorway goal opens it, and asks for a jump first (issue #20). Keep
     // steering through a gate without that collision jump; a higher destination still needs its usual jump.
+    // A scaffold rung reads as a full block there too. The jump climbed the body back to the rung's top, from which
+    // tickColumn brought it down again, and it hung in the bottom of the column for good.
     private boolean tickGate() {
-        if (operation != Operation.MOVE_TO || !(mob.level().getBlockState(mob.blockPosition()).getBlock() instanceof FenceGateBlock)) {
+        if (operation != Operation.MOVE_TO || !(mob.level().getBlockState(mob.blockPosition()).getBlock() instanceof FenceGateBlock
+                || inScaffolding() && (mob.onGround() || wantedY <= mob.getY()))) {
             return false;
         }
         operation = Operation.WAIT;
@@ -221,7 +224,9 @@ public class ResidentMoveControl extends MoveControl {
         // Down a column toward a node beside it and lower: get down first. Pushing sideways on a climbable before
         // the body clears the opening bumps the block above it, and a body pushing against something while it
         // holds a climbable climbs, back up the way it came.
-        if (!wantsSameColumn() && mob.getY() - wantedY > AT_HEIGHT && inAFloorlessClimbable() && !mob.onGround()) {
+        // A rung of scaffolding holds nobody who is already inside it, so there too the body sinks to the node first.
+        if (!wantsSameColumn() && mob.getY() - wantedY > AT_HEIGHT && (inAFloorlessClimbable() || inScaffolding())
+                && !mob.onGround()) {
             operation = Operation.WAIT;
             releaseSneak();
             mob.setSpeed(0.0F);
@@ -239,7 +244,7 @@ public class ResidentMoveControl extends MoveControl {
             mob.getJumpControl().jump();
             return true;
         }
-        if (mob.getY() - wantedY > AT_HEIGHT && inAFloorlessClimbable()) {
+        if (mob.getY() - wantedY > AT_HEIGHT && (inAFloorlessClimbable() || inScaffolding() && !mob.onGround())) {
             operation = Operation.WAIT;
             releaseSneak();
             // Down a column from its top, the body can be in the opening yet still held up by the rim beside it (the
@@ -266,6 +271,10 @@ public class ResidentMoveControl extends MoveControl {
     private boolean inAFloorlessClimbable() {
         return ClimbableBlocks.isClimbable(mob.level().getBlockState(mob.blockPosition()))
             && !ClimbableBlocks.offersFloor(mob.level().getBlockState(mob.blockPosition()));
+    }
+
+    private boolean inScaffolding() {
+        return ClimbableBlocks.offersFloor(mob.level().getBlockState(mob.blockPosition()));
     }
 
     private boolean offCentre() {

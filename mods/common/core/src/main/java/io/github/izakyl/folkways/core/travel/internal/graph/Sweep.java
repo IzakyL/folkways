@@ -44,12 +44,14 @@ final class Sweep {
 
     static Swept from(PathNavigationRegion region, Mob sizing, NodeEvaluator evaluator,
                       Set<BlockPos> arriving, LongPredicate landing, BlockPos aim, boolean wide, int limit) {
-        return from(region, sizing, evaluator, arriving, landing, cell -> false, aim, wide, limit);
+        return from(region, sizing, evaluator, arriving, landing, cell -> false, cell -> false, aim, wide, limit);
     }
 
-    // `shut` is ground the ways are closed over: nothing is swept into it, and a sweep begun in it finds nothing.
+    // `shut` is ground nobody walks and `work` ground the ways are closed over while it is worked on: nothing is swept
+    // into either, and a sweep begun in one finds nothing. Only `work` leaves the ground swept hemmed in.
     static Swept from(PathNavigationRegion region, Mob sizing, NodeEvaluator evaluator,
-                      Set<BlockPos> arriving, LongPredicate landing, LongPredicate shut, BlockPos aim, boolean wide,
+                      Set<BlockPos> arriving, LongPredicate landing, LongPredicate shut, LongPredicate work,
+                      BlockPos aim, boolean wide,
                       int limit) {
         limit = net.minecraft.util.Mth.clamp(limit, 1, MOST_VISITED);
         LongOpenHashSet goals = new LongOpenHashSet(arriving.size());
@@ -63,7 +65,8 @@ final class Sweep {
         evaluator.prepare(region, sizing);
         try {
             Node start = evaluator.getStart();
-            if (start == null || shut.test(BlockPos.asLong(start.x, start.y, start.z))) {
+            if (start == null || shut.test(BlockPos.asLong(start.x, start.y, start.z))
+                    || work.test(BlockPos.asLong(start.x, start.y, start.z))) {
                 return new Swept(List.of(), List.of(), false, false, null, 0);
             }
             List<Node> settled = wide ? new ArrayList<>() : List.of();
@@ -75,6 +78,7 @@ final class Sweep {
             Node nearest = start;
             Node arrived = null;
             boolean limited = false;
+            boolean hemmed = false;
             int visited = 0;
             Bounds ground = Bounds.around(start.x, start.y, start.z);
             while (!open.isEmpty() && visited < limit) {
@@ -105,6 +109,10 @@ final class Sweep {
 
                         continue;
                     }
+                    if (work.test(BlockPos.asLong(next.x, next.y, next.z))) {
+                        hemmed = true;
+                        continue;
+                    }
                     float apart = node.distanceTo(next);
                     float walked = node.walkedDistance + apart;
                     if (walked >= RANGE) {
@@ -131,7 +139,7 @@ final class Sweep {
             boolean enclosed = arrived == null && open.isEmpty() && !limited
                 && visited < limit;
             return new Swept(trail(arrived == null ? nearest : arrived), settled, arrived != null,
-                enclosed, ground, visited);
+                enclosed, hemmed ? ground.besideWork() : ground, visited);
         } finally {
             evaluator.done();
         }

@@ -1400,6 +1400,11 @@ final class Waypoints {
             return walked != null && !walked.holds(cell);
         }
 
+        boolean hemmed(int waypoint) {
+            Bounds walked = waypoint < 0 ? null : ground[of[waypoint]];
+            return walked != null && walked.hemmed();
+        }
+
         BlockPos cellOf(int waypoint) {
             return BlockPos.of(cell[of[waypoint]]);
         }
@@ -1461,6 +1466,18 @@ final class Waypoints {
 
         boolean shutBetween(BlockPos from, BlockPos to) {
             return pieces.shutOutOf(near(from.asLong()), to) || pieces.shutOutOf(near(to.asLong()), from);
+        }
+
+        // Shut off from {@code to} by nothing but a work area beside the ground {@code from} stands on.
+        boolean hemmedOutOf(BlockPos from, BlockPos to) {
+            int here = near(from.asLong());
+            return pieces.shutOutOf(here, to) && pieces.hemmed(here);
+        }
+
+        boolean hemmedBetween(BlockPos from, BlockPos to) {
+            boolean leaving = pieces.shutOutOf(near(from.asLong()), to);
+            boolean entering = pieces.shutOutOf(near(to.asLong()), from);
+            return (leaving || entering) && (!leaving || hemmedOutOf(from, to)) && (!entering || hemmedOutOf(to, from));
         }
 
         int reaching(BlockPos cell) {

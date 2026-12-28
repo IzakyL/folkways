@@ -153,7 +153,11 @@ public final class WayGraph implements Ways {
         boolean leaving = closedAt(from);
         boolean entering = closedAt(to);
         if (!leaving && !entering && web.shutBetween(from, to)) {
-            return TransportTravel.NO;
+            if (!web.hemmedBetween(from, to)) {
+                return TransportTravel.NO;
+            }
+            leaving = web.hemmedOutOf(from, to);
+            entering = web.hemmedOutOf(to, from);
         }
         long least = Long.MAX_VALUE;
         long riding = 0;
@@ -269,7 +273,8 @@ public final class WayGraph implements Ways {
                 if (!(answer instanceof Faring.Yes yes)) {
                     continue;
                 }
-                if (!closedAt(start) && !closedAt(goal)) {
+                if (!closedAt(start) && !closedAt(goal)
+                        && !webs.computeIfAbsent(kind.getValue(), this::weave).hemmedBetween(start, goal)) {
                     return true;
                 }
                 if (roamer != null && verifiedNativeLegs(level, roamer, start, yes.by())) {
@@ -358,7 +363,32 @@ public final class WayGraph implements Ways {
         if (leaving || goals.stream().anyMatch(this::closedAt)) {
             return usingPublicWays(asker, sort, from, goals, leaving);
         }
-        return direct(asker, sort, from, goals);
+        Faring known = direct(asker, sort, from, goals);
+        return known instanceof Faring.No ? throughWork(asker, sort, from, goals) : known;
+    }
+
+    // No public way joins ground a work area cuts off, though the way on may lead through that area: a worker left on
+    // the outer edge of a stair steps back in through the site. Such a walk too is the body's own.
+    private Faring throughWork(Asker asker, Sort sort, WorldPos from, Set<WorldPos> goals) {
+        Web web = webs.computeIfAbsent(sort, this::weave);
+        Set<WorldPos> walking = new LinkedHashSet<>();
+        boolean leaving = false;
+        for (WorldPos goal : goals) {
+            if (web.hemmedBetween(from, goal)) {
+                walking.add(goal);
+                leaving |= web.hemmedOutOf(from, goal);
+            }
+        }
+        if (walking.isEmpty()) {
+            return Faring.NO;
+        }
+        if (leaving && walking.stream().allMatch(goal -> from.cell().distSqr(goal.cell()) >= (double) NEAR * NEAR)) {
+            Faring along = usingPublicWays(asker, sort, from, walking, true);
+            if (along instanceof Faring.Yes) {
+                return along;
+            }
+        }
+        return Faring.yes(Journey.afoot(walk(from, walking), walking));
     }
 
     private boolean impassableAt(WorldPos cell) {
@@ -1207,6 +1237,16 @@ public final class WayGraph implements Ways {
             Integer tract = tracts.get(from.realm());
             return tract != null && from.sameRealm(to)
                 && nets[tract].shutBetween(from.cell(), to.cell());
+        }
+
+        boolean hemmedOutOf(WorldPos from, WorldPos to) {
+            Integer tract = tracts.get(from.realm());
+            return tract != null && from.sameRealm(to) && nets[tract].hemmedOutOf(from.cell(), to.cell());
+        }
+
+        boolean hemmedBetween(WorldPos from, WorldPos to) {
+            Integer tract = tracts.get(from.realm());
+            return tract != null && from.sameRealm(to) && nets[tract].hemmedBetween(from.cell(), to.cell());
         }
     }
 }
