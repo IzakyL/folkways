@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.resident.api.WorkGesture;
+import io.github.izakyl.folkways.core.shell.carts.CartClearance;
 import io.github.izakyl.folkways.core.shell.carts.api.CartCargo;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -22,6 +23,7 @@ import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.api.Xp;
+import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -43,6 +45,7 @@ import net.minecraft.world.phys.Vec3;
 final class LineWork {
 
     private static final Vocation HAULING = Vocations.required(Vocations.HAULING);
+    private static final double PULLER_HEIGHT = 1.8D;
 
     private LineWork() {
     }
@@ -54,6 +57,15 @@ final class LineWork {
     private static Stances around(ServerLevel level, Entity entity) {
         BlockPos at = entity.blockPosition();
         return Stances.of(level, Reach.workableCells(level, at)).orElse(Stances.at(level, at));
+    }
+
+    // Where to take the cart in hand: of the cells it is reached from, those it can also be drawn away from. A cart
+    // left where there are none is taken from any of them.
+    private static Stances drawable(ServerLevel level, Entity cart) {
+        List<BlockPos> open = Reach.workableCells(level, cart.blockPosition()).stream()
+            .filter(feet -> CartClearance.clear(level, feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D,
+                CartClearance.RADIUS, PULLER_HEIGHT, at -> !Keepouts.forbidden(level, at))).toList();
+        return Stances.of(level, open).orElseGet(() -> around(level, cart));
     }
 
     private static int reach() {
@@ -145,7 +157,7 @@ final class LineWork {
         Hitch(UUID id, ServerLevel level, LineState state, AbstractCargoCart cart) {
             this.state = state;
             this.spec = work(id, new WorkSite.AtEntity(cart.getUUID(), WorldPos.of(level, cart.blockPosition())),
-                around(level, cart), Workload.Once.of(reach())).gesture(WorkGesture.SWING).done();
+                drawable(level, cart), Workload.Once.of(reach())).gesture(WorkGesture.SWING).done();
         }
 
         @Override
