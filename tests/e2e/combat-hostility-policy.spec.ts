@@ -170,6 +170,12 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     // A covered midnight scene provides real low-light conditions for vanilla spider AI.
     await world.command(server, "time set midnight");
     await world.command(server, `fill ${x - 12} ${y + 6} ${z - 10} ${x + 20} ${y + 6} ${z + 12} minecraft:stone`);
+    // Silverfish roam without rest, and out of their 16-block follow range nothing brings them back. This pen keeps the
+    // resident in range and in sight for as long as the scene lasts.
+    const pen = (block: string) => Promise.all([
+      [x, z - 3, x + 12, z - 3], [x, z + 4, x + 12, z + 4], [x, z - 3, x, z + 4], [x + 12, z - 3, x + 12, z + 4],
+    ].map(([x0, z0, x1, z1]) => world.command(server, `fill ${x0} ${y} ${z0} ${x1} ${y + 2} ${z1} ${block}`)));
+    await pen("minecraft:iron_block");
     const silverfish = await spawn("silverfish");
     await tick.sprint(server, 64);
     const beforeInclude = await server.run(READ, silverfish);
@@ -180,8 +186,6 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     writeTag("resident_enemies", ["minecraft:silverfish"]);
     await world.command(server, "reload");
     await waitForTags("include silverfish", tags => tags.silverfish);
-    // It has wandered since it spawned, sometimes to the end of the range in which it can find a path.
-    await world.command(server, `tp ${silverfish.monster} ${x + 2.5} ${y} ${z + 0.5}`);
     await waitFor("silverfish after tag include", silverfish, reading => reading.targeted && reading.health < 20);
     writeTag("resident_enemies", []);
     await world.command(server, "reload");
@@ -189,6 +193,7 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     const afterRemove = await settle(silverfish);
     expect(afterRemove.targeted, "removing a type from the tag must release its live target").toBe(false);
     await remove(silverfish);
+    await pen("minecraft:air");
 
     const spider = await spawn("spider");
     await waitFor("dark spider attack", spider, reading => reading.targeted && reading.health < 20);
