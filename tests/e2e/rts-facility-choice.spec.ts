@@ -134,6 +134,17 @@ test("RTS facility card choices save a parameter and run a routine with the chos
     await input.key(client, { keyCode: 256 });
     await waitForElement(client, high, { state: "absent" });
     await waitForElement(client, gear);
+    // They stay away though a changed status redraws the row under the resting pointer.
+    const told = await client.run(TOLD, { name: "Gearbox" });
+    await server.run(THROW_LEVER, { ...site, on: true });
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      await frames(client, 3);
+      return client.run(TOLD, { name: "Gearbox" });
+    }).not.toBe(told);
+    await frames(client, 60);
+    expect(selectElement(await card(), high), "a redraw must not bring dismissed choices back").toBeUndefined();
+    await server.run(THROW_LEVER, { ...site, on: false });
     expect((await server.run(READ_GEARBOX, site)).gear).toBe("low");
 
     // Choosing the option takes effect immediately, without a confirmation dialog.
@@ -274,6 +285,26 @@ return Map.of("shell", parameters.get("shell"), "gear", parameters.get("gear"),
 });
 
 // Where a facility's mark stands on the screen, by its facility's name; y is -1 while it is not marked there.
+const THROW_LEVER = defineTask<Vec & { colony: string; on: boolean }, boolean>({
+  name: "folkways.rts-facility-choice.throw-lever", side: "server",
+  source: javaTask({ imports: SERVER_IMPORTS, body: SCENE + `
+return level.setBlockAndUpdate(lever, level.getBlockState(lever).setValue(LeverBlock.POWERED, args.flag("on", true)));`,
+  }),
+});
+
+/** What the server last told this client about a facility, as text that differs when it does. */
+const TOLD = defineTask<{ name: string }, string>({
+  name: "folkways.rts-facility-choice.told", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.command.combat.net.ClientUnits"],
+    body: `
+var name = Args.of(ctx).string("name");
+var id = ClientUnits.units().stream().filter(unit -> unit.name().getString().equals(name)).findFirst().orElseThrow().id();
+return String.valueOf(ClientUnits.facilityStatus(id).map(status -> status.readings()));
+`,
+  }),
+});
+
 const MARK = defineTask<{ title: string }, { x: number; y: number }>({
   name: "folkways.rts-facility-choice.mark", side: "client",
   source: javaTask({

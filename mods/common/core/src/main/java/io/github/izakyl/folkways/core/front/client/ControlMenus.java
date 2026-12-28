@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -151,6 +152,12 @@ public final class ControlMenus {
 
     // The options live on the desk so the parent menu's scroller cannot clip them.
     private static Choices choices;
+    /** The row the pointer last came onto. Its button is a new one after each redraw, so this names it. */
+    private static Row entered;
+    private static int frames;
+
+    private record Row(UUID owner, String id) {
+    }
 
     private static final class Choices {
         final UUID owner;
@@ -212,31 +219,38 @@ public final class ControlMenus {
         if (choices != null && choices.owner.equals(owner) && choices.anchor.getId().equals(button.getId())) {
             choices.fill(button, rows);
         }
-        Runnable open = () -> {
+        BooleanSupplier open = () -> {
             Menu menu = OPEN.get(owner);
-            if (menu == null || menu.laid == null || !button.isActive() || choices != null && choices.anchor == button) {
-                return;
+            if (menu == null || menu.laid == null || !button.isActive()) {
+                return false;
             }
-            closeChoices();
-            choices = new Choices(owner);
-            choices.fill(button, rows);
-            choices.lastInside = net.minecraft.Util.getMillis();
-            desk.addChildren(choices.panel);
-            choices.lay(Minecraft.getInstance());
+            if (choices == null || choices.anchor != button) {
+                closeChoices();
+                choices = new Choices(owner);
+                choices.fill(button, rows);
+                choices.lastInside = net.minecraft.Util.getMillis();
+                desk.addChildren(choices.panel);
+                choices.lay(Minecraft.getInstance());
+            }
+            return true;
         };
         // LDLib refreshes the hovered element even when this overlay gets no mouse-enter event.
         // Act only on entry, so Escape can dismiss the options with the pointer still over the row.
-        boolean[] inside = {false};
+        Row row = new Row(owner, button.getId());
+        int made = frames;
         button.addEventListener(UIEvents.TICK, event -> {
-            boolean hovered = button.isSelfOrChildHover();
-            if (hovered && !inside[0]) {
-                open.run();
+            if (button.isSelfOrChildHover()) {
+                if (!row.equals(entered) && open.getAsBoolean()) {
+                    entered = row;
+                }
+            } else if (row.equals(entered) && frames - made > 1) {
+                // A new button is not known to be hovered until it has been drawn.
+                entered = null;
             }
-            inside[0] = hovered;
         });
         button.setOnClick(event -> {
             if (event.button == 0) {
-                open.run();
+                open.getAsBoolean();
             }
         });
     }
@@ -436,6 +450,9 @@ public final class ControlMenus {
     // ---------------------------------------------------------------------------------------------- ticking
 
     static void tick() {
+        if (entered != null && !OPEN.containsKey(entered.owner())) {
+            entered = null;
+        }
         if (OPEN.isEmpty()) {
             return;
         }
@@ -531,6 +548,7 @@ public final class ControlMenus {
      * or the view is not in control mode.
      */
     static void lay(Minecraft minecraft) {
+        frames++;
         boolean shown = desk != null && CardDock.DOCK.desk() == desk && Overhead.activeScreen()
             && ColonyHighlightState.controlling();
         for (Menu menu : OPEN.values()) {
