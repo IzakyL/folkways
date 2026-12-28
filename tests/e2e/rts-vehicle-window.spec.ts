@@ -77,11 +77,30 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
       value => [lav, bmp, heli, jet].every(id => value.units.some(unit => unit.id === id)));
     await shoot("01-overview");
 
+    // Residents stroll. Two stand clear of the rest, so that the drag takes just those two and the others stay free to
+    // crew the vehicles.
+    const spots = residents.map((_, index) => index < 2 ? { x: origin.x - 0.5 + index * 2, z: origin.z + 5.5 }
+      : { x: origin.x + 6.5 + (index % 2) * 2, z: origin.z + 4.5 + Math.floor(index / 2) * 2 });
+    for (const [index, resident] of residents.entries()) {
+      await mustCommand(server, `tp ${resident} ${spots[index].x} ${origin.y} ${spots[index].z}`);
+    }
+    await tick.sprint(server, 2);
+    // The client glides a moved body to its place over some ticks of its own.
+    let before = "";
+    await expect.poll(async () => {
+      await frames(client, 10);
+      const places = await client.run(PLACES, { entities: residents.join(",") });
+      const still = JSON.stringify(places) === before;
+      before = JSON.stringify(places);
+      return still && places.every((place, index) =>
+        Math.hypot(place.x - spots[index].x, place.z - spots[index].z) < 1);
+    }, { timeout: 30_000, intervals: [100] }).toBe(true);
     // A squad forms once a selection is ordered; its command card sits at the bottom right.
     await dragAround(client, origin, residents.slice(0, 2));
     await rightClickGround(client, { x: origin.x, y: origin.y, z: origin.z + 4 });
-    await waitUnits(client, server, "squad focused", value => value.units.some(unit => unit.kind === "SQUAD"
+    const squad = await waitUnits(client, server, "squad focused", value => value.units.some(unit => unit.kind === "SQUAD"
       && unit.id === value.focus));
+    expect(squad.units.find(unit => unit.id === squad.focus)?.members).toBe(2);
     await waitForElement(client, { id: WINDOW });
     await frames(client, 5);
     await shoot("02-squad-window");
@@ -170,12 +189,17 @@ test("RTS vehicle selection manages crews and profiles and runs the hull's defau
     await frames(client, 5);
     await shoot("06-mixed-selection");
 
-    // The colony owns an aircraft once it is crewed; each airframe has its own card, several show what they share.
+    // The colony owns an aircraft once its crew is called; each airframe has its own card, several show what they share.
+    // Whoever is called counts as on foot until seated, so each crew takes its seats before the next is called.
     for (const aircraft of [heli, jet]) {
       await selectVehicles(client, [aircraft]);
       await clickElement(client, { id: UNIT + "board" });
       await waitUnits(client, server, "the aircraft is a facility", value =>
-        value.units.find(unit => unit.id === aircraft)?.facility === true, 1600);
+        value.units.find(unit => unit.id === aircraft)?.facility === true);
+      await waitUnits(client, server, "the aircraft's crew seated", value => {
+        const unit = value.units.find(entry => entry.id === aircraft);
+        return unit !== undefined && unit.aboard > 0 && unit.aboard === unit.reserved;
+      }, 1600);
     }
     const altitudes = ["altitude_low", "altitude_cruise", "altitude_high"];
     for (const [ids, shot, present, absent] of [
@@ -240,6 +264,31 @@ async function expectCard(client: MinecraftClient, present: string[], absent: st
   }
 }
 
+const PLACES = defineTask<{ entities: string }, { x: number; z: number }[]>({
+  name: "folkways.rts-vehicle-window.places", side: "client",
+  source: javaTask({
+    imports: ["java.util.ArrayList", "net.minecraft.client.Minecraft"],
+    body: `
+var bodies = new java.util.HashMap<String, net.minecraft.world.entity.Entity>();
+for (var entity : Minecraft.getInstance().level.entitiesForRendering()) { bodies.put(entity.getUUID().toString(), entity); }
+var places = new ArrayList<Map<String, Object>>();
+for (String id : Args.of(ctx).string("entities").split(",")) {
+  var body = bodies.get(id);
+  places.add(Map.of("x", body == null ? 1e9 : body.getX(), "z", body == null ? 1e9 : body.getZ()));
+}
+return places;
+`,
+  }),
+});
+
+const RENEW_SELECTION = defineTask<void, boolean>({
+  name: "folkways.rts-vehicle-window.renew-selection", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.command.combat.net.CombatPackets"],
+    body: `return CombatPackets.heartbeat();`,
+  }),
+});
+
 async function waitUnits(client: MinecraftClient, server: MinecraftServer, what: string,
   done: (value: Units) => boolean, maxTicks = 200): Promise<Units> {
   let last: Units | undefined;
@@ -248,6 +297,9 @@ async function waitUnits(client: MinecraftClient, server: MinecraftServer, what:
     if (done(last)) {
       return last;
     }
+    // The server drops a selection its client has not renewed for 100 ticks. The client renews by its own clock, which
+    // sprinting leaves behind.
+    await client.run(RENEW_SELECTION, undefined);
     await tick.sprint(server, 10);
     await frames(client, 3);
   }
