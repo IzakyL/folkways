@@ -125,7 +125,8 @@ npm run typecheck
 `tests/gametest/suites.json` 列出全部套件及其加载的模组，`save-upgrade` 重新加载一份发布版存档。
 运行前在运行目录的 `eula.txt` 中接受 Minecraft EULA。`npm run test:airline:shards` 用多个服务器并行运行 Airline 套件。
 
-CI 运行构建检查、按模组划分的 GameTests 和一个真实客户端冒烟测试（`.github/workflows/build.yml`）。
+CI 会构建并检查所有平台，并在 NeoForge 1.21.1 上运行按模组划分的 GameTests 和一个真实客户端冒烟测试
+（`.github/workflows/build.yml`）。
 
 ## 提交 PR
 

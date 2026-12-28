@@ -141,7 +141,8 @@ Each mod and each integration has its own suite (`core`, `vanilla`, `create`, `s
 Accept the Minecraft EULA in the run directory's `eula.txt` first.
 `npm run test:airline:shards` runs the Airline suite in parallel servers.
 
-CI runs the build checks, the per-mod GameTests and a real-client smoke test (`.github/workflows/build.yml`).
+CI builds and checks every platform, and runs the per-mod GameTests and a real-client smoke test on NeoForge 1.21.1
+(`.github/workflows/build.yml`).
 
 ## Pull requests
 

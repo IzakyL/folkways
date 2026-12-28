@@ -54,8 +54,8 @@ All seven targets share gameplay in `mods/common/` and select [game and loader a
 | Fabric 1.20.1, 1.21.1, 1.21.11 and 26.4.1 | Development builds, without in-game lessons on 1.21.11 and 26.4.1. |
 | NeoForge 26.1.2 | Development build. All five mods build. The timber well and colony founding tests passed. |
 
-Integration availability [varies by version](docs/INTEGRATIONS.md). See
-[development setup](docs/CONTRIBUTING.md#development-setup) before trying the Fabric or NeoForge 26.1.2 builds.
+Integration availability [varies by version](docs/INTEGRATIONS.md). The Fabric
+and NeoForge 26.1.2 builds are less tested.
 
 Every extension requires Core. Airline also requires Vanilla.
 
@@ -79,7 +79,8 @@ residents to do. The agent can define a facility with those operations on its ca
 ## Installation
 
 Get pre-release jars from the upstream
-[nightly build](https://github.com/IzakyL/folkways/releases/tag/nightly).
+[nightly build](https://github.com/IzakyL/folkways/releases/tag/nightly), which lists the downloads and requirements for
+every loader and Minecraft version above.
 [Versioned releases](https://github.com/IzakyL/folkways/releases?q=-tag%3Anightly)
 are listed separately from nightly builds.
 

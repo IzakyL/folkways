@@ -41,7 +41,7 @@ Folkways 是面向 **NeoForge 1.21.1** 和 **Forge 1.20.1** 的聚落模组。
 | Fabric 1.20.1、1.21.1、1.21.11、26.4.1 | 开发版，1.21.11 和 26.4.1 没有游戏内教程。 |
 | NeoForge 26.1.2 | 开发版，五个模块均已构建，已通过木井图纸和建立聚落测试。 |
 
-各版本可用的[联动](INTEGRATIONS.zh-CN.md)不同。试用 Fabric 或 NeoForge 26.1.2 开发版前，请查看[开发环境](CONTRIBUTING.zh-CN.md#开发环境)。
+各版本可用的[联动](INTEGRATIONS.zh-CN.md)不同。Fabric 和 NeoForge 26.1.2 开发版经过的测试较少。
 
 所有扩展都需要 Core，Airline 还需要 Vanilla。
 
@@ -62,7 +62,7 @@ Folkways 是面向 **NeoForge 1.21.1** 和 **Forge 1.20.1** 的聚落模组。
 
 ## 安装
 
-从上游的 [nightly 构建](https://github.com/IzakyL/folkways/releases/tag/nightly)下载预发布文件。
+从上游的 [nightly 构建](https://github.com/IzakyL/folkways/releases/tag/nightly)下载预发布文件，页面上列有上述各加载器和 Minecraft 版本的下载链接与所需依赖。
 [正式版本](https://github.com/IzakyL/folkways/releases?q=-tag%3Anightly)与 nightly 分开列出。
 
 | 运行条件                                 | NeoForge 1.21.1      | Forge 1.20.1         |
