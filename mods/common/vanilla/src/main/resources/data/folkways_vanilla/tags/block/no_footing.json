@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "#folkways_vanilla:dining/tables",
+    "#folkways_core:housing/table",
+    "#folkways_vanilla:kitchen/appliance_tops"
+  ]
+}

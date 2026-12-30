@@ -3,6 +3,8 @@ plugins {
 }
 stonecutter.active "1.21.1"
 
+ext.platformCatalog = new groovy.json.JsonSlurper().parse(file("../platforms.json"))
+
 def target = providers.gradleProperty("targetVersion").getOrElse("1.21.1")
 tasks.register("prepareSources") {
     dependsOn ":${target}:exportSources"

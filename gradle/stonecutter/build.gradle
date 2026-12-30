@@ -7,31 +7,32 @@ plugins {
 
 // Only rename game symbols for the new mappings. Avoid reversing these
 // substitutions on legacy targets, which may have unrelated identifiers.
-def modern = project.name in ["1.21.11", "26.1.2", "26.4.1"]
+def targets = rootProject.platformCatalog.targets.values().findAll { it.version == project.name }
+def modern = targets.any { it.stonecutter }
 def minecraft26 = project.name.startsWith("26.")
 if (modern) {
-    apply from: rootProject.file("gui.gradle")
+    apply from: rootProject.file("rules/gui.gradle")
 }
 if (minecraft26) {
-    apply from: rootProject.file("skin.gradle")
+    apply from: rootProject.file("rules/26/skin.gradle")
 }
 if (project.name == "26.1.2") {
-    apply from: rootProject.file("neoforge.gradle")
+    apply from: rootProject.file("rules/26.1.2/neoforge.gradle")
 }
 if (modern) {
-    apply from: rootProject.file("building.gradle")
-    apply from: rootProject.file("gameplay.gradle")
-    apply from: rootProject.file("attributes.gradle")
-    apply from: rootProject.file("commands.gradle")
-    apply from: rootProject.file("recipes.gradle")
-    apply from: rootProject.file("people.gradle")
-    apply from: rootProject.file("assistant.gradle")
-    apply from: rootProject.file("sandbox.gradle")
-    apply from: rootProject.file("upgrades.gradle")
-    apply from: rootProject.file("airline.gradle")
-    apply from: rootProject.file("overlays.gradle")
-    apply from: rootProject.file("chisels.gradle")
-    apply from: rootProject.file("geo.gradle")
+    apply from: rootProject.file("rules/building.gradle")
+    apply from: rootProject.file("rules/gameplay.gradle")
+    apply from: rootProject.file("rules/attributes.gradle")
+    apply from: rootProject.file("rules/commands.gradle")
+    apply from: rootProject.file("rules/recipes.gradle")
+    apply from: rootProject.file("rules/people.gradle")
+    apply from: rootProject.file("rules/assistant.gradle")
+    apply from: rootProject.file("rules/sandbox.gradle")
+    apply from: rootProject.file("rules/upgrades.gradle")
+    apply from: rootProject.file("rules/airline.gradle")
+    apply from: rootProject.file("rules/overlays.gradle")
+    apply from: rootProject.file("rules/chisels.gradle")
+    apply from: rootProject.file("rules/geo.gradle")
     def names = [
         "MetadataSectionSerializer": "MetadataSectionType",
         "BushBlock": "VegetationBlock",
@@ -300,17 +301,14 @@ if (modern) {
     }
 }
 
-if (project.name == "26.4.1") apply from: rootProject.file("sdl.gradle")
+if (project.name == "26.4.1") apply from: rootProject.file("rules/26.4.1/sdl.gradle")
 
 def mods = rootProject.file("../../mods")
 def sources = fileTree(mods) {
-    def layers = project.name == "1.20.1"
-        ? ["common", "loader/forge", "loader/fabric", "minecraft/1.20.1"]
-        : ["common", "loader/neoforge", "minecraft/1.21.1"]
-    if (project.name in ["1.21.11", "26.4.1"]) {
-        layers = ["common", "loader/fabric", "minecraft/1.21.1", "fabric1211"]
-    } else if (project.name == "1.21.1") {
-        layers.add("loader/fabric")
+    def layers = ["common", modern ? "minecraft/1.21.1" : "minecraft/${project.name}"]
+    targets.each { target ->
+        layers.add("loader/${target.loader}")
+        if (target.stonecutter && target.loader == "fabric") layers.add("platform/fabric1211")
     }
     layers.each { layer ->
         include "${layer}/*/src/main/java/**/*.java", "${layer}/*/src/test/java/**/*.java"

@@ -197,7 +197,7 @@ public final class MillstoneDrive {
             }
         } else {
             if (lease.surroundingsDirty || lease.exit == null
-                    || io.github.izakyl.folkways.core.world.api.Keepouts.forbidden(level, lease.exit.block(level))) {
+                    || !Footing.allowedAt(level, lease.exit.block(level))) {
                 lease.surroundingsDirty = false;
                 lease.exit = exit(level, lease.at, actor).orElse(null);
                 if (lease.exit == null) { detach(lease, false); }

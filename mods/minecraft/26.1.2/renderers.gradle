@@ -7,7 +7,7 @@ platformOverrides.addAll([
 
 // GeckoLib 5 discovers animations under geckolib/animations.
 processResources {
-    from("../../common/vanilla/src/main/resources/assets/folkways_vanilla/animations") {
+    from("../../../common/vanilla/src/main/resources/assets/folkways_vanilla/animations") {
         into "assets/folkways_vanilla/geckolib/animations/animations"
     }
 }

@@ -3,4 +3,4 @@ plugins {
 }
 
 ext.platformRoot = file("mods")
-apply from: new File(platformRoot, "neoforge1211/neoforge.gradle")
+apply from: new File(platformRoot, "platform/neoforge1211/neoforge.gradle")

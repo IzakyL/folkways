@@ -16,9 +16,11 @@ import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.core.front.api.CoreSettings;
+import io.github.izakyl.folkways.core.front.api.DrawnFacilities.Result;
 import io.github.izakyl.folkways.core.front.api.FrontView;
 import io.github.izakyl.folkways.core.front.api.Fronts;
 import io.github.izakyl.folkways.core.front.api.Schema;
+import io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts.Duplicates;
 import io.github.izakyl.folkways.core.front.engine.net.ColonyOverviews;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,6 +31,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
@@ -160,14 +163,15 @@ public final class ColonyFront implements FrontView {
 
     public Optional<ColonyZone> addZone(ServerLevel level, ResourceLocation delegation, Set<BlockPos> cells,
             ColonySettings chosen) {
+        return drawZone(level, delegation, cells, chosen, Duplicates.ALLOW).map(Result::view);
+    }
+
+    Optional<Result<ColonyZone>> drawZone(ServerLevel level, ResourceLocation delegation, Set<BlockPos> cells,
+            ColonySettings chosen, Duplicates duplicates) {
         Set<WorldPos> covered = new LinkedHashSet<>(cells.size());
         cells.forEach(cell -> covered.add(WorldPos.of(level, cell)));
-        ColonySettings settled = ColonySchemas.conformDelegation(delegation, chosen);
-        return colony.hold(delegation, new Claimed.Area(covered)).flatMap(holding -> {
-            drawn.put(holding.id(), settled);
-            write();
-            return ColonyZone.in(holding, level, settled);
-        });
+        return draw(delegation, new Claimed.Area(covered), chosen, duplicates,
+            (holding, settled) -> ColonyZone.in(holding, level, settled));
     }
 
     public void putZone(ServerLevel level, UUID id, ResourceLocation delegation, Set<BlockPos> cells,
@@ -200,13 +204,31 @@ public final class ColonyFront implements FrontView {
 
     public Optional<ColonyPath> addPath(ServerLevel level, ResourceLocation delegation, List<BlockPos> points,
             ColonySettings chosen) {
+        return drawPath(level, delegation, points, chosen, Duplicates.ALLOW).map(Result::view);
+    }
+
+    Optional<Result<ColonyPath>> drawPath(ServerLevel level, ResourceLocation delegation, List<BlockPos> points,
+            ColonySettings chosen, Duplicates duplicates) {
         List<WorldPos> line = new ArrayList<>(points.size());
         points.forEach(point -> line.add(WorldPos.of(level, point)));
+        return draw(delegation, new Claimed.Line(line), chosen, duplicates,
+            (holding, settled) -> ColonyPath.of(holding, level.getServer(), settled));
+    }
+
+    private <T> Optional<Result<T>> draw(ResourceLocation delegation, Claimed shape, ColonySettings chosen,
+            Duplicates duplicates, BiFunction<Claim, ColonySettings, Optional<T>> view) {
         ColonySettings settled = ColonySchemas.conformDelegation(delegation, chosen);
-        return colony.hold(delegation, new Claimed.Line(line)).flatMap(holding -> {
+        if (duplicates == Duplicates.REUSE) {
+            for (Claim holding : colony.claims(delegation)) {
+                if (shape.equals(holding.what()) && settled.equals(settingsOf(holding))) {
+                    return view.apply(holding, settled).map(existing -> new Result<>(existing, false));
+                }
+            }
+        }
+        return colony.hold(delegation, shape).flatMap(holding -> {
             drawn.put(holding.id(), settled);
             write();
-            return ColonyPath.of(holding, level.getServer(), settled);
+            return view.apply(holding, settled).map(added -> new Result<>(added, true));
         });
     }
 

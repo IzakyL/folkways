@@ -57,6 +57,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -184,7 +185,7 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         }
     }
 
-    public boolean take(UUID network) {
+    boolean take(UUID network) {
         if (!networks.take(network)) {
             return false;
         }
@@ -193,7 +194,7 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         return true;
     }
 
-    public boolean release(UUID network) {
+    boolean release(UUID network) {
         if (!networks.drop(network)) {
             return false;
         }
@@ -234,21 +235,14 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         return reach == null ? "" : reach.flaw().map(flaw -> flaw.kind().translationKey()).orElse("");
     }
 
-    // Takes on the whole chain net this chain conveyor is joined to.
-    public boolean takeChain(ServerLevel level, BlockPos chain) {
-        if (!chains.take(level, PackageNetworks.get().chainNet(level, chain))) {
-            return false;
+    void handOverChain(ServerLevel level, Set<BlockPos> net, boolean take) {
+        if (take ? chains.take(level, net) : chains.drop(level, net)) {
+            remember();
         }
-        remember();
-        return true;
     }
 
-    public boolean releaseChain(ServerLevel level, BlockPos chain) {
-        if (!chains.drop(level, PackageNetworks.get().chainNet(level, chain))) {
-            return false;
-        }
-        remember();
-        return true;
+    boolean holdsAny(ServerLevel level, Set<BlockPos> net) {
+        return chains.holdsAny(level, net);
     }
 
     public boolean holdsChain(ServerLevel level, BlockPos chain) {
@@ -868,6 +862,13 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         return found;
     }
 
+    private static Optional<Attempt> report(ServerPlayer player, Attempt result, String key, ChatFormatting colour) {
+        if (result instanceof Attempt.Went) {
+            player.displayClientMessage(Component.translatable(key).withStyle(colour), true);
+        }
+        return Optional.of(result);
+    }
+
     // A stock link or stock ticker hands over its network, a frogport or chain conveyor its chain net. A postbox is
     // given on its own, as a member.
     @Override
@@ -876,11 +877,18 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         ServerLevel level = view.level();
         Optional<UUID> linked = network.linkerAt(level, at);
         if (linked.isPresent()) {
-            return Optional.of(NetworkHandover.toggle(by, level, this, linked.get()));
+            UUID id = linked.get();
+            return holds(id)
+                ? report(by, NetworkHandover.release(colony, id, by), "folkways.dispatch.given_back", ChatFormatting.WHITE)
+                : report(by, NetworkHandover.take(colony, id, by), "folkways.dispatch.taken_on", ChatFormatting.GREEN);
         }
         Optional<BlockPos> chain = network.chainAt(level, at);
         if (chain.isPresent()) {
-            return Optional.of(NetworkHandover.toggleChain(by, level, this, chain.get()));
+            return holdsChain(level, chain.get())
+                ? report(by, NetworkHandover.releaseChain(colony, level, at), "folkways.dispatch.chain_given_back",
+                    ChatFormatting.WHITE)
+                : report(by, NetworkHandover.takeChain(colony, level, at), "folkways.dispatch.chain_taken_on",
+                    ChatFormatting.GREEN);
         }
         if (network.frogport(level, at)) {
             return Optional.of(Attempt.refused(DispatchRefusal.OFF_CHAIN));

@@ -2,6 +2,8 @@ package io.github.izakyl.folkways.core.front.engine.colony;
 
 import com.mojang.authlib.GameProfile;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.colony.api.BlockEnrollment;
+import io.github.izakyl.folkways.core.colony.api.BlockEnrollment.Status;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.front.api.Delegation;
@@ -52,6 +54,50 @@ public final class BlockSweepGameTests {
                 (level, cell) -> level.getBlockState(cell.below()).is(Blocks.LAPIS_BLOCK) ? cell.below() : cell)),
             new Delegation(BLOCK_WITHOUT_ENTITY, new Shape.Block(state -> state.is(Blocks.EMERALD_BLOCK)))),
             Schema.none()));
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void anExtensionRegistersSitesWithoutTogglingThem(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos lower = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos chest = lower.east(2);
+        BlockPos invalid = lower.east(4);
+        level.setBlockAndUpdate(lower, Blocks.LAPIS_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(lower.above(), Blocks.LAPIS_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        level.setBlockAndUpdate(invalid, Blocks.EMERALD_BLOCK.defaultBlockState());
+        var colony = Colonies.mint(level.getServer());
+        var other = Colonies.mint(level.getServer());
+        try {
+            var first = BlockEnrollment.enroll(colony, level, lower.above());
+            helper.assertValueEqual(first.status(), Status.ENROLLED, "the upper site registers the point");
+            var claim = first.claim().orElseThrow();
+            helper.assertValueEqual(claim.what(), new Claimed.Point(WorldPos.of(level, lower)), "canonical anchor");
+            helper.assertValueEqual(claim.site().orElseThrow(), WorldPos.of(level, lower.above()), "original site");
+            var again = BlockEnrollment.enroll(colony, level, lower);
+            helper.assertValueEqual(again.status(), Status.ALREADY_HELD, "registering again leaves the point alone");
+            helper.assertValueEqual(again.claim(), first.claim(), "same claim and original site");
+            helper.assertValueEqual(BlockEnrollment.enroll(other, level, lower).status(), Status.OCCUPIED,
+                "a different colony cannot take the point");
+            helper.assertValueEqual(BlockEnrollment.enroll(colony, level, invalid).status(), Status.NO_BLOCK_ENTITY,
+                "a block declaration needs a block entity");
+            var kinds = Set.of(ANCHORED_POINT, STORE);
+            var added = BlockEnrollment.sweep(colony, level, lower, invalid, kinds);
+            helper.assertValueEqual(added.size(), 1, "the sweep reports only the new store");
+            helper.assertValueEqual(added.getFirst().owner(), STORE, "the chest is a store");
+            helper.assertValueEqual(colony.storesIn(level.dimension()), List.of(WorldPos.of(level, chest)),
+                "work can use the newly registered store");
+            helper.assertTrue(BlockEnrollment.sweep(colony, level, lower, invalid, kinds).isEmpty(),
+                "the repeated sweep adds nothing");
+            helper.assertTrue(!MemberToggle.toggleAt(level, colony, lower, observer(helper)).refused()
+                && colony.claim(claim.id()).isEmpty(), "only the book toggles the point off");
+        } finally {
+            colony.raze();
+            other.raze();
+        }
+        helper.assertValueEqual(BlockEnrollment.enroll(colony, level, chest).status(), Status.ENDED,
+            "an ended colony cannot register a store");
+        helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
@@ -185,7 +231,14 @@ public final class BlockSweepGameTests {
         BlockPos absent = new BlockPos(25_000_000, 80, 25_000_000);
         helper.assertTrue(!level.isLoaded(absent), "fixture starts in an absent chunk");
         helper.assertTrue(BlockSweep.found(level, absent, absent.east(3)).isEmpty(), "absent cells provide no candidates");
-        helper.assertTrue(!level.isLoaded(absent), "sweeping must not load a remote chunk");
+        var colony = Colonies.mint(level.getServer());
+        try {
+            helper.assertValueEqual(BlockEnrollment.enroll(colony, level, absent).status(), Status.UNLOADED,
+                "an extension can retry after loading");
+        } finally {
+            colony.raze();
+        }
+        helper.assertTrue(!level.isLoaded(absent), "registration must not load a remote chunk");
         helper.succeed();
     }
 
@@ -197,6 +250,8 @@ public final class BlockSweepGameTests {
         BlockPos last = first.east(BlockSweep.MOST_CELLS);
         helper.assertTrue(BlockSweep.fits(first, last.west()), "the inclusive cell limit remains accepted");
         helper.assertTrue(!BlockSweep.fits(first, last), "one additional cell exceeds the limit");
+        helper.assertFalse(BlockSweep.fits(BlockPos.ZERO, new BlockPos(Integer.MIN_VALUE, 0, 0)),
+            "distant corners cannot wrap the size check");
         helper.assertTrue(BlockSweep.found(level, first, last).isEmpty(), "an oversized preview does not enumerate candidates");
         var colony = Colonies.mint(level.getServer());
         try {

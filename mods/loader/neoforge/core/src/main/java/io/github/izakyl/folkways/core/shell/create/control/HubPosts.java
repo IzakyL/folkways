@@ -41,7 +41,7 @@ public final class HubPosts {
     }
 
     static void install() {
-        Controls.register(ID, Controls.SPECIFIC, (level, at) -> {
+        Controls.register(ID, Controls.SPECIFIC, Set.of(PART, THROTTLE)::contains, (level, at) -> {
             if (terminal(level, at) == null) {
                 return List.of();
             }

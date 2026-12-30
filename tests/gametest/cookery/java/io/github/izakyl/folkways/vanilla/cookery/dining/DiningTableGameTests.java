@@ -4,11 +4,13 @@ import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.decoration.TableBlock
 import com.github.ysbbbbbb.kaleidoscopecookery.entity.SitEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import io.github.izakyl.folkways.core.item.api.Containers;
+import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.core.shell.cookery.dining.TableFoodModels;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.vanilla.person.living.DiningTables;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
@@ -32,16 +34,44 @@ public final class DiningTableGameTests {
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) { event.register(DiningTableGameTests.class); }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void tableKeepoutTracksReplacementInTheSameChunk(GameTestHelper helper) {
+    public static void bothTableTagsContributeToNoFooting(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));
+        for (var block : List.of(Blocks.PURPLE_GLAZED_TERRACOTTA, Blocks.MAGENTA_GLAZED_TERRACOTTA)) {
+            level.setBlockAndUpdate(at, block.defaultBlockState());
+            helper.assertTrue(DiningTables.table(level, at), block + " is a tagged table");
+            helper.assertTrue(level.getBlockState(at).is(Footing.NO_FOOTING), block + " inherits the footing tag");
+            helper.assertFalse(Footing.withFeetAt(level, at.above()), "a tagged table cannot support a work stance");
+            helper.assertFalse(Keepouts.forbidden(level, at.above()), "a tagged table creates no spatial keepout");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void explicitTableTagsApplyToEverySlabType(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));
+        for (SlabType type : SlabType.values()) {
+            level.setBlockAndUpdate(at, Blocks.PURPUR_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, type));
+            helper.assertTrue(DiningTables.table(level, at), "the tagged " + type + " slab is a table");
+            helper.assertTrue(level.getBlockState(at).is(Footing.NO_FOOTING), type + " inherits the footing tag");
+            helper.assertFalse(Footing.withFeetAt(level, at.above()), "the tagged " + type + " slab excludes standing");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void tableFootingTracksReplacementInTheSameChunk(GameTestHelper helper) {
         CookeryDiningTables.register();
         var level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));
         level.setBlock(at, Blocks.STONE.defaultBlockState(), 2);
-        helper.assertFalse(Keepouts.forbidden(level, at.above()), "ordinary ground is not a table keepout");
+        helper.assertTrue(Footing.withFeetAt(level, at.above()), "ordinary ground supports standing");
         level.setBlock(at, ModBlocks.TABLE_OAK.get().defaultBlockState(), 2);
-        helper.assertTrue(Keepouts.forbidden(level, at.above()), "placing a native table invalidates the negative lookup");
+        helper.assertFalse(Footing.withFeetAt(level, at.above()), "placing a native table prevents standing");
+        helper.assertFalse(Keepouts.forbidden(level, at.above()), "the tabletop is not a spatial keepout");
         level.setBlock(at, Blocks.STONE.defaultBlockState(), 2);
-        helper.assertFalse(Keepouts.forbidden(level, at.above()), "removing a native table invalidates the positive lookup");
+        helper.assertTrue(Footing.withFeetAt(level, at.above()), "removing a native table restores footing");
         helper.succeed();
     }
 
@@ -128,7 +158,7 @@ public final class DiningTableGameTests {
         var level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));
         level.setBlockAndUpdate(at, Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
-        helper.assertFalse(DiningTables.table(level, at), "top slabs are never dining tables");
+        helper.assertFalse(DiningTables.table(level, at), "an untagged oak top slab is ordinary flooring");
         helper.assertTrue(DiningTables.inventory(level, at).isEmpty(), "slabs have no dining inventory");
         level.setBlockAndUpdate(at, Blocks.OAK_STAIRS.defaultBlockState());
         helper.assertTrue(DiningTables.chair(level, at), "lower stairs support basic chairs");

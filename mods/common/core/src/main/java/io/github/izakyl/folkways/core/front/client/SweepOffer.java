@@ -9,7 +9,6 @@ import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.base.PlatformIds;
-import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.Delegation;
 import io.github.izakyl.folkways.core.front.api.ui.BoxOffers;
@@ -119,6 +118,6 @@ final class SweepOffer {
 
     private static Optional<UUID> colonyInHand() {
         return Minecraft.getInstance().player == null
-            ? Optional.empty() : Books.heldColony(Minecraft.getInstance().player);
+            ? Optional.empty() : ColonyTools.colony(Minecraft.getInstance().player);
     }
 }

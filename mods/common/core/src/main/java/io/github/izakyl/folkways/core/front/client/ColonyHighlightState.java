@@ -13,7 +13,6 @@ import io.github.izakyl.folkways.core.front.api.ZoneRing;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyPath;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.engine.net.ColonyOverviewPacket;
 import io.github.izakyl.folkways.core.front.engine.net.RequestColonyOverviewPacket;
 import io.github.izakyl.folkways.core.front.engine.net.ZoneSnapshot;
@@ -704,7 +703,7 @@ public final class ColonyHighlightState {
     }
 
     static UUID heldColonyId(Player player) {
-        return HeldBook.bound(player).map(HeldBook::colonyId).orElse(null);
+        return ColonyTools.colony(player).orElse(null);
     }
 
     /**

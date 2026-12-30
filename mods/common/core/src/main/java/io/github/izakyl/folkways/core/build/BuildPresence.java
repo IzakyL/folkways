@@ -1,6 +1,8 @@
 package io.github.izakyl.folkways.core.build;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.build.api.Construction.Snapshot;
+import io.github.izakyl.folkways.core.build.api.Construction.Stage;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
 import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.build.district.DistrictReach;
@@ -100,6 +102,7 @@ public final class BuildPresence implements GhostSource {
     private final Map<UUID, Map<BlockPos, BlockState>> demolitionStates = new HashMap<>();
     private final Set<UUID> pausedDistricts = new HashSet<>();
     private final Map<UUID, TemporaryScaffolds> temporary = new LinkedHashMap<>();
+    private final Map<UUID, CompletableFuture<Snapshot>> completions = new HashMap<>();
     private final Set<UUID> cancelled = new LinkedHashSet<>();
     private final Map<UUID, Carving.Cache> caches = new LinkedHashMap<>();
     private final Map<UUID, BuildSite> sites = new LinkedHashMap<>();
@@ -118,6 +121,7 @@ public final class BuildPresence implements GhostSource {
     // How many sites have been numbered for want of a name, so the next unnamed one is #numbered+1.
     private int numbered;
     private boolean unkept;
+    private boolean active = true;
     // When sites are tallied within each period, spread against every other cron; see Cadence.
     private final Cadence.Cron tallying;
 
@@ -202,10 +206,15 @@ public final class BuildPresence implements GhostSource {
 
     void raised(ServerLevel level, Blueprint blueprint, BlockPos anchor, String source, CompoundTag settings,
             Direction facing, Marks marks, Optional<UUID> playerId) {
-        // Raising the same filed blueprint fulfills its original order; do not register a second building.
+        raised(level, blueprint, anchor, source, settings, facing, marks, playerId, "");
+    }
+
+    UUID raised(ServerLevel level, Blueprint blueprint, BlockPos anchor, String source, CompoundTag settings,
+            Direction facing, Marks marks, Optional<UUID> playerId, String name) {
+        // Raising the same filed drawing fulfills its original order; do not register a second building.
         Optional<BlueprintBuildOrder> filed = book.allBuildOrders().stream()
-            .filter(order -> !cancelled.contains(order.id()) && order.anchor().equals(WorldPos.of(level, anchor))
-                && order.source().equals(source) && order.facing() == facing)
+            .filter(order -> !cancelled.contains(order.id()) && order.anchor().equals(WorldPos.of(level, anchor)))
+            .filter(order -> matchesDrawing(order, source, facing, settings))
             .filter(order -> book.blueprint(order.blueprintId()).filter(saved ->
                 saved.blocks().equals(blueprint.blocks()) && saved.joints().equals(blueprint.joints())).isPresent())
             .findFirst();
@@ -214,13 +223,13 @@ public final class BuildPresence implements GhostSource {
             if (site != null) {
                 site.recheckRaised();
             }
-            return;
+            return filed.get().id();
         }
-        Building building = new Building(UUID.randomUUID(), source, DistrictDemolition.placed(settings, blueprint), siteName(""),
-            WorldPos.of(level, anchor), facing,
+        Building building = new Building(UUID.randomUUID(), source, DistrictDemolition.placed(settings, blueprint),
+            siteName(name), WorldPos.of(level, anchor), facing,
             blueprint.blocks().stream().map(block -> anchor.offset(block.offset())).toList(),
             marks.moved(anchor), level.getGameTime());
-        spend("");
+        spend(name);
         Building completed = Buildings.completed(colony, building);
         if (!settings.contains("autoDamageControl") || settings.getBoolean("autoDamageControl")) {
             Buildings.maintain(colony, level, blueprint, anchor, completed);
@@ -228,6 +237,18 @@ public final class BuildPresence implements GhostSource {
         keep();
         playerId.map(server.getPlayerList()::getPlayer).ifPresent(player ->
             notifyBuilt(player, completed));
+        return completed.id();
+    }
+
+    private boolean matchesDrawing(BlueprintBuildOrder order, String source, Direction facing, CompoundTag settings) {
+        Drafted recipe = drafted.get(order.id());
+        if (recipe == null) {
+            return order.source().equals(source) && order.facing() == facing;
+        }
+        // A commissioned pattern keeps its source and facing in the draft, not in the synthetic blueprint.
+        return recipe.source().isEmpty() && !order.source().startsWith("district:")
+            && source.equals("pattern:" + recipe.pattern()) && facing == recipe.facing()
+            && settings.equals(recipe.settings());
     }
 
     private void notifyBuilt(ServerPlayer player, Building building) {
@@ -578,44 +599,40 @@ public final class BuildPresence implements GhostSource {
      * here looks at an order's cells again unless something was heard of them.
      */
     void settle(MinecraftServer server) {
-        Set<UUID> standing = new HashSet<>();
+        // An add-on may commission the first building before the colony has any claims or residents.
         boolean opened = false;
-        for (ColonyView view : colony.views(server)) {
-            ServerLevel level = view.level();
-            for (BlueprintBuildOrder order : List.copyOf(book.allBuildOrders())) {
-                if (!order.anchor().in(level)) {
+        for (BlueprintBuildOrder order : book.allBuildOrders()) {
+            ServerLevel level = order.anchor().level(server).orElse(null);
+            if (level == null) {
+                continue;
+            }
+            BuildSite site = sites.get(order.id());
+            if (!cancelled.contains(order.id()) && order.source().startsWith("district:")
+                    && pausedDistricts.contains(UUID.fromString(order.source().substring("district:".length())))) {
+                continue;
+            }
+            if (site == null) {
+                if (!cancelled.contains(order.id()) && (order.after().stream().anyMatch(this::filed)
+                        || districtPlanning(order) || !districtAccess(level, order))) {
                     continue;
                 }
-                standing.add(order.id());
-                BuildSite site = sites.get(order.id());
-                if (!cancelled.contains(order.id()) && order.source().startsWith("district:")
-                        && pausedDistricts.contains(UUID.fromString(order.source().substring("district:".length())))) {
+                // Planning an order is the one sizeable thing done here: one a tick, so a load with many
+                // orders standing spreads them out.
+                if (opened) {
                     continue;
                 }
+                opened = true;
+                site = open(level, order);
                 if (site == null) {
-                    if (!cancelled.contains(order.id()) && (order.after().stream().anyMatch(this::filed)
-                            || districtPlanning(order) || !districtAccess(level, order))) {
-                        continue;
-                    }
-                    // Planning an order is the one sizeable thing done here: one a tick, so a load with many
-                    // orders standing spreads them out.
-                    if (opened) {
-                        continue;
-                    }
-                    opened = true;
-                    site = open(level, order);
-                    if (site == null) {
-                        continue;
-                    }
-                    opened = true;
+                    continue;
                 }
-                if (site.tick(level)) {
-                    untallied.add(order.id());
-                    unkept = true;
-                }
-                if (site.complete()) {
-                    finish(order.id());
-                }
+            }
+            if (site.tick(level)) {
+                untallied.add(order.id());
+                unkept = true;
+            }
+            if (site.complete()) {
+                finish(order.id());
             }
         }
         for (ColonyView view : colony.views(server)) {
@@ -632,7 +649,7 @@ public final class BuildPresence implements GhostSource {
             }
         }
         for (UUID order : List.copyOf(sites.keySet())) {
-            if (!standing.contains(order) && !filed(order)) {
+            if (!filed(order)) {
                 retire(order);
             }
         }
@@ -758,12 +775,10 @@ public final class BuildPresence implements GhostSource {
         if (untallied.isEmpty()) {
             return;
         }
-        for (ColonyView view : colony.views(server)) {
-            for (BlueprintBuildOrder order : book.allBuildOrders()) {
-                BuildSite site = sites.get(order.id());
-                if (site != null && untallied.contains(order.id()) && order.anchor().in(view.level())) {
-                    tallyOne(view.level(), order, site);
-                }
+        for (BlueprintBuildOrder order : book.allBuildOrders()) {
+            BuildSite site = sites.get(order.id());
+            if (site != null && untallied.contains(order.id())) {
+                order.anchor().level(server).ifPresent(level -> tallyOne(level, order, site));
             }
         }
         untallied.clear();
@@ -798,7 +813,7 @@ public final class BuildPresence implements GhostSource {
     }
 
     boolean filed(UUID order) {
-        return book.allBuildOrders().stream().anyMatch(found -> found.id().equals(order));
+        return book.order(order).isPresent();
     }
 
     // The pieces of an order's work still out; read by the game tests.
@@ -852,7 +867,7 @@ public final class BuildPresence implements GhostSource {
     }
 
     private void finish(UUID order) {
-        book.allBuildOrders().stream().filter(filed -> filed.id().equals(order)).findFirst()
+        book.order(order)
             .filter(filed -> !cancelled.contains(order)
                 && (!book.isSingleUse(filed.blueprintId()) || drafted.containsKey(order)))
             .ifPresent(filed -> {
@@ -884,10 +899,11 @@ public final class BuildPresence implements GhostSource {
         book.removeBuildOrder(order);
         retire(order);
         keep();
+        resolve(order);
     }
 
     private void retire(UUID order) {
-        if (Buildings.all(colony).stream().noneMatch(building -> building.id().equals(order))) {
+        if (!Buildings.exists(colony, order)) {
             Districts.unfile(colony, order);
         }
         BuildSite staged = opening.remove(order);
@@ -910,7 +926,14 @@ public final class BuildPresence implements GhostSource {
         }
     }
 
+    boolean active() {
+        return active;
+    }
+
     public void closed(Closing why) {
+        active = false;
+        completions.forEach((id, future) -> future.complete(new Snapshot(id, Stage.UNAVAILABLE)));
+        completions.clear();
         temporary.values().forEach(TemporaryScaffolds::close);
         Buildings.unload(colony, server);
         FacilityDeclarations.unload(colony, server);
@@ -1036,33 +1059,66 @@ public final class BuildPresence implements GhostSource {
             .filter(cells -> !cells.isEmpty()).toList();
     }
 
+    private Optional<Commissioning.Progress> progress(UUID id) {
+        return Optional.ofNullable(sites.get(id)).flatMap(BuildSite::progress)
+            .map(view -> new Commissioning.Progress(view.placed(), view.total()));
+    }
+
+    public Snapshot lookup(UUID id) {
+        if (!active) {
+            return new Snapshot(id, Stage.UNAVAILABLE);
+        }
+        if (cancelled.contains(id)) {
+            return new Snapshot(id, Stage.CANCELLED);
+        }
+        if (filed(id)) {
+            return new Snapshot(id, Stage.PENDING, progress(id), List.of());
+        }
+        return Buildings.find(colony, id)
+            .map(building -> new Snapshot(id, Stage.BUILT, Optional.empty(), building.problems()))
+            .orElseGet(() -> new Snapshot(id, Stage.UNKNOWN));
+    }
+
+    public CompletableFuture<Snapshot> completion(UUID id) {
+        Snapshot now = lookup(id);
+        if (now.stage() != Stage.PENDING) {
+            return CompletableFuture.completedFuture(now);
+        }
+        return completions.computeIfAbsent(id, ignored -> new CompletableFuture<>()).copy();
+    }
+
+    private void resolve(UUID id) {
+        var future = completions.remove(id);
+        if (future != null) {
+            future.complete(lookup(id));
+        }
+    }
+
     List<Commissioning.Order> orders() {
         return book.allBuildOrders().stream().map(order -> {
             Drafted drawing = drafted.get(order.id());
             List<BlockPos> marks = drawing == null ? List.of() : drawing.hint().marks();
             String pattern = drawing == null ? "blueprint"
                 : drawing.source().isPresent() ? "inline" : drawing.pattern().toString();
-            Optional<Commissioning.Progress> progress = Optional.ofNullable(sites.get(order.id()))
-                .flatMap(BuildSite::progress).map(view -> new Commissioning.Progress(view.placed(), view.total()));
             String name = new OrderFacility(order).shownTitle(colony).getString();
             return new Commissioning.Order(order.id(), name, order.anchor(), pattern, marks,
-                drawing != null && drawing.hint() instanceof Hint.Path, cancelled.contains(order.id()), progress);
+                drawing != null && drawing.hint() instanceof Hint.Path, cancelled.contains(order.id()), progress(order.id()));
         }).toList();
     }
 
-    boolean cancelOrder(UUID id) {
-        if (!filed(id) || cancelled.contains(id)) {
+    public boolean cancelOrder(UUID id) {
+        if (!active || !openOrder(id)) {
             return false;
         }
         cancel(id);
         keep();
+        resolve(id);
         return true;
     }
 
     Optional<OrderFacility> operation(UUID id) {
-        return book.allBuildOrders().stream().filter(order -> order.id().equals(id))
-            .findFirst().map(OrderFacility::new).or(() -> AutomaticMaintenance.find(colony, id)
-                .filter(AutomaticMaintenance.Status::orderCard).map(OrderFacility::new));
+        return book.order(id).map(OrderFacility::new).or(() -> AutomaticMaintenance.find(colony, id)
+            .filter(AutomaticMaintenance.Status::orderCard).map(OrderFacility::new));
     }
 
     List<OrderFacility> operations() {

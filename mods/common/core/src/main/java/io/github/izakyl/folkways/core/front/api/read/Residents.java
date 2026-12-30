@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.api.read;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -77,13 +78,25 @@ public final class Residents {
         }
     }
 
+    /** Supplies only facts the given colony may share with its members about this resident. */
     public interface Source {
 
         Optional<Snapshot> snapshot(ServerLevel level, Colony colony, UUID resident);
     }
 
+    /**
+     * A conversation can draw its two speakers from different sources registered with {@link Residents#install}.
+     * The short forms use Vanilla's living residents. An unavailable source leaves the conversation silent.
+     */
     public record Chat(ServerLevel level, Colony colony, UUID first, UUID second, long expires,
-            Optional<Reason> trigger, String interaction) {
+            Optional<Reason> trigger, String interaction, ResourceLocation firstSource, ResourceLocation secondSource) {
+
+        private static final ResourceLocation LIVING = PlatformIds.of("folkways_vanilla", "living");
+
+        public Chat(ServerLevel level, Colony colony, UUID first, UUID second, long expires,
+                Optional<Reason> trigger, String interaction) {
+            this(level, colony, first, second, expires, trigger, interaction, LIVING, LIVING);
+        }
 
         public Chat(ServerLevel level, Colony colony, UUID first, UUID second, long expires, Optional<Reason> trigger) {
             this(level, colony, first, second, expires, trigger, "");
@@ -91,6 +104,19 @@ public final class Residents {
 
         public Chat(ServerLevel level, Colony colony, UUID first, UUID second, long expires) {
             this(level, colony, first, second, expires, Optional.empty(), "");
+        }
+
+        public Optional<Snapshot> firstSnapshot() {
+            return snapshot(firstSource, first);
+        }
+
+        public Optional<Snapshot> secondSnapshot() {
+            return snapshot(secondSource, second);
+        }
+
+        private Optional<Snapshot> snapshot(ResourceLocation id, UUID speaker) {
+            return source(id).flatMap(provider -> provider.snapshot(level, colony, speaker))
+                .filter(snapshot -> speaker.equals(snapshot.id()));
         }
     }
 

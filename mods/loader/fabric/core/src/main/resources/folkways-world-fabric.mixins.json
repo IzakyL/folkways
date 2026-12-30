@@ -15,6 +15,7 @@
     "BlockChangesMixin",
     "PlayerPlacementMixin",
     "ExplosionDamageMixin",
+    "CombatInvulnerabilityMixin",
     "ResidentTickMixin",
     "PathNavigationMixin"
   ],

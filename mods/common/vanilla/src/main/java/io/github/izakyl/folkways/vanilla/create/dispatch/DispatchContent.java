@@ -1,8 +1,6 @@
 package io.github.izakyl.folkways.vanilla.create.dispatch;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
-import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.SupplySources;
 import io.github.izakyl.folkways.core.effect.perk.Perk;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
@@ -26,14 +24,9 @@ import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.vanilla.create.VanillaCreateConfig;
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 
 public final class DispatchContent {
 
@@ -104,29 +97,5 @@ public final class DispatchContent {
 
     static Vocation trade() {
         return Vocations.required(VOCATION);
-    }
-
-    static Optional<DispatchPresence> holderOf(MinecraftServer server, UUID network) {
-        for (Colony colony : Colonies.all(server)) {
-            Optional<DispatchPresence> dispatch = presenceIn(colony.service(ID, Object.class));
-            if (dispatch.isPresent() && dispatch.get().holds(network)) {
-                return dispatch;
-            }
-        }
-        return Optional.empty();
-    }
-
-    static Optional<DispatchPresence> chainHolderOf(ServerLevel level, BlockPos chain) {
-        for (Colony colony : Colonies.all(level.getServer())) {
-            Optional<DispatchPresence> dispatch = presenceIn(colony.service(ID, Object.class));
-            if (dispatch.isPresent() && dispatch.get().holdsChain(level, chain)) {
-                return dispatch;
-            }
-        }
-        return Optional.empty();
-    }
-
-    static Optional<DispatchPresence> presenceIn(Optional<?> works) {
-        return works.filter(DispatchPresence.class::isInstance).map(DispatchPresence.class::cast);
     }
 }

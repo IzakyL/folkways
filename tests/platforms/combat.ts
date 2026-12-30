@@ -7,6 +7,7 @@ export const combat = {
   entityTypes: sdl ? "net.minecraft.world.entity.EntityTypes" : "net.minecraft.world.entity.EntityType",
   arrow: modern ? "net.minecraft.world.entity.projectile.arrow.AbstractArrow" : "net.minecraft.world.entity.projectile.AbstractArrow",
   zombie: modern ? "net.minecraft.world.entity.monster.zombie.Zombie" : "net.minecraft.world.entity.monster.Zombie",
+  hurt: modern ? "hurtServer(level, " : "hurt(",
   spawn: modern ? "level, net.minecraft.world.entity.EntitySpawnReason.COMMAND" : "level",
   move: modern ? "snapTo" : "moveTo",
   dimensionId: modern ? "identifier()" : "location()",

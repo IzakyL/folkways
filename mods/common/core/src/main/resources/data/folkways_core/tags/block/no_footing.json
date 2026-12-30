@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    { "id": "#folkways_vanilla:no_footing", "required": false },
     "minecraft:bamboo",
     "#minecraft:fences",
     "#minecraft:walls",

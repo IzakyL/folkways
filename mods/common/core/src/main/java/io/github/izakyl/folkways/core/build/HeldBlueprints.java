@@ -5,11 +5,11 @@ import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.draft.Templates;
 import io.github.izakyl.folkways.core.build.draft.client.LocalPatterns;
-import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.Ghost;
 import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
 import io.github.izakyl.folkways.core.front.api.ui.Placing;
+import io.github.izakyl.folkways.core.front.client.ColonyTools;
 import io.github.izakyl.folkways.core.front.client.SelectorWindow;
 import io.github.izakyl.folkways.core.library.FileNames;
 import java.io.ByteArrayOutputStream;
@@ -92,7 +92,7 @@ public final class HeldBlueprints {
                 BlueprintShelf.delete(BlueprintShelf.path(entry.id()), false);
                 return;
             }
-            Optional<UUID> colony = Books.heldColony(player);
+            Optional<UUID> colony = ColonyTools.colony(player);
             if (colony.isEmpty()) {
                 throw new BlueprintShelf.Refusal("not_owner");
             }
@@ -177,7 +177,7 @@ public final class HeldBlueprints {
         private boolean send(BlockPos corner, Rotation rotation, Mirror mirror, boolean excavate, String siteName,
                 boolean raise, boolean autoDamageControl) {
             Player player = Minecraft.getInstance().player;
-            Optional<UUID> colony = player == null ? Optional.empty() : Books.heldColony(player);
+            Optional<UUID> colony = player == null ? Optional.empty() : ColonyTools.colony(player);
             if (colony.isEmpty()) {
                 if (player != null) {
                     player.displayClientMessage(Component.translatable(BlueprintHandoffPanel.TOKEN + ".no_book"), true);

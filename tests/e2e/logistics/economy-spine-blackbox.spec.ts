@@ -1,0 +1,321 @@
+import { containerHas, stackCount } from "../../platforms/items";
+import { damagedItem } from "../../platforms/java";
+import { expect, test } from "@playwright/test";
+import { tick, world } from "@izakyl/blockwright-minecraft";
+import { setMaintainDemandViaUI } from "../../shared/colony/membership-optin";
+import { foundColonyFast, foundingBox, waitForGroundedPlayer, optInViaBook, type Vec,
+} from "../../shared/colony/colony-founding";
+import { countInResidentPacks } from "../../shared/ui/world-ui";
+import { launchPair, type E2EPair } from "../../shared/harness/pair";
+import { ensureOut, tracePath } from "../../shared/harness/out-paths";
+import { seededServer } from "../../shared/harness/mod-settings";
+import { BUDGET } from "../../shared/harness/budgets";
+import { commandPos, tryCommand, waitMatched } from "../../shared/harness/bw-helpers";
+import { newRunId } from "../../shared/harness/run-id";
+import { twins } from "../../shared/harness/stage";
+
+const RESIDENT_TYPE = "folkways_vanilla:resident";
+const ITEM_TYPE = "minecraft:item";
+
+const SMITH_TEMPLATE = "minecraft:netherite_upgrade_smithing_template";
+const SMITH_BASE = "minecraft:diamond_chestplate";
+const SMITH_ADDITION = "minecraft:netherite_ingot";
+const SMITH_RESULT = "minecraft:netherite_chestplate";
+const SMITH_DAMAGE = 137;
+const SMITH_BUDGET_TICKS = 6000;
+
+const DOORWAY_DEMAND_ITEM = "minecraft:cobblestone";
+const DOORWAY_SOURCE_SLOT = 3;
+const DOORWAY_SOURCE_STOCK = 16;
+const DOORWAY_OPEN_BUDGET = 2400;
+const DOORWAY_ENTER_BUDGET = 1200;
+const DOORWAY_SHUT_BUDGET = 400;
+
+for (const stage of twins()) test(stage.title("economy spine: a smithing upgrade runs through the real chain, and a resident works a doorway"), async ({}, testInfo) => {
+  test.setTimeout(BUDGET.heavy);
+  ensureOut("e2e");
+
+  const runId = newRunId();
+  let pair: E2EPair | undefined;
+  const serverTrace = tracePath("e2e", stage.name("economy-spine-server"));
+  const clientTrace = tracePath("e2e", stage.name("economy-spine-client"));
+
+  let server: any;
+  let client: any;
+  let phaseContainers: any[] = [];
+  try {
+    pair = await launchPair({
+      config: stage.config,
+      server: { trace: serverTrace, instance: seededServer(stage.name(`economy-spine-server-${runId}`)) },
+      client: { trace: clientTrace, instance: stage.name(`economy-spine-client-${runId}`) },
+      snapshot: () => ({ containers: phaseContainers.map((at) => stage.at(at)), entityTypes: [RESIDENT_TYPE, ITEM_TYPE] }),
+    });
+    ({ server, client } = pair);
+    const grounded = await waitForGroundedPlayer(server);
+    const playerName = grounded.name;
+    await tryCommand(server, `gamemode survival ${playerName}`);
+
+    const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
+    await stage.lay(server, foundingBox(origin));
+    const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: 3, stage });
+    // Where commands and container reads reach the plan cell `cell`.
+    const block = (cell: Vec) => commandPos(stage.at(cell));
+    await tryCommand(server, `execute positioned ${commandPos(stage.world(origin))} run kill @e[type=minecraft:fox,distance=..32]`);
+
+    await tryCommand(server, "time set day");
+    const smithing = smithingLayout(founding.origin);
+    phaseContainers = [smithing.supply, smithing.target];
+
+    await world.command(server, `setblock ${block(smithing.table)} minecraft:smithing_table`);
+    await world.command(server, `setblock ${block(smithing.supply)} minecraft:chest{Items:[]}`);
+    await world.command(server, `setblock ${block(smithing.target)} minecraft:chest{Items:[]}`);
+    await tick.sprint(server, 3);
+    await optInViaBook(server, client, playerName, smithing.supply, "chest", stage);
+    await optInViaBook(server, client, playerName, smithing.target, "chest", stage);
+    await optInViaBook(server, client, playerName, smithing.table, "worksite", stage);
+
+    await world.command(server, `item replace block ${block(smithing.supply)} container.0 with ${SMITH_TEMPLATE} 1`);
+    await world.command(server, `item replace block ${block(smithing.supply)} container.1 with ${damagedItem(SMITH_BASE, SMITH_DAMAGE)} 1`);
+    await world.command(server, `item replace block ${block(smithing.supply)} container.2 with ${SMITH_ADDITION} 1`);
+    await tick.sprint(server, 5);
+
+    const smithStaged = await readContainerStacks(server, stage.at(smithing.supply));
+    const stagedBase = smithStaged.find((stack) => stack.id === SMITH_BASE);
+    expect(
+      stagedBase?.damage,
+      `setup failed to stage ${SMITH_BASE} as "damage ${SMITH_DAMAGE}"; supply chest read ${JSON.stringify(smithStaged)}`,
+    ).toBe(SMITH_DAMAGE);
+
+    await setMaintainDemandViaUI(server, client, playerName, smithing.target, SMITH_RESULT, 1, stage);
+
+    const smithTargetBefore = await readContainerStacks(server, stage.at(smithing.target));
+    expect(
+      smithTargetBefore.some((stack) => stack.id === SMITH_RESULT),
+      `the target chest already holds ${SMITH_RESULT} after ordering: the UI picker's sample leaked into the scene, so this phase cannot test smithing`,
+    ).toBe(false);
+    const packsBeforeSmith = await countInResidentPacks(server);
+    expect(
+      packsBeforeSmith.totals[SMITH_RESULT] ?? 0,
+      `a resident pack already holds ${SMITH_RESULT} after ordering (${JSON.stringify(packsBeforeSmith.totals)}): same as above, sample leak`,
+    ).toBe(0);
+
+    const smithed = await waitMatched(
+      server,
+      containerHas(block(smithing.target), SMITH_RESULT),
+      { maxTicks: SMITH_BUDGET_TICKS, stepTicks: 20 },
+    );
+    const smithTargetAfter = await readContainerStacks(server, stage.at(smithing.target));
+    const smithSupplyAfter = await readContainerStacks(server, stage.at(smithing.supply));
+
+    expect(
+      smithed.matched,
+      `${SMITH_RESULT} never reached the MAINTAIN-pinned target chest within ${SMITH_BUDGET_TICKS} ticks (reason=${smithed.reason}). `
+        + `: the claim -> fetch -> smith -> deliver chain broke; supply chest ${JSON.stringify(smithSupplyAfter)}`,
+    ).toBe(true);
+    expect(
+      smithTargetAfter.filter((stack) => stack.id === SMITH_RESULT).map((stack) => stack.damage),
+      `no ${SMITH_RESULT} in the target chest carries the base's damage=${SMITH_DAMAGE}, so it was not upgraded from that base: ${JSON.stringify(smithTargetAfter)}`,
+    ).toContain(SMITH_DAMAGE);
+    expect(
+      smithSupplyAfter.some((stack) => stack.id === SMITH_BASE),
+      `the product appeared but ${SMITH_BASE} was not used up: ${JSON.stringify(smithSupplyAfter)}`,
+    ).toBe(false);
+
+    await world.command(
+      server,
+      `item replace block ${block(smithing.supply)} container.${DOORWAY_SOURCE_SLOT}`
+        + ` with ${DOORWAY_DEMAND_ITEM} ${DOORWAY_SOURCE_STOCK}`,
+    );
+    await tick.sprint(server, 5);
+    const doorwaySupply = await readContainerStacks(server, stage.at(smithing.supply));
+    expect(
+      doorwaySupply
+        .filter((stack) => stack.id === DOORWAY_DEMAND_ITEM)
+        .reduce((sum, stack) => sum + stack.count, 0),
+      `phase D's stock was not staged: supply chest read ${JSON.stringify(doorwaySupply)}`,
+    ).toBeGreaterThanOrEqual(DOORWAY_SOURCE_STOCK);
+
+    for (const fixture of doorwayFixtures(founding.origin)) {
+      phaseContainers = [...phaseContainers, fixture.demand];
+      await tryCommand(server, "time set day");
+      for (const part of fixture.build) {
+        await world.command(server, part.to
+          ? `fill ${block(part.from)} ${block(part.to)} ${part.block}`
+          : `setblock ${block(part.from)} ${part.block}`);
+      }
+      await tick.sprint(server, 5);
+      expect(
+        await world.probe(server, `if block ${block(fixture.barrier)} ${fixture.blockId}[open=false]`),
+        `[${fixture.label}] setup not built: ${commandPos(fixture.barrier)} is not a closed ${fixture.blockId}`,
+      ).toBe(true);
+
+      await tryCommand(
+        server,
+        `tp @e[type=${RESIDENT_TYPE},${volumeArgs(fixture.interior)}] `
+          + `${founding.origin.x + 0.5} ${founding.origin.y} ${founding.origin.z + 3.5}`,
+      );
+      await tick.sprint(server, 3);
+      expect(
+        await world.probe(server, `if entity @e[type=${RESIDENT_TYPE},${volumeArgs(fixture.interior)}]`),
+        `[${fixture.label}] a resident is still inside the enclosure, so "they got in" would hold from the start`,
+      ).toBe(false);
+
+      await world.command(server, `setblock ${block(fixture.demand)} minecraft:chest{Items:[]}`);
+      await tick.sprint(server, 3);
+      expect(
+        await world.probe(server, `if block ${block(fixture.demand)} minecraft:chest`),
+        `[${fixture.label}] demand chest not built: ${commandPos(fixture.demand)} is not a chest`,
+      ).toBe(true);
+
+      await optInViaBook(server, client, playerName, fixture.demand, "chest", stage);
+      await setMaintainDemandViaUI(server, client, playerName, fixture.demand, DOORWAY_DEMAND_ITEM, 1, stage);
+      await world.command(
+        server,
+        `tp ${playerName} ${founding.origin.x + 0.5} ${stage.stand(founding.origin).y} ${founding.origin.z + 3.5}`,
+      );
+      await tick.sprint(server, 5);
+
+      const opened = await waitMatched(
+        server, `if block ${block(fixture.barrier)} ${fixture.blockId}[open=true]`,
+        { maxTicks: DOORWAY_OPEN_BUDGET, stepTicks: 1 });
+      expect(
+        opened.matched,
+        `[${fixture.label}] ${commandPos(fixture.barrier)}, the enclosure's one opening, was never opened within ${DOORWAY_OPEN_BUDGET} ticks`
+          + ` (reason=${opened.reason}): no resident was sent in, or setOpen(true) never reached the world`,
+      ).toBe(true);
+
+      const entered = await waitMatched(
+        server, `if entity @e[type=${RESIDENT_TYPE},${volumeArgs(fixture.deep)}]`,
+        { maxTicks: DOORWAY_ENTER_BUDGET, stepTicks: 1 });
+      expect(
+        entered.matched,
+        `[${fixture.label}] the barrier opened, but no resident got ${DEEP_MARGIN}+ blocks past it within ${DOORWAY_ENTER_BUDGET} ticks`,
+      ).toBe(true);
+
+      // The one half that can fail on its own: a gate left open after anyone passes is no gate, and the pen needs it.
+      const shutAgain = await waitMatched(
+        server, `if block ${block(fixture.barrier)} ${fixture.blockId}[open=false]`,
+        { maxTicks: DOORWAY_SHUT_BUDGET, stepTicks: 1 });
+      expect(
+        shutAgain.matched,
+        `[${fixture.label}] the barrier never closed again within ${DOORWAY_SHUT_BUDGET} ticks (reason=${shutAgain.reason})`,
+      ).toBe(true);
+    }
+  } catch (error) {
+    pair?.failing(error);
+    throw error;
+  } finally {
+    await pair?.teardown(testInfo);
+  }
+});
+
+function smithingLayout(origin: Vec) {
+  return {
+    table: { x: origin.x + 9, y: origin.y, z: origin.z + 3 },
+    supply: { x: origin.x + 11, y: origin.y, z: origin.z + 3 },
+    target: { x: origin.x + 13, y: origin.y, z: origin.z + 3 },
+  };
+}
+
+async function readContainerStacks(server: any, container: Vec) {
+  const result = await world.container(server, container, { dimension: "minecraft:overworld", nbt: true });
+  if (result.found === false || result.isContainer === false) {
+    throw new Error(`container at ${commandPos(container)} is not readable: ${JSON.stringify(result)}`);
+  }
+  const items = (result as any)?.nbt?.Items;
+  const list = Array.isArray(items) ? items : [];
+  return list.map((entry: any) => ({
+    slot: typeof entry?.Slot === "number" ? entry.Slot : null,
+    id: typeof entry?.id === "string" ? entry.id : null,
+    count: stackCount(entry),
+    damage: componentDamage(entry),
+  }));
+}
+
+function componentDamage(entry: any): number | null {
+  if (typeof entry?.tag?.Damage === "number") return entry.tag.Damage;
+  const components = entry?.components;
+  if (!components || typeof components !== "object") {
+    return null;
+  }
+  const value = components["minecraft:damage"] ?? components.damage;
+  return typeof value === "number" ? value : null;
+}
+
+type Volume = { x: number; y: number; z: number; dx: number; dy: number; dz: number };
+
+function volumeArgs(volume: Volume) {
+  return `x=${volume.x},y=${volume.y},z=${volume.z},dx=${volume.dx},dy=${volume.dy},dz=${volume.dz}`;
+}
+
+type DoorwayFixture = {
+  label: string;
+  barrier: Vec;
+  blockId: string;
+  demand: Vec;
+  // Plan cells: a fill from..to, or a setblock at from alone.
+  build: { from: Vec; to?: Vec; block: string }[];
+  interior: Volume;
+  deep: Volume;
+};
+
+const DEEP_MARGIN = 3;
+
+const WORKED_FROM_WITHIN = 4;
+
+const CHEST_TO_WALL = WORKED_FROM_WITHIN;
+
+const CHEST_TO_DOORWAY = WORKED_FROM_WITHIN + DEEP_MARGIN;
+
+function doorwayFixtures(origin: Vec): DoorwayFixture[] {
+  const y = origin.y;
+  const nearWall = origin.z - 5;
+  const innerNear = nearWall - 1;
+  const chestZ = innerNear - CHEST_TO_DOORWAY;
+  const innerFar = chestZ - CHEST_TO_WALL;
+  const farWall = innerFar - 1;
+  const innerDepth = innerNear - innerFar + 1;
+
+  const doorX = origin.x - (CHEST_TO_WALL + 2);
+  const gateX = origin.x + (CHEST_TO_WALL + 2);
+
+  const chamber = (centreX: number) => ({
+    outerMinX: centreX - (CHEST_TO_WALL + 1),
+    outerMaxX: centreX + (CHEST_TO_WALL + 1),
+    innerMinX: centreX - CHEST_TO_WALL,
+    innerMaxX: centreX + CHEST_TO_WALL,
+    innerWidth: 2 * CHEST_TO_WALL + 1,
+  });
+  const corridor = chamber(doorX);
+  const pen = chamber(gateX);
+
+  return [
+    {
+      label: "oak door in a sealed stone corridor",
+      barrier: { x: doorX, y, z: nearWall },
+      blockId: "minecraft:oak_door",
+      demand: { x: doorX, y, z: chestZ },
+      build: [
+        { from: { x: corridor.outerMinX, y, z: farWall }, to: { x: corridor.outerMaxX, y: y + 2, z: nearWall }, block: "minecraft:smooth_stone" },
+        { from: { x: corridor.innerMinX, y, z: innerFar }, to: { x: corridor.innerMaxX, y: y + 2, z: innerNear }, block: "minecraft:air" },
+        { from: { x: doorX, y, z: nearWall }, block: "minecraft:oak_door[facing=north,half=lower,hinge=left,open=false,powered=false]" },
+        { from: { x: doorX, y: y + 1, z: nearWall }, block: "minecraft:oak_door[facing=north,half=upper,hinge=left,open=false,powered=false]" },
+      ],
+      interior: { x: corridor.innerMinX, y, z: innerFar, dx: corridor.innerWidth, dy: 2, dz: innerDepth },
+      deep: { x: corridor.innerMinX, y, z: innerFar, dx: corridor.innerWidth, dy: 2, dz: innerDepth - DEEP_MARGIN },
+    },
+    {
+      label: "oak fence gate in a fenced pen",
+      barrier: { x: gateX, y, z: nearWall },
+      blockId: "minecraft:oak_fence_gate",
+      demand: { x: gateX, y, z: chestZ },
+      build: [
+        { from: { x: pen.outerMinX, y, z: farWall }, to: { x: pen.outerMaxX, y, z: nearWall }, block: "minecraft:oak_fence" },
+        { from: { x: pen.innerMinX, y, z: innerFar }, to: { x: pen.innerMaxX, y, z: innerNear }, block: "minecraft:air" },
+        { from: { x: gateX, y, z: nearWall }, block: "minecraft:oak_fence_gate[facing=north,open=false,in_wall=false,powered=false]" },
+      ],
+      interior: { x: pen.innerMinX, y, z: innerFar, dx: pen.innerWidth, dy: 2, dz: innerDepth },
+      deep: { x: pen.innerMinX, y, z: innerFar, dx: pen.innerWidth, dy: 2, dz: innerDepth - DEEP_MARGIN },
+    },
+  ];
+}

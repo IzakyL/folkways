@@ -1,14 +1,10 @@
+import type { Box, Survey } from "../../shared/terrain/relief.ts";
+export type { Box, Survey } from "../../shared/terrain/relief.ts";
+
 // The bench town, planned on real terrain: a city of square blocks on one level, laid on the flattest ground the land
 // offers, its lots packed into the blocks, straight streets between them, built as timber halls. Out at the mine the
 // lots are still fitted to the ground as it lies. Everything here is pure planning; the Mason task lays what it answers.
 export type Vec = { x: number; y: number; z: number };
-export type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
-
-export type Survey = {
-  minX: number; minZ: number; width: number; depth: number;
-  ground: number[]; water: number[]; cover: number[]; sea: number;
-};
-
 export type SiteChoice = { x: number; z: number; level: number; sea: number };
 
 // The surveyed ground: the city's box first, then any outlying boxes (the mine's).

@@ -1,4 +1,6 @@
 def on_built(b):
+    if b.name == "Unrecorded" and b.id != None:
+        fail("an unrecorded structure has no state path")
     for cell in b.find(block = "#minecraft:beds"):
         if b.delegation(cell) != None:
             set(b.block_path(cell), {"as": "bed"})

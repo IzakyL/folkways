@@ -39,6 +39,7 @@ versions. Back up your world before trying a nightly build.
   Staff patrol routes and sentry posts.
 - **Command squads.** Select residents and golems from the overhead view and order them to move, attack
   or patrol. Residents can also follow you or loot an area.
+  You can order an attack on another colony’s residents. Members of the same colony cannot hurt each other.
 - **Protect and restore buildings.** Damage-control areas put out fires and replace lost blocks from colony stores.
 - **Talk and ask.** With Talk, residents chat about what happened to them; with Assistant, an AI agent powered by a
   large language model (LLM) can answer questions about the colony and adjust settings ([details](docs/INTEGRATIONS.md#ai-agent)).

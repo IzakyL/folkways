@@ -24,7 +24,7 @@ public record RailCargo(CarriageContraptionEntity entity) implements Port<ItemSt
 
     public static void install() {
         Ports.register(ResourceKind.ITEM, PlatformIds.parse("folkways_core:rail/cargo"), Ports.SPECIFIC,
-            (level, cell) -> !cell.in(level) ? List.of()
+            part -> part.startsWith("cargo/"), (level, cell) -> !cell.in(level) ? List.of()
                 : level.getEntitiesOfClass(CarriageContraptionEntity.class, new AABB(cell.block(level)),
                     entity -> WorldSpaces.at(entity).equals(cell) && hasStorage(entity.getCarriage())).stream()
                     .<Port<ItemStack>>map(RailCargo::new).toList());

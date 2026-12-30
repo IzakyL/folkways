@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -64,7 +65,7 @@ public final class Controls {
         return motionAdapters.stream().flatMap(adapter -> adapter.at(level, pos).stream()).toList();
     }
 
-    private record Entry(ResourceLocation owner, int priority, Adapter adapter) {
+    private record Entry(ResourceLocation owner, int priority, Predicate<String> maySupply, Adapter adapter) {
     }
 
     private static volatile List<Entry> adapters = List.of();
@@ -72,14 +73,24 @@ public final class Controls {
     private Controls() {
     }
 
-    public static synchronized void register(ResourceLocation owner, int priority, Adapter adapter) {
+    public static void register(ResourceLocation owner, int priority, Adapter adapter) {
+        register(owner, priority, part -> true, adapter);
+    }
+
+    /**
+     * Skip a probe for a named part this adapter cannot supply. The predicate must accept every possible part
+     * returned by the adapter. Discovery still asks all adapters.
+     */
+    public static synchronized void register(ResourceLocation owner, int priority, Predicate<String> maySupply,
+            Adapter adapter) {
+        Objects.requireNonNull(maySupply, "maySupply");
         Objects.requireNonNull(owner, "owner");
         Objects.requireNonNull(adapter, "adapter");
         if (adapters.stream().anyMatch(entry -> entry.owner().equals(owner))) {
             throw new IllegalStateException(owner + " already adapts controls");
         }
         List<Entry> next = new ArrayList<>(adapters);
-        next.add(new Entry(owner, priority, adapter));
+        next.add(new Entry(owner, priority, maySupply, adapter));
         next.sort(Comparator.comparingInt(Entry::priority).reversed());
         adapters = List.copyOf(next);
     }
@@ -116,6 +127,9 @@ public final class Controls {
             return Optional.empty();
         }
         for (Entry entry : adapters) {
+            if (!entry.maySupply().test(part)) {
+                continue;
+            }
             for (Signal signal : entry.adapter().at(level, pos)) {
                 if (signal.part().equals(part)) {
                     return Optional.of(signal);

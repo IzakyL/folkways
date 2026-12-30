@@ -68,7 +68,6 @@ public final class CookeryContent {
             CookeryRecipes.value(ModItems.RICE_SEED)));
         CookeryDiningTables.register();
         BuiltinKitchenStations.register();
-        KitchenFootings.install();
         CookeryDining.register();
         KitchenPrefab.register();
         KitchenMechanics.declare();

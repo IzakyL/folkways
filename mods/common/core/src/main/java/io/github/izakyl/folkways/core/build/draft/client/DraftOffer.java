@@ -8,11 +8,11 @@ import io.github.izakyl.folkways.core.build.UploadBlueprintPacket;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Hint;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
-import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.GhostRecipes;
 import io.github.izakyl.folkways.core.front.api.ui.BoxOffers;
 import io.github.izakyl.folkways.core.front.api.ui.PathOffers;
+import io.github.izakyl.folkways.core.front.client.ColonyTools;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Optional;
@@ -80,7 +80,7 @@ public final class DraftOffer {
 
     private static Optional<UUID> colonyInHand() {
         Player player = Minecraft.getInstance().player;
-        return player == null ? Optional.empty() : Books.heldColony(player);
+        return player == null ? Optional.empty() : ColonyTools.colony(player);
     }
 
     private static Optional<byte[]> bytesOf(CompoundTag file) {

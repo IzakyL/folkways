@@ -9,7 +9,7 @@ import com.simibubi.create.content.trains.entity.CarriageContraption;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import io.github.izakyl.folkways.core.base.Packets;
-import io.github.izakyl.folkways.core.front.api.Books;
+import io.github.izakyl.folkways.core.front.client.ColonyTools;
 import io.github.izakyl.folkways.core.front.client.OverlayFrame;
 import io.github.izakyl.folkways.core.front.client.ShadowPass;
 import java.util.List;
@@ -44,7 +44,7 @@ public final class RailHighlight {
             reset();
             return;
         }
-        Optional<UUID> colony = Books.heldColony(minecraft.player);
+        Optional<UUID> colony = ColonyTools.colony(minecraft.player);
         if (colony.isEmpty()) {
             reset();
             return;
@@ -69,7 +69,7 @@ public final class RailHighlight {
         List<UUID> recognized = RailPackets.recognized();
         Minecraft minecraft = Minecraft.getInstance();
         if (recognized.isEmpty() || minecraft.level == null || minecraft.player == null
-            || Books.heldColony(minecraft.player).isEmpty()) {
+            || ColonyTools.colony(minecraft.player).isEmpty()) {
             return;
         }
 

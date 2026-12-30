@@ -3,11 +3,8 @@ package io.github.izakyl.folkways.assistant.client;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.assistant.AssistantMod;
 import io.github.izakyl.folkways.core.front.api.Category;
-import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.api.ui.BoxOffers;
 import io.github.izakyl.folkways.core.front.client.BookTools;
-import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -32,13 +29,7 @@ final class AskOffer {
     }
 
     private static void take(BlockPos min, BlockPos max) {
-        var level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
-        AssistantSession.current().attach(new BookTools.Marks("offer:" + ID, level.dimension(), level.getGameTime(),
-                Shape.Gesture.BOX, List.of(min, max),
-                BookTools.marks().map(BookTools.Marks::site).orElse(max)));
-        AssistantPanel.ask(Component.translatable(TOKEN + ".prefill").getString());
+        AssistantClient.prefill(Component.translatable(TOKEN + ".prefill"), min, max,
+            BookTools.marks().map(BookTools.Marks::site).orElse(max));
     }
 }

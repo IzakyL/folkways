@@ -13,6 +13,8 @@ import io.github.izakyl.folkways.core.colony.api.ColonyContext;
 import io.github.izakyl.folkways.core.colony.api.ColonyLifecycle;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.colony.api.WorkListener;
+import io.github.izakyl.folkways.core.colony.charter.Charters;
+import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.facility.api.Operators;
@@ -31,6 +33,8 @@ import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
 import io.github.izakyl.folkways.core.transport.api.TransportPublication;
+import io.github.izakyl.folkways.core.transport.api.TransportTravel;
+import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.ReservedInput;
@@ -466,6 +470,11 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     }
 
     @Override
+    public TransportTravel travel(ServerLevel level) {
+        return ColonyWays.published(id(), level).map(graph -> graph.estimates()).orElse(TransportTravel.UNKNOWN);
+    }
+
+    @Override
     public TransportPublication transports() {
         return transports.snapshot();
     }
@@ -763,7 +772,9 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     @Override
     public void raze() {
         MinecraftServer running = required();
+        List<UUID> keepers = Charters.of(running, this).members();
         ColonyRegistry.get(running).raze(running, id());
+        CurrentColony.refresh(running, keepers);
     }
 
     private MinecraftServer required() {

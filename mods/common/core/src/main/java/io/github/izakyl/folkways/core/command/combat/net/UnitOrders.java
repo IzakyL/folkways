@@ -140,17 +140,7 @@ public final class UnitOrders {
                 }
                 yield Vehicles.Result.success();
             }
-            case RULE -> {
-                if (provider.seats(unit).stream().noneMatch(seat -> seat.weapons().stream()
-                    .anyMatch(weapon -> request.weapon().equals(seat.index() + "/" + weapon)))) {
-                    yield Vehicles.Result.refused("unavailable");
-                }
-                var rules = new LinkedHashMap<>(WeaponRules.read(
-                    PersistentTags.get(unit).getCompound(WeaponRules.TAG)));
-                rules.put(request.weapon(), request.rule());
-                PersistentTags.get(unit).put(WeaponRules.TAG, WeaponRules.write(rules));
-                yield Vehicles.Result.success();
-            }
+            case RULE -> provider.weaponRule(unit, request.weapon(), request.rule());
             case ROSTER -> Vehicles.Result.success();
             case DISBAND, LOOT, PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET,
                 FACILITY_QUEUE, FACILITY_PARAMETER, FACILITY_CHOICE ->

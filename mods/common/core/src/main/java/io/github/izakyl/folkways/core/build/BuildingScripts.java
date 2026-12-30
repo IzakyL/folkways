@@ -74,21 +74,37 @@ final class BuildingScripts {
         return Optional.empty();
     }
 
-    private record Run(BuildingScriptSnapshot snapshot, boolean oversized, ScriptFault failure) {
+    private record Run(BuildingScriptSnapshot snapshot, boolean oversized, ScriptFault failure, boolean hasHook) {
     }
 
     static Building run(Colony colony, Building building, Optional<String> inline, boolean capture) {
+        return execute(colony, building, inline, capture, true).building();
+    }
+
+    enum Outcome {
+        APPLIED, NO_HOOK, DISABLED, PROBLEMS
+    }
+
+    record Execution(Building building, Outcome outcome) {
+    }
+
+    static Execution runOnce(Colony colony, Building structure) {
+        return execute(colony, structure, Optional.empty(), false, false);
+    }
+
+    private static Execution execute(Colony colony, Building building, Optional<String> inline, boolean capture,
+            boolean recorded) {
         List<Building.Entry> ledger = new ArrayList<>(building.ledger());
         List<String> problems = new ArrayList<>(building.problems());
         boolean pattern = building.source().startsWith("pattern:");
         boolean blueprint = building.source().startsWith("blueprint:");
         if (!pattern && !blueprint) {
-            return building;
+            return new Execution(building, Outcome.NO_HOOK);
         }
         ResourceLocation id =
             ResourceLocation.tryParse(building.source().substring(building.source().indexOf(':') + 1));
         if (id == null) {
-            return building;
+            return new Execution(building, Outcome.NO_HOOK);
         }
         var permission = FolkwaysConfig.buildingScripts();
         var snapshot = building.script();
@@ -97,17 +113,18 @@ final class BuildingScripts {
                 && (pattern ? Patterns.fromDataPack(id) : Templates.scriptFromDataPack(id)));
         if (permission == FolkwaysConfig.BuildingScripts.OFF
                 || permission == FolkwaysConfig.BuildingScripts.SERVER && !server) {
-            return building;
+            return new Execution(building, Outcome.DISABLED);
         }
         Optional<String> source = snapshot.map(BuildingScriptSnapshot::source).or(() -> inline)
             .or(() -> source(building));
         if (source.isEmpty()) {
-            return capture ? building.withScript(new BuildingScriptSnapshot("", Map.of(), server)) : building;
+            Building empty = capture ? building.withScript(new BuildingScriptSnapshot("", Map.of(), server)) : building;
+            return new Execution(empty, Outcome.NO_HOOK);
         }
         Set<String> owned = new HashSet<>();
         ledger.forEach(entry -> rememberCreation(entry, owned));
-        StateContext context =
-            new StateContext(colony, new Actor.Building(building.id()), Scope.building(building, owned));
+        Actor actor = recorded ? new Actor.Building(building.id()) : new Actor.Structure(building.anchor());
+        StateContext context = new StateContext(colony, actor, Scope.building(building, owned));
         StateRegistry registry = StateRegistry.STATES;
         Building resultBuilding = building;
         try {
@@ -139,16 +156,19 @@ final class BuildingScripts {
                 }
             }.bindings());
             var runtime = new ScriptRuntime(profile.withBindings(bindings));
-            var view = new BuildingView(building, building.anchor().level(context.server()).orElseThrow());
+            var level = building.anchor().level(context.server()).orElseThrow();
+            var view = new BuildingView(building, level, recorded);
             var scripts = snapshot.isPresent() ? Map.<String, String>of() : ColonyScripts.snapshot(colony);
             var run = ScriptRuntime.result(runtime.submit(() -> {
                 Map<ResourceLocation, String> libraries = new LinkedHashMap<>();
                 boolean[] trusted = {server};
                 long[] size = {source.get().length()};
                 ScriptFault failure = null;
+                boolean hasHook = false;
                 try {
                     var compiled = runtime.compile(id, Footprint.prepareSource(source.get()));
-                    if (compiled.definesFunction("on_built")) {
+                    hasHook = compiled.definesFunction("on_built");
+                    if (hasHook) {
                         runtime.evaluate(compiled, runtime.newBudget(), (wanted, standard) -> {
                             if (snapshot.isPresent()) {
                                 return Optional.ofNullable(snapshot.get().libraries().get(wanted));
@@ -182,7 +202,7 @@ final class BuildingScripts {
                     failure = failed;
                 }
                 return new Run(new BuildingScriptSnapshot(source.get(), libraries, trusted[0]),
-                    size[0] > Profile.MAX_PATTERN_SOURCE, failure);
+                    size[0] > Profile.MAX_PATTERN_SOURCE, failure, hasHook);
             }));
             if (capture) {
                 if (!run.oversized()) {
@@ -193,6 +213,9 @@ final class BuildingScripts {
             }
             if (run.failure() != null) {
                 throw run.failure();
+            }
+            if (!run.hasHook()) {
+                return new Execution(resultBuilding.withLedger(ledger, problems), Outcome.NO_HOOK);
             }
             problems.addAll(rejected);
             for (StateRegistry.Change change : draft.changes()) {
@@ -227,6 +250,7 @@ final class BuildingScripts {
         } catch (RuntimeException failed) {
             problems.add(String.valueOf(failed.getMessage()));
         }
-        return resultBuilding.withLedger(ledger, problems);
+        return new Execution(resultBuilding.withLedger(ledger, problems),
+            problems.isEmpty() ? Outcome.APPLIED : Outcome.PROBLEMS);
     }
 }

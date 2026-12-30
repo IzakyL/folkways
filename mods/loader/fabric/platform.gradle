@@ -1,11 +1,11 @@
 apply plugin: "base"
-ext.platformRoot = file("..")
+ext.platformRoot = file("../..")
+apply from: "../../../gradle/platforms.gradle"
 // 26.x ships official names. Earlier versions need an intermediary remap.
 def remap = !minecraft_version.startsWith("26.")
-def modern = minecraft_version in ["1.21.11", "26.4.1"]
+def modern = inheritFabric
 def loaderVersion = "0.20.1"
 ext.archiveTask = remap ? "remapJar" : "jar"
-apply from: "../../gradle/platforms.gradle"
 
 project(":starlarkRuntime") {
     layout.buildDirectory = rootProject.layout.buildDirectory.dir("starlarkRuntime")
@@ -15,11 +15,10 @@ configure(platformMods) { mod ->
     apply plugin: "java-library"
     apply plugin: remap ? "net.fabricmc.fabric-loom-remap" : "net.fabricmc.fabric-loom"
     ext.modName = "folkways-${name}"
-    ext.loaderName = "fabric"
     // These Minecraft classes have extra constructors or fields on Forge and NeoForge.
     if (name in ["core", "vanilla"] || (modern && name == "airline") || (!remap && name == "assistant")) {
         def namespace = remap ? (modern ? "named-modern" : "named") : "official"
-        def access = rootProject.file("../loader/fabric/access/${namespace}")
+        def access = rootProject.file("../../loader/fabric/access/${namespace}")
         if (name == "core") sourceSets.main.resources.srcDir access
         loom.accessWidenerPath = new File(access, "folkways.accesswidener")
     }
@@ -70,7 +69,7 @@ configure(platformMods) { mod ->
         if (modern) platformOverrides.add("io/github/izakyl/folkways/airline/MapVertices.java")
     }
     if (name == "vanilla") {
-        if (!modern) apply from: rootProject.file("../loader/fabric/cookery-scenes.gradle")
+        if (!modern) apply from: rootProject.file("../../loader/fabric/cookery-scenes.gradle")
         ext.platformOverrides = [
             "io/github/izakyl/folkways/vanilla/cookery/CookeryRecipes.java",
             "io/github/izakyl/folkways/vanilla/cookery/KitchenFeatures.java",
@@ -78,20 +77,20 @@ configure(platformMods) { mod ->
         ]
         if (modern) {
             platformOverrides.add("io/github/izakyl/folkways/vanilla/person/ResidentArmorRendering.java")
-            apply from: rootProject.file("../minecraft/26.1.2/renderers.gradle")
+            apply from: rootProject.file("../../minecraft/26.1.2/renderers.gradle")
         }
         if (minecraft_version == "26.4.1") {
             platformOverrides.add("io/github/izakyl/folkways/vanilla/farming/CropRules.java")
         }
     }
-    apply from: rootProject.file("../loader/fabric/ui.gradle")
-    apply from: rootProject.file("../../gradle/shared-mod.gradle")
-    apply from: rootProject.file("../loader/fabric/metadata.gradle")
+    apply from: rootProject.file("../../loader/fabric/ui.gradle")
+    apply from: rootProject.file("../../../gradle/shared-mod.gradle")
+    apply from: rootProject.file("../../loader/fabric/metadata.gradle")
 
     if (minecraft_version == "1.20.1") {
-        apply from: rootProject.file("../minecraft/1.20.1/resources.gradle")
+        apply from: rootProject.file("../../minecraft/1.20.1/resources.gradle")
     } else if (modern) {
-        apply from: rootProject.file("../minecraft/26.1.2/resources.gradle")
+        apply from: rootProject.file("../../minecraft/26.1.2/resources.gradle")
     } else {
         sourceSets.main.resources.srcDir new File(rootProject.platformRoot, "common/${name}/src/main/resources")
     }
@@ -122,7 +121,7 @@ configure(platformMods) { mod ->
     }
 
     // The same synchronized Fabric dependencies are used at compile time and by Blockwright.
-    def manifest = new File(rootProject.repositoryDir, ".blockwright/fabric/${minecraft_version}/mods.json")
+    def manifest = rootProject.modsManifest
     if (manifest.isFile()) {
         def mods = new groovy.json.JsonSlurper().parse(manifest)
         mods.each { id, paths ->
@@ -138,10 +137,10 @@ configure(platformMods) { mod ->
             }
             if (id == "create" && minecraft_version == "1.20.1") {
                 mod.ext.createBundle = mod.files(paths)
-                mod.apply from: rootProject.file("../loader/fabric/create.gradle")
+                mod.apply from: rootProject.file("../../loader/fabric/create.gradle")
             } else if (minecraft_version == "1.20.1" && id == "geckolib") {
                 mod.ext.geckolibBundle = mod.files(paths)
-                mod.apply from: rootProject.file("../loader/fabric/geckolib.gradle")
+                mod.apply from: rootProject.file("../../loader/fabric/geckolib.gradle")
             } else if (id == "elementa") {
                 // Elementa is game-independent. UniversalCraft below must follow the game's mappings.
                 mod.dependencies.add("compileOnly", mod.files(paths))

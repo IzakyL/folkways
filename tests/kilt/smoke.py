@@ -5,7 +5,7 @@ Fabric API, Fabric Language Kotlin and the normal dependencies of all five mods.
 The launcher must be in the server directory with an already accepted eula.txt.
 Use the normal project setup before running this from the repository root:
 
-    ./gradlew --offline -I "$PWD/tests/kilt/kilt.init.gradle" -p mods/forge1201 collectJars
+    ./gradlew --offline -I "$PWD/tests/kilt/kilt.init.gradle" -p mods/platform/forge1201 collectJars
     python3 tests/kilt/smoke.py forge1201 /path/to/fabric-server-launch.jar
 
 Use neoforge1211 for Minecraft 1.21.1. The probe never writes to the input

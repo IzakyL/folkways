@@ -2,7 +2,12 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities.Entry;
 import io.github.izakyl.folkways.core.facility.api.control.PostKey;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -35,18 +40,44 @@ final class FacilityCrews {
         return runtime.flatMap(RuntimeFacilities.RuntimeFacility::crew).orElseGet(() -> new Defined(entry));
     }
 
-    /** The posts called or let go by their facility's crew, for the posts' next refresh. */
-    void calls(Collection<Entry> entries, Set<PostKey> called, Set<PostKey> dismissed) {
+    /** Share one survey between crew calls and duty offers. Discard it before any duty can change the world. */
+    void refresh(Collection<Entry> entries, Iterable<ServerLevel> levels) {
+        Map<ServerLevel, List<Post>> available = new LinkedHashMap<>();
+        Map<ServerLevel, List<Post>> sourced = new LinkedHashMap<>();
+        for (ServerLevel level : levels) {
+            available.put(level, new ArrayList<>());
+            sourced.put(level, posts.sourced(level));
+        }
+        Set<PostKey> called = new HashSet<>();
+        Set<PostKey> dismissed = new HashSet<>();
         for (Entry entry : entries) {
-            if (entry.call == Call.NONE) {
+            var facility = entry.facility;
+            if (facility.posts().isEmpty() && (entry.call == Call.NONE || !Posts.hasSources())) {
                 continue;
             }
-            ServerLevel level = service.loaded(entry.facility);
-            if (level != null) {
-                posts.resolve(level, entry.facility).forEach(post ->
-                    (entry.call == Call.BOARDED ? called : dismissed).add(post.key()));
+            ServerLevel level = service.loaded(facility);
+            if (level == null || facility.posts().isEmpty() && sourced.get(level).isEmpty()) {
+                continue;
+            }
+            var fittings = facility.fittings(level);
+            boolean valid = !facility.posts().isEmpty() && facility.invalidReason(level, fittings).isEmpty();
+            if (!valid && entry.call == Call.NONE) {
+                continue;
+            }
+            var controls = FacilityDefinition.controls(fittings);
+            var declared = Posts.declared(level, facility, controls);
+            if (valid) {
+                available.get(level).addAll(declared);
+            }
+            // Even a damaged facility can still call an external post through a surviving control.
+            if (entry.call != Call.NONE) {
+                Set<PostKey> keys = entry.call == Call.BOARDED ? called : dismissed;
+                declared.forEach(post -> keys.add(post.key()));
+                Posts.covering(level, sourced.get(level), controls).forEach(post -> keys.add(post.key()));
             }
         }
+        sourced.forEach((level, found) -> available.get(level).addAll(found));
+        posts.refresh(available, called, dismissed);
     }
 
     /** Counts each crew's idle time and lets it go once it has stood idle for {@link Crew#IDLE_TICKS}. */

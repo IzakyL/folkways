@@ -81,6 +81,12 @@ final class NodeStatePaths {
             return WorldPos.of(ResourceKey.create(Registries.DIMENSION,
                 PlatformIds.parse(dimension.getAsString())), cell);
         }
+        if (context.actor() instanceof Actor.Extension extension) {
+            return extension.origin().at(cell);
+        }
+        if (context.actor() instanceof Actor.Structure structure) {
+            return structure.anchor().at(cell);
+        }
         if (context.actor() instanceof Actor.Building actor) {
             return Buildings.all(context.colony()).stream().filter(building -> building.id().equals(actor.id()))
                 .findFirst().orElseThrow().anchor().at(cell);

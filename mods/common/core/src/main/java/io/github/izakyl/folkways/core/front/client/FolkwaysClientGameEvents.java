@@ -76,7 +76,7 @@ public final class FolkwaysClientGameEvents {
         Minecraft minecraft = Minecraft.getInstance();
         if (action != InputConstants.RELEASE && key == InputConstants.KEY_BACKSPACE
                 && minecraft.screen == null && minecraft.player != null
-                && HeldBook.bound(minecraft.player).isPresent() && BookTools.drafting()) {
+                && ColonyTools.colony(minecraft.player).isPresent() && BookTools.drafting()) {
             BookTools.undo();
         }
     }
@@ -85,7 +85,7 @@ public final class FolkwaysClientGameEvents {
     public static boolean dropBeforePause(Screen screen) {
         Minecraft minecraft = Minecraft.getInstance();
         if (screen instanceof PauseScreen && minecraft.screen == null && !Overhead.on()
-                && minecraft.player != null && HeldBook.bound(minecraft.player).isPresent()
+                && minecraft.player != null && ColonyTools.colony(minecraft.player).isPresent()
                 && BookTools.drafting()) {
             BookTools.drop();
             Draft.say(Component.translatable("folkways.zone.dropped"));
@@ -126,7 +126,7 @@ public final class FolkwaysClientGameEvents {
         ControlMenus.tick();
         Minecraft minecraft = Minecraft.getInstance();
         Optional<UUID> colony = minecraft.player == null ? Optional.empty()
-            : HeldBook.bound(minecraft.player).map(HeldBook::colonyId);
+            : ColonyTools.colony(minecraft.player);
         OverheadTools.marks().forEach(marks -> marks.tick(colony));
         ColonyHighlightState.tick();
         ZoneSelection.tick();
@@ -146,8 +146,8 @@ public final class FolkwaysClientGameEvents {
 
     /** The book's left click on whatever is aimed at, by the gesture the book is turned to. */
     static boolean click(Minecraft minecraft) {
-        Optional<HeldBook> book = HeldBook.bound(minecraft.player);
-        if (book.isEmpty()) {
+        Optional<UUID> colony = ColonyTools.colony(minecraft.player);
+        if (colony.isEmpty()) {
             return false;
         }
         if (Overhead.on() && OverheadTools.selected().isPresent()) {
@@ -159,7 +159,7 @@ public final class FolkwaysClientGameEvents {
         }
         return switch (BookTools.gesture()) {
             case POINT -> (Overhead.on() || !ClientEvents.panelHandles(minecraft, false))
-                && toggleMember(minecraft, book.get());
+                && toggleMember(minecraft, colony.get());
             case BOX -> ZoneSelection.handleLeftClick();
             case LINE -> PathSelection.handleLeftClick();
         };
@@ -167,15 +167,15 @@ public final class FolkwaysClientGameEvents {
 
     /** The book used from the view from above, where the game's own use key does not reach it. */
     static boolean use(Minecraft minecraft) {
-        Optional<HeldBook> book = HeldBook.bound(minecraft.player);
-        if (book.isEmpty()) {
+        Optional<UUID> colony = ColonyTools.colony(minecraft.player);
+        if (colony.isEmpty()) {
             return false;
         }
         if (Overhead.on() && OverheadTools.selected().isPresent()) {
             OverheadTools.selected().orElseThrow().open().run();
             return true;
         }
-        useBook(minecraft, book.get());
+        useBook(minecraft, colony.get());
         return true;
     }
 
@@ -183,7 +183,7 @@ public final class FolkwaysClientGameEvents {
      * A whole shape drawn is handed over, asking what it becomes; otherwise a resident the book is aimed at opens on
      * its window, what else the colony holds there on its card, and anything else opens the colony's panel. A shape half drawn keeps the use key.
      */
-    static void useBook(Minecraft minecraft, HeldBook book) {
+    static void useBook(Minecraft minecraft, UUID colony) {
         if (BookTools.hand() || BookTools.justHanded()) {
             return;
         }
@@ -195,15 +195,15 @@ public final class FolkwaysClientGameEvents {
         Optional<BlockPos> block = aim.block(minecraft.player).map(hit -> hit.getBlockPos().immutable());
         Optional<UUID> holding = ZoneSelection.aimedZone(minecraft.player).map(ZoneSnapshot::id)
             .or(() -> PathSelection.aimedPath(minecraft));
-        Packets.sendToServer(new UseBookPacket(book.colonyId(), entity, block, holding));
+        Packets.sendToServer(new UseBookPacket(colony, entity, block, holding));
     }
 
-    private static boolean toggleMember(Minecraft minecraft, HeldBook book) {
+    private static boolean toggleMember(Minecraft minecraft, UUID colony) {
         Aim aim = Aim.of(minecraft.player);
         Optional<EntityHitResult> entity = aim.entity(minecraft.player);
         if (entity.isPresent()) {
             Packets.sendToServer(
-                new ToggleColonyResidentPacket(book.colonyId(), entity.get().getEntity().getId()));
+                new ToggleColonyResidentPacket(colony, entity.get().getEntity().getId()));
             return true;
         }
         Optional<BlockHitResult> hit = aim.block(minecraft.player);
@@ -211,7 +211,7 @@ public final class FolkwaysClientGameEvents {
             return false;
         }
         Packets.sendToServer(
-            new ToggleColonyMemberPacket(book.colonyId(), hit.get().getBlockPos().immutable()));
+            new ToggleColonyMemberPacket(colony, hit.get().getBlockPos().immutable()));
         return true;
     }
 
@@ -232,14 +232,10 @@ public final class FolkwaysClientGameEvents {
 
     /** The wheel turned with the book in hand: with sneak it turns the gesture, with the other keys it adjusts. */
     static boolean scroll(Minecraft minecraft, double delta) {
-        Optional<HeldBook> book = HeldBook.any(minecraft.player);
-        if (book.isEmpty()) {
+        if (ColonyTools.colony(minecraft.player).isEmpty()) {
             return false;
         }
         if (Overhead.on() && OverheadTools.selected().isPresent()) {
-            return false;
-        }
-        if (book.get().colonyId() == null) {
             return false;
         }
         if (sneakDown(minecraft.player)) {

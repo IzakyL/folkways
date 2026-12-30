@@ -9,7 +9,7 @@ import { tracePath } from "../shared/harness/out-paths";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
-import { enableDebug, readOverlay, rigMove, rigStop } from "../promo/debug-rig";
+import { enableDebug, readOverlay, rigMove, rigStop } from "../shared/capture/debug-rig";
 
 test("focused debug cards for a resident and a store", async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);

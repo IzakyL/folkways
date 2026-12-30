@@ -42,9 +42,8 @@ public final class DiningWalkingGameTests {
         helper.getLevel().setBlockAndUpdate(chair, Blocks.OAK_STAIRS.defaultBlockState());
         helper.assertTrue(DiningTables.chair(helper.getLevel(), chair), "a stair touches the floor's edge");
         helper.assertFalse(DiningTables.table(helper.getLevel(), start.below()),
-            "top slabs are never dining tables");
+            "an untagged oak top slab is ordinary flooring");
         for (BlockPos feet : BlockPos.betweenClosed(start, end)) {
-            helper.assertFalse(Keepouts.forbidden(helper.getLevel(), feet), "ordinary top slabs are not furniture");
             helper.assertTrue(Footing.withFeetAt(helper.getLevel(), feet),
                 "ordinary top slabs provide walking footing");
         }
@@ -69,7 +68,6 @@ public final class DiningWalkingGameTests {
             var zone = front.addZone(level, LivingContent.DINING, Set.of(table),
                 ColonySettings.empty()).orElseThrow();
             helper.assertFalse(DiningTables.table(level, table), "marking a slab does not make it a table");
-            helper.assertFalse(Keepouts.forbidden(level, table.above()), "marked slabs remain ordinary footing");
             helper.assertTrue(Footing.withFeetAt(level, table.above()), "a slab inside the area stays walkable");
             helper.assertTrue(Footing.withFeetAt(level, table.east().above()),
                 "a connected slab outside the area stays walkable");
@@ -78,7 +76,6 @@ public final class DiningWalkingGameTests {
             zone = front.addZone(level, LivingContent.DINING, Set.of(table.below()),
                 ColonySettings.empty()).orElseThrow();
             helper.assertFalse(DiningTables.table(level, table), "marking the floor does not make its slab a table");
-            helper.assertFalse(Keepouts.forbidden(level, table.above()), "floor outlines do not forbid slabs");
             helper.assertTrue(Footing.withFeetAt(level, table.above()), "a slab above the area stays walkable");
             front.erase(zone.id());
             helper.assertTrue(Footing.withFeetAt(level, table.above()), "erasing the floor area preserves footing");
@@ -90,7 +87,7 @@ public final class DiningWalkingGameTests {
     public static void routesGoAroundTheTableInsteadOfClimbingAcrossIt(GameTestHelper helper) {
         try (var fixture = new TableFixture(helper)) {
             BlockPos table = fixture.table;
-            helper.assertTrue(Keepouts.forbidden(helper.getLevel(), table.above()),
+            helper.assertFalse(Footing.withFeetAt(helper.getLevel(), table.above()),
                 "a declared table inside a dining area is furniture");
             ResidentEntity body = resident(helper, table.west(3));
             try {
@@ -98,7 +95,7 @@ public final class DiningWalkingGameTests {
                 helper.assertTrue(path != null && path.canReach(), "a route remains around the dining table");
                 for (int i = 0; i < path.getNodeCount(); i++) {
                     var node = path.getNode(i);
-                    helper.assertFalse(Keepouts.forbidden(helper.getLevel(), node.x, node.y, node.z),
+                    helper.assertFalse(table.above().equals(new BlockPos(node.x, node.y, node.z)),
                         "a normal route never climbs onto dining furniture");
                 }
             } finally { body.discard(); }
@@ -125,7 +122,7 @@ public final class DiningWalkingGameTests {
         for (BlockPos at : BlockPos.betweenClosed(table.offset(-1, 0, -1), table.offset(1, 0, 1))) {
             helper.getLevel().setBlockAndUpdate(at, Blocks.CHISELED_QUARTZ_BLOCK.defaultBlockState());
         }
-        helper.assertTrue(Keepouts.forbidden(helper.getLevel(), table.above()),
+        helper.assertFalse(Footing.withFeetAt(helper.getLevel(), table.above()),
             "the middle of a table inside a dining area is furniture without chairs");
         ResidentEntity body = resident(helper, table.above());
         Vec3 target = Vec3.atBottomCenterOf(table.east(3));
@@ -139,11 +136,12 @@ public final class DiningWalkingGameTests {
     public static void registeredTableAdaptersAlsoKeepTheirTopsOutOfWalkingAndWork(GameTestHelper helper) {
         DiningGameTests.plainTable();
         BlockPos table = room(helper);
-        helper.assertFalse(Keepouts.forbidden(helper.getLevel(), table.above()),
-            "an unmarked plain slab is not furniture");
+        helper.assertTrue(Footing.withFeetAt(helper.getLevel(), table.above()),
+            "an unmarked plain slab is walkable");
         helper.getLevel().setBlockAndUpdate(table, Blocks.CHISELED_QUARTZ_BLOCK.defaultBlockState());
         helper.assertTrue(DiningTables.table(helper.getLevel(), table), "integration adapter identifies its furniture");
-        helper.assertTrue(Keepouts.forbidden(helper.getLevel(), table.above()), "adapter tabletop is forbidden");
+        helper.assertFalse(Keepouts.forbidden(helper.getLevel(), table.above()),
+            "an adapter affects footing without creating a spatial keepout");
         helper.assertFalse(Footing.withFeetAt(helper.getLevel(), table.above()), "declared tables are not standable");
         helper.assertFalse(Reach.workableCells(helper.getLevel(), table).contains(table.above()),
             "integration tabletop is absent from work stances");
@@ -151,7 +149,6 @@ public final class DiningWalkingGameTests {
     }
 
     private static BlockPos room(GameTestHelper helper) {
-        DiningTables.installKeepout();
         BlockPos table = helper.absolutePos(new BlockPos(5, 1, 4));
         for (BlockPos at : BlockPos.betweenClosed(table.offset(-4, -1, -3), table.offset(4, 3, 3))) {
             helper.getLevel().setBlockAndUpdate(at,
@@ -163,7 +160,6 @@ public final class DiningWalkingGameTests {
     }
 
     private static BlockPos slabFloor(GameTestHelper helper, int width, int depth) {
-        DiningTables.installKeepout();
         BlockPos start = helper.absolutePos(new BlockPos(1, 1, 1));
         for (BlockPos at : BlockPos.betweenClosed(start.below(), start.offset(width - 1, 3, depth - 1))) {
             helper.getLevel().setBlockAndUpdate(at, at.getY() < start.getY()

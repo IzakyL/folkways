@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.colony.charter.Invitations;
 import io.github.izakyl.folkways.core.colony.charter.Teams;
 import io.github.izakyl.folkways.core.colony.internal.ColonyMembership;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
+import io.github.izakyl.folkways.core.combat.api.ColonyDamageEvents;
 import io.github.izakyl.folkways.core.combat.api.StdBallistics;
 import io.github.izakyl.folkways.core.command.RtsIntegration;
 import io.github.izakyl.folkways.core.equipment.internal.EquipmentIntegration;
@@ -89,6 +90,7 @@ public final class FolkwaysCoreMod implements ModInitializer {
         CoreBootstrap.installWork();
         CoreBootstrap.installWorld();
         CoreBootstrap.installCombat();
+        ColonyDamageEvents.install();
         FolkwaysAttachments.register();
         ColonyMembership.install();
         FrontLifecycle.install();

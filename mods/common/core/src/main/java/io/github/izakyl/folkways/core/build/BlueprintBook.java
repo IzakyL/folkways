@@ -149,6 +149,10 @@ public final class BlueprintBook {
         return Optional.ofNullable(blueprints.get(id));
     }
 
+    Optional<BlueprintBuildOrder> order(UUID id) {
+        return Optional.ofNullable(orders.get(id));
+    }
+
     List<BlueprintBuildOrder> allBuildOrders() {
         return List.copyOf(orders.values());
     }

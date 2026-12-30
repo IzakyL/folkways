@@ -1450,7 +1450,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private Optional<Entity> target(double x, double y) {
         Minecraft minecraft = Minecraft.getInstance();
         return aimedEntity(x, y, entity -> (entity instanceof Mob || Vehicles.of(entity).isPresent())
-            && !listedVehicle(entity) && Bodies.of(entity).isEmpty()
+            && !listedVehicle(entity) && !CombatPackets.roster().contains(entity.getUUID())
             && !entity.isAlliedTo(minecraft.player) && !minecraft.player.isAlliedTo(entity)
             && selected.stream().map(residents::get).filter(Objects::nonNull)
                 .noneMatch(friend -> entity.isAlliedTo(friend) || friend.isAlliedTo(entity))

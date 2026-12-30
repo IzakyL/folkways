@@ -140,7 +140,7 @@ public final class BuildingRecordGameTests {
         var raised = Rounds.drawOnce(level, pattern, hint, settings, Direction.NORTH)
             .thenCompose(once -> {
                 var drafted = (Rounds.Once.Drafted) once;
-                return BuildPackets.raised(level, presence, drafted.blueprint(), drafted.corner(), "pattern:" + PATTERN,
+                return Commissions.raised(level, presence, drafted.blueprint(), drafted.corner(), "pattern:" + PATTERN,
                     settings.save(), Direction.NORTH, drafted.marks(), Optional.empty());
             });
         helper.startSequence().thenWaitUntil(AsyncWait.until(helper, raised::isDone, "pattern raised"))

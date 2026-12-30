@@ -38,13 +38,18 @@ import net.starlark.java.eval.Tuple;
 public final class BuildingView implements StarlarkValue {
 
     private final Building building;
+    private final boolean recorded;
     private final String dim;
     private final Map<BlockPos, BlockState> states;
     private Map<BlockPos, String> delegations = Map.of();
 
     public BuildingView(Building building, ServerLevel level) {
+        this(building, level, true);
+    }
+
+    BuildingView(Building building, ServerLevel level, boolean recorded) {
         this(building, level.dimension().location().toString(), building.cells().stream().distinct()
-            .collect(java.util.stream.Collectors.toMap(cell -> cell, level::getBlockState)));
+            .collect(java.util.stream.Collectors.toMap(cell -> cell, level::getBlockState)), recorded);
         var kinds = new HashMap<BlockPos, String>();
         for (BlockPos cell : building.cells()) {
             if (ColonySites.anchor(level, cell).equals(cell)) {
@@ -56,14 +61,20 @@ public final class BuildingView implements StarlarkValue {
     }
 
     BuildingView(Building building, String dim, Map<BlockPos, BlockState> states) {
+        this(building, dim, states, true);
+    }
+
+    private BuildingView(Building building, String dim, Map<BlockPos, BlockState> states, boolean recorded) {
+        this.recorded = recorded;
         this.building = building;
         this.dim = dim;
         this.states = Map.copyOf(states);
     }
 
-    @StarlarkMethod(name = "id", doc = "State path.", structField = true)
+    @StarlarkMethod(name = "id", doc = "State path, or None for an unrecorded structure.",
+        structField = true, allowReturnNones = true)
     public String id() {
-        return "buildings/" + building.id();
+        return recorded ? "buildings/" + building.id() : null;
     }
 
     @StarlarkMethod(name = "name", doc = "Building name.", structField = true)

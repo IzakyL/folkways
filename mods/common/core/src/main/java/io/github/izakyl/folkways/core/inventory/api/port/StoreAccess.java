@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.core.facility.api.control.PortReader;
 import io.github.izakyl.folkways.core.facility.api.control.PortIdentity;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import io.github.izakyl.folkways.core.item.api.Containers;
+import io.github.izakyl.folkways.core.world.api.Loaded;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.List;
 import java.util.Objects;
@@ -88,7 +89,7 @@ public final class StoreAccess {
 
     /** Applies the existing store exclusions to a default item port. */
     public static ItemPort checked(ServerLevel level, BlockPos pos, int priority, int containersPriority, ItemPort port) {
-        var state = level.getBlockState(pos);
+        var state = Loaded.state(level, pos);
         if (state.is(REFUSED)) {
             String namespace = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace();
             String reason = namespace.equals("lootr") ? "personal" :

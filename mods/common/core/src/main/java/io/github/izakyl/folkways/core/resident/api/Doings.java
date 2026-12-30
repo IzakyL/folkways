@@ -29,6 +29,9 @@ public final class Doings {
     public static final ResourceLocation FETCHING = named("fetching");
     public static final ResourceLocation STOWING = named("stowing");
 
+    /** On the way somewhere with a load in both arms. */
+    public static final ResourceLocation CARRYING = named("carrying");
+
     private Doings() {
     }
 

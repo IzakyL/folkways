@@ -5,7 +5,6 @@ import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.combat.api.Combatant;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.facility.api.control.Port.Operation;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
@@ -30,6 +29,7 @@ import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
+import io.github.izakyl.folkways.core.work.api.PersonalSupply;
 import io.github.izakyl.folkways.core.work.api.ReservedInput;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
@@ -84,9 +84,8 @@ final class SquadSupply {
         Need need;
         if (node instanceof Delivery delivery && delivery.source().isEmpty()) {
             need = delivery.goods();
-        } else if (owner.equals(EquipmentProfiles.ID) && node.worker().filter(site.entity()::equals).isPresent()
-                && node.spec().needs().size() == 1) {
-            // A fitted component has its own receipt that installs the item instead of packing it.
+        } else if (node instanceof PersonalSupply && node.worker().filter(site.entity()::equals).isPresent()
+                && node.spec().needs().size() == 1 && node.spec().needs().get(0).count() > 0) {
             need = node.spec().needs().get(0);
         } else {
             return false;
@@ -180,7 +179,7 @@ final class SquadSupply {
                 }
             }
             for (Request request : mine.values()) {
-                Source source = nearest(level, body, request.need());
+                Source source = nearest(level, body, request);
                 UUID id = request.node().id();
                 if (source == null) {
                     changed |= missing.putIfAbsent(id, new Shortfall(request.need().spec(), request.need().count(),
@@ -200,7 +199,7 @@ final class SquadSupply {
         return result;
     }
 
-    private Source nearest(ServerLevel level, Body body, Need need) {
+    private Source nearest(ServerLevel level, Body body, Request request) {
         var ways = ColonyWays.of(colony, level);
         WorldPos here = Feet.of(body.mob());
         Island island = ways.island(here);
@@ -208,10 +207,11 @@ final class SquadSupply {
         for (var store : colony.inventory().snapshot().stores().values()) {
             if (!store.dimension().equals(level.dimension()) || !store.labor() || !store.usability().usable()
                     || store.state() != InventorySnapshot.State.OBSERVED || !StoreRule.takes(store.rules())
+                    || !request.node().acceptsInput(store.stash())
                     || store.operations().values().stream().noneMatch(ops -> ops.contains(Operation.TAKE))) {
                 continue;
             }
-            ItemStack stack = available(store, need);
+            ItemStack stack = available(store, request.need());
             if (stack.isEmpty()) {
                 continue;
             }

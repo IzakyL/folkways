@@ -4,12 +4,12 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.base.PlatformIds;
-import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.ui.BoxOffers;
 import io.github.izakyl.folkways.core.front.api.ui.Confirms;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.front.client.ColonyTools;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -28,7 +28,7 @@ public final class BlueprintCaptureOffer {
                 Tokens.name(name, "folkways.blueprints.capture.name");
                 Runnable capture = () -> {
                     var player = Minecraft.getInstance().player;
-                    if (player != null) Books.heldColony(player).ifPresent(colony -> {
+                    if (player != null) ColonyTools.colony(player).ifPresent(colony -> {
                         Packets.sendToServer(new CaptureBlueprintPacket(colony, from, to, name.getValue()));
                         taking.done();
                     });

@@ -3,28 +3,23 @@ package io.github.izakyl.folkways.core.front.engine.colony;
 import io.github.izakyl.folkways.core.card.api.notice.Attempt;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.api.notice.NoticeKind;
+import io.github.izakyl.folkways.core.colony.api.BlockEnrollment;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
-import io.github.izakyl.folkways.core.front.api.Delegation;
 import io.github.izakyl.folkways.core.front.api.MemberPointing;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
-import io.github.izakyl.folkways.core.inventory.api.port.StoreAccess;
-import io.github.izakyl.folkways.core.inventory.internal.ProxyStores;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
-import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 
 public final class MemberToggle {
 
@@ -101,39 +96,25 @@ public final class MemberToggle {
             player.displayClientMessage(Notice.of(Moved.LEFT).component(), true);
             return Attempt.went();
         }
-        Delegation declaring = ColonySites.accepting(level, clicked).orElse(null);
-        if (declaring == null) {
-            return told(player, Attempt.refused(Refusal.NOT_ENROLLABLE));
-        }
-        BlockPos pos = ColonySites.anchor(declaring.shape()).of(level, clicked);
-        if (!enrollable(level, pos)) {
-            return told(player, Attempt.refused(Refusal.NOT_ENROLLABLE));
-        }
-        BlockEntity blockEntity = level.getBlockEntity(pos);
-        if (declaring.shape() instanceof Shape.Block && blockEntity == null
-            && !io.github.izakyl.folkways.core.inventory.api.port.StoreAccess.ledger(level, pos)) {
-            return told(player, Attempt.refused(Refusal.NO_BLOCK_ENTITY));
-        }
-        Optional<UUID> owner = ColonyGround.ofBlock(level, pos).map(Colony::id);
-        boolean ours = owner.filter(colony.id()::equals).isPresent();
-        if (!ours) {
-            var refusal = ProxyStores.refusal(level.getServer(), colony, declaring.id(), WorldPos.of(level, pos));
-            if (refusal.isPresent()) {
-                player.displayClientMessage(refusal.get(), true);
-                return Attempt.refused(Refusal.PROXY_MEMBER);
+        var result = BlockEnrollment.enroll(colony, level, clicked);
+        return switch (result.status()) {
+            case ENROLLED -> told(player, Notice.of(Moved.JOINED));
+            case ALREADY_HELD -> {
+                colony.release(result.claim().orElseThrow().id(), ClaimRelease.LET_GO);
+                yield told(player, Notice.of(Moved.LEFT));
             }
-        }
-        if (ours) {
-            ColonyGround.letGo(level, colony, pos);
-            player.displayClientMessage(Notice.of(Moved.LEFT).component(), true);
-        } else {
-            var held = ColonyGround.hold(level, colony, declaring.id(), pos);
-            if (held.isEmpty()) {
-                return told(player, Attempt.refused(Refusal.ANOTHER_COLONY));
+            case PROXY_MEMBER -> {
+                player.displayClientMessage(result.reason().orElseThrow(), true);
+                yield Attempt.refused(Refusal.PROXY_MEMBER);
             }
-            colony.site(held.get().id(), WorldPos.of(level, clicked));
-            player.displayClientMessage(Notice.of(Moved.JOINED).component(), true);
-        }
+            case NO_BLOCK_ENTITY -> told(player, Attempt.refused(Refusal.NO_BLOCK_ENTITY));
+            case OCCUPIED -> told(player, Attempt.refused(Refusal.ANOTHER_COLONY));
+            case NOT_ENROLLABLE, UNLOADED, ENDED -> told(player, Attempt.refused(Refusal.NOT_ENROLLABLE));
+        };
+    }
+
+    private static Attempt told(ServerPlayer player, Notice notice) {
+        player.displayClientMessage(notice.component(), true);
         return Attempt.went();
     }
 

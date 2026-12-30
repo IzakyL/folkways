@@ -1,7 +1,8 @@
 // Where the bench city goes, from the lie of the land around the player: the flattest dry ground that holds the whole
 // grid, in green country, with a mountain to its west near enough for the railway to run out to the mine at its foot
 // and far enough that riding there pays.
-import { Lie, planNetwork, type Pt, type Relief } from "./network.ts";
+import { Lie, type Relief } from "../../shared/terrain/relief.ts";
+import { planNetwork, type Pt } from "./network.ts";
 import type { Box } from "./town.ts";
 
 const STEP = 32;

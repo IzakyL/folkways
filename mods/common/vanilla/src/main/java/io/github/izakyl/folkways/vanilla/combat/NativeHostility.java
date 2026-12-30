@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.combat;
 
 import io.github.izakyl.folkways.core.resident.api.Bodies;
+import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
@@ -37,7 +38,8 @@ public final class NativeHostility {
     static boolean eligible(LivingEntity target) {
         return target.isAlive()
             && !target.isRemoved()
-            && Bodies.of(target).flatMap(body -> body.colonyId()).isPresent();
+            && (Bodies.of(target).flatMap(body -> body.colonyId()).isPresent()
+                || target instanceof ResidentEntity resident && resident.ambient().isPresent());
     }
 
     private static final class ResidentTargetGoal extends NearestAttackableTargetGoal<Mob> {

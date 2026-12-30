@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.command.combat.group;
 
+import io.github.izakyl.folkways.core.combat.api.Commands;
 import io.github.izakyl.folkways.core.combat.api.FormationTerrain;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
@@ -57,6 +58,33 @@ public final class UnitGroup {
         PACKS_FULL
     }
 
+    /** A snapshot of the same progress shown on the squad card. A holding squad can still have an order. */
+    public record Status(Phase phase, EndReason reason, boolean routeComplete, int waitingMembers,
+            Set<UUID> failedMembers) {
+        public Status {
+            failedMembers = Set.copyOf(failedMembers);
+        }
+    }
+
+    /** Only callers still holding this observation retain a finished command's result. */
+    public final class Observation {
+        private final UUID id = commandId().orElseThrow();
+        private Status finished;
+
+        private Observation() {
+        }
+
+        public UUID id() {
+            return id;
+        }
+
+        public Status status() {
+            if (finished != null) return finished;
+            owner.requireGroup(UnitGroup.this);
+            return new Status(phase(), endReason(), routeComplete(), waitingMembers(), failedMembers());
+        }
+    }
+
     private final UnitGroups owner;
     private final UUID id;
     final Set<UUID> members = new LinkedHashSet<>();
@@ -98,6 +126,15 @@ public final class UnitGroup {
 
     public Set<UUID> members() {
         return Set.copyOf(members);
+    }
+
+    /** Loaded bodies in roster order. Never return part of a squad for a caller to form into a new one. */
+    public Optional<List<Body>> idleRoster() {
+        owner.requireGroup(this);
+        if (commandId().isPresent() || aboard().isPresent()) return Optional.empty();
+        var bodies = members.stream().map(owner::loaded).flatMap(Optional::stream)
+            .filter(body -> Commands.commandable(body) && owner.commands.current(body.id()).isEmpty()).toList();
+        return bodies.size() == members.size() && !bodies.isEmpty() ? Optional.of(bodies) : Optional.empty();
     }
 
     /** Ground orders keep the original squad while other members ride in pods. */
@@ -151,12 +188,30 @@ public final class UnitGroup {
             command = previous;
             throw rejected;
         }
-        previous.close();
+        finish(previous, EndReason.REPLACED);
+    }
+
+    public Observation observe() {
+        owner.requireGroup(this);
+        if (command.observation == null) command.observation = new Observation();
+        return command.observation;
+    }
+
+    public Optional<Observation> observation() {
+        return Optional.ofNullable(command.observation);
+    }
+
+    private static void finish(GroupCommand ended, EndReason reason) {
+        if (ended.observation != null) {
+            boolean complete = reason != EndReason.NO_SURVIVORS && ended.routeComplete();
+            ended.observation.finished = new Status(Phase.IDLE, reason, complete, 0, ended.failedMembers());
+        }
+        ended.close();
     }
 
     void endCommand(EndReason reason) {
         GroupCommand ended = command;
-        ended.close();
+        finish(ended, reason);
         command = new GroupCommand(this, owner);
         command.endReason = reason;
         command.failedMembers.addAll(ended.failedMembers());
@@ -291,7 +346,8 @@ public final class UnitGroup {
     }
 
     boolean escorts(UUID player) {
-        return command.anchor().filter(anchor -> anchor.target().equals(player) && anchor.commander().equals(player))
+        return command.anchor().filter(anchor -> anchor.target().equals(player))
+            .flatMap(SquadAnchor::commander).filter(player::equals)
             .isPresent();
     }
 
@@ -307,6 +363,9 @@ public final class UnitGroup {
         members.remove(member);
         pods.remove(member);
         command.removeMember(member);
+        if (members.isEmpty() && commandId().isPresent()) {
+            endCommand(EndReason.NO_SURVIVORS);
+        }
     }
 
     void tick() {

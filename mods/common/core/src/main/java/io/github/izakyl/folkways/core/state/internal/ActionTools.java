@@ -291,7 +291,7 @@ public final class ActionTools {
             cells.forEach(cell -> loaded(level, cell));
             var settings = drawingSettings(kind, args);
             return plan(context, "create_zone", args, charter(context), () -> {
-                var zone = ColonyFront.of(context.colony()).addZone(level, kind, cells, settings)
+                var zone = ZoneDrafts.zone(level, context.colony(), kind, cells, settings)
                     .orElseThrow(() -> refused("zone_conflict"));
                 site.ifPresent(at -> context.colony().site(zone.id(), at));
                 FacilityStateEntries.nameHolding(context, args, zone.id(),

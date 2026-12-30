@@ -6,7 +6,7 @@ gradle.beforeProject { project ->
 gradle.projectsEvaluated {
     def root = gradle.rootProject
     if (!(root.projectDir.name in ["forge1201", "neoforge1211"])) {
-        throw new GradleException("Select -p mods/forge1201 or -p mods/neoforge1211 for Kilt")
+        throw new GradleException("Select -p mods/platform/forge1201 or -p mods/platform/neoforge1211 for Kilt")
     }
     def core = root.project(":core")
     // Starlark contains no Minecraft references. Loading it directly avoids

@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.base.GameBounds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.front.api.Delegation;
+import io.github.izakyl.folkways.core.front.api.DrawnFacilities.Result;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import java.util.LinkedHashMap;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -19,6 +21,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
 public final class ZoneDrafts {
+
+    public enum Duplicates {
+        ALLOW, REUSE
+    }
 
     private static final Map<ResourceLocation, Predicate<ColonySettings>> DEMOLITIONS = new LinkedHashMap<>();
 
@@ -59,27 +65,52 @@ public final class ZoneDrafts {
 
     public static Optional<ColonyZone> zone(ServerLevel level, Colony colony,
             ResourceLocation delegation, BlockPos first, BlockPos second, ColonySettings chosen) {
-        Optional<Delegation> declared = Enrollments.delegation(delegation);
-        Optional<Shape.Volume> volume = volumeOf(delegation);
-        if (declared.isEmpty() || volume.isEmpty() || declared.get().disabledReason().isPresent()) {
+        return drawZone(level, colony, delegation, first, second, chosen, Duplicates.ALLOW).map(Result::view);
+    }
+
+    public static Optional<ColonyZone> zone(ServerLevel level, Colony colony,
+            ResourceLocation delegation, Set<BlockPos> cells, ColonySettings chosen) {
+        return drawZone(level, colony, delegation, cells, chosen, Duplicates.ALLOW).map(Result::view);
+    }
+
+    public static Optional<Result<ColonyZone>> drawZone(ServerLevel level, Colony colony, ResourceLocation delegation,
+            BlockPos first, BlockPos second, ColonySettings chosen, Duplicates duplicates) {
+        return drawZone(level, colony, delegation, limit -> cellsBetween(first, second, limit), chosen, duplicates);
+    }
+
+    public static Optional<Result<ColonyZone>> drawZone(ServerLevel level, Colony colony, ResourceLocation delegation,
+            Set<BlockPos> cells, ColonySettings chosen, Duplicates duplicates) {
+        return drawZone(level, colony, delegation, limit -> cells, chosen, duplicates);
+    }
+
+    private static Optional<Result<ColonyZone>> drawZone(ServerLevel level, Colony colony,
+            ResourceLocation delegation, IntFunction<Set<BlockPos>> draw, ColonySettings chosen, Duplicates duplicates) {
+        var declared = Enrollments.delegation(delegation).orElse(null);
+        if (declared == null || !(declared.shape() instanceof Shape.Volume volume)
+                || declared.disabledReason().isPresent()) {
             return Optional.empty();
         }
-        Set<BlockPos> cells = cellsBetween(first, second, volume.get().maxCells());
-        if (cells.isEmpty()) {
+        Set<BlockPos> cells = draw.apply(volume.maxCells());
+        if (cells.isEmpty() || cells.size() > volume.maxCells()) {
             return Optional.empty();
         }
-        return ColonyFront.of(colony).addZone(level, delegation, cells, settled(declared.get(), chosen));
+        return ColonyFront.of(colony).drawZone(level, delegation, cells, settled(declared, chosen), duplicates);
     }
 
     public static Optional<ColonyPath> path(ServerLevel level, Colony colony,
             ResourceLocation delegation, List<BlockPos> points, ColonySettings chosen) {
+        return drawPath(level, colony, delegation, points, chosen, Duplicates.ALLOW).map(Result::view);
+    }
+
+    public static Optional<Result<ColonyPath>> drawPath(ServerLevel level, Colony colony, ResourceLocation delegation,
+            List<BlockPos> points, ColonySettings chosen, Duplicates duplicates) {
         Optional<Delegation> declared = Enrollments.delegation(delegation);
         if (declared.isEmpty() || !(declared.get().shape() instanceof Shape.Path line)
                 || declared.get().disabledReason().isPresent()
                 || points.size() < 2 || points.size() > line.maxPoints()) {
             return Optional.empty();
         }
-        return ColonyFront.of(colony).addPath(level, delegation, points, settled(declared.get(), chosen));
+        return ColonyFront.of(colony).drawPath(level, delegation, points, settled(declared.get(), chosen), duplicates);
     }
 
     // What the player chose, over the delegation's defaults, held to its schema.

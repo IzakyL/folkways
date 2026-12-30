@@ -37,6 +37,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -85,7 +86,7 @@ public final class ResidentCommands {
         private final Mode mode;
         private final Optional<Vec3> facing;
         private UUID target;
-        private UUID commander;
+        private Optional<UUID> commander = Optional.empty();
         private UUID step = UUID.randomUUID();
         private WorldPos approached;
         private long retargetAt;
@@ -272,8 +273,14 @@ public final class ResidentCommands {
 
     /** One explicit mob target, bound to this commander's continuing book authority and each actual body. */
     public List<Order> attack(List<Body> bodies, Entity target, ServerPlayer commander) {
+        return attack(bodies, target, Optional.of(commander));
+    }
+
+    /** An add-on's order has no player whose authority to check, but the same limits on the target apply. */
+    public List<Order> attack(List<Body> bodies, Entity target, Optional<ServerPlayer> commander) {
         requireServerThread();
-        if (SelectionOrders.authorized(commander, colony.id()).isEmpty() || bodies.isEmpty()) {
+        if (bodies.isEmpty()
+            || commander.isPresent() && SelectionOrders.authorized(commander.get(), colony.id()).isEmpty()) {
             throw new IllegalArgumentException("unauthorized attack");
         }
         var seen = new HashSet<UUID>();
@@ -282,14 +289,13 @@ public final class ResidentCommands {
             .map(
             body -> {
                 validate(body, WorldSpaces.at(target));
-                if (!seen.add(body.id())
-                    || !Targets.explicitlyAttackable(target, body.mob(), commander)) {
+                if (!seen.add(body.id()) || !attackable(target, body, commander)) {
                     throw new IllegalArgumentException("friendly or unavailable target");
                 }
                 Order order =
                     new Order(body, WorldSpaces.at(target), Mode.ATTACK, Optional.empty());
                 order.target = target.getUUID();
-                order.commander = commander.getUUID();
+                order.commander = commander.map(Entity::getUUID);
                 order.approached = order.destination;
                 return order;
             })
@@ -351,8 +357,7 @@ public final class ResidentCommands {
                 validate(target.body(), target.destination());
                 Objects.requireNonNull(target.mode());
                 if (target.mode() == Mode.ATTACK) {
-                    throw new IllegalArgumentException(
-                        "attack requires a live target and commander");
+                    throw new IllegalArgumentException("attack requires a live target");
                 }
                 if (!seen.add(target.body().id())
                     || target.facing()
@@ -689,6 +694,20 @@ public final class ResidentCommands {
         return Optional.ofNullable(((ServerLevel) order.body.mob().level()).getEntity(order.target));
     }
 
+    private boolean attackable(Entity target, Body body, Optional<ServerPlayer> commander) {
+        if (commander.isPresent()) {
+            return Targets.explicitlyAttackable(target, body.mob(), commander.get());
+        }
+        // Without a player to judge ownership by, keep all tamed animals safe, including passengers.
+        return !(target instanceof ServerPlayer) && Targets.explicitlyAttackable(target, body.mob(), body.mob())
+            && !pet(target) && target.getPassengers().stream().noneMatch(this::pet);
+    }
+
+    private boolean pet(Entity target) {
+        return target instanceof TamableAnimal animal && animal.isTame()
+            || Combatant.get().colonyPet(target, colony.id());
+    }
+
     private AttackEnd attackInvalidation(Order order) {
         if (!valid(order)) {
             return AttackEnd.CANCELLED;
@@ -696,13 +715,11 @@ public final class ResidentCommands {
         if (server.overworld().getGameTime() - order.movingSince >= ATTACK_TICKS) {
             return AttackEnd.TIMED_OUT;
         }
-        ServerPlayer commander = server.getPlayerList().getPlayer(order.commander);
-        if (commander == null
-            || commander.isSpectator()
-            || !commander.isAlive()
-            || SelectionOrders.continuing(commander, colony.id()).isEmpty()
-            || commander.level() != order.body.mob().level()
-            || !WorldSpaces.at(commander).sameRealm(order.destination)) {
+        Optional<ServerPlayer> commander = order.commander.map(server.getPlayerList()::getPlayer)
+            .filter(player -> SelectionOrders.continuing(player, colony.id()).isPresent()
+                && player.level() == order.body.mob().level()
+                && WorldSpaces.at(player).sameRealm(order.destination));
+        if (order.commander.isPresent() && commander.isEmpty()) {
             return AttackEnd.AUTHORITY_LOST;
         }
         ServerLevel level = (ServerLevel) order.body.mob().level();
@@ -713,7 +730,7 @@ public final class ResidentCommands {
         if (!target.isAlive()) {
             return CommandContent.defeated(target) ? AttackEnd.TARGET_DEFEATED : AttackEnd.TARGET_LOST;
         }
-        if (!Targets.explicitlyAttackable(target, order.body.mob(), commander)
+        if (!attackable(target, order.body, commander)
             || !level.hasChunkAt(target.blockPosition())) {
             return AttackEnd.TARGET_LOST;
         }

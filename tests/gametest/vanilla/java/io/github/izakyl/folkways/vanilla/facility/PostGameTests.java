@@ -104,6 +104,24 @@ public final class PostGameTests {
             .thenSucceed();
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void calledPostTracksDamageAndRepair(GameTestHelper helper) {
+        var fixture = new FacilityGateFixture(helper);
+        var labor = startLabor(helper, fixture);
+        helper.onEachTick(labor::tick);
+        var service = install(helper, fixture, definition(fixture, "on_demand"));
+        var lever = fixture.lever.at().cell();
+        var state = fixture.level.getBlockState(lever);
+        helper.assertTrue(crew(service).board(fixture.level).isEmpty(), "board accepted");
+        helper.startSequence().thenWaitUntil(() -> assertStaffed(helper, fixture, service))
+            .thenExecute(() -> fixture.level.setBlockAndUpdate(lever, Blocks.AIR.defaultBlockState()))
+            .thenWaitUntil(() -> helper.assertTrue(!fixture.body.mob().isPassenger(),
+                "losing the control releases the resident"))
+            .thenExecute(() -> fixture.level.setBlockAndUpdate(lever, state))
+            .thenWaitUntil(() -> assertStaffed(helper, fixture, service))
+            .thenSucceed();
+    }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 600)
     public static void idlePostIsReleasedWhenChecked(GameTestHelper helper) {
         idleRelease(helper, true);

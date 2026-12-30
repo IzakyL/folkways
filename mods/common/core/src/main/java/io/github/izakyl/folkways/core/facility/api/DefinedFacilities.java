@@ -1149,23 +1149,8 @@ public final class DefinedFacilities {
             }
             return previous;
         }));
-        Map<ServerLevel, List<Post>> declared = new LinkedHashMap<>();
-        Stream.concat(facilities.values().stream(), runtimeEntries.values().stream()).forEach(entry -> {
-            if (!entry.facility.posts().isEmpty()) {
-                ServerLevel level = loaded(entry.facility);
-                if (level != null && entry.facility.invalidReason(level).isEmpty()) {
-                    declared.computeIfAbsent(level, ignored -> new ArrayList<>())
-                        .addAll(Posts.declared(level, entry.facility));
-                }
-            }
-        });
-        List<ServerLevel> worlds = new ArrayList<>();
-        server.getAllLevels().forEach(worlds::add);
         List<Entry> entries = Stream.concat(facilities.values().stream(), runtimeEntries.values().stream()).toList();
-        Set<io.github.izakyl.folkways.core.facility.api.control.PostKey> called = new HashSet<>();
-        Set<io.github.izakyl.folkways.core.facility.api.control.PostKey> dismissed = new HashSet<>();
-        crews.calls(entries, called, dismissed);
-        posts.refresh(worlds, declared, called, dismissed);
+        crews.refresh(entries, server.getAllLevels());
         postRuns.tick();
         tickFacilities();
         entries.forEach(entry -> Optional.ofNullable(loaded(entry.facility)).ifPresent(level ->

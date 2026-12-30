@@ -13,7 +13,6 @@ import io.github.izakyl.folkways.core.front.api.ui.Dock;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.engine.net.ClientPicks;
 import io.github.izakyl.folkways.core.front.engine.net.PickAtPacket;
 import io.github.izakyl.folkways.core.front.engine.net.PickedPacket;
@@ -57,8 +56,8 @@ public final class DockCards {
 
     /** Asks what stands where the mouse is, and docks its card; false when there is no colony to ask about. */
     static boolean pick(Minecraft minecraft) {
-        Optional<HeldBook> book = HeldBook.bound(minecraft.player);
-        if (book.isEmpty()) {
+        Optional<UUID> colony = ColonyTools.colony(minecraft.player);
+        if (colony.isEmpty()) {
             return false;
         }
         Aim aim = Aim.of(minecraft.player);
@@ -74,7 +73,7 @@ public final class DockCards {
             .or(() -> PathSelection.aimedPath(minecraft));
         asked = ++request;
         askedAt = block.orElse(null);
-        Packets.sendToServer(new PickAtPacket(book.get().colonyId(), asked,
+        Packets.sendToServer(new PickAtPacket(colony.get(), asked,
             block.map(hit -> hit.getBlockPos().immutable()), holding,
             entity.map(hit -> hit.getEntity().getId())));
         return true;
@@ -144,7 +143,7 @@ public final class DockCards {
     public static boolean onMap(UUID colony, UUID facility, GlobalPos at) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null
-            || !minecraft.level.dimension().equals(at.dimension()) || HeldBook.bound(minecraft.player).isEmpty()) {
+            || !minecraft.level.dimension().equals(at.dimension()) || ColonyTools.colony(minecraft.player).isEmpty()) {
             return false;
         }
         if (!Overhead.show(minecraft, Vec3.atCenterOf(at.pos()))) {

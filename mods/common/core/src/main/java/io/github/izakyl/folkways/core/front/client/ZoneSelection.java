@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.izakyl.folkways.core.FolkwaysClientConfig;
 import io.github.izakyl.folkways.core.base.GameBounds;
 import io.github.izakyl.folkways.core.front.api.Shape;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.engine.net.ZoneImpactPacket;
 import io.github.izakyl.folkways.core.front.engine.net.ZoneSnapshot;
 import java.util.List;
@@ -158,8 +157,7 @@ public final class ZoneSelection {
             clear();
             return;
         }
-        Optional<HeldBook> book = HeldBook.bound(player);
-        if (book.isEmpty() || BookTools.gesture() != Shape.Gesture.BOX) {
+        if (ColonyTools.colony(player).isEmpty() || BookTools.gesture() != Shape.Gesture.BOX) {
             clear();
             return;
         }

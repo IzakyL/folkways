@@ -154,14 +154,9 @@ final class Chooser {
     }
 
     private static void choose(ServerPlayer serverPlayer, UUID picked) {
-        MinecraftServer server = serverPlayer.getServer();
-        Charters.joined(server, serverPlayer.getUUID()).stream()
-            .filter(colony -> colony.id().equals(picked))
-            .findFirst()
-            .ifPresent(colony -> {
-                CurrentColony.choose(serverPlayer, colony);
-                ColonyShell.reopen(serverPlayer);
-            });
+        if (CurrentColony.choose(serverPlayer, picked)) {
+            ColonyShell.reopen(serverPlayer);
+        }
     }
 
     private static void found(ServerPlayer serverPlayer, String typed) {

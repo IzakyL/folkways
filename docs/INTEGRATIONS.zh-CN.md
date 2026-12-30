@@ -5,7 +5,7 @@
 Folkways 可以与不少模组配合使用。本页介绍各联动为聚落带来什么、如何开始使用以及需要注意的地方。
 请先安装 **Core 和 Vanilla**；所有 Folkways jar 须来自同一次构建。除标注“仅客户端”的项目外，服务器和每个客户端都需要安装。
 
-下表未标明加载器的版本适用于 NeoForge。Forge 1.20.1 使用[独立联动配置](../blockwright-forge.toml)，
+下表未标明加载器的版本适用于 NeoForge。Forge 1.20.1 使用[独立联动配置](../tests/platforms/forge1201/blockwright.toml)，
 其中机械动力为 6.0.8，马车为 AstikorCarts Redux 1.2.5，模块化傀儡为 2.7.9，雕凿工艺为 20.1.20。
 Forge 构建未包含 Create Simulated、Create: FireFighting Additions、Let it Walk!、Kaleidoscope Orchard 和 Sable。
 空投舱、Create: Liberate 联动、Lootr 联动和 Create Aeronautics 飞艇操控仅在 NeoForge 1.21.1 上提供。
@@ -183,7 +183,7 @@ Forge 1.20.1 的固定机场需要机械动力 6.0.8 至 6.0.x。要在移动船
 
 ### Forge 1.20.1 的仓储模组版本
 
-请选择 Minecraft 1.20.1 对应的 Forge 版本。[Forge 配置](../blockwright-forge.toml) 固定使用 Storage Drawers 12.15.1、
+请选择 Minecraft 1.20.1 对应的 Forge 版本。[Forge 配置](../tests/platforms/forge1201/blockwright.toml) 固定使用 Storage Drawers 12.15.1、
 Functional Storage 1.2.14 与 Titanium 3.8.37、Sophisticated Storage 1.5.29 和 Backpacks 3.26.27 与
 Sophisticated Core 1.5.47，以及 Colossal Chests 1.8.7 与 CyclopsCore 1.22.5。Create: Storage 1.2.7 支持储物箱、
 放置的背包和控制器。该 Forge 版本没有储备箱，也没有简易储物箱的压缩升级。
@@ -271,7 +271,7 @@ Refined Storage 1.12.4。使用 Refined Storage 1 时，聚落仅在合成队列
 ### TACZ 与卓越前线（Core 与 Vanilla）
 
 Forge 1.20.1 的可选战斗联动适配 TACZ 1.2.0-hotfix2、卓越前线 0.8.9.2 和 Epic Fight 20.15.3。
-请使用各模组的 Forge 版本。[Forge 配置](../blockwright-forge.toml) 默认在客户端加载 GeckoLib 4.8.6，以便并行加载模型时安全地访问动画变量。
+请使用各模组的 Forge 版本。[Forge 配置](../tests/platforms/forge1201/blockwright.toml) 默认在客户端加载 GeckoLib 4.8.6，以便并行加载模型时安全地访问动画变量。
 使用卓越前线 0.8.9.2 时，请在客户端和服务端都安装 Kotlin for Forge 4.13.0，并改用 GeckoLib 4.8.4。
 卓越前线的客户端混入需要读取模型计时字段，GeckoLib 4.8.5 已移除这些字段。请勿同时安装多个版本的 GeckoLib。
 

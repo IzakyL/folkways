@@ -121,24 +121,38 @@ public final class Posts {
      * Posts of other facilities and integrations stay out of its routines.
      */
     public List<Post> resolve(ServerLevel level, FacilityDefinition facility) {
-        List<Post> posts = new ArrayList<>(declared(level, facility));
-        if (SOURCES.isEmpty()) {
-            return List.copyOf(posts);
-        }
-        var refs = facility.resolve(level).values().stream().map(Control::ref).distinct().toList();
-        if (refs.isEmpty()) {
-            return List.copyOf(posts);
-        }
-        SOURCES.forEach(source -> source.resolve(level, colony).stream()
-            .filter(post -> refs.stream().anyMatch(ref -> post.covers(level, ref))).forEach(posts::add));
-        return List.copyOf(posts);
-    }
-
-    static List<Post> declared(ServerLevel level, FacilityDefinition facility) {
-        if (facility.posts().isEmpty()) {
+        if (facility.posts().isEmpty() && SOURCES.isEmpty()) {
             return List.of();
         }
         var controls = facility.resolve(level);
+        var declared = declared(level, facility, controls);
+        if (SOURCES.isEmpty() || controls.isEmpty()) {
+            return declared;
+        }
+        List<Post> posts = new ArrayList<>(declared);
+        posts.addAll(covering(level, sourced(level), controls));
+        return List.copyOf(posts);
+    }
+
+    List<Post> sourced(ServerLevel level) {
+        List<Post> found = new ArrayList<>();
+        SOURCES.forEach(source -> found.addAll(source.resolve(level, colony)));
+        return found;
+    }
+
+    static List<Post> covering(ServerLevel level, List<Post> sourced, Map<String, Control> controls) {
+        if (sourced.isEmpty() || controls.isEmpty()) {
+            return List.of();
+        }
+        var refs = controls.values().stream().map(Control::ref).distinct().toList();
+        return sourced.stream().filter(post -> refs.stream().anyMatch(ref -> post.covers(level, ref))).toList();
+    }
+
+    static List<Post> declared(ServerLevel level, FacilityDefinition facility) {
+        return facility.posts().isEmpty() ? List.of() : declared(level, facility, facility.resolve(level));
+    }
+
+    static List<Post> declared(ServerLevel level, FacilityDefinition facility, Map<String, Control> controls) {
         return facility.posts().entrySet().stream().sorted(Map.Entry.comparingByKey()).flatMap(entry -> {
             var definition = entry.getValue();
             var refs = definition.controls().stream().map(controls::get).filter(java.util.Objects::nonNull)
@@ -230,15 +244,14 @@ public final class Posts {
      * Offers every post that is wanted: a standing post unless its crew was let go, any post its crew was called to,
      * and any post a run asks for.
      */
-    void refresh(Collection<ServerLevel> levels, Map<ServerLevel, List<Post>> definitions, Set<PostKey> called,
+    void refresh(Map<ServerLevel, List<Post>> available, Set<PostKey> called,
             Set<PostKey> dismissed) {
         Map<PostKey, Post> desired = new LinkedHashMap<>();
         Map<PostKey, ServerLevel> worlds = new HashMap<>();
         Map<PostKey, Post> unwanted = new HashMap<>();
-        for (ServerLevel level : levels) {
-            List<Post> found = new ArrayList<>(definitions.getOrDefault(level, List.of()));
-            SOURCES.forEach(source -> found.addAll(source.resolve(level, colony)));
-            for (Post post : found) {
+        for (var entry : available.entrySet()) {
+            ServerLevel level = entry.getKey();
+            for (Post post : entry.getValue()) {
                 if (post.demand().staffing() == Post.Staffing.STANDING && !dismissed.contains(post.key())
                         || called.contains(post.key()) || requests.containsKey(post.key())) {
                     desired.putIfAbsent(post.key(), post);

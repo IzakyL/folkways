@@ -217,6 +217,10 @@ Item filters in patterns and colony settings also accept any `#tag`.
 | `folkways_core:climbable` | block | Residents climb these like ladders |
 | `folkways_core:fast_walk` | block | Residents walk faster on these and prefer them; ships common paving |
 
+Vanilla adds `#folkways_vanilla:dining/tables`, `#folkways_core:housing/table` and
+`#folkways_vanilla:kitchen/appliance_tops` to `folkways_core:no_footing`. Residents can work beside these
+blocks but cannot stand on them, regardless of block state.
+
 **Food and mood**
 
 | Tag | Kind | Purpose |

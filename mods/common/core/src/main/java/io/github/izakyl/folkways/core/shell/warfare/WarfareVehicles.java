@@ -10,7 +10,6 @@ import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.command.api.CrewSelection;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
-import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.WorldEvents;
@@ -207,11 +206,6 @@ public class WarfareVehicles implements Vehicles.Provider {
     }
 
     protected void boarding(ServerLevel level, VehicleEntity vehicle, Body body, int seat) {
-    }
-
-    @Override
-    public Map<String, WeaponRules.Rule> rules(Entity entity) {
-        return WeaponRules.read(PersistentTags.get(entity).getCompound(WeaponRules.TAG));
     }
 
     @Override

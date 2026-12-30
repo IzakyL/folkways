@@ -15,7 +15,7 @@ import { cameraLookingAt } from "@izakyl/blockwright-minecraft/internal";
 import { raiseTown, type Town } from "./town/raise";
 import { hasTown, keepTown, loadTown, seedWorld, townKey, townSave } from "./town/town-cache";
 import { dumpTicks, installTickMeter, TICK_METER_NOTE } from "./probes/tick-meter";
-import { dumpWorkTap, installWorkTap, WORK_TAP_NOTE } from "./probes/work-tap";
+import { dumpWorkTap, installWorkTap, WORK_TAP_NOTE } from "../shared/probes/work-tap";
 import { censusLines, installCensus, CENSUS_NOTE } from "./probes/census";
 import {
   buildLayout, buildColonySpec, summarizeLayout, validateFixture, countsOf, staffing, stockOf as stockPlan, COLONY_ID,

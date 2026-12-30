@@ -33,7 +33,7 @@ public final class Endorsements {
         Endorsement.Pointed asked = new Endorsement.Pointed(colony, view, by, at,
             colony.id().equals(at.colonyId().orElse(null)));
         return Enrollments.admission(at.kind().id())
-            .flatMap(admitting -> admitting.how().answer(asked).map(answer -> apply(colony, admitting, answer)));
+            .flatMap(admitting -> admitting.how().answer(asked).map(answer -> apply(colony, admitting.owner(), answer)));
     }
 
     public static Attempt called(ServerLevel level, Colony colony, Player by,
@@ -49,15 +49,15 @@ public final class Endorsements {
         }
         Endorsement.Called asked = new Endorsement.Called(colony, view, by, doorstep, kind);
         return Enrollments.admission(kind)
-            .flatMap(admitting -> admitting.how().answer(asked).map(answer -> apply(colony, admitting, answer)))
+            .flatMap(admitting -> admitting.how().answer(asked).map(answer -> apply(colony, admitting.owner(), answer)))
             .orElseGet(() -> Attempt.refused(EndorsementRefusal.NOBODY_TAKES_ANYONE_IN));
     }
 
-    private static Attempt apply(Colony colony, Enrollments.Admitting admitting, Endorsed answer) {
+    public static Attempt apply(Colony colony, ResourceLocation owner, Endorsed answer) {
         if (answer instanceof Endorsed.Joins joins) {
             boolean admitted = true;
             for (Body body : joins.bodies()) {
-                admitted &= colony.hold(admitting.owner(), Claimed.Entity.of(body.mob())).isPresent();
+                admitted &= colony.hold(owner, Claimed.Entity.of(body.mob())).isPresent();
             }
             return admitted ? Attempt.went() : Attempt.refused(EndorsementRefusal.HELD_ELSEWHERE);
         } else if (answer instanceof Endorsed.Leaves leaves) {
@@ -72,7 +72,7 @@ public final class Endorsements {
         }
     }
 
-    private static Optional<BlockPos> doorstep(ServerLevel level, ColonyView view) {
+    public static Optional<BlockPos> doorstep(ServerLevel level, ColonyView view) {
         return view.claims().stream()
             .sorted((one, other) -> Boolean.compare(one.what().singleCell().isEmpty(), other.what().singleCell().isEmpty()))
             .map(Claim::what).flatMap(what -> what.cells().stream())

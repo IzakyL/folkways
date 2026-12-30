@@ -241,6 +241,8 @@
   "folkways.debug.suspended.reason.unload_trip": "卸貨行程",
   "folkways.debug.suspended.reason.urge": "個人需求",
   "folkways.debug.waiting": "[Folkways 除錯] %s 沒有運作中的規劃站點。",
+  "folkways.doing.folkways_core.carrying": "搬運",
+  "folkways.doing.folkways_core.carrying.about": "搬運 %s",
   "folkways.doing.folkways_core.fetching": "取貨",
   "folkways.doing.folkways_core.fetching.about": "取貨：%s",
   "folkways.doing.folkways_core.idle": "閒置",

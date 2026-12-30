@@ -53,6 +53,7 @@ final class GroupCommand {
     private final Map<UUID, ResidentCommands.Order> orders = new LinkedHashMap<>();
     private final Map<UUID, MemberProgress> progress = new LinkedHashMap<>();
     final Set<UUID> failedMembers = new LinkedHashSet<>();
+    UnitGroup.Observation observation;
     private UUID commandId;
     // Where the command was given. Members in another dimension hold there instead of taking part.
     private ResourceKey<Level> dimension;
@@ -556,7 +557,7 @@ final class GroupCommand {
         long now = owner.server.overworld().getGameTime();
         if (now < nextFollow) return;
         nextFollow = now + FOLLOW_TICKS;
-        if (SelectionOrders.forfeited(owner.server, owner.colony, anchor.commander())) {
+        if (anchor.commander().filter(id -> SelectionOrders.forfeited(owner.server, owner.colony, id)).isPresent()) {
             group.endCommand(EndReason.AUTHORITY_LOST);
             return;
         }

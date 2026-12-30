@@ -19,15 +19,15 @@ import io.github.izakyl.folkways.core.colony.api.Sweep;
 import io.github.izakyl.folkways.core.effect.Effects;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.Operators;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
+import io.github.izakyl.folkways.core.front.api.DrawnFacilities;
 import io.github.izakyl.folkways.core.front.api.FrontView;
 import io.github.izakyl.folkways.core.front.api.Fronts;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.ZoneView;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyStalls;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -124,11 +124,9 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel, Claim.Wat
                 }
             }
         }
-        Set<BlockPos> cells = new LinkedHashSet<>();
-        BlockPos.betweenClosed(anchor, end).forEach(pos -> cells.add(pos.immutable()));
         return colony.service(DamageControlContent.ID, DamageControlPresence.class).flatMap(presence -> {
-            var settings = ColonySettings.empty().with("repair", new ColonySettings.Value.Flag(true));
-            return ColonyFront.of(colony).addZone(level, DamageControlContent.ID, cells, settings).map(zone -> {
+            var settings = Map.of("repair", Value.of(true));
+            return DrawnFacilities.zone(colony, level, DamageControlContent.ID, anchor, end, settings).map(zone -> {
                 var snapshot = MaintenanceBaseline.capture(level, zone, WorldPos.of(level, anchor), colony, true);
                 presence.baselines.put(zone.id(), snapshot);
                 presence.watchZone(level, zone);
@@ -178,7 +176,7 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel, Claim.Wat
     public void held(Claim claim) {
         changeZones.clear();
         if (!baselines.containsKey(claim.id())) return;
-        ColonyFront.of(colony).zone(claim.id()).ifPresent(zone -> {
+        Fronts.of(colony).zone(claim.id()).ifPresent(zone -> {
             if (!zone.cells().isEmpty() && zone.cells().size() <= FolkwaysVanillaConfig.maxDamageControlCells()) {
                 var server = GameRuntime.currentServer();
                 zone.at(zone.cells().iterator().next()).level(server).ifPresent(level -> watchZone(level, zone));
@@ -243,7 +241,7 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel, Claim.Wat
             if (!(claim.what() instanceof Claimed.Area area)
                 || area.covered().size() > FolkwaysVanillaConfig.maxDamageControlCells()
                 || !area.covered().contains(cell)
-                || ColonyFront.of(colony).drawn(claim.id()).filter(settings -> settings.flag("repair")).isEmpty()) {
+                || Fronts.of(colony).drawn(claim.id()).filter(settings -> settings.flag("repair")).isEmpty()) {
                 continue;
             }
             var baseline = baselines.get(claim.id());
@@ -882,7 +880,7 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel, Claim.Wat
 
     @Override
     public Optional<List<DefinedFacilities.Problem>> act(HoldingKind.Held held, ServerPlayer by, String routine,
-            Map<String, io.github.izakyl.folkways.core.facility.api.control.Value> arguments) {
+            Map<String, Value> arguments) {
         if (!routine.equals(RECORD)) {
             return Optional.empty();
         }

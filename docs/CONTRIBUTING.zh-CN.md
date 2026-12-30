@@ -28,18 +28,18 @@ npm run setup    # 下载 blockwright.toml 锁定的测试模组
 ```
 
 修改 [`blockwright.toml`](../blockwright.toml) 后重新执行 setup；第一次构建之后，Gradle 一律使用 `--offline`。
-根构建将 NeoForge 的模组 jar 汇总到 `build/libs/`。每个模组是 `mods/neoforge1211/` 下的一个 Gradle 子项目。
-也可以运行 `./gradlew --offline -p mods/neoforge1211 check collectJars`，从平台目录执行同一套 NeoForge 构建。
-这时五个 jar 输出到 `mods/neoforge1211/build/libs/`。
+根构建将 NeoForge 的模组 jar 汇总到 `build/libs/`。每个模组是 `mods/platform/neoforge1211/` 下的一个 Gradle 子项目。
+也可以运行 `./gradlew --offline -p mods/platform/neoforge1211 check collectJars`，从平台目录执行同一套 NeoForge 构建。
+这时五个 jar 输出到 `mods/platform/neoforge1211/build/libs/`。
 
 CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright) 也把 Windows 11 x64 作为候选开发平台，
 在那里跑客户端测试需要已登录的桌面和支持 OpenGL 的 GPU。请注明测试所用平台。
 
 构建 Forge 1.20.1 需要 JDK 17 和 21。请用 Python 3.11 以上版本和 curl 在根目录执行
-`python3 mods/forge1201/setup.py`，再运行一次 `./gradlew -p mods/forge1201 check collectJars`。
-后续使用 `./gradlew --offline -p mods/forge1201 check collectJars`。五个 jar 输出到 `mods/forge1201/build/libs/`。
-[blockwright-forge.toml](../blockwright-forge.toml) 有变化时重新生成依赖清单。
-也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config blockwright-forge.toml` 生成清单。
+`python3 mods/platform/forge1201/setup.py`，再运行一次 `./gradlew -p mods/platform/forge1201 check collectJars`。
+后续使用 `./gradlew --offline -p mods/platform/forge1201 check collectJars`。五个 jar 输出到 `mods/platform/forge1201/build/libs/`。
+[tests/platforms/forge1201/blockwright.toml](../tests/platforms/forge1201/blockwright.toml) 有变化时重新生成依赖清单。
+也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config tests/platforms/forge1201/blockwright.toml` 生成清单。
 
 按[源码分层说明](ARCHITECTURE.zh-CN.md)选择目录。共享代码兼容 Java 17，修改后请检查 NeoForge 1.21.1、Forge 1.20.1 和四个 Fabric 目标。
 `npm ci` 安装的 Blockwright 支持全部七个目标。需要用未发布的 Blockwright 测试时，参照 Blockwright 的 `CONTRIBUTING.md` 中的 “Versioned development agents”，
@@ -51,30 +51,35 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 根目录 wrapper 使用 JDK 21，保持 `JAVA_HOME` 指向该版本。Fabric 和 NeoForge 26 的 wrapper 使用 JDK 25。
 首次运行去掉 `--offline` 下载依赖。修改清单后，重新同步对应目标。
 
+[平台清单](../gradle/platforms.json)记录各目标的加载器、Minecraft 版本、Gradle wrapper、构建 JDK 和 Blockwright 配置路径。
+游戏版本条目单独记录运行游戏所需的 Java 版本和数据格式。NeoForge 1.21.1 使用根目录配置，
+其他目标的配置放在 `tests/platforms/<目标>/` 下。Blockwright 在各配置所在目录的 `.blockwright/` 中写入依赖清单，
+所有目标共用工作区根目录的 `.blockwright-store/`。
+
 ```sh
 ./gradlew --offline -p gradle/stonecutter check
 for target in fabric1201 fabric1211 fabric12111 fabric2641 neoforge2612; do
-  node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$target.toml"
+  node tests/shared/blockwright-cli.mjs mods sync --config "tests/platforms/$target/blockwright.toml"
 done
 for target in fabric1201 fabric1211 fabric12111 fabric2641; do
-  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" check collectJars
+  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/platform/$target" check collectJars
 done
-JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 check collectJars
+JAVA_HOME="$JAVA25_HOME" mods/platform/neoforge2612/gradlew --offline -p mods/platform/neoforge2612 check collectJars
 ```
 
-构建成功后，五个 jar 位于 `mods/<目标>/build/libs/`。Fabric 版 Core 内置 Taffy 布局引擎。
+构建成功后，五个 jar 位于 `mods/platform/<目标>/build/libs/`。Fabric 版 Core 内置 Taffy 布局引擎。
 `mods sync` 会按清单下载 Elementa 787、UniversalCraft 555 和 Fabric Language Kotlin 1.14.4。按游戏版本选择
 UniversalCraft 构建，1.21.1 使用 `1.21`，26.4.1 使用 `26.4`。Elementa 和 UniversalCraft 仅在客户端加载。
 Vanilla 在 1.20.1 和 1.21.1 上需要 GeckoLib 4，在 1.21.11 和 26.4.1 上需要 GeckoLib 5。
 Fabric 1.21.11 和 26.4.1 缺少对应的 Ponder 构建，因此不显示教程页。
 [联动源码清单](../gradle/integrations.json)中的 `ports` 指明哪些移植目标会编译对应源码。
-运行联动测试前，还需在对应的 `blockwright-<目标>.toml` 中确认依赖和测试配置。
+运行联动测试前，还需在对应的 `tests/platforms/<目标>/blockwright.toml` 中确认依赖和测试配置。
 
 移植时可用以下任务快速检查源码选择、预处理和资源打包。编译并测试完整源码集请使用上面的 `check collectJars`。
 
 ```sh
 for target in fabric12111 fabric2641; do
-  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" checkSourceLayout processResources
+  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/platform/$target" checkSourceLayout processResources
 done
 ```
 
@@ -99,7 +104,7 @@ npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --worke
 
 有兼容版本的配方浏览器在 Fabric 清单中各有独立的测试配置。请求缺失的 profile 会在启动时报错。
 
-在 `tests/e2e` 中只写一份场景和断言，使用共享的双端或独立服务端启动工具。API 差异放在 `tests/platforms`。
+在 `tests/e2e/` 下按功能分组，各平台共用一份场景和断言，使用共享的双端或独立服务端启动工具。API 差异放在 `tests/platforms`。
 仅在缺少 VS2、Forge 库存命令等特有功能时注明原因并跳过对应场景。`npm run test:sable` 还会在 Sable 上运行共享场景的船上版本。
 默认使用 NeoForge 1.21.1。执行 `FW_PLATFORM=fabric1211 npm run test:sable` 可在 Fabric 1.21.1 上运行船上场景。
 
@@ -111,7 +116,7 @@ npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --worke
 npm run test:unit
 npm run typecheck
 ./gradlew --offline check
-./gradlew --offline -p mods/forge1201 check
+./gradlew --offline -p mods/platform/forge1201 check
 ```
 
 行为变更应新增或更新测试，玩家可观察到的行为优先用黑盒 e2e 测试覆盖。然后运行所改模组的 GameTests：
@@ -179,7 +184,7 @@ master 上的步骤冻结不可改，修正需新增版本和步骤；`check` �
 - 沿用周围代码的命名、注释密度和写法。不使用制表符和行尾空白。
 - GameTest 源码和资源放在 `tests/gametest/<suite>/`，共享夹具放在 `tests/gametest/fixtures/`。
 - TypeScript 共享辅助代码放在 `tests/shared/`；套件可引用此处及 `tests/ldlib2/`，不可引用其他套件。
-- `tests/promo/` 存放宣传视频的拍摄脚本，不随玩法改动维护，也不属于验证范围。
+- `tests/promo/` 按主题存放宣传视频的拍摄脚本，共用辅助代码在 `kit/`；不随玩法改动维护，也不属于验证范围。
 
 ### 翻译与建筑样式
 

@@ -105,7 +105,7 @@ public enum ResidentMotion {
             case "chopping_food" -> CHOPPING;
             case "cooking_food" -> COOKING;
             case "preparing_food" -> PREPARING;
-            case "serving_food", "setting_table" -> SERVING;
+            case "serving_food", "setting_table", "carrying" -> SERVING;
             case "crafting" -> CRAFTING;
             case "patrolling", "keeping_post" -> PATROLLING;
             case "eating", "dining_eating" -> DINING;

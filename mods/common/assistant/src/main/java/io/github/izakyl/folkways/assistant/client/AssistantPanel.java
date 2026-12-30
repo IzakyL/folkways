@@ -19,6 +19,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.front.client.BookTools;
 import io.github.izakyl.folkways.core.front.client.IconTooltips;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import io.github.izakyl.jpi.ai.Subscription;
@@ -28,6 +29,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
@@ -136,12 +138,15 @@ final class AssistantPanel {
      * Opens the chat as its launcher does, with the player's sentence begun in the input and the cursor after it, so
      * they go on typing.
      */
-    static void ask(String begun) {
+    static boolean ask(String begun, Optional<BookTools.Marks> box) {
         DeskLaunchers.open(AssistantClient.LAUNCHER);
-        if (active != null) {
-            active.begun = begun;
-            active.begin();
+        if (active == null) {
+            return false;
         }
+        active.session.attach(box);
+        active.begun = begun;
+        active.begin();
+        return true;
     }
 
     // The input takes focus only once its screen is up, which may be a tick after the panel opens.

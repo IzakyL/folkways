@@ -203,6 +203,11 @@ final class Mood {
             companySince = now - DAY;
         }
         long elapsed = lastTick < 0 ? 0 : Math.min(200L, Math.max(0L, now - lastTick));
+        // Nobody lives through the time their chunk is unloaded, so they have not gone without company for it either.
+        long away = lastTick < 0 ? 0 : now - lastTick - elapsed;
+        if (away > 0) {
+            companySince = Math.max(companySince, since(Kind.CHATTED)) + away;
+        }
         lastTick = now;
         leisure = Math.max(0, leisure - elapsed * 50.0 / DAY);
         memories.removeIf(memory -> (memory.kind == Kind.MEAL || memory.about.isPresent()) && memory.remaining(now) == 0);
@@ -337,11 +342,13 @@ final class Mood {
         CompoundTag tag = new CompoundTag();
         tag.putLong("nextBreak", nextBreak);
         tag.putLong("companySince", companySince);
+        if (lastTick >= 0) {
+            tag.putLong("lastTick", lastTick);
+        }
         tag.putLong("activityDay", activityDay); return tag;
     }
 
     void load(Reader reader) {
-        lastTick = -1;
         reasons = Map.of();
         events.clear();
         memories.clear();
@@ -358,6 +365,7 @@ final class Mood {
         leisure = Mth.clamp(reader.decimal("leisure").orElseThrow(), 0, 100);
         lodging = reader.child("lodging").map(Lodging::load);
         Reader times = reader.child("times").orElseThrow();
+        lastTick = times.longValue("lastTick").orElse(-1L);
         nextBreak = times.longValue("nextBreak").orElse(0L);
         companySince = times.longValue("companySince").orElse(Long.MIN_VALUE);
         activityDay = times.longValue("activityDay").orElse(-1L);

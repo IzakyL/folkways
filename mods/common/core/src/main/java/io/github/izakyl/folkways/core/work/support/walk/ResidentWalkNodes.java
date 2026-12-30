@@ -12,6 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
@@ -52,6 +53,8 @@ abstract class ResidentWalkNodes<C, T> extends WalkNodeEvaluator {
     @Nullable
     private BlockPos start;
     private boolean outOfBounds;
+    @Nullable
+    private Block escapeFloor;
     private Keepouts.Keepout escapeWalls;
     private List<AABB> entityObstacles = List.of();
 
@@ -73,6 +76,9 @@ abstract class ResidentWalkNodes<C, T> extends WalkNodeEvaluator {
     public void prepare(PathNavigationRegion region, Mob mob) {
         super.prepare(region, mob);
         BlockPos feet = start != null ? start : mob.blockPosition();
+        BlockPos floor = feet.below();
+        BlockState support = region.getBlockState(floor);
+        escapeFloor = Footing.forbidsStandingAbove(mob.level(), floor, support) ? support.getBlock() : null;
         outOfBounds = Keepouts.forbidden(mob.level(), region, feet.getX(), feet.getY(), feet.getZ());
         escapeWalls = outOfBounds ? Keepouts.blockingEscapeFrom(mob.level(), region, feet) : null;
     }
@@ -139,10 +145,14 @@ abstract class ResidentWalkNodes<C, T> extends WalkNodeEvaluator {
         }
         // A top nobody stands on leaves air above it, not a floor or a wall at someone's head.
         BlockState state = state(context, probePos.set(x, y, z));
-        if ((type == types.open() || type == types.walkable()
-                || state.isAir()) && !Footing.forbidsStandingAbove(state)
-                && Footing.forbidsStandingAbove(state(context, probePos.set(x, y - 1, z)))) {
-            return types.open();
+        if ((type == types.open() || type == types.walkable() || state.isAir())
+                && !Footing.forbidsStandingAbove(state)) {
+            BlockState support = state(context, probePos.set(x, y - 1, z));
+            // Allow a way off a broad tabletop without opening up other forbidden surfaces.
+            if (support.getBlock() != escapeFloor
+                    && Footing.forbidsStandingAbove(mob == null ? blocks(context) : mob.level(), probePos, support)) {
+                return types.open();
+            }
         }
         if ((type == types.walkable() || type == types.open()) && isPortalMouth(context, x, y, z)) {
             return types.danger();
@@ -222,14 +232,16 @@ abstract class ResidentWalkNodes<C, T> extends WalkNodeEvaluator {
         count = keepBreathableRoutes(neighbors, count, node);
         // A misplaced resident may leave the forbidden area it starts in. Once outside,
         // its route cannot enter that area again or use another keepout as a shortcut.
-        if (outOfBounds && !forbidden(node)) {
+        boolean outside = outOfBounds && !forbidden(node);
+        boolean offFloor = escapeFloor != null && !onEscapeFloor(node);
+        if (outside || offFloor) {
             int kept = 0;
             for (int i = 0; i < count; i++) {
                 Node next = neighbors[i];
-                if (forbidden(next)) {
+                if ((outside && forbidden(next)) || (offFloor && onEscapeFloor(next))) {
                     continue;
                 }
-                if (node.x != next.x && node.z != next.z
+                if (outside && node.x != next.x && node.z != next.z
                         && (Keepouts.forbidden(mob.level(), blocks(context()), next.x, node.y, node.z)
                             || Keepouts.forbidden(mob.level(), blocks(context()), node.x, node.y, next.z))) continue;
                 neighbors[kept++] = next;
@@ -310,6 +322,12 @@ abstract class ResidentWalkNodes<C, T> extends WalkNodeEvaluator {
             : Shapes.box(0.5D - half, 0.0D, lo, 0.5D + half, 1.0D, lo + 1.0D / 16.0D);
         VoxelShape met = Shapes.join(shape, face, BooleanOp.AND);
         return met.isEmpty() || met.max(Direction.Axis.Y) <= STEP;
+    }
+
+    private boolean onEscapeFloor(Node node) {
+        BlockPos floor = probePos.set(node.x, node.y - 1, node.z);
+        BlockState support = state(context(), floor);
+        return support.getBlock() == escapeFloor && Footing.forbidsStandingAbove(mob.level(), floor, support);
     }
 
     private boolean forbidden(Node node) {

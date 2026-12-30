@@ -241,6 +241,8 @@
   "folkways.debug.suspended.reason.unload_trip": "unload trip",
   "folkways.debug.suspended.reason.urge": "urge",
   "folkways.debug.waiting": "[Folkways Debug] No active planning site in %s.",
+  "folkways.doing.folkways_core.carrying": "Carrying",
+  "folkways.doing.folkways_core.carrying.about": "Carrying %s",
   "folkways.doing.folkways_core.fetching": "Fetching",
   "folkways.doing.folkways_core.fetching.about": "Fetching %s",
   "folkways.doing.folkways_core.idle": "Idle",

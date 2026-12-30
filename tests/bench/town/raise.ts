@@ -1,10 +1,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import type { TaskLimits } from "@izakyl/blockwright-client";
-import { defineTask, type MinecraftServer, type TaskTemplate } from "@izakyl/blockwright-minecraft";
+import type { MinecraftServer } from "@izakyl/blockwright-minecraft";
+import { fileTask, runFileTask } from "../../shared/harness/file-task.ts";
+import { relief, survey } from "../../shared/terrain/survey.ts";
 import { outAbs } from "../../shared/harness/out-paths";
 import { Terrain, Works, catalogue, cityShape, grow, levelled, sow, walkway, SKIRT, type Box, type Counts, type SiteChoice, type Survey, type Vec } from "./town.ts";
 import { planSettlement, type TownPlan, type Plot } from "./town-build.ts";
-import { clashes, piecesOf, planNetwork, type Network, type Relief } from "./network.ts";
+import { clashes, piecesOf, planNetwork, type Network } from "./network.ts";
 import { drawRailway } from "../../shared/rail/rail-drawn.ts";
 import { pickSite } from "./site.ts";
 import { digSites, planOrders, type Dig } from "./orders.ts";
@@ -22,31 +23,8 @@ const SITE_REACH = 1500, RELIEF_REACH = 2400, RELIEF_STEP = 24;
 const DOCKS = 8;
 export const FISH_SPOTS = 12;
 
-// Answers are big (a whole survey, every drawing's report), so the node budget is raised past the task default.
-const ANSWER_LIMITS: TaskLimits = { maxDepth: 10, maxNodes: 1_000_000, maxItems: 100_000, maxString: 1_000_000 };
-
-// Each whole-file task is read once, when this module loads.
-const fileTask = (name: string, file: string, thread?: "worker") => defineTask<Record<string, unknown>, any>({
-  name, side: "server", source: readFileSync(file, "utf8"), timeoutMs: 300_000, limits: ANSWER_LIMITS, ...(thread ? { thread } : {}),
-});
 export const MASON = fileTask("folkways.bench.mason", "tests/bench/town/Mason.java");
 export const DRAW_PATTERNS = fileTask("folkways.bench.draw-patterns", "tests/shared/rail/DrawPatterns.java");
-// The relief only samples the generator's noise, so it reads off the server thread: minutes of it there would stall
-// the server long enough for the client to time out.
-export const RELIEF = fileTask("folkways.bench.relief", "tests/bench/town/Relief.java", "worker");
-export const SURVEY = fileTask("folkways.bench.survey", "tests/bench/town/Survey.java");
-
-async function run(server: MinecraftServer, task: TaskTemplate<Record<string, unknown>, any>, args: Record<string, unknown>, label: string, timeoutMs = 300_000, partial = false) {
-  let value: any;
-  try {
-    value = await server.run(task, args, { timeoutMs });
-  } catch (error) {
-    throw new Error(`${label} failed: ${String(error).slice(0, 2000)}`, { cause: error });
-  }
-  if (value?.ok === false && !partial) throw new Error(`${label} refused: ${JSON.stringify(value).slice(0, 2000)}`);
-  return value;
-}
-
 // The railway's track, the ballast under it and the room over it: drawn first, and nothing laid after may touch it (a
 // road's slabs over the rails, a pad's clearing through its bed would cut Create's track graph into pieces).
 let railKept: number[][] = [];
@@ -54,7 +32,7 @@ let railKept: number[][] = [];
 async function lay(server: MinecraftServer, works: Works, label: string, chunk = 400) {
   const totals: Record<string, number> = { placed: 0, reshaped: 0, trees: 0 };
   for (let i = 0; i < works.ops.length; i += chunk) {
-    const out = await run(server, MASON, { palette: works.palette, ops: works.ops.slice(i, i + chunk), spare: railKept }, `${label} ${i}`);
+    const out = await runFileTask(server, MASON, { palette: works.palette, ops: works.ops.slice(i, i + chunk), spare: railKept }, `${label} ${i}`);
     for (const k of Object.keys(totals)) totals[k] += Number(out[k] ?? 0);
   }
   return { ops: works.ops.length, ...totals };
@@ -67,41 +45,11 @@ export async function draw(server: MinecraftServer, drawings: Drawing[], keep: n
   const sources = Object.fromEntries(SOURCES.map((s) => [`folkways_vanilla:${s}`, star(s)]));
   const reports: any[] = [];
   for (let i = 0; i < drawings.length; i += 12) {
-    const out = await run(server, DRAW_PATTERNS,
+    const out = await runFileTask(server, DRAW_PATTERNS,
       { sources, drawings: drawings.slice(i, i + 12), keep, guard: ["post", "lamp"], spare: railKept }, label, 300_000, true);
     reports.push(...out.drawings);
   }
   return reports;
-}
-
-export async function relief(server: MinecraftServer, box: Box, step: number): Promise<Relief & { ms: number }> {
-  const started = Date.now();
-  const read = await run(server, RELIEF, { ...box, step }, "relief", 600_000);
-  const flat = (rows: string[]) => rows.flatMap((r) => r.split(",").map(Number));
-  return { ...read, height: flat(read.height), kind: flat(read.kind), ms: Date.now() - started };
-}
-
-// Read in strips a few chunks wide: each strip generates its chunks on the server thread, and a whole town's box at
-// once would hold that thread for minutes, long enough for the client to time out.
-const SURVEY_STRIP = 32;
-
-export async function survey(server: MinecraftServer, box: Box): Promise<Survey & { generate_ms: number }> {
-  const flat = (rows: string[]) => rows.flatMap((r) => r.split(",").map(Number));
-  const ground: number[] = [], water: number[] = [], cover: number[] = [];
-  let generate_ms = 0, sea = 0;
-  // Rows run x outer, so strips across x join end to end.
-  for (let x = box.minX; x <= box.maxX; x += SURVEY_STRIP) {
-    const strip = { ...box, minX: x, maxX: Math.min(box.maxX, x + SURVEY_STRIP - 1) };
-    const read = await run(server, SURVEY, strip, "survey", 600_000);
-    ground.push(...flat(read.ground));
-    water.push(...flat(read.water));
-    cover.push(...flat(read.cover));
-    generate_ms += Number(read.generate_ms ?? 0);
-    sea = read.sea;
-  }
-  const width = box.maxX - box.minX + 1, depth = box.maxZ - box.minZ + 1;
-  if (ground.length !== width * depth) throw new Error(`survey came back with ${ground.length} of ${width * depth} columns`);
-  return { minX: box.minX, minZ: box.minZ, width, depth, ground, water, cover, sea, generate_ms };
 }
 
 const cellsOf = (flat: number[]): Vec[] => {

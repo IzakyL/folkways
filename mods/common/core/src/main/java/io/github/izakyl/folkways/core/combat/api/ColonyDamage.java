@@ -56,6 +56,20 @@ public final class ColonyDamage {
                 .filter(facility -> Facilities.registered(level, colony.id(), facility.id())).isPresent();
     }
 
+    /** Any shared membership counts, even when a player is acting for a different colony. Server only. */
+    public static boolean sameColony(Entity first, Entity second) {
+        if (!(first.level() instanceof ServerLevel level) || second.level().getServer() != level.getServer()) {
+            return false;
+        }
+        var resident = Bodies.colonyOf(first);
+        if (resident.isPresent()) {
+            return Colonies.of(level.getServer(), resident.get())
+                .filter(colony -> belongs(level, colony, second)).isPresent();
+        }
+        return Colonies.all(level.getServer()).stream()
+            .anyMatch(colony -> belongs(level, colony, first) && belongs(level, colony, second));
+    }
+
     public static boolean friendly(Entity victim, DamageSource damage) {
         return friendly(victim, damage.getDirectEntity(), damage.getEntity());
     }
@@ -64,11 +78,7 @@ public final class ColonyDamage {
         if (!(victim.level() instanceof ServerLevel level) || direct == null && causing == null) {
             return false;
         }
-        Optional<UUID> attributed = shotColony(direct).or(() -> shotColony(causing));
-        if (attributed.isPresent()) {
-            return attributed.flatMap(id -> Colonies.of(level.getServer(), id))
-                .filter(colony -> belongs(level, colony, victim)).isPresent();
-        }
+        // A shot protects its original colony as well as the shooter's current memberships.
         return Colonies.all(level.getServer()).stream().anyMatch(colony -> belongs(level, colony, victim)
             && (from(level, colony, direct, 0) || direct != causing && from(level, colony, causing, 0)));
     }
@@ -92,8 +102,8 @@ public final class ColonyDamage {
             return false;
         }
         var attributed = shotColony(source);
-        if (attributed.isPresent()) {
-            return attributed.get().equals(colony.id());
+        if (attributed.filter(colony.id()::equals).isPresent()) {
+            return true;
         }
         if (belongs(level, colony, source)) {
             return true;

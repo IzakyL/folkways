@@ -47,6 +47,15 @@ abstract class ResidentPlatform extends PathfinderMob {
 
     abstract void dropInventory();
 
+    /** Whether an add-on gave this resident its life; such a one is never saved and leaves nothing behind. */
+    abstract boolean isAmbient();
+
+    // Changing dimension copies the entity through its saved form, and an ambient resident has none.
+    @Override
+    public boolean canUsePortal(boolean allowPassengers) {
+        return !isAmbient() && super.canUsePortal(allowPassengers);
+    }
+
     @Override
     public void onAddedToLevel() {
         super.onAddedToLevel();
@@ -62,6 +71,9 @@ abstract class ResidentPlatform extends PathfinderMob {
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         endCombat();
+        if (isAmbient()) {
+            return;
+        }
         super.dropCustomDeathLoot(level, source, recentlyHit);
         dropInventory();
     }

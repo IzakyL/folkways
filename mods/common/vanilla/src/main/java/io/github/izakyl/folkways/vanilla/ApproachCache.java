@@ -1,8 +1,8 @@
 package io.github.izakyl.folkways.vanilla;
 
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Interests;
-import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -66,8 +66,8 @@ public final class ApproachCache implements AutoCloseable {
                 dirty = false;
                 geometry = Reach.geometryCells(level, cell);
             }
-            // Moving keepouts and frame membership can change without changing block states.
-            return Stances.of(level, geometry.stream().filter(feet -> !Keepouts.forbidden(level, feet)).toList());
+            // Footing restrictions, moving keepouts and frame membership can change without changing block states.
+            return Stances.of(level, geometry.stream().filter(feet -> Footing.allowedAt(level, feet)).toList());
         }
     }
 }

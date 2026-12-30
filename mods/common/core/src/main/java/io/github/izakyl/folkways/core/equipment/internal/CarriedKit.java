@@ -27,6 +27,7 @@ import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
+import io.github.izakyl.folkways.core.work.api.PersonalSupply;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -376,15 +377,10 @@ public final class CarriedKit {
         NodeSpec spec = NodeSpec.of(UUID.randomUUID(), EquipmentProfiles.ID, WorkSite.on(body.mob()),
             Stances.WHEREVER, Workload.Once.of(0)).needs(new Need(planned(body, entry), count, true))
             .doing(EquipmentProfiles.ID, entry.items()).done();
-        return new Node() {
+        return new PersonalSupply() {
             @Override
             public NodeSpec spec() {
                 return spec;
-            }
-
-            @Override
-            public Optional<UUID> worker() {
-                return Optional.of(body.id());
             }
 
             @Override

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { targets } from "../../shared/harness/platform.ts";
 import { BlockwrightDriver } from "@izakyl/blockwright-client";
 import { defineTask, javaTask, minecraft, tick, world } from "@izakyl/blockwright-minecraft";
 import { checkItems } from "./items.mjs";
@@ -16,7 +17,7 @@ export async function runScenario() {
     let saved = false;
     try {
       game = await driver.launch("server", {
-        config: "blockwright-forge.toml",
+        config: targets.forge1201.config,
         loader: "forge",
         instance,
         agentMod: process.env.FORGE_AGENT,

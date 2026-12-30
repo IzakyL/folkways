@@ -7,6 +7,7 @@ import com.google.gson.JsonPrimitive;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.state.api.Actor;
+import io.github.izakyl.folkways.core.state.api.OperationRegistry;
 import io.github.izakyl.folkways.core.state.api.Scope;
 import io.github.izakyl.folkways.core.state.api.StateContext;
 import io.github.izakyl.folkways.core.state.api.StateDraft;
@@ -19,6 +20,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BedPart;
@@ -56,8 +58,9 @@ public final class StatePathsGameTests {
     public static void blockPathRegistersBed(GameTestHelper helper) {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
-        var context = new StateContext(colony, new Actor.Building(UUID.randomUUID()), Scope.COLONY);
         BlockPos foot = helper.absolutePos(new BlockPos(2, 2, 2));
+        var context = StateContext.forExtension(colony, ResourceLocation.parse("example:settlement"),
+            WorldPos.of(level, foot), Scope.COLONY);
         level.setBlockAndUpdate(foot.below(), Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(foot.east().below(), Blocks.STONE.defaultBlockState());
         var bed = Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST);
@@ -67,6 +70,15 @@ public final class StatePathsGameTests {
                 + "," + foot.getZ();
         try {
             var value = JsonParser.parseString("{\"as\":\"bed\"}");
+            var restricted = StateContext.forExtension(colony, ResourceLocation.parse("example:settlement"),
+                WorldPos.of(level, foot), affected -> false);
+            helper.assertTrue(restricted.playerActor().isEmpty(), "an extension has no player");
+            try {
+                write(restricted, path, value);
+                helper.fail("a denied scope cannot claim the bed");
+            } catch (OperationRegistry.Refused denied) {
+                helper.assertValueEqual(denied.code, "out_of_scope", "extension scope checked");
+            }
             write(context, path, value);
             helper.assertValueEqual(draft(context).read(path, steps -> { }).value(), value, "registered bed");
             write(context, path, JsonNull.INSTANCE);

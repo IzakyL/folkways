@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.build;
 
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
+import io.github.izakyl.folkways.core.build.api.Construction;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Drafting;
 import io.github.izakyl.folkways.core.build.draft.Hint;
@@ -22,10 +23,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
@@ -173,70 +171,25 @@ public final class BuildPackets {
         if (site.isEmpty()) {
             return;
         }
-        boolean raise = raiseInCreative && player.isCreative();
-        ServerLevel level = player.serverLevel();
-        if (file.isEmpty()) {
-            refuse(player, Component.translatable("folkways.blueprint.unreadable"));
-            return;
-        }
-        StructureNbt.AirMeaning airMeaning = airIsEmpty
-            ? StructureNbt.AirMeaning.EXCAVATE
-            : StructureNbt.AirMeaning.UNCONSTRAINED;
-        Optional<Blueprint> shape = read(file.get(), level, name, airMeaning, BlueprintBook.maxCaptureBlocks());
-        if (shape.isEmpty()) {
-            refuse(player, whyNot(file.get(), level, name, airMeaning));
-            return;
-        }
-        Drafting.prepare(() ->
-            shape.get().transformed(rotation, mirror).orElseThrow(StructureCompat::invalid))
-            .thenCompose(Blueprint::prepare).whenComplete((prepared, failure) -> level.getServer().execute(() -> {
-                if (player.isRemoved()) {
-                    return;
-                }
-                if (failure != null) {
-                    Throwable cause = failure;
-                    while (cause.getCause() != null) {
-                        cause = cause.getCause();
-                    }
-                    refuse(player, cause instanceof StructureCompat.Failure invalid ? invalid.component()
-                        : Component.translatable("folkways.refusal.build.micro_data_invalid"));
-                    return;
-                }
-                filePrepared(player, colonyId, prepared, anchor, siteName, raise, autoDamageControl,
-                    "blueprint:" + source.map(ResourceLocation::toString).orElse(prepared.id().toString()),
-                    rotation.rotate(Direction.NORTH));
-            }));
+        var request = request(player, colonyId, siteName, autoDamageControl, raiseInCreative);
+        Rounds.logged(Commissions.setDown(player.serverLevel(), site.get(), request, name, file, anchor, airIsEmpty,
+            rotation, mirror, source).thenAccept(result -> tell(player, result)));
     }
 
-    private static void filePrepared(ServerPlayer player, UUID colonyId, Blueprint prepared, BlockPos anchor,
-            String siteName, boolean raise, boolean autoDamageControl, String source, Direction facing) {
+    // Preparing a drawing can take several ticks. Check the player's authority again before accepting it.
+    private static Commissions.Request request(ServerPlayer player, UUID colonyId, String siteName,
+            boolean autoDamageControl, boolean raiseInCreative) {
         ServerLevel level = player.serverLevel();
-        Optional<BuildPresence> site = Books.actingFor(player, colonyId)
-            .flatMap(colony -> BuildContent.presenceIn(colony.service(BuildContent.ID, Object.class)));
-        if (site.isEmpty()) {
-            return;
+        boolean raise = raiseInCreative && player.isCreative();
+        return new Commissions.Request(raise ? "" : siteName, autoDamageControl, raise, Optional.of(player.getUUID()),
+            player.getGameProfile().getName(), () -> !player.isRemoved() && player.serverLevel() == level
+                && (!raise || player.isCreative()) && Books.actingFor(player, colonyId).isPresent());
+    }
+
+    private static void tell(ServerPlayer player, Construction.Result result) {
+        if (!player.isRemoved() && result.status() != Construction.Status.CANCELLED) {
+            player.displayClientMessage(result.message(), true);
         }
-        if (raise) {
-            raise(player, site.get(), prepared, anchor, source, maintenance(new CompoundTag(), autoDamageControl),
-                facing, Marks.EMPTY);
-            return;
-        }
-        Optional<BlueprintBuildOrder> filed;
-        try {
-            filed = site.get().file(level, prepared, anchor,
-                siteName, Optional.of(player.getUUID()), player.getGameProfile().getName(), source, facing,
-                autoDamageControl);
-        } catch (StructureCompat.Failure failed) {
-            refuse(player, failed.component());
-            return;
-        }
-        if (filed.isEmpty()) {
-            refuse(player, Component.translatable("folkways.blueprint.too_many",
-                BlueprintBook.MAX_BUILD_ORDERS));
-            return;
-        }
-        player.displayClientMessage(
-            Component.translatable("folkways.blueprint.placed", filed.get().name()), true);
     }
 
     static void handleCommission(CommissionPacket packet, ServerPlayer player) {
@@ -260,104 +213,10 @@ public final class BuildPackets {
             refuse(player, Component.translatable("folkways.draft.stale", packet.pattern().toString()));
             return;
         }
-        if (packet.raiseInCreative() && player.isCreative()) {
-            raiseOnce(level, player, site.get(), pattern.get(), hint.get(), settings, packet.facing(),
-                packet.autoDamageControl());
-            return;
-        }
-        Rounds.logged(Commissions.file(level, site.get(), pattern.get(), hint.get(), settings,
-                packet.facing(), packet.siteName(), Optional.of(player.getUUID()),
-                player.getGameProfile().getName(), Optional.empty(), packet.autoDamageControl())
-            .thenAccept(said -> player.displayClientMessage(said.message(), true)));
-    }
-
-    private static void raiseOnce(ServerLevel level, ServerPlayer player, BuildPresence site, Pattern pattern, Hint hint,
-            Chosen settings, Direction facing, boolean autoDamageControl) {
-        Rounds.logged(Rounds.drawOnce(level, pattern, hint, settings, facing).thenAccept(once -> {
-            if (!(once instanceof Rounds.Once.Drafted drafted)) {
-                refuse(player, ((Rounds.Once.Refused) once).why());
-                return;
-            }
-            raise(player, site, drafted.blueprint(), drafted.corner(), "pattern:" + pattern.id(),
-                maintenance(settings.save(), autoDamageControl), facing, drafted.marks());
-        }));
-    }
-
-    private static void raise(ServerPlayer player, BuildPresence site, Blueprint blueprint, BlockPos anchor,
-            String source, CompoundTag settings, Direction facing, Marks marks) {
-        Rounds.logged(raised(player.serverLevel(), site, blueprint, anchor, source, settings, facing, marks,
-            Optional.of(player.getUUID())).thenAccept(result -> {
-            if (!player.isRemoved()) {
-                refuse(player, result.message());
-            }
-        }));
-    }
-
-    /**
-     * Sets the blueprint down at once, as creative Build now does, and joins its joints. Completes with what to tell
-     * the player: that it was raised, or why it could not be.
-     */
-    static CompletableFuture<Commissioning.Result> raised(ServerLevel level, BuildPresence site, Blueprint blueprint,
-            BlockPos anchor, String source, CompoundTag settings, Direction facing, Marks marks,
-            Optional<UUID> playerId) {
-        return raised(level, site, blueprint, anchor, source, settings, facing, marks, playerId, () -> false);
-    }
-
-    static CompletableFuture<Commissioning.Result> raised(ServerLevel level, BuildPresence site, Blueprint blueprint,
-            BlockPos anchor, String source, CompoundTag settings, Direction facing, Marks marks,
-            Optional<UUID> playerId, BooleanSupplier paused) {
-        return raised(level, site, blueprint, anchor, source, settings, facing, marks, playerId, paused, () -> true);
-    }
-
-    static CompletableFuture<Commissioning.Result> raised(ServerLevel level, BuildPresence site, Blueprint blueprint,
-            BlockPos anchor, String source, CompoundTag settings, Direction facing, Marks marks,
-            Optional<UUID> playerId, BooleanSupplier paused, BooleanSupplier wanted) {
-        Blueprint confirmed;
-        try {
-            confirmed = blueprint.confirm(level);
-        } catch (StructureCompat.Failure failed) {
-            return CompletableFuture.completedFuture(new Commissioning.Result(false, failed.component(),
-                Optional.of("raise_failed")));
-        }
-        return SchematicPlacement.print(level, confirmed, anchor, paused, wanted).handle((done, failure) -> {
-            if (failure != null) {
-                Throwable cause = failure instanceof java.util.concurrent.CompletionException wrapped
-                    && wrapped.getCause() != null ? wrapped.getCause() : failure;
-                if (cause instanceof java.util.concurrent.CancellationException) {
-                    return new Commissioning.Result(false, Component.empty());
-                }
-                if (cause instanceof StructureCompat.Failure refused) {
-                    return new Commissioning.Result(false, refused.component(), Optional.of("raise_failed"));
-                }
-                throw new java.util.concurrent.CompletionException(cause);
-            }
-            for (Joint joint : confirmed.joints()) {
-                Joint between = joint.moved(anchor);
-                Joints.joiner().cost(level, between.from(), between.to())
-                    .ifPresent(cost -> Joints.joiner().join(level, between.from(), between.to(), cost));
-            }
-            site.raised(level, confirmed, anchor, source, settings, facing, marks, playerId);
-            return new Commissioning.Result(true, Component.translatable("folkways.blueprint.raised",
-                confirmed.name()));
-        });
-    }
-
-    static CompoundTag maintenance(CompoundTag settings, boolean enabled) {
-        settings.putBoolean("autoDamageControl", enabled);
-        return settings;
-    }
-
-    private static Component whyNot(CompoundTag file, ServerLevel level, String name,
-            StructureNbt.AirMeaning airMeaning) {
-        return read(file, level, name, airMeaning, Integer.MAX_VALUE).isPresent()
-            ? Component.translatable("folkways.blueprint.too_large", BlueprintBook.maxCaptureBlocks())
-            : Component.translatable("folkways.blueprint.unreadable");
-    }
-
-    private static Optional<Blueprint> read(CompoundTag file, ServerLevel level, String name,
-            StructureNbt.AirMeaning airMeaning, int maxCells) {
-        return StructureNbt.toBlueprint(file, level.registryAccess(), UUID.randomUUID(), name,
-            level.getGameTime(), airMeaning, maxCells);
+        var request = request(player, packet.colonyId(), packet.siteName(), packet.autoDamageControl(),
+            packet.raiseInCreative());
+        Rounds.logged(Commissions.pattern(level, site.get(), request, pattern.get(), hint.get(), settings,
+            packet.facing(), Optional.empty()).thenAccept(result -> tell(player, result)));
     }
 
     private static Optional<CompoundTag> readStructure(byte[] bytes) {

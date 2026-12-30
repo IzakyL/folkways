@@ -31,7 +31,7 @@ final class PersonPresence implements ColonyPanel {
     // When the settlers are counted within each period, spread against every other cron; see Cadence.
     private final Cadence.Cron cron;
     private boolean swept;
-    private Endorsement.Called pendingAdmission;
+    private Runnable pendingAdmission;
 
     PersonPresence(Colony colony) {
         this.colony = colony;
@@ -43,12 +43,9 @@ final class PersonPresence implements ColonyPanel {
         if (pendingAdmission != null) {
             colony.inventory().ensureObserved();
             if (colony.inventory().snapshot().coverage().complete()) {
-                Endorsement.Called retry = pendingAdmission;
+                Runnable retry = pendingAdmission;
                 pendingAdmission = null;
-                var result = Endorsements.called(retry.view().level(), colony, retry.by(), retry.kind());
-                if (retry.by() instanceof ServerPlayer player) {
-                    result.refusal().ifPresent(why -> player.displayClientMessage(why.component(), true));
-                }
+                retry.run();
             }
         }
         if (!swept || cron.due(server)) {
@@ -57,8 +54,15 @@ final class PersonPresence implements ColonyPanel {
         }
     }
 
-    void retry(Endorsement.Called called) {
-        pendingAdmission = called;
+    static void retry(Endorsement.Called called) {
+        var result = Endorsements.called(called.view().level(), called.colony(), called.by(), called.kind());
+        if (called.by() instanceof ServerPlayer player) {
+            result.refusal().ifPresent(why -> player.displayClientMessage(why.component(), true));
+        }
+    }
+
+    void retry(Runnable admission) {
+        pendingAdmission = admission;
     }
 
     private void refresh(MinecraftServer server) {

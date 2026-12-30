@@ -220,8 +220,11 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
 
     @Override
     public Optional<Component> invalidReason(ServerLevel level) {
+        return invalidReason(level, fittings(level));
+    }
+
+    Optional<Component> invalidReason(ServerLevel level, Map<String, Fitting> resolved) {
         // Every named fitting must be found, motion sensors included.
-        var resolved = fittings(level);
         var missing = controls.keySet().stream().filter(name -> !resolved.containsKey(name)).findFirst();
         if (missing.isPresent()) {
             return Optional.of(Component.translatable("folkways.facility.invalid.control", missing.get()));
@@ -265,8 +268,12 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
 
     /** The named controls found now: the fittings that residents operate, without motion sensors. */
     public Map<String, Control> resolve(ServerLevel level) {
+        return controls(fittings(level));
+    }
+
+    static Map<String, Control> controls(Map<String, Fitting> fittings) {
         Map<String, Control> found = new LinkedHashMap<>();
-        fittings(level).forEach((name, fitting) -> {
+        fittings.forEach((name, fitting) -> {
             if (fitting instanceof Control control) {
                 found.put(name, control);
             }

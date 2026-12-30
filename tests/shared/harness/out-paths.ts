@@ -33,7 +33,8 @@ export function ensureOut(suite: Suite): void {
 }
 
 export function tracePath(suite: Suite, name: string): string {
-  return outPath(suite, "traces", `${name}.ndjson`);
+  // The driver resolves relative traces from the selected manifest, which varies by platform.
+  return outAbs(suite, "traces", `${name}.ndjson`);
 }
 
 export function shotPath(suite: Suite, name: string): string {

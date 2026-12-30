@@ -50,15 +50,15 @@ public final class StationApproachGameTests {
             BlockPos cell = mill.offset(part.getPosX(), 0, part.getPosY());
             level.setBlockAndUpdate(cell, ModBlocks.MILLSTONE.get().defaultBlockState()
                 .setValue(MillstoneBlock.PART, part));
-            helper.assertTrue(Keepouts.forbidden(level, cell.above()), "every millstone part forbids standing above");
+            helper.assertTrue(level.getBlockState(cell).is(Footing.NO_FOOTING), "every millstone part has the footing tag");
             helper.assertFalse(Footing.withFeetAt(level, cell.above()), "millstone part is not a footing");
         }
         var stances = new MillstoneStation().stances(level, WorldPos.of(level, mill)).orElseThrow();
         helper.assertTrue(stances.cells().stream().anyMatch(feet ->
             feet.cell().getY() == mill.getY() && Footing.withFeetAt(level, feet.block(level))),
             "the millstone can still be worked from the surrounding ground");
-        helper.assertTrue(stances.cells().stream().noneMatch(feet ->
-            Keepouts.forbidden(level, feet.block(level))), "a millstone work stance never lands on an appliance");
+        helper.assertTrue(stances.cells().stream().allMatch(feet ->
+            Footing.withFeetAt(level, feet.block(level))), "a millstone work stance never lands on an appliance");
 
         BlockPos beside = mill.east(3);
         var walker = EntityType.VILLAGER.create(level);
@@ -68,7 +68,7 @@ public final class StationApproachGameTests {
         try {
             var context = new PathfindingContext(region, walker);
             helper.assertTrue(evaluator.getPathType(context, mill.getX(), mill.getY() + 1, mill.getZ())
-                == PathType.BLOCKED, "resident navigation rejects the millstone top");
+                == PathType.OPEN, "the space above the millstone has no walkable support");
             helper.assertTrue(evaluator.getPathType(context, beside.getX(), beside.getY(), beside.getZ())
                 == PathType.WALKABLE, "resident navigation can still approach on the ground");
         } finally {
@@ -80,7 +80,8 @@ public final class StationApproachGameTests {
         for (var block : List.of(ModBlocks.CHOPPING_BOARD, ModBlocks.STOVE, ModBlocks.POT, ModBlocks.STOCKPOT,
                 ModBlocks.STEAMER, ModBlocks.TEAPOT)) {
             level.setBlockAndUpdate(appliance, block.get().defaultBlockState());
-            helper.assertTrue(Keepouts.forbidden(level, appliance.above()), block.get() + " top is forbidden");
+            helper.assertTrue(level.getBlockState(appliance).is(Footing.NO_FOOTING), block.get() + " has the footing tag");
+            helper.assertFalse(Keepouts.forbidden(level, appliance.above()), "appliances create no spatial keepout");
             helper.assertFalse(Footing.withFeetAt(level, appliance.above()), block.get() + " top is not a footing");
             helper.assertTrue(Footing.withFeetAt(level, appliance.east()), "adjacent ground remains walkable");
         }

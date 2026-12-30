@@ -1,9 +1,8 @@
 package io.github.izakyl.folkways.vanilla.create.dispatch;
 
-import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.colony.internal.ColonyData;
-import io.github.izakyl.folkways.core.colony.internal.ColonySnapshot;
 import io.github.izakyl.folkways.core.card.api.notice.Attempt;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.shell.create.dispatch.PackageNetwork;
 import io.github.izakyl.folkways.core.shell.create.dispatch.PackageNetworks;
 import io.github.izakyl.folkways.core.testing.Proxies;
@@ -11,11 +10,10 @@ import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -42,6 +40,7 @@ public final class DispatchHandoverGameTests {
     public static void eachKindOfNetworkIsHandedOverByItsOwnBlocks(GameTestHelper helper) {
         PackageNetwork original = PackageNetworks.get();
         ServerLevel level = helper.getLevel();
+        Colony colony = Colonies.mint(level.getServer());
         UUID network = UUID.randomUUID();
         BlockPos link = helper.absolutePos(new BlockPos(0, 1, 0));
         BlockPos packager = helper.absolutePos(new BlockPos(1, 1, 0));
@@ -56,20 +55,12 @@ public final class DispatchHandoverGameTests {
                 : args[1].equals(onChain) ? Optional.of(chainA) : Optional.empty();
             case "frogport" -> args[1].equals(onChain) || args[1].equals(offChain);
             case "chainNet" -> Set.of(chainA, chainB);
-            case "mayAdministrate" -> true;
+            case "exists", "mayAdministrate" -> true;
             default -> throw new AssertionError("unexpected network call: " + method.getName());
         }));
         try {
-            AtomicReference<CompoundTag> kept = new AtomicReference<>(new CompoundTag());
-            UUID colonyId = UUID.randomUUID();
-            Colony colony = Proxies.of(Colony.class, (proxy, method, args) -> switch (method.getName()) {
-                case "kept" -> kept.get().copy();
-                case "keep" -> { kept.set(((CompoundTag) args[1]).copy()); yield null; }
-                case "id" -> colonyId;
-                default -> throw new AssertionError(method.getName());
-            });
-            DispatchPresence dispatch = new DispatchPresence(colony);
-            var view = ColonySnapshot.of(new ColonyData(), level);
+            DispatchPresence dispatch = colony.service(DispatchContent.ID, DispatchPresence.class).orElseThrow();
+            var view = colony.view(level);
             ServerPlayer player = FakePlayerFactory.getMinecraft(level);
 
             helper.assertTrue(dispatch.pointedAt(packager, view, player).isEmpty() && !dispatch.holds(network),
@@ -96,7 +87,56 @@ public final class DispatchHandoverGameTests {
             helper.succeed();
         } finally {
             PackageNetworks.install(original);
+            colony.raze();
         }
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void handoversAreExclusiveAndRepeatable(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Colony ours = Colonies.mint(level.getServer());
+        Colony other = Colonies.mint(level.getServer());
+        UUID network = UUID.randomUUID();
+        BlockPos chain = helper.absolutePos(new BlockPos(0, 3, 2));
+        BlockPos port = chain.below();
+        ServerPlayer player = FakePlayerFactory.getMinecraft(level);
+        PackageNetwork original = PackageNetworks.get();
+        var permitted = new AtomicBoolean(false);
+        PackageNetworks.install(Proxies.of(PackageNetwork.class, (proxy, method, args) -> switch (method.getName()) {
+            case "exists" -> network.equals(args[1]);
+            case "mayAdministrate" -> permitted.get() && args[2] == player;
+            case "chainAt" -> args[1].equals(port) || args[1].equals(chain) ? Optional.of(chain) : Optional.empty();
+            case "chainNet" -> Set.of(chain, chain.east());
+            default -> throw new AssertionError("unexpected network call: " + method.getName());
+        }));
+        try {
+            helper.assertTrue(NetworkHandover.take(ours, network, player).refused(), "Create must grant permission");
+            permitted.set(true);
+            helper.assertTrue(NetworkHandover.take(ours, UUID.randomUUID(), player).refused(), "unknown network");
+            for (int i = 0; i < 2; i++) {
+                helper.assertTrue(!NetworkHandover.take(ours, network, player).refused(), "take package network");
+                helper.assertTrue(!NetworkHandover.takeChain(ours, level, port).refused(), "take chain from port");
+            }
+            permitted.set(false);
+            helper.assertTrue(NetworkHandover.release(ours, network, player).refused(), "release needs permission too");
+            permitted.set(true);
+            helper.assertTrue(NetworkHandover.take(other, network, player).refused(), "cannot steal a network");
+            helper.assertTrue(NetworkHandover.release(other, network, player).refused(), "cannot disown another's network");
+            helper.assertTrue(NetworkHandover.takeChain(other, level, chain).refused(), "cannot steal a chain");
+            helper.assertTrue(NetworkHandover.releaseChain(other, level, chain).refused(), "cannot release another's chain");
+            helper.assertTrue(NetworkHandover.takeChain(ours, level, port.below()).refused(), "no chain here");
+            for (int i = 0; i < 2; i++) {
+                helper.assertTrue(!NetworkHandover.release(ours, network, player).refused(), "release network");
+                helper.assertTrue(!NetworkHandover.releaseChain(ours, level, chain).refused(), "release chain");
+            }
+            helper.assertTrue(!NetworkHandover.take(other, network, player).refused(), "network now available");
+            helper.assertTrue(!NetworkHandover.takeChain(other, level, chain).refused(), "chain now available");
+        } finally {
+            PackageNetworks.install(original);
+            ours.raze();
+            other.raze();
+        }
+        helper.succeed();
     }
 
     private static boolean went(Optional<Attempt> attempt) {

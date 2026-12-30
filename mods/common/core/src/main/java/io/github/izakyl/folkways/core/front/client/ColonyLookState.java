@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.core.front.client;
 import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.front.api.Shape;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.engine.net.LookAtSnapshotPacket;
 import io.github.izakyl.folkways.core.front.engine.net.LookLines;
 import io.github.izakyl.folkways.core.front.engine.net.RequestLookAtPacket;
@@ -56,7 +55,7 @@ public final class ColonyLookState {
         if (Overhead.on()) {
             return Lens.field();
         }
-        return field >= 0 ? field : HeldBook.bound(minecraft.player).isPresent()
+        return field >= 0 ? field : ColonyTools.colony(minecraft.player).isPresent()
             && BookTools.gesture() == Shape.Gesture.BOX ? 0 : -1;
     }
 

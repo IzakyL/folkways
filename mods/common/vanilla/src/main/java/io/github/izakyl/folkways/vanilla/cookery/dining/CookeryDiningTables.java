@@ -42,7 +42,10 @@ public final class CookeryDiningTables {
             }
             public boolean preferredSample() { return true; }
             public boolean matches(ServerLevel level, BlockPos at) {
-                return level.getBlockState(at).getBlock() instanceof TableBlock;
+                return matches(level, at, level.getBlockState(at));
+            }
+            public boolean matches(ServerLevel level, BlockPos at, BlockState state) {
+                return state.getBlock() instanceof TableBlock;
             }
             public boolean placeFood(ServerLevel level, BlockPos at, ItemStack actual, Direction facing) {
                 return CookeryDining.placeOnTable(level, at.above(), actual, facing);

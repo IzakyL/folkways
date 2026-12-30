@@ -24,14 +24,15 @@ public final class CbcIntegration {
 
     public static void install() {
         CbcMechanisms.install();
-        Controls.register(id("mount"), Controls.SPECIFIC, (level, pos) -> mount(level, pos)
-            .map(mount -> switch (CbcCannon.kind(mount)) {
+        Controls.register(id("mount"), Controls.SPECIFIC, List.of("aim", "fire", "ram")::contains,
+            (level, pos) -> mount(level, pos).map(mount -> switch (CbcCannon.kind(mount)) {
                 case AUTOCANNON -> List.<Signal>of(new CbcAim(pos, mount), new CbcFireRate(pos, mount));
                 case DROP_MORTAR -> List.<Signal>of(new CbcAim(pos, mount));
                 default -> List.<Signal>of(new CbcAim(pos, mount), new CbcTrigger(pos, mount), new CbcRam(pos, mount));
             })
             .orElseGet(List::of));
-        Ports.register(ResourceKind.ITEM, id("mount"), Ports.SPECIFIC, (level, pos) -> mount(level, pos)
+        Ports.register(ResourceKind.ITEM, id("mount"), Ports.SPECIFIC,
+            List.of("ammo", "breech", "muzzle")::contains, (level, pos) -> mount(level, pos)
             .map(mount -> switch (CbcCannon.kind(mount)) {
                 case AUTOCANNON -> List.<Port<ItemStack>>of(new CbcMagazine(pos, mount));
                 case DROP_MORTAR -> List.<Port<ItemStack>>of(new CbcMortarRound(pos, mount));

@@ -1,9 +1,12 @@
 package io.github.izakyl.folkways.core.world.api;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -18,18 +21,44 @@ public final class Footing {
     public static final TagKey<Block> NO_FOOTING = TagKey.create(Registries.BLOCK,
         PlatformIds.of("folkways_core", "no_footing"));
 
+    @FunctionalInterface
+    public interface Restriction {
+        boolean forbids(ServerLevel level, BlockPos floor, BlockState state);
+    }
+
+    private static final List<Restriction> RESTRICTIONS = new CopyOnWriteArrayList<>();
+
     private Footing() {
     }
 
+    /** For integrations whose support depends on more than a block tag. */
+    public static void register(Restriction restriction) {
+        RESTRICTIONS.add(restriction);
+    }
+
     public static boolean withFeetAt(BlockGetter blocks, BlockPos feet) {
-        return geometryWithFeetAt(blocks, feet)
+        BlockPos floor = feet.below();
+        BlockState state = blocks.getBlockState(floor);
+        return geometryWithFeetAt(blocks, feet, floor, state)
+            && !forbidsStandingAbove(blocks, floor, state)
             && (!(blocks instanceof Level level) || !Keepouts.forbidden(level, feet));
     }
 
-    /** The physical blocks alone; callers caching this must apply the live keepouts separately. */
+    /** Recheck live footing restrictions and spatial keepouts on a cached physical stance. */
+    public static boolean allowedAt(ServerLevel level, BlockPos feet) {
+        BlockPos floor = feet.below();
+        return level.isLoaded(floor) && !forbidsStandingAbove(level, floor, level.getBlockState(floor))
+            && !Keepouts.forbidden(level, feet);
+    }
+
+    /** Physical support and clearance only. Apply allowedAt when using cached results. */
     public static boolean geometryWithFeetAt(BlockGetter blocks, BlockPos feet) {
-        return !forbidsStandingAbove(blocks.getBlockState(feet.below()))
-            && (holdsInPlace(blocks, feet) || holdsAbove(blocks, feet.below()))
+        BlockPos floor = feet.below();
+        return geometryWithFeetAt(blocks, feet, floor, blocks.getBlockState(floor));
+    }
+
+    private static boolean geometryWithFeetAt(BlockGetter blocks, BlockPos feet, BlockPos floor, BlockState state) {
+        return (holdsInPlace(blocks, feet) || supports(blocks, floor, state))
             && isPassable(blocks, feet) && isPassable(blocks, feet.above());
     }
 
@@ -39,9 +68,10 @@ public final class Footing {
 
     public static boolean holdsAbove(BlockGetter blocks, BlockPos floor) {
         BlockState state = blocks.getBlockState(floor);
-        if (forbidsStandingAbove(state)) {
-            return false;
-        }
+        return !forbidsStandingAbove(blocks, floor, state) && supports(blocks, floor, state);
+    }
+
+    private static boolean supports(BlockGetter blocks, BlockPos floor, BlockState state) {
         return state.isFaceSturdy(blocks, floor, Direction.UP)
             || ClimbableBlocks.offersFloor(state)
             || !state.getCollisionShape(blocks, floor).getFaceShape(Direction.UP).isEmpty()
@@ -50,6 +80,20 @@ public final class Footing {
 
     public static boolean forbidsStandingAbove(BlockState state) {
         return state.is(NO_FOOTING);
+    }
+
+    public static boolean forbidsStandingAbove(BlockGetter blocks, BlockPos floor, BlockState state) {
+        if (forbidsStandingAbove(state)) {
+            return true;
+        }
+        if (blocks instanceof ServerLevel level) {
+            for (Restriction restriction : RESTRICTIONS) {
+                if (restriction.forbids(level, floor, state)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // Farmland, a dirt path, soul sand or a chest tops out a little short of the block above: a face cut at the

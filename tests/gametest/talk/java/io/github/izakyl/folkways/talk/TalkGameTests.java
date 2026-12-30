@@ -93,9 +93,20 @@ public final class TalkGameTests {
             new ColonyTopics.Content(ColonyTopics.ContentType.ITEM, ResourceLocation.parse("minecraft:wheat"), 20),
             Optional.of(Component.literal("Field")), "earlier today", true);
         try {
+            var left = ResourceLocation.parse("test:left/" + resident);
+            var right = ResourceLocation.parse("test:right/" + partner);
+            Residents.install(left, (world, owner, id) -> Optional.of(snapshot));
+            Residents.install(right, (world, owner, id) -> Optional.of(other));
+            var chat = new Residents.Chat(level, colony, resident, partner, level.getGameTime() + 400,
+                Optional.empty(), "deep_talk", left, right);
+            var invalid = new Residents.Chat(level, colony, resident, partner, chat.expires(), Optional.empty(),
+                "", right, ResourceLocation.parse("test:missing"));
+            helper.assertTrue(invalid.firstSnapshot().isEmpty(), "a source cannot substitute another speaker");
+            helper.assertTrue(invalid.secondSnapshot().isEmpty(), "an uninstalled source has no fallback");
             for (var player : List.of(member, visitor)) {
-                var original = TalkNetwork.packet(player, colony, UUID.randomUUID(), 400, snapshot, 17, other, 23,
-                    "deep_talk", Optional.empty(), List.of(topic));
+                var original = TalkNetwork.packet(player, colony, UUID.randomUUID(), 400,
+                    chat.firstSnapshot().orElseThrow(), 17, chat.secondSnapshot().orElseThrow(), 23,
+                    chat.interaction(), chat.trigger(), List.of(topic));
                 var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
                 TalkPacket.CODEC.encode(buffer, original);
                 var decoded = TalkPacket.CODEC.decode(buffer);
@@ -188,8 +199,8 @@ public final class TalkGameTests {
                 double.class, boolean.class);
             step.setAccessible(true);
             step.invoke(mood, level.getGameTime(), 20, 1000, -8, 0.0, false);
-            var snapshot = Residents.source(livingId).orElseThrow()
-                .snapshot(level, colony, person.getUUID()).orElseThrow();
+            var chat = new Residents.Chat(level, colony, person.getUUID(), person.getUUID(), level.getGameTime() + 100);
+            var snapshot = chat.firstSnapshot().orElseThrow();
             helper.assertTrue(snapshot.events().stream().anyMatch(event -> event.reason().equals("attacked")
                 && event.amount() == -12), "ledger memory is present");
             helper.assertTrue(snapshot.restRate().stream().anyMatch(row -> row.toString().contains(

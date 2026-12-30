@@ -6,11 +6,11 @@ import io.github.izakyl.folkways.core.FolkwaysClientConfig;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.engine.net.CreatePathPacket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -87,8 +87,7 @@ public final class PathSelection {
             clear();
             return;
         }
-        Optional<HeldBook> book = HeldBook.bound(player);
-        if (book.isEmpty() || BookTools.gesture() != Shape.Gesture.LINE) {
+        if (ColonyTools.colony(player).isEmpty() || BookTools.gesture() != Shape.Gesture.LINE) {
             clear();
         }
     }

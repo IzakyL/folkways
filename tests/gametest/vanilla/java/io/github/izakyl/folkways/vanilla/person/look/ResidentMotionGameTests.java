@@ -43,7 +43,7 @@ public final class ResidentMotionGameTests {
             Map.entry(ResidentMotion.CHOPPING, "chopping_food"),
             Map.entry(ResidentMotion.COOKING, "cooking_food"),
             Map.entry(ResidentMotion.PREPARING, "preparing_food"),
-            Map.entry(ResidentMotion.SERVING, "serving_food setting_table"),
+            Map.entry(ResidentMotion.SERVING, "serving_food setting_table folkways_core:carrying"),
             Map.entry(ResidentMotion.CRAFTING, "crafting"),
             Map.entry(ResidentMotion.FLEEING, "fleeing"),
             Map.entry(ResidentMotion.PATROLLING, "patrolling keeping_post"),

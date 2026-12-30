@@ -1,5 +1,15 @@
 ext.repositoryDir = platformRoot.parentFile
-ext.platformMods = subprojects.findAll { it.projectDir.parentFile == new File(platformRoot, platformName) }
+ext.platformMods = subprojects.findAll { it.projectDir.parentFile == new File(platformRoot, "platform/${platformName}") }
+
+def catalog = new groovy.json.JsonSlurper().parse(new File(repositoryDir, "gradle/platforms.json"))
+def target = catalog.targets[platformName]
+ext.minecraft_version = target.version
+ext.java_release = catalog.games[minecraft_version].java.toString()
+ext.loaderName = target.loader
+ext.blockwrightConfig = target.config
+def fixtureDir = new File(repositoryDir, blockwrightConfig).parentFile
+def manifest = [neoforge1211: "mods.json", forge1201: "forge/mods.json"][platformName]
+ext.modsManifest = new File(fixtureDir, ".blockwright/" + (manifest ?: "${loaderName}/${minecraft_version}/mods.json"))
 
 def defaults = new Properties()
 new File(repositoryDir, "gradle.properties").withInputStream { defaults.load(it) }
@@ -21,27 +31,27 @@ tasks.named("build") {
 
 // Keep Stonecutter isolated from loader plugins. Newer game versions inherit
 // the 1.21.1 sources and overlay the shared post-1.21.1 game adapters.
-ext.inheritFabric = platformName in ["fabric12111", "fabric2641"]
-if (inheritFabric || platformName == "neoforge2612") {
+ext.inheritFabric = loaderName == "fabric" && target.stonecutter
+if (target.stonecutter) {
     ext.mappedSources = new File(repositoryDir, "gradle/stonecutter/build/generated/${minecraft_version}")
     ext.prepareMappedSources = gradle.includedBuild("folkways-sources").task(":${minecraft_version}:exportSources")
 }
 
 def boundaries = tasks.register("checkPlatformBoundaries") {
     group = "verification"
-    def loader = platformName.replaceAll(/[0-9]+$/, "")
+    def loader = loaderName
     def loaders = [neoforge: "net.neoforged.", forge: "net.minecraftforge.", fabric: "net.fabricmc."]
     def other = loaders.findAll { key, value -> key != loader }.values()
     def forbidden = [
         common: loaders.values(),
         ("minecraft/${minecraft_version}"): loaders.values(),
         ("loader/${loader}"): other,
-        (platformName): other
+        ("platform/${platformName}"): other
     ]
     if (minecraft_version.startsWith("26.")) forbidden["minecraft/26"] = loaders.values()
     if (project.ext.has("mappedSources")) forbidden["minecraft/1.21.1"] = loaders.values()
     if (inheritFabric) {
-        forbidden["fabric1211"] = other
+        forbidden["platform/fabric1211"] = other
         forbidden["minecraft/26.1.2"] = loaders.values()
     }
     def sources = forbidden.collectEntries { name, prefixes ->
@@ -65,14 +75,14 @@ tasks.register("checkNamespaces", Exec) {
     group = "verification"
     description = "Checks content namespaces and all four translation catalogs."
     workingDir platformRoot.parentFile
-    commandLine "python3", "tests/architecture/namespaces.py", "--platform", platformName
+    commandLine "python3", "gradle/checks/namespaces.py", "--platform", platformName
 }
 
 tasks.register("checkCorePackages", Exec) {
     group = "verification"
     description = "Checks core domain cycles, public API dependencies and plugin access."
     workingDir repositoryDir
-    commandLine "python3", "tests/architecture/core-packages.py", "--platform", platformName, "--check"
+    commandLine "python3", "gradle/checks/core-packages.py", "--platform", platformName, "--check"
 }
 
 def sourceLayout = tasks.register("checkSourceLayout") {

@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Rotation;
 
-/** Records structures that already stand, such as ones placed by worldgen, as buildings of a colony. */
+/** Runs blueprint hooks on existing structures, optionally recording a finished building. */
 public final class StandingBuildings {
 
     public enum Status {
@@ -18,6 +18,16 @@ public final class StandingBuildings {
         ADOPTED,
         /** The colony already records this blueprint at this anchor, whoever built it. Its script did not run again. */
         ALREADY_RECORDED,
+        /** The hook ran without a building record. */
+        APPLIED,
+        /** The blueprint or its script has no on_built hook. */
+        NO_HOOK,
+        /** Server policy prevented running the script. */
+        DISABLED,
+        /** The script failed or one or more writes were refused. Earlier successful writes remain. */
+        PROBLEMS,
+        /** The given colony is no longer active on this server. */
+        ENDED,
         /** No blueprint with this id is loaded on the server. */
         UNKNOWN_BLUEPRINT,
         /** The file is unreadable, exceeds the {@code [blueprints]} limits or holds no block known here. */
@@ -31,19 +41,39 @@ public final class StandingBuildings {
     }
 
     /**
-     * What came of a call. Only {@code ADOPTED} changed anything.
+     * The result of matching a structure and either running its hook or recording the building.
      *
      * @param building the building's record, for {@code ADOPTED} and {@code ALREADY_RECORDED}
-     * @param missing how many of the blueprint's blocks do not stand, for {@code ADOPTED} and {@code MISMATCHED}
-     * @param problems what the record's script reported: refused writes, or the fault that stopped it
+     * @param missing how many of the blueprint's blocks do not stand, when checked
+     * @param problems refused writes or the fault that stopped the script
+     * @param writes state paths successfully written by this call, including the assigned facility ids
      */
-    public record Result(Status status, Optional<UUID> building, int missing, List<String> problems) {
+    public record Result(Status status, Optional<UUID> building, int missing, List<String> problems,
+            List<String> writes) {
         public Result {
             problems = List.copyOf(problems);
+            writes = List.copyOf(writes);
+        }
+
+        public Result(Status status, Optional<UUID> building, int missing, List<String> problems) {
+            this(status, building, missing, problems, List.of());
         }
     }
 
     private StandingBuildings() {
+    }
+
+    /**
+     * Runs only the blueprint's {@code on_built(b)} on a matching structure. Uses the same block checks,
+     * script permissions and local write scope as {@link #adopt}. The hook sees {@code b.id == None}.
+     *
+     * <p>Successful writes belong to the colony. There is no building record, undo ledger, automatic cleanup
+     * or deduplication across calls. The caller decides when to run and keeps any paths it needs for cleanup.
+     * Call on the server thread with the lowest corner after rotation.
+     */
+    public static Result runOnBuilt(Colony colony, ServerLevel level, ResourceLocation blueprint, BlockPos anchor,
+            Rotation rotation, String name) {
+        return Adoption.apply(colony, level, blueprint, anchor, rotation, name, false);
     }
 
     /**
@@ -63,6 +93,6 @@ public final class StandingBuildings {
      */
     public static Result adopt(Colony colony, ServerLevel level, ResourceLocation blueprint, BlockPos anchor,
             Rotation rotation, String name) {
-        return Adoption.adopt(colony, level, blueprint, anchor, rotation, name);
+        return Adoption.apply(colony, level, blueprint, anchor, rotation, name, true);
     }
 }

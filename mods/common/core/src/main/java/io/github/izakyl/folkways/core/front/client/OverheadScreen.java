@@ -7,7 +7,6 @@ import io.github.izakyl.folkways.core.front.api.ui.Cue;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.api.ui.Placing;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.world.api.Fields;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,6 +22,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -229,7 +229,7 @@ final class OverheadScreen extends OverheadInput {
         modeSwitch = ScreenRectangle.empty();
         panel = ScreenRectangle.empty();
         addRenderableWidget(zoomBar);
-        if (HeldBook.bound(minecraft.player).isEmpty()) {
+        if (ColonyTools.colony(minecraft.player).isEmpty()) {
             return;
         }
         boolean busy = laid.placing() || laid.drafting();
@@ -1199,7 +1199,7 @@ final class OverheadScreen extends OverheadInput {
     }
 
     private void tab(int step) {
-        if (HeldBook.bound(minecraft.player).isEmpty() || BookTools.drafting() || HeldPlacement.holding()) {
+        if (ColonyTools.colony(minecraft.player).isEmpty() || BookTools.drafting() || HeldPlacement.holding()) {
             return;
         }
         switchTo(nextMode(availableModes(), OverheadTools.mode(), step));
@@ -1215,6 +1215,10 @@ final class OverheadScreen extends OverheadInput {
 
     @Override
     public void onClose() {
+        if (Overhead.kept()) {
+            minecraft.setScreen(new PauseScreen(true));
+            return;
+        }
         Overhead.leave(minecraft);
     }
 

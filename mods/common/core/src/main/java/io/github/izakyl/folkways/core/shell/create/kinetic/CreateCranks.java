@@ -58,7 +58,7 @@ public final class CreateCranks {
     }
 
     public static void install() {
-        Controls.register(ID, Controls.SPECIFIC, (level, pos) -> crank(level, pos)
+        Controls.register(ID, Controls.SPECIFIC, PART::equals, (level, pos) -> crank(level, pos)
             .map(crank -> List.<Signal>of(new Turn(pos))).orElseGet(List::of));
     }
 

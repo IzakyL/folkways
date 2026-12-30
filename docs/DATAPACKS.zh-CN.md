@@ -177,6 +177,10 @@ Vanilla 提供 `founding`、`hamlet`、`village` 和 `town`。
 | `folkways_core:climbable` | 方块 | 居民像梯子一样攀爬这些方块 |
 | `folkways_core:fast_walk` | 方块 | 居民走在上面更快，因此偏爱这些方块；默认包含常见铺路方块 |
 
+Vanilla 将 `#folkways_vanilla:dining/tables`、`#folkways_core:housing/table` 和
+`#folkways_vanilla:kitchen/appliance_tops` 加入 `folkways_core:no_footing`。无论方块处于何种状态，
+居民都可以在旁边工作，但不能站到上面。
+
 **食物与心情**
 
 | 标签 | 类型 | 作用 |

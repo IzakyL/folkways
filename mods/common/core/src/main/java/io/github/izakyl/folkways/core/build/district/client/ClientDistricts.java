@@ -4,8 +4,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.izakyl.folkways.core.build.district.DistrictPackets;
-import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
+import io.github.izakyl.folkways.core.front.client.ColonyTools;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -93,7 +93,7 @@ public final class ClientDistricts {
 
     static Optional<UUID> colony() {
         Minecraft minecraft = Minecraft.getInstance();
-        return minecraft.player == null ? Optional.empty() : Books.heldColony(minecraft.player);
+        return minecraft.player == null ? Optional.empty() : ColonyTools.colony(minecraft.player);
     }
 
     /** Whether the view from above is building now, where districts are drawn and painted. */

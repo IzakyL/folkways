@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.base.Packets;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.engine.net.OpenBookPagePacket;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,7 +25,7 @@ public final class BookPages {
         if (minecraft.player == null || minecraft.getConnection() == null) {
             return;
         }
-        HeldBook.bound(minecraft.player)
-            .ifPresent(book -> Packets.sendToServer(new OpenBookPagePacket(book.colonyId(), page, focus)));
+        ColonyTools.colony(minecraft.player)
+            .ifPresent(colony -> Packets.sendToServer(new OpenBookPagePacket(colony, page, focus)));
     }
 }

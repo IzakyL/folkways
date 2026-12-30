@@ -43,11 +43,6 @@ public final class Reach {
     }
 
     public static Set<BlockPos> footingsAround(ServerLevel level, BlockPos target, int span, int rise) {
-        return footingsAround(level, target, span, rise, true);
-    }
-
-    private static Set<BlockPos> footingsAround(ServerLevel level, BlockPos target, int span, int rise,
-            boolean keepouts) {
         if (!level.isLoaded(target)) {
             return Set.of();
         }
@@ -56,8 +51,7 @@ public final class Reach {
             for (int dy = -rise; dy <= rise; dy++) {
                 for (int dz = -span; dz <= span; dz++) {
                     BlockPos feet = target.offset(dx, dy, dz);
-                    if (level.isLoaded(feet) && Footing.geometryWithFeetAt(level, feet)
-                            && (!keepouts || !Keepouts.forbidden(level, feet))) {
+                    if (level.isLoaded(feet) && Footing.withFeetAt(level, feet)) {
                         cells.add(feet.immutable());
                     }
                 }
@@ -70,7 +64,7 @@ public final class Reach {
         return workableCells(level, target, true);
     }
 
-    /** Workable physical cells before the caller applies live keepouts. */
+    /** Workable physical cells before the caller applies Footing.allowedAt. */
     public static Set<BlockPos> geometryCells(ServerLevel level, BlockPos target) {
         return workableCells(level, target, false);
     }

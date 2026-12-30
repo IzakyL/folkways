@@ -5,7 +5,6 @@ import io.github.izakyl.folkways.core.FolkwaysClientConfig;
 import io.github.izakyl.folkways.core.base.GameBounds;
 import io.github.izakyl.folkways.core.front.api.Ghost;
 import io.github.izakyl.folkways.core.front.api.ui.Placing;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -124,7 +123,7 @@ final class HeldPlacement {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         Level level = minecraft.level;
-        if (player == null || level == null || HeldBook.bound(player).isEmpty()) {
+        if (player == null || level == null || ColonyTools.colony(player).isEmpty()) {
             clear();
             return;
         }

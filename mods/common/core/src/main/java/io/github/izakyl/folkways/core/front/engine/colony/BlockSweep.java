@@ -1,12 +1,12 @@
 package io.github.izakyl.folkways.core.front.engine.colony;
 
-import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.resident.api.RefusalKind;
-import io.github.izakyl.folkways.core.front.api.Delegation;
-import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.card.api.notice.Attempt;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.api.notice.NoticeKind;
+import io.github.izakyl.folkways.core.colony.api.BlockEnrollment;
+import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.front.api.Delegation;
+import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,7 +24,7 @@ import net.minecraft.world.level.Level;
 // same rules a single point follows, so either half of a double chest names one member.
 public final class BlockSweep {
 
-    public static final int MOST_CELLS = 32_768;
+    public static final int MOST_CELLS = BlockEnrollment.MOST_CELLS;
 
     public enum Swept implements NoticeKind {
         TAKEN;
@@ -44,10 +44,10 @@ public final class BlockSweep {
     }
 
     public static boolean fits(BlockPos min, BlockPos max) {
-        long cells = (long) (Math.abs(max.getX() - min.getX()) + 1)
-            * (Math.abs(max.getY() - min.getY()) + 1)
-            * (Math.abs(max.getZ() - min.getZ()) + 1);
-        return cells <= MOST_CELLS;
+        long width = Math.abs((long) max.getX() - min.getX()) + 1;
+        long height = Math.abs((long) max.getY() - min.getY()) + 1;
+        long depth = Math.abs((long) max.getZ() - min.getZ()) + 1;
+        return width <= MOST_CELLS / height / depth;
     }
 
     // The blocks each delegation would take, by the cell each is held under, in the order they were come upon.
@@ -58,16 +58,9 @@ public final class BlockSweep {
         }
         Set<BlockPos> seen = new HashSet<>();
         for (BlockPos cell : BlockPos.betweenClosed(min, max)) {
-            if (!level.isLoaded(cell)) {
-                continue;
-            }
-            Delegation declaring = ColonySites.accepting(level, cell).orElse(null);
-            if (declaring == null) {
-                continue;
-            }
-            BlockPos anchor = ColonySites.anchor(declaring.shape()).of(level, cell).immutable();
-            if (seen.add(anchor) && (!(declaring.shape() instanceof Shape.Block) || level.getBlockEntity(anchor) != null)) {
-                found.computeIfAbsent(declaring, any -> new ArrayList<>()).add(anchor);
+            var candidate = ColonySites.candidate(level, cell).orElse(null);
+            if (candidate != null && seen.add(candidate.anchor()) && candidate.present(level)) {
+                found.computeIfAbsent(candidate.kind(), any -> new ArrayList<>()).add(candidate.anchor());
             }
         }
         return found;
@@ -79,17 +72,7 @@ public final class BlockSweep {
         if (!fits(min, max)) {
             return told(player, Attempt.refused(SweepRefusal.TOO_LARGE));
         }
-        int taken = 0;
-        for (Map.Entry<Delegation, List<BlockPos>> kind : found(level, min, max).entrySet()) {
-            if (!kinds.contains(kind.getKey().id())) {
-                continue;
-            }
-            for (BlockPos anchor : kind.getValue()) {
-                if (ColonyGround.hold(level, colony, kind.getKey().id(), anchor).isPresent()) {
-                    taken++;
-                }
-            }
-        }
+        int taken = BlockEnrollment.sweep(colony, level, min, max, kinds).size();
         if (taken == 0) {
             return told(player, Attempt.refused(SweepRefusal.NOTHING_TO_TAKE));
         }

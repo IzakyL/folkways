@@ -102,6 +102,9 @@ public final class Claims implements ColonyChangeSource {
                 .filter(kind -> kind.workDefaults()).isPresent() && joining.isEmpty()) {
             return Optional.empty();
         }
+        if (joining.filter(body -> !body.enlistable()).isPresent()) {
+            return Optional.empty();
+        }
         Claim claim = new Claim(UUID.randomUUID(), owner, what);
         put(claim);
         if (what instanceof Claimed.Block block) {

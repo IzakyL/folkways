@@ -584,11 +584,8 @@ final class AssistantSession {
     }
 
     /** Hands a book selection to the next turn, as it stands now, whatever is drawn when the player sends. */
-    void attach(BookTools.Marks marked) {
-        var level = Minecraft.getInstance().level;
-        if (level != null) {
-            attached = marks(level, marked);
-        }
+    void attach(Optional<BookTools.Marks> marked) {
+        attached = marked.map(box -> marks(Minecraft.getInstance().level, box)).orElse(null);
     }
 
     // A box also names the moving structures it covers, each with the part covered in that structure's own cells.

@@ -1,25 +1,8 @@
 import { readFileSync } from "node:fs";
 import { forgeProfile, unavailableIntegration } from "./profiles.ts";
+import catalog from "../../../gradle/platforms.json" with { type: "json" };
 
-// Keep game formats independent of the loader. Values come from the game's version.json.
-const games = {
-  "1.20.1": { java: 17, dataVersion: 3465, packFormat: 15 },
-  "1.21.1": { java: 21, dataVersion: 3955, packFormat: 48 },
-  "1.21.11": { java: 21, dataVersion: 4671, packFormat: 94 },
-  "26.1.2": { java: 25, dataVersion: 4790, packFormat: 101 },
-  "26.4.1": { java: 25, dataVersion: 5141, packFormat: 129 },
-} as const;
-
-const targets = {
-  neoforge1211: { loader: "neoforge", version: "1.21.1", config: "blockwright.toml" },
-  forge1201: { loader: "forge", version: "1.20.1", config: "blockwright-forge.toml" },
-  fabric1201: { loader: "fabric", version: "1.20.1", config: "blockwright-fabric1201.toml" },
-  fabric1211: { loader: "fabric", version: "1.21.1", config: "blockwright-fabric1211.toml" },
-  fabric12111: { loader: "fabric", version: "1.21.11", config: "blockwright-fabric12111.toml" },
-  neoforge2612: { loader: "neoforge", version: "26.1.2", config: "blockwright-neoforge2612.toml" },
-  fabric2641: { loader: "fabric", version: "26.4.1", config: "blockwright-fabric2641.toml" },
-} as const;
-
+export const { targets } = catalog;
 export type Platform = keyof typeof targets;
 export const PLATFORMS = Object.keys(targets) as Platform[];
 
@@ -33,11 +16,16 @@ export function platform(): Platform {
 }
 
 export function target() {
-  return targets[platform()];
+  const selected = targets[platform()];
+  const { loader } = selected;
+  if (loader !== "fabric" && loader !== "forge" && loader !== "neoforge") {
+    throw new Error(`Unknown loader: ${loader}`);
+  }
+  return { ...selected, loader } as const;
 }
 
 export function gameVersion() {
-  return games[target().version];
+  return catalog.games[target().version as keyof typeof catalog.games];
 }
 
 export function isForge(): boolean {

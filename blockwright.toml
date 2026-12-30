@@ -251,7 +251,7 @@ sources = [
     "mods/common/core/src/main/java", "mods/common/vanilla/src/main/java",
     "mods/minecraft/1.21.1/core/src/main/java", "mods/minecraft/1.21.1/vanilla/src/main/java",
     "mods/loader/neoforge/core/src/main/java", "mods/loader/neoforge/vanilla/src/main/java",
-    "mods/neoforge1211/core/src/main/java", "mods/neoforge1211/vanilla/src/main/java",
+    "mods/platform/neoforge1211/core/src/main/java", "mods/platform/neoforge1211/vanilla/src/main/java",
 ]
 
 [profile.bench.neoforge]

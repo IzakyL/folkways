@@ -3,10 +3,10 @@ package io.github.izakyl.folkways.core.combat.weapon.api;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.Combatant;
 import io.github.izakyl.folkways.core.combat.api.Loadouts;
+import io.github.izakyl.folkways.core.combat.api.Targets;
 import io.github.izakyl.folkways.core.combat.api.WeaponAdapter;
 import io.github.izakyl.folkways.core.combat.api.WeaponAttack;
 import io.github.izakyl.folkways.core.combat.api.WeaponHands;
-import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import java.util.Optional;
 import java.util.UUID;
@@ -263,9 +263,7 @@ final class NativeWeaponAttack implements WeaponAttack {
             && (explicitTarget == null
             ? Combatant.get().hostile(mob, body)
             : explicitTarget == foe
-            && !mob.isAlliedTo(body)
-            && !body.isAlliedTo(mob)
-            && Bodies.of(mob).isEmpty()
+            && Targets.explicitlyAttackable(mob, body, body)
             && explicitPermission.getAsBoolean())
             && (observedTarget == null || observedTarget == foe && observedPermission.getAsBoolean())
             && body.hasLineOfSight(foe)

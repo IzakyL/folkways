@@ -7,7 +7,7 @@ colony, how to start using it and what to expect. Install **Core and Vanilla** f
 jars must come from the same build. Unless a row says *client only*, install the mod on both the
 server and every client.
 
-Unqualified versions in the table refer to NeoForge. The [Forge 1.20.1 profiles](../blockwright-forge.toml)
+Unqualified versions in the table refer to NeoForge. The [Forge 1.20.1 profiles](../tests/platforms/forge1201/blockwright.toml)
 pin Create 6.0.8, AstikorCarts Redux 1.2.5, Modular Golems 2.7.9 and Chisels & Bits 20.1.20.
 The Forge build omits Create Simulated, Create: FireFighting Additions, Let it Walk!, Kaleidoscope Orchard and Sable.
 Drop pods, Create: Liberate and Lootr support, and Create Aeronautics airship control are available only on NeoForge 1.21.1.
@@ -223,7 +223,7 @@ Upgrading from the older Folkways × Chisels & Bits jar: see the note under [Mod
 
 ### Storage versions on Forge 1.20.1
 
-Use the Forge builds for Minecraft 1.20.1. The [Forge profiles](../blockwright-forge.toml) pin Storage Drawers 12.15.1,
+Use the Forge builds for Minecraft 1.20.1. The [Forge profiles](../tests/platforms/forge1201/blockwright.toml) pin Storage Drawers 12.15.1,
 Functional Storage 1.2.14 with Titanium 3.8.37, Sophisticated Storage 1.5.29 and Backpacks 3.26.27 with
 Sophisticated Core 1.5.47, and Colossal Chests 1.8.7 with CyclopsCore 1.22.5. Create: Storage 1.2.7 supports
 storage boxes, placed backpacks and controllers. Its Forge build lacks reserve storage boxes and the compacting
@@ -332,7 +332,7 @@ Lesson: Golems: put your Modular Golems to work.
 ### TACZ and Superb Warfare (Core and Vanilla)
 
 On Forge 1.20.1 the optional combat profiles target TACZ 1.2.0-hotfix2, Superb Warfare 0.8.9.2 and Epic Fight 20.15.3.
-Use the Forge builds of these mods. The [Forge profiles](../blockwright-forge.toml) default to GeckoLib 4.8.6 on
+Use the Forge builds of these mods. The [Forge profiles](../tests/platforms/forge1201/blockwright.toml) default to GeckoLib 4.8.6 on
 the client for thread-safe animation variable lookup during parallel model loading. With Superb Warfare 0.8.9.2,
 install Kotlin for Forge 4.13.0 and GeckoLib 4.8.4 on both sides instead. Its client mixin reads model timing fields
 removed in GeckoLib 4.8.5. Install only one version of GeckoLib at a time.

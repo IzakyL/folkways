@@ -11,7 +11,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 
 /**
- * Frozen. Published extension IDs checked by tests/architecture/v5-namespaces.py.
+ * Frozen. Published extension IDs checked by gradle/checks/v5-namespaces.py.
  * Keep these release mappings explicit when later versions move the targets again.
  */
 public final class V5_Namespaces implements Step {

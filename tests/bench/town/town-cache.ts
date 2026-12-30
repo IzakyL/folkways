@@ -19,7 +19,8 @@ import { pinnedSave, saveDir } from "./town-saves.ts";
 const ROOT = path.join(REPO_ROOT, ".blockwright", "bench-town");
 const SOURCES = [
   "tests/bench/town/raise.ts", "tests/bench/town/town.ts", "tests/bench/town/town-build.ts", "tests/bench/town/network.ts", "tests/bench/town/site.ts",
-  "tests/bench/town/Mason.java", "tests/bench/town/Relief.java", "tests/bench/town/Survey.java", "tests/shared/rail/DrawPatterns.java",
+  "tests/bench/town/Mason.java", "tests/shared/harness/file-task.ts", "tests/shared/rail/DrawPatterns.java",
+  "tests/shared/terrain/Relief.java", "tests/shared/terrain/Survey.java", "tests/shared/terrain/relief.ts", "tests/shared/terrain/survey.ts",
   "tests/shared/rail/rail-footprint.ts", "tests/shared/rail/rail-drawn.ts", "tests/bench/town/orders.ts",
   ...["road", "grading", "terraced_field", "dock", "city_wall", "railway"].map((p) => `mods/common/vanilla/src/main/resources/data/folkways_vanilla/folkways/pattern/${p}.star`),
 ];

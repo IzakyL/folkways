@@ -7,18 +7,19 @@ this file does not repeat their content.
 
 Keep gameplay in `mods/common/<module>/` and compatible with Java 17. Put Minecraft-specific code in
 `mods/minecraft/<version>/<module>/`, loader APIs in `mods/loader/<loader>/<module>/`, and only combination-specific
-code in `mods/<platform>/<module>/`. All targets use the same five modules and Starlark runtime.
+code in `mods/platform/<platform>/<module>/`. All targets use the same five modules and Starlark runtime.
 Do not edit Stonecutter outputs under `gradle/stonecutter/build/`. Declare each source replacement explicitly in
 `platformOverrides`. See the [architecture](docs/ARCHITECTURE.md) and [build checks](docs/CONTRIBUTING.md).
 The root build targets NeoForge 1.21.1. Check shared changes with `./gradlew --offline check` and
-`./gradlew --offline -p mods/forge1201 check`. Follow the [setup commands](docs/CONTRIBUTING.md#development-setup)
+`./gradlew --offline -p mods/platform/forge1201 check`. Follow the [setup commands](docs/CONTRIBUTING.md#development-setup)
 to sync the four Fabric targets and NeoForge 26.1.2. Run `check collectJars` with JDK 25 and the
-loader wrapper (`mods/loader/fabric/gradlew` or `mods/neoforge2612/gradlew`). Fabric clients
+loader wrapper (`mods/loader/fabric/gradlew` or `mods/platform/neoforge2612/gradlew`). Fabric clients
 load Elementa, UniversalCraft and Fabric Language Kotlin from their versioned manifests.
 Forge and NeoForge use LDLib2 for rendering. Keep panel state and authorization independent of both toolkits.
 
-All seven Playwright projects collect the same specs in `tests/e2e`. Keep platform-specific probes in
-`tests/platforms`. Select a working target with `npm run test:e2e -- --project=neoforge1211` or
+Use `gradle/platforms.json` for platform metadata shared by Gradle, CI, source checks and Playwright.
+All seven Playwright projects collect the same specs grouped by feature in `tests/e2e`. Keep platform-specific probes
+and non-default Blockwright manifests in `tests/platforms`. Select a working target with `npm run test:e2e -- --project=neoforge1211` or
 `--project=forge1201`. Missing integration profiles must fail visibly.
 
 GameTests and their resources live in `tests/gametest/<suite>/`, with shared fixtures in `tests/gametest/fixtures/`.
@@ -39,7 +40,8 @@ Worktrees share the heavy dependencies of the main checkout. The reference setup
 3. Never copy `.blockwright/mods.json` between checkouts: it holds absolute paths into the store of the
    checkout that wrote it and breaks once that checkout is removed. Rerun `npm run setup` instead.
 4. If the worktree's `package-lock.json` differs from the main checkout's, replace the `node_modules` link with
-   a local `npm ci`. A changed `blockwright.toml` only needs `npm run setup`; the shared store is a content cache.
+   a local `npm ci`. Run `npm run setup` for the root manifest. For other manifests, sync the affected
+   target as described in [Development setup](docs/CONTRIBUTING.md#development-setup).
 5. After setup, keep Gradle `--offline`. The Blockwright MCP server is declared in both `.codex/config.toml` and
    `.mcp.json`; keep them in sync and let them inherit the current worktree rather than pinning the main checkout.
 

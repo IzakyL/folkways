@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.front.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.izakyl.folkways.core.front.api.Shape;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -27,7 +26,7 @@ final class AimCursor {
         if (minecraft.player == null || Overhead.screened(minecraft)) {
             return;
         }
-        Optional<BlockPos> cell = HeldBook.bound(minecraft.player).flatMap(book ->
+        Optional<BlockPos> cell = ColonyTools.colony(minecraft.player).flatMap(colony ->
             BookTools.gesture() == Shape.Gesture.BOX ? ZoneSelection.cursor(minecraft.player) : Aim.cell(minecraft.player));
         if (cell.isEmpty() || (!Overhead.on() && minecraft.hitResult instanceof BlockHitResult outlined
             && outlined.getType() == HitResult.Type.BLOCK && outlined.getBlockPos().equals(cell.get()))) {

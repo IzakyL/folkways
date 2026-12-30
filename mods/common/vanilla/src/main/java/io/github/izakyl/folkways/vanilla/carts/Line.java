@@ -7,7 +7,6 @@ import io.github.izakyl.folkways.core.shell.carts.api.CartHitches;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.Footing;
-import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.ApproachCache;
@@ -229,11 +228,11 @@ record Line(UUID id, ResourceKey<Level> dimension, Kind kind, boolean loop, List
                     geometry = found;
                 }
                 Optional<Mark> resolved = geometry.entrySet().stream()
-                    .filter(entry -> !Keepouts.forbidden(level, entry.getKey()))
+                    .filter(entry -> Footing.allowedAt(level, entry.getKey()))
                     .findFirst().map(entry -> {
                         BlockPos feet = entry.getKey();
                         Stances stances = Stances.of(level, entry.getValue().stream()
-                            .filter(cell -> !cell.equals(feet) && !Keepouts.forbidden(level, cell)).toList())
+                            .filter(cell -> !cell.equals(feet) && Footing.allowedAt(level, cell)).toList())
                             .orElse(Stances.at(level, feet));
                         return new Mark(WorldPos.of(level, feet), stances, candidate.station());
                     });

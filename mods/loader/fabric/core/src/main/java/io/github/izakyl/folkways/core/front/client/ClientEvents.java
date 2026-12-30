@@ -99,7 +99,7 @@ public final class ClientEvents implements ClientModInitializer {
     public static boolean useBook(InteractionHand hand) {
         Minecraft minecraft = Minecraft.getInstance();
         var held = FolkwaysClientGameEvents.bookForUse(minecraft, hand);
-        held.ifPresent(book -> FolkwaysClientGameEvents.useBook(minecraft, book));
+        held.ifPresent(book -> FolkwaysClientGameEvents.useBook(minecraft, book.colonyId()));
         return held.isPresent();
     }
 

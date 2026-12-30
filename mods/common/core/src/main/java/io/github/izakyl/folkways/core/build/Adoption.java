@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.build;
 import io.github.izakyl.folkways.core.build.api.StandingBuildings.Result;
 import io.github.izakyl.folkways.core.build.api.StandingBuildings.Status;
 import io.github.izakyl.folkways.core.build.draft.Templates;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.library.FileNames;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -26,21 +27,26 @@ public final class Adoption {
     private Adoption() {
     }
 
-    public static Result adopt(Colony colony, ServerLevel level, ResourceLocation id, BlockPos anchor,
-            Rotation rotation, String name) {
+    public static Result apply(Colony colony, ServerLevel level, ResourceLocation id, BlockPos anchor,
+            Rotation rotation, String name, boolean record) {
         if (!level.getServer().isSameThread()) {
-            throw new IllegalStateException("Standing buildings are adopted on the server thread");
+            throw new IllegalStateException("Standing structures must be checked on the server thread");
+        }
+        if (Colonies.of(level.getServer(), colony.id()).filter(current -> current == colony).isEmpty()) {
+            return refused(Status.ENDED, 0);
         }
         WorldPos at = WorldPos.of(level, anchor);
         if (!at.in(level.dimension())) {
             return refused(Status.MOVING_STRUCTURE, 0);
         }
         String source = "blueprint:" + id;
-        Optional<Building> recorded = Buildings.all(colony).stream()
-            .filter(building -> building.source().equals(source) && building.anchor().equals(at)).findFirst();
-        if (recorded.isPresent()) {
-            return new Result(Status.ALREADY_RECORDED, Optional.of(recorded.get().id()), 0,
-                recorded.get().problems());
+        if (record) {
+            Optional<Building> recorded = Buildings.all(colony).stream()
+                .filter(building -> building.source().equals(source) && building.anchor().equals(at)).findFirst();
+            if (recorded.isPresent()) {
+                return new Result(Status.ALREADY_RECORDED, Optional.of(recorded.get().id()), 0,
+                    recorded.get().problems());
+            }
         }
         Optional<CompoundTag> file = Templates.blueprint(id);
         if (file.isEmpty()) {
@@ -72,15 +78,31 @@ public final class Adoption {
         if (standing.size() * 2L < blueprint.blocks().size()) {
             return refused(Status.MISMATCHED, missing);
         }
-        // Demolition compares exact states, so the record keeps the ones that stand rather than the drawn ones.
-        Blueprint found = new Blueprint(blueprint.id(), blueprint.name(), standing, blueprint.volume(),
-            blueprint.createdGameTime());
-        CompoundTag settings = DistrictDemolition.placed(BuildPackets.maintenance(new CompoundTag(), false), found);
+        CompoundTag settings = new CompoundTag();
+        if (record) {
+            // Demolition compares exact states, so keep the ones that stand rather than the drawn ones.
+            Blueprint found = new Blueprint(blueprint.id(), blueprint.name(), standing, blueprint.volume(),
+                blueprint.createdGameTime());
+            settings = DistrictDemolition.placed(Commissions.maintenance(settings, false), found);
+        }
         String typed = SiteNames.typed(name);
-        Building building = Buildings.completed(colony, new Building(UUID.randomUUID(), source, settings,
+        Building structure = new Building(UUID.randomUUID(), source, settings,
             typed.isEmpty() ? blueprint.name() : typed, at, rotation.rotate(Direction.NORTH),
-            standing.stream().map(block -> block.worldPos(anchor)).toList(), Marks.EMPTY, level.getGameTime()));
-        return new Result(Status.ADOPTED, Optional.of(building.id()), missing, building.problems());
+            standing.stream().map(block -> block.worldPos(anchor)).toList(), Marks.EMPTY, level.getGameTime());
+        if (record) {
+            Building building = Buildings.completed(colony, structure);
+            return new Result(Status.ADOPTED, Optional.of(building.id()), missing, building.problems(),
+                building.ledger().stream().map(Building.Entry::path).toList());
+        }
+        var execution = BuildingScripts.runOnce(colony, structure);
+        Status status = switch (execution.outcome()) {
+            case APPLIED -> Status.APPLIED;
+            case DISABLED -> Status.DISABLED;
+            case NO_HOOK -> Status.NO_HOOK;
+            case PROBLEMS -> Status.PROBLEMS;
+        };
+        return new Result(status, Optional.empty(), missing, execution.building().problems(),
+            execution.building().ledger().stream().map(Building.Entry::path).toList());
     }
 
     private static Result refused(Status status, int missing) {

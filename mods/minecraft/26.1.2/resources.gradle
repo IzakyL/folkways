@@ -1,11 +1,11 @@
 // The shared recipes use the 1.21.1 ingredient object format. Since 1.21.2,
 // an item or tag ingredient is encoded as an identifier or a #tag string.
-def sharedResources = rootProject.file("../common/${project.name}/src/main/resources")
+def sharedResources = rootProject.file("../../common/${project.name}/src/main/resources")
 def recipes = fileTree(sharedResources) { include "data/*/recipe/**/*.json" }
 def generated = layout.buildDirectory.dir("generated/recipeResources")
 def convertRecipes = tasks.register("convertRecipes") {
     inputs.files(recipes).withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.file(rootProject.file("../minecraft/26.1.2/resources.gradle"))
+    inputs.file(rootProject.file("../../minecraft/26.1.2/resources.gradle"))
     outputs.dir(generated)
     doLast {
         def output = generated.get().asFile
@@ -32,7 +32,7 @@ def convertRecipes = tasks.register("convertRecipes") {
 }
 
 processResources {
-    inputs.file(rootProject.file("../minecraft/26.1.2/resources.gradle"))
+    inputs.file(rootProject.file("../../minecraft/26.1.2/resources.gradle"))
     filesMatching(["data/*/folkways/pattern/**/*.star", "data/*/tags/block/no_footing.json"]) {
         filter { line -> line.replaceAll(/minecraft:chain\b/, "minecraft:iron_chain") }
     }

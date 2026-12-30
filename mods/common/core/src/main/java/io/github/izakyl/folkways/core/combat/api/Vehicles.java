@@ -14,6 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
 /** Optional vehicle integrations. All mutations run on the authoritative server thread. */
@@ -229,8 +230,29 @@ public final class Vehicles {
             return Optional.empty();
         }
 
+        /** Effective overrides by seatIndex/weaponName, including any inherited from a profile. */
         default Map<String, WeaponRules.Rule> rules(Entity entity) {
             return WeaponRules.read(PersistentTags.get(entity).getCompound(WeaponRules.TAG));
+        }
+
+        /**
+         * Overrides one mounted weapon on this hull. Use a key from {@link #weapons}. A missing seat or
+         * weapon leaves the hull unchanged. Callers acting for a player must check control of the hull first.
+         */
+        default Result weaponRule(Entity entity, String key, WeaponRules.Rule rule) {
+            if (!(entity.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) {
+                throw new IllegalStateException("Vehicle rules must be changed on the server thread");
+            }
+            if (!accepts(entity) || seats(entity).stream().noneMatch(seat -> seat.weapons().stream()
+                    .anyMatch(weapon -> (seat.index() + "/" + weapon).equals(key)))) {
+                return Result.refused("unavailable");
+            }
+            // Copying rules(entity) would freeze the other weapons' inherited profile settings.
+            var data = PersistentTags.get(entity);
+            var overrides = new LinkedHashMap<>(WeaponRules.read(data.getCompound(WeaponRules.TAG)));
+            overrides.put(key, rule);
+            data.put(WeaponRules.TAG, WeaponRules.write(overrides));
+            return Result.success();
         }
 
         boolean accepts(Entity entity);

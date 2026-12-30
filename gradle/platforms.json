@@ -1,0 +1,49 @@
+{
+  "games": {
+    "1.20.1": { "java": 17, "dataVersion": 3465, "packFormat": 15 },
+    "1.21.1": { "java": 21, "dataVersion": 3955, "packFormat": 48 },
+    "1.21.11": { "java": 21, "dataVersion": 4671, "packFormat": 94 },
+    "26.1.2": { "java": 25, "dataVersion": 4790, "packFormat": 101 },
+    "26.4.1": { "java": 25, "dataVersion": 5141, "packFormat": 129 }
+  },
+  "targets": {
+    "neoforge1211": {
+      "loader": "neoforge", "version": "1.21.1",
+      "buildJava": 21, "wrapper": "./gradlew",
+      "config": "blockwright.toml"
+    },
+    "forge1201": {
+      "loader": "forge", "version": "1.20.1",
+      "buildJava": 21, "wrapper": "./gradlew",
+      "config": "tests/platforms/forge1201/blockwright.toml"
+    },
+    "fabric1201": {
+      "loader": "fabric", "version": "1.20.1",
+      "buildJava": 25, "wrapper": "mods/loader/fabric/gradlew",
+      "config": "tests/platforms/fabric1201/blockwright.toml"
+    },
+    "fabric1211": {
+      "loader": "fabric", "version": "1.21.1",
+      "buildJava": 25, "wrapper": "mods/loader/fabric/gradlew",
+      "config": "tests/platforms/fabric1211/blockwright.toml"
+    },
+    "fabric12111": {
+      "loader": "fabric", "version": "1.21.11",
+      "buildJava": 25, "wrapper": "mods/loader/fabric/gradlew",
+      "config": "tests/platforms/fabric12111/blockwright.toml",
+      "stonecutter": true
+    },
+    "neoforge2612": {
+      "loader": "neoforge", "version": "26.1.2",
+      "buildJava": 25, "wrapper": "mods/platform/neoforge2612/gradlew",
+      "config": "tests/platforms/neoforge2612/blockwright.toml",
+      "stonecutter": true
+    },
+    "fabric2641": {
+      "loader": "fabric", "version": "26.4.1",
+      "buildJava": 25, "wrapper": "mods/loader/fabric/gradlew",
+      "config": "tests/platforms/fabric2641/blockwright.toml",
+      "stonecutter": true
+    }
+  }
+}

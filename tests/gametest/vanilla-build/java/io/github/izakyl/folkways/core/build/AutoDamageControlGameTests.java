@@ -124,7 +124,7 @@ public final class AutoDamageControlGameTests {
             }
         };
         colony.listen(level.dimension(), listener);
-        var raised = BuildPackets.raised(level, presence, blueprint, corner, "blueprint:" + blueprint.id(),
+        var raised = Commissions.raised(level, presence, blueprint, corner, "blueprint:" + blueprint.id(),
             new CompoundTag(), Direction.NORTH, Marks.EMPTY, Optional.empty());
         helper.startSequence().thenWaitUntil(AsyncWait.until(helper, raised::isDone, "blueprint printed"))
             .thenExecute(() -> {

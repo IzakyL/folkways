@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.facility.api.Rig;
 import io.github.izakyl.folkways.core.facility.api.Routine;
 import io.github.izakyl.folkways.core.facility.api.Routines;
 import io.github.izakyl.folkways.core.facility.api.Run;
+import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.Trigger;
@@ -70,6 +71,8 @@ public final class FacilityGameTests {
     // Signals the test adapter answers, by cell; it outranks Core's vanilla adapter.
     private static final Map<WorldPos, List<Signal>> EXTRA = new java.util.concurrent.ConcurrentHashMap<>();
 
+    private static final Map<WorldPos, List<String>> PROBES = new LinkedHashMap<>();
+
     private static final Map<WorldPos, Facility> NATIVE = new LinkedHashMap<>();
 
     @SubscribeEvent
@@ -80,6 +83,33 @@ public final class FacilityGameTests {
                 .filter(facility -> level.getBlockState(pos).is(Blocks.GOLD_BLOCK)));
         Controls.register(ResourceLocation.fromNamespaceAndPath("folkways_test", "facility_parts"), Controls.SPECIFIC,
             (level, pos) -> EXTRA.getOrDefault(pos, List.of()));
+        var probe = ResourceLocation.parse("folkways_test:part_probe");
+        Controls.register(probe, Controls.SPECIFIC, part -> part.startsWith("drive/"), (level, pos) -> {
+            if (PROBES.containsKey(pos)) PROBES.get(pos).add("signal");
+            return List.of();
+        });
+        Ports.register(ResourceKind.ITEM, probe, Ports.SPECIFIC, part -> part.startsWith("cargo/"), (level, pos) -> {
+            if (PROBES.containsKey(pos)) PROBES.get(pos).add("port");
+            return List.of();
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void namedPartsSkipUnrelatedAdapters(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var at = WorldPos.of(level, floorWithLever(helper));
+        List<String> calls = new ArrayList<>();
+        PROBES.put(at, calls);
+        Cleanup.on(helper, () -> PROBES.remove(at));
+        Controls.resolve(level, new ControlRef(at, "unknown"));
+        helper.assertTrue(calls.isEmpty(), "unrelated parts skip both probes");
+        Controls.resolve(level, new ControlRef(at, "drive/test"));
+        Controls.resolve(level, new ControlRef(at, "cargo/test"));
+        helper.assertTrue(calls.equals(List.of("signal", "port")), "each prefix calls just its own probe");
+        calls.clear();
+        Controls.at(level, at);
+        helper.assertTrue(calls.equals(List.of("signal", "port")), "discovery asks both probes");
+        helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

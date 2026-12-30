@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.build.api.Demolition;
 import io.github.izakyl.folkways.core.build.district.SurfaceCell;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
@@ -72,10 +73,18 @@ public final class DistrictDemolitionStateGameTests {
         colony.hold(ResourceLocation.parse("folkways_vanilla:farm"),
             new Claimed.Area(Set.of(WorldPos.of(level, origin.below())))).orElseThrow();
         level.setBlockAndUpdate(origin, Blocks.STONE.defaultBlockState());
-        helper.assertTrue(BuildOrders.demolish(colony, level, Set.of(origin), UUID.randomUUID()),
-            "demolition order filed");
-        level.setBlockAndUpdate(origin, Blocks.OBSIDIAN.defaultBlockState());
         var presence = colony.service(BuildContent.ID, BuildPresence.class).orElseThrow();
+        var blueprint = new Blueprint(UUID.randomUUID(), "Stone", List.of(
+            new BlueprintBlock(BlockPos.ZERO, Blocks.STONE.defaultBlockState())),
+            List.of(), List.of(), BlueprintVolume.of(1, 1, 1).orElseThrow(), level.getGameTime(), true);
+        var settings = new CompoundTag();
+        settings.putBoolean("autoDamageControl", false);
+        presence.raised(level, blueprint, origin, "test", settings, Direction.NORTH, Marks.EMPTY, Optional.empty());
+        var id = Buildings.all(colony).getFirst().id();
+        helper.assertValueEqual(Demolition.queue(colony, level, id), Demolition.Result.QUEUED, "demolition filed");
+        helper.assertTrue(!Buildings.exists(colony, id) && !presence.orders().isEmpty(), "order replaces building");
+        helper.assertTrue(level.getBlockState(origin).is(Blocks.STONE), "work left to residents");
+        level.setBlockAndUpdate(origin, Blocks.OBSIDIAN.defaultBlockState());
         helper.startSequence().thenWaitUntil(AsyncWait.until(helper, () -> {
             presence.tick(level.getServer());
             return presence.orders().isEmpty();

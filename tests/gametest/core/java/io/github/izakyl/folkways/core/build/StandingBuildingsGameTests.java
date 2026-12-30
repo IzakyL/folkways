@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.build;
 
 import io.github.izakyl.folkways.core.FolkwaysConfig;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.build.api.Demolition;
 import io.github.izakyl.folkways.core.build.api.StandingBuildings;
 import io.github.izakyl.folkways.core.build.api.StandingBuildings.Status;
 import io.github.izakyl.folkways.core.build.draft.Templates;
@@ -18,6 +19,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
@@ -61,6 +63,80 @@ public final class StandingBuildingsGameTests {
     private static UUID facility(Building building) {
         return building.ledger().stream().map(Building.Entry::path).filter(path -> path.startsWith("facilities/"))
             .map(path -> UUID.fromString(path.substring("facilities/".length()))).findFirst().orElseThrow();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void leavesSharedBlocksWithTheOtherBuilding(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        try {
+            var anchor = helper.absolutePos(new BlockPos(3, 1, 3));
+            for (int i = 0; i < 3; ++i) {
+                level.setBlockAndUpdate(anchor.east(i), Blocks.STONE.defaultBlockState());
+            }
+            var first = StandingBuildings.adopt(colony, level, STATION, anchor, Rotation.NONE, "");
+            var other = StandingBuildings.adopt(colony, level, STATION, anchor.east(), Rotation.NONE, "");
+            helper.assertValueEqual(Demolition.removeNow(colony, level, first.building().orElseThrow()),
+                Demolition.Result.REMOVED, "removed");
+            helper.assertTrue(level.isEmptyBlock(anchor), "first building removed");
+            helper.assertTrue(level.getBlockState(anchor.east()).is(Blocks.STONE), "shared stone kept");
+            helper.assertValueEqual(only(helper, colony).id(), other.building().orElseThrow(), "other building kept");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void demolishesOnlyMatchingBlocksAndUndoesRegistration(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        try {
+            var anchor = helper.absolutePos(new BlockPos(3, 1, 3));
+            level.setBlockAndUpdate(anchor, Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(anchor.east(), Blocks.STONE.defaultBlockState());
+            var id = StandingBuildings.adopt(colony, level, STATION, anchor, Rotation.NONE, "").building().orElseThrow();
+            var claim = facility(only(helper, colony));
+            var nether = level.getServer().getLevel(Level.NETHER);
+            helper.assertValueEqual(Demolition.removeNow(colony, nether, id), Demolition.Result.WRONG_DIMENSION,
+                "another dimension");
+            level.setBlockAndUpdate(anchor.east(), Blocks.OBSIDIAN.defaultBlockState());
+            level.setBlockAndUpdate(anchor, Blocks.OBSIDIAN.defaultBlockState());
+            helper.assertValueEqual(Demolition.queue(colony, level, id), Demolition.Result.NO_MATCHING_BLOCKS,
+                "all blocks replaced");
+            helper.assertTrue(colony.claim(claim).isPresent(), "refusal keeps the facility");
+            level.setBlockAndUpdate(anchor, Blocks.STONE.defaultBlockState());
+            helper.assertValueEqual(Demolition.removeNow(colony, level, id), Demolition.Result.REMOVED, "removed");
+            helper.assertTrue(level.isEmptyBlock(anchor), "matching block removed");
+            helper.assertTrue(level.getBlockState(anchor.east()).is(Blocks.OBSIDIAN), "replacement kept");
+            helper.assertTrue(colony.claim(claim).isEmpty(), "facility undone");
+            helper.assertValueEqual(Demolition.removeNow(colony, level, id), Demolition.Result.UNKNOWN_BUILDING,
+                "retired record");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void runsHookWithoutRecordingABuilding(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        try {
+            var anchor = place(level, helper.absolutePos(new BlockPos(3, 1, 3)), Rotation.CLOCKWISE_90);
+            var result = StandingBuildings.runOnBuilt(colony, level, STATION, anchor, Rotation.CLOCKWISE_90, "Unrecorded");
+            helper.assertValueEqual(result.status(), Status.APPLIED, "hook ran " + result.problems());
+            helper.assertTrue(result.building().isEmpty(), "no building id");
+            helper.assertValueEqual(result.writes().size(), 2, "bed and facility");
+            var path = result.writes().stream().filter(key -> key.startsWith("facilities/")).findFirst().orElseThrow();
+            Buildings.unload(colony, level.getServer());
+            helper.assertTrue(Buildings.all(colony).isEmpty(), "no saved building");
+            helper.assertTrue(colony.claim(UUID.fromString(path.substring("facilities/".length()))).isPresent(),
+                "the colony keeps the facility");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
@@ -188,8 +264,12 @@ public final class StandingBuildingsGameTests {
                 uninstall.run();
             }
             helper.assertTrue(Buildings.all(colony).isEmpty(), "refusals record nothing");
-            var broken = StandingBuildings.adopt(colony, level,
-                ResourceLocation.parse("folkways_core:blueprint/post_broken"), anchor, Rotation.NONE, "Broken");
+            var id = ResourceLocation.parse("folkways_core:blueprint/post_broken");
+            var failed = StandingBuildings.runOnBuilt(colony, level, id, anchor, Rotation.NONE, "Broken");
+            helper.assertValueEqual(failed.status(), Status.PROBLEMS, "hook failure");
+            helper.assertTrue(!failed.problems().isEmpty() && Buildings.all(colony).isEmpty(),
+                "reports the problem without saving a building");
+            var broken = StandingBuildings.adopt(colony, level, id, anchor, Rotation.NONE, "Broken");
             helper.assertValueEqual(broken.status(), Status.ADOPTED, "a broken script keeps the record");
             helper.assertValueEqual(broken.problems().size(), 1, "script problems " + broken.problems());
         } finally {
@@ -206,6 +286,9 @@ public final class StandingBuildingsGameTests {
         try {
             FolkwaysConfig.BUILDING_SCRIPTS.set(FolkwaysConfig.BuildingScripts.OFF);
             var anchor = place(level, helper.absolutePos(new BlockPos(3, 1, 3)), Rotation.NONE);
+            var skipped = StandingBuildings.runOnBuilt(colony, level, STATION, anchor, Rotation.NONE, "");
+            helper.assertValueEqual(skipped.status(), Status.DISABLED, "server policy");
+            helper.assertTrue(skipped.writes().isEmpty() && Buildings.all(colony).isEmpty(), "no side effects");
             var result = StandingBuildings.adopt(colony, level, STATION, anchor, Rotation.NONE, "Station");
             helper.assertValueEqual(result.status(), Status.ADOPTED, "recorded without its script");
             helper.assertTrue(only(helper, colony).ledger().isEmpty(), "script did not run");

@@ -1,13 +1,9 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
-import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Interests;
-import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.core.world.api.PersistentTags;
-import io.github.izakyl.folkways.core.world.api.WorldEvents;
 import io.github.izakyl.folkways.vanilla.world.GeometryCache;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +11,6 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -24,19 +19,18 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
-import net.minecraft.world.level.block.state.properties.SlabType;
-import net.minecraft.world.level.chunk.LevelChunk;
 
 /** Dining furniture integrations, separate from colony ingredient storage. */
 public final class DiningTables {
     public interface Table {
         boolean matches(ServerLevel level, BlockPos table);
+        default boolean matches(ServerLevel level, BlockPos table, BlockState state) {
+            return matches(level, table);
+        }
         Container inventory(ServerLevel level, BlockPos table);
         default boolean placeFood(ServerLevel level, BlockPos table, ItemStack actual, Direction facing) { return false; }
         default Optional<BlockState> sample() { return Optional.empty(); }
@@ -65,86 +59,10 @@ public final class DiningTables {
         state -> state.is(DINING_TABLES) || state.is(HOUSING_TABLES) || state.is(CHAIRS)
             || state.getBlock() instanceof StairBlock);
     private static final String SEAT_MARKER = "folkways_vanilla:dining_seat";
-    private record ChunkKey(ServerLevel level, int x, int z) { }
-    private record TableCell(BlockState state, boolean table) { }
-    private static final class TableChunk {
-        final LevelChunk chunk;
-        final Map<BlockPos, TableCell> cells = new HashMap<>();
-        final BlockWatch.Handle watch;
-        final int radius;
-
-        TableChunk(ServerLevel level, LevelChunk chunk, int radius, long interest) {
-            this.chunk = chunk;
-            this.radius = radius;
-            watch = BlockWatch.immediate(level, BlockWatch.Shape.cells(List.of()), interest, changes -> {
-                for (var change : changes) {
-                    if (change.rebuild()) {
-                        if (change.section() == null) {
-                            cells.clear();
-                        } else {
-                            cells.keySet().removeIf(at -> sectionIntersects(at, change.section()));
-                        }
-                    } else {
-                        cells.keySet().removeIf(at -> Math.abs(at.getX() - change.cell().getX()) <= radius
-                            && Math.abs(at.getY() - change.cell().getY()) <= radius
-                            && Math.abs(at.getZ() - change.cell().getZ()) <= radius);
-                    }
-                }
-                // Invalidated positions cease to be dependencies until queried again.
-                watchShape();
-            });
-        }
-
-        private boolean sectionIntersects(BlockPos at, SectionPos section) {
-            return ((at.getX() - radius) >> 4) <= section.x() && ((at.getX() + radius) >> 4) >= section.x()
-                && ((at.getY() - radius) >> 4) <= section.y() && ((at.getY() + radius) >> 4) >= section.y()
-                && ((at.getZ() - radius) >> 4) <= section.z() && ((at.getZ() + radius) >> 4) >= section.z();
-        }
-
-        void put(BlockPos at, TableCell cell) {
-            cells.put(at.immutable(), cell);
-            watchShape();
-        }
-
-        private void watchShape() {
-            watch.reshape(BlockWatch.Shape.around(cells.keySet(), radius));
-        }
-    }
-    private static final Map<ChunkKey, TableChunk> TABLE_CHUNKS = new LinkedHashMap<>(16, 0.75f, true);
-    private static boolean keepoutInstalled;
     private DiningTables() { }
-
-    /** Furniture remains reachable from beside it, but its top is never a work or walking footing. */
-    static synchronized void installKeepout() {
-        if (keepoutInstalled) { return; }
-        Keepouts.install(DiningTables.class, (level, x, y, z) -> level instanceof ServerLevel server
-            && keepout(server, new BlockPos(x, y - 1, z)));
-        WorldEvents.onChunkUnload((level, chunk) -> unloadChunk(level, chunk.getPos()));
-        WorldEvents.onUnload(DiningTables::unloadLevel);
-        keepoutInstalled = true;
-    }
-
-    static void unloadChunk(ServerLevel level, ChunkPos pos) {
-        TableChunk removed = TABLE_CHUNKS.remove(new ChunkKey(level, pos.x, pos.z));
-        if (removed != null) {
-            removed.watch.close();
-        }
-    }
-
-    static void unloadLevel(ServerLevel level) {
-        TABLE_CHUNKS.entrySet().removeIf(entry -> {
-            if (entry.getKey().level() != level) {
-                return false;
-            }
-            entry.getValue().watch.close();
-            return true;
-        });
-    }
 
     public static synchronized void register(ResourceLocation id, Table adapter) {
         if (TABLES.putIfAbsent(id, adapter) != null) { throw new IllegalArgumentException("duplicate dining table: " + id); }
-        TABLE_CHUNKS.values().forEach(chunk -> chunk.watch.close());
-        TABLE_CHUNKS.clear();
     }
     public static synchronized void registerSeat(ResourceLocation id, Seat adapter) {
         if (SEATS.putIfAbsent(id, adapter) != null) { throw new IllegalArgumentException("duplicate dining seat: " + id); }
@@ -183,48 +101,6 @@ public final class DiningTables {
         }
         return TABLES.values().stream().flatMap(adapter -> adapter.sample().stream()).findFirst();
     }
-    private static boolean taggedTable(BlockState state) {
-        return (state.is(DINING_TABLES) || state.is(HOUSING_TABLES))
-            && (!(state.getBlock() instanceof SlabBlock) || state.getValue(SlabBlock.TYPE) == SlabType.BOTTOM);
-    }
-
-    private static boolean keepout(ServerLevel level, BlockPos at) {
-        if (!level.isLoaded(at)) { return false; }
-        BlockState state = level.getBlockState(at);
-        if (taggedTable(state)) { return true; }
-        if (TABLES.isEmpty()) {
-            return false;
-        }
-        if (TABLES.values().stream().anyMatch(adapter -> !adapter.stable() || adapter.dependencyRadius() < 0)) {
-            return table(level, at);
-        }
-        int radius = TABLES.values().stream().mapToInt(Table::dependencyRadius).max().orElse(0);
-        int x = at.getX() >> 4;
-        int z = at.getZ() >> 4;
-        LevelChunk loaded = level.getChunkSource().getChunkNow(x, z);
-        if (loaded == null) { return false; }
-        ChunkKey key = new ChunkKey(level, x, z);
-        TableChunk chunk = TABLE_CHUNKS.get(key);
-        if (chunk == null || chunk.chunk != loaded) {
-            if (chunk != null) { chunk.watch.close(); }
-            long interest = TABLES.values().stream().mapToLong(Table::interests).reduce(0, (one, other) -> one | other);
-            chunk = new TableChunk(level, loaded, radius, interest);
-            TABLE_CHUNKS.put(key, chunk);
-            if (TABLE_CHUNKS.size() > 256) {
-                ChunkKey oldest = TABLE_CHUNKS.keySet().iterator().next();
-                TABLE_CHUNKS.remove(oldest).watch.close();
-            }
-        }
-        TableCell cached = chunk.cells.get(at);
-        if (cached != null && cached.state == state) { return cached.table; }
-        boolean found = false;
-        for (Table adapter : TABLES.values()) {
-            if (adapter.matches(level, at)) { found = true; break; }
-        }
-        chunk.put(at, new TableCell(state, found));
-        return found;
-    }
-
     static long geometryInterest() {
         long interest = FURNITURE | Interests.FLUID | Interests.CONTAINER
             | GeometryCache.FOOTING;
@@ -256,9 +132,12 @@ public final class DiningTables {
     public static boolean table(ServerLevel level, BlockPos at) {
         if (!level.isLoaded(at)) { return false; }
         var state = level.getBlockState(at);
-        if (taggedTable(state)) { return true; }
+        return state.is(DINING_TABLES) || state.is(HOUSING_TABLES) || matchesAdapter(level, at, state);
+    }
+
+    static boolean matchesAdapter(ServerLevel level, BlockPos at, BlockState state) {
         for (Table adapter : TABLES.values()) {
-            if (adapter.matches(level, at)) { return true; }
+            if (adapter.matches(level, at, state)) { return true; }
         }
         return false;
     }

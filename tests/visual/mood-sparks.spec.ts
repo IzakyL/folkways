@@ -8,7 +8,7 @@ import { seededOffThreadServer } from "../shared/harness/mod-settings";
 import { tracePath } from "../shared/harness/out-paths";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
-import { rigMove, rigStop } from "../promo/debug-rig";
+import { rigMove, rigStop } from "../shared/capture/debug-rig";
 
 type Resident = { colony: string; resident: string };
 

@@ -12,6 +12,8 @@ import io.github.izakyl.folkways.core.resident.api.Doing;
 import io.github.izakyl.folkways.core.resident.api.ResidentKind;
 import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
+import io.github.izakyl.folkways.vanilla.person.ambient.AmbientLife;
+import io.github.izakyl.folkways.vanilla.person.ambient.AmbientResidents;
 import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import io.github.izakyl.folkways.vanilla.person.look.LookPool;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
@@ -245,6 +247,39 @@ public class ResidentEntity extends ResidentPlatform implements WeaponHands {
         return LivingContent.moodExplanation(this);
     }
 
+    private AmbientLife ambient;
+    private Runnable interruptScene;
+
+    /** The life an add-on gave this resident in place of a colony's; see {@link AmbientResidents}. */
+    public Optional<AmbientLife> ambient() {
+        return Optional.ofNullable(ambient);
+    }
+
+    /** Makes this an ambient resident for good; do so before it is added to its level. */
+    public void ambient(AmbientLife life) {
+        if (ambient != null || colonyId().isPresent()) {
+            throw new IllegalStateException("resident already has a life of its own: " + getUUID());
+        }
+        ambient = java.util.Objects.requireNonNull(life);
+        interruptScene = AmbientResidents.install(this, life);
+    }
+
+    @Override
+    public boolean enlistable() {
+        return ambient == null;
+    }
+
+    // An ambient resident is put out anew by its add-on each time; a saved copy would come back without its life.
+    @Override
+    public boolean shouldBeSaved() {
+        return ambient == null && super.shouldBeSaved();
+    }
+
+    @Override
+    final boolean isAmbient() {
+        return ambient != null;
+    }
+
     private boolean handIsPresentation;
     private WeaponAttack weaponAttack;
 
@@ -395,6 +430,10 @@ public class ResidentEntity extends ResidentPlatform implements WeaponHands {
                 // Chunk tracking stops before setRemoved; this callback receives every actual removal.
                 if (!removed && level() instanceof ServerLevel serverLevel) {
                     removed = true;
+                    if (ambient != null) {
+                        interruptScene.run();
+                        ambient.removed(ResidentEntity.this, reason);
+                    }
                     colonyId().flatMap(id -> Colonies.of(serverLevel.getServer(), id))
                         .ifPresent(colony -> colony.removed(getUUID(), reason));
                 }
@@ -704,6 +743,10 @@ public class ResidentEntity extends ResidentPlatform implements WeaponHands {
         }
         mourned.run();
         if (level() instanceof ServerLevel serverLevel) {
+            if (ambient != null) {
+                interruptScene.run();
+                ambient.died(this, cause);
+            }
             // The obituary reaches only who carries the colony's book; the log keeps how and where for the rest.
             LOGGER.info("resident died id={} cause={} at={}, {}, {} in={}", getUUID(), cause.getMsgId(),
                 blockPosition().getX(), blockPosition().getY(), blockPosition().getZ(),

@@ -6,6 +6,6 @@ pluginManagement {
     }
 }
 
-ext.platformDirectory = file("mods/neoforge1211")
+ext.platformDirectory = file("mods/platform/neoforge1211")
 apply from: new File(platformDirectory, "projects.gradle")
-apply from: new File(platformDirectory, "../../gradle/modules.gradle")
+apply from: new File(platformDirectory, "../../../gradle/modules.gradle")

@@ -1,3 +1,4 @@
+import { gameVersion, target } from "../../shared/harness/platform.ts";
 import { chromium } from "playwright";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -142,7 +143,7 @@ function system(): Array<[string, string]> {
   const release = existsSync("/etc/os-release") ? readFileSync("/etc/os-release", "utf8").match(/^PRETTY_NAME="?([^"\n]*)/m)?.[1] : undefined;
   return [["CPU", cpu], ["Memory", `${Math.round(os.totalmem() / 2 ** 30 / 8) * 8} GB`],
     ["OS", (release ?? `${os.type()} ${os.release()}`).replace(/ LTS$/, "").replace(/^(\S+ \d+\.\d+)\.\d+$/, "$1")],
-    ["Minecraft", property("minecraft_version")], ["NeoForge", property("neoforge_version")], ["Java", property("java_release")]];
+    ["Minecraft", target().version], ["NeoForge", property("neoforge_version")], ["Java", String(gameVersion().java)]];
 }
 
 async function main() {

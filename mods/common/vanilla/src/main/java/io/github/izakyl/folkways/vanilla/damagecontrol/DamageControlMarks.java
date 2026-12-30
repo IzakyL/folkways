@@ -2,7 +2,7 @@ package io.github.izakyl.folkways.vanilla.damagecontrol;
 
 import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
+import io.github.izakyl.folkways.core.front.client.ColonyTools;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -41,7 +41,7 @@ public final class DamageControlMarks implements OverheadTools.Marks {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null
             || !minecraft.level.dimension().location().equals(packet.dimension())
-            || HeldBook.bound(minecraft.player).map(HeldBook::colonyId).filter(packet.colony()::equals).isEmpty()) {
+            || ColonyTools.colony(minecraft.player).filter(packet.colony()::equals).isEmpty()) {
             return;
         }
         MARKS.state = packet;

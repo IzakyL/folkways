@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
 /** An entity a squad keeps around, and the places beside it. The entity is looked up anew each time it is asked for. */
-record SquadAnchor(UUID target, UUID commander) {
+record SquadAnchor(UUID target, Optional<UUID> commander) {
     // Members leave the anchor itself this much room.
     private static final int CLEARANCE = 2;
     private static final int DROP = 16;

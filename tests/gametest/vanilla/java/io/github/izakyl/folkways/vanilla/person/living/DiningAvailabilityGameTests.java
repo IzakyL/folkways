@@ -1,12 +1,13 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts;
+import io.github.izakyl.folkways.core.world.api.Footing;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.ApproachCache;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,18 +67,16 @@ public final class DiningAvailabilityGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void eitherTableTagEnablesDiningAndKeepsTablesOutOfFootings(GameTestHelper helper) throws Exception {
+    public static void eitherTableTagEnablesDining(GameTestHelper helper) throws Exception {
         try (var fixture = new AvailabilityFixture()) {
+            BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+            helper.getLevel().setBlockAndUpdate(at, Blocks.EMERALD_BLOCK.defaultBlockState());
             for (String path : List.of("dining/tables", "housing/table")) {
                 fixture.tagged(path);
                 assertEnabled(helper);
                 helper.assertTrue(DiningTables.sample().orElseThrow().is(Blocks.EMERALD_BLOCK),
                     "either live table tag supplies the preview sample");
-                BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
-                helper.getLevel().setBlockAndUpdate(at, Blocks.EMERALD_BLOCK.defaultBlockState());
                 helper.assertTrue(DiningTables.table(helper.getLevel(), at), "either tag declares a table");
-                helper.assertFalse(Footing.withFeetAt(helper.getLevel(), at.above()),
-                    "tagged tabletops cannot be used as footing");
             }
             fixture.tagged(null);
             helper.assertFalse(DiningTables.anyTable(), "removing the final tagged table disables dining again");
@@ -91,6 +90,9 @@ public final class DiningAvailabilityGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void adaptersEnableDiningAndSamplesPreferLiveTags(GameTestHelper helper) throws Exception {
         try (var fixture = new AvailabilityFixture()) {
+            BlockPos at = helper.absolutePos(new BlockPos(2, 1, 2));
+            helper.getLevel().setBlockAndUpdate(at, Blocks.DIAMOND_BLOCK.defaultBlockState());
+            helper.assertTrue(Footing.withFeetAt(helper.getLevel(), at.above()), "ordinary blocks allow footing");
             DiningTables.register(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "test_available_table"),
                 new DiningTables.Table() {
                     public boolean stable() { return true; }
@@ -100,6 +102,8 @@ public final class DiningAvailabilityGameTests {
                     public Container inventory(ServerLevel level, BlockPos at) { return null; }
                 });
             assertEnabled(helper);
+            helper.assertFalse(Footing.withFeetAt(helper.getLevel(), at.above()),
+                "a new adapter immediately excludes tabletops even with empty tags");
             helper.assertTrue(DiningTables.sample().isEmpty(),
                 "an adapter without a sample enables dining but cannot supply its Ponder scene");
             DiningTables.register(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "test_table_sample"),
@@ -123,6 +127,39 @@ public final class DiningAvailabilityGameTests {
             }
             helper.assertTrue(DiningTables.sample().orElseThrow().is(Blocks.DIAMOND_BLOCK),
                 "clearing tags restores the adapter sample without restarting");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void cachedApproachesFollowTableAdaptersWithoutBlockWrites(GameTestHelper helper) throws Exception {
+        try (var fixture = new AvailabilityFixture(); var cache = new ApproachCache()) {
+            var level = helper.getLevel();
+            BlockPos at = helper.absolutePos(new BlockPos(3, 1, 3));
+            level.setBlockAndUpdate(at, Blocks.DIAMOND_BLOCK.defaultBlockState());
+            level.setBlockAndUpdate(at.east(), Blocks.STONE.defaultBlockState());
+            WorldPos target = WorldPos.of(level, at);
+            WorldPos top = WorldPos.of(level, at.above());
+            helper.assertTrue(cache.get(level, target).orElseThrow().cells().contains(top),
+                "the block initially supports a work stance");
+            class Table implements DiningTables.Table {
+                boolean enabled = true;
+                public boolean matches(ServerLevel world, BlockPos cell) {
+                    throw new AssertionError("footing should pass the supporting block state to the adapter");
+                }
+                public boolean matches(ServerLevel world, BlockPos cell, BlockState state) {
+                    return enabled && cell.equals(at) && state.is(Blocks.DIAMOND_BLOCK);
+                }
+                public Container inventory(ServerLevel world, BlockPos cell) { return null; }
+            }
+            var table = new Table();
+            DiningTables.register(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "test_live_table"), table);
+            var cells = cache.get(level, target).orElseThrow().cells();
+            helper.assertFalse(cells.contains(top), "the cached approach drops a newly registered tabletop");
+            helper.assertTrue(cells.contains(WorldPos.of(level, at.east().above())), "nearby ground remains available");
+            table.enabled = false;
+            helper.assertTrue(cache.get(level, target).orElseThrow().cells().contains(top),
+                "the stance returns when the adapter stops matching");
         }
         helper.succeed();
     }
@@ -155,7 +192,6 @@ public final class DiningAvailabilityGameTests {
                 tags.put(pair.getFirst(), pair.getSecond().stream().toList()));
             tables.clear();
             tagged(null);
-            DiningTables.installKeepout();
         }
 
         void tagged(String chosen) {

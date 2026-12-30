@@ -8,7 +8,9 @@ import io.github.izakyl.folkways.core.colony.api.ColonyLifecycle;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.colony.internal.Contributions;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.Delegation;
+import io.github.izakyl.folkways.core.front.api.DrawnFacilities;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.Fronts;
 import io.github.izakyl.folkways.core.front.api.Registering;
@@ -61,6 +63,8 @@ public final class ExtensionGameTests {
     private static final ResourceLocation LATE_PASSAGE = id("late_passage");
     private static final ResourceLocation FRONT = id("standalone_front");
     private static final Delegation ZONE = new Delegation(id("zone"), new Shape.Volume(64));
+    private static final Delegation PATH = new Delegation(id("route"), new Shape.Path(3),
+        new Schema(List.of(new Schema.Setting.Count("pace", "", id("pace"), 1, 5, 2))));
     private static final ResourceLocation SOURCES = id("direct_sources");
     private static final ResourceLocation SCOPED = id("scoped_state");
     private static final Map<UUID, List<Urge>> URGES = new HashMap<>();
@@ -101,7 +105,7 @@ public final class ExtensionGameTests {
     @SubscribeEvent
     public static void front(Registering event) {
         sharedEvent = event;
-        event.enrollment(FRONT, new Enrollment(List.of(ZONE), Schema.none()));
+        event.enrollment(FRONT, new Enrollment(List.of(ZONE, PATH), Schema.none()));
         event.residentLines(FRONT, colony -> Optional.of(new ResidentLines() {}));
     }
 
@@ -150,6 +154,102 @@ public final class ExtensionGameTests {
             uiClosed = true;
         }
         helper.assertTrue(sharedClosed && uiClosed, "retained events must reject late registration");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void anExtensionDrawsZonesAndPathsWithoutAPlayer(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        try {
+            var front = Fronts.of(colony);
+            BlockPos start = helper.absolutePos(new BlockPos(1, 1, 1));
+            BlockPos end = start.east(2);
+            var box = DrawnFacilities.zone(colony, level, ZONE.id(), end, start, Map.of()).orElseThrow();
+            helper.assertTrue(box.cells().equals(Set.of(start, start.east(), end)),
+                "a box must include both corners in either order");
+            var cells = Set.of(start.south(), end.south());
+            var sparse = DrawnFacilities.zone(colony, level, ZONE.id(), cells, Map.of()).orElseThrow();
+            helper.assertTrue(front.zone(sparse.id()).orElseThrow().cells().equals(cells),
+                "a zone drawn cell by cell must keep the gap");
+            var points = List.of(end, end.south(), start);
+            var route = DrawnFacilities.path(colony, level, PATH.id(), points, Map.of("pace", Value.of(4)))
+                .orElseThrow();
+            helper.assertTrue(front.path(route.id()).orElseThrow().points().equals(points)
+                    && front.drawn(route.id()).orElseThrow().count("pace") == 4,
+                "a route must keep its point order and chosen settings");
+            helper.assertTrue(front.erase(box.id()) && front.zone(box.id()).isEmpty()
+                    && front.erase(route.id()) && front.drawn(route.id()).isEmpty(),
+                "the usual erase operation must remove drawings and their settings");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void extensionsCanReuseMatchingDrawingsWithoutChangingThem(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        try {
+            BlockPos start = helper.absolutePos(new BlockPos(1, 1, 1));
+            BlockPos end = start.east(2);
+            var zone = DrawnFacilities.ensureZone(colony, level, ZONE.id(), end, start, Map.of()).orElseThrow();
+            var points = List.of(start, end);
+            var path = DrawnFacilities.path(colony, level, PATH.id(), points, Map.of()).orElseThrow();
+            long revision = colony.keptRevision(ColonyFront.KEEP);
+            ColonyFront.forget(colony.id());
+            var cells = Set.of(start, start.east(), end);
+            var sameZone = DrawnFacilities.ensureZone(colony, level, ZONE.id(), cells, Map.of()).orElseThrow();
+            var samePath = DrawnFacilities.ensurePath(colony, level, PATH.id(), points, Map.of("pace", Value.of(2)))
+                .orElseThrow();
+            helper.assertTrue(zone.created() && !sameZone.created() && sameZone.view().id().equals(zone.view().id()),
+                "the same cells must reuse a box after reopening the front");
+            helper.assertTrue(!samePath.created() && samePath.view().id().equals(path.id()),
+                "an explicit default must match an existing route with its default settings");
+            helper.assertTrue(colony.claims().size() == 2 && colony.keptRevision(ColonyFront.KEEP) == revision,
+                "reusing drawings must neither add holdings nor write settings");
+            var reversed = DrawnFacilities.ensurePath(colony, level, PATH.id(), List.of(end, start), Map.of())
+                .orElseThrow();
+            var faster = DrawnFacilities.ensurePath(colony, level, PATH.id(), points, Map.of("pace", Value.of(4)))
+                .orElseThrow();
+            helper.assertTrue(reversed.created() && faster.created() && colony.claims(PATH.id()).size() == 3
+                    && Fronts.of(colony).drawn(path.id()).orElseThrow().count("pace") == 2,
+                "different settings or point order must create distinct routes and leave the original untouched");
+            helper.assertTrue(Fronts.of(colony).erase(zone.view().id())
+                    && DrawnFacilities.ensureZone(colony, level, ZONE.id(), cells, Map.of()).orElseThrow().created(),
+                "erasing a drawing must allow it to be created again");
+            DrawnFacilities.zone(colony, level, ZONE.id(), cells, Map.of()).orElseThrow();
+            DrawnFacilities.path(colony, level, PATH.id(), points, Map.of()).orElseThrow();
+            helper.assertTrue(colony.claims(ZONE.id()).size() == 2 && colony.claims(PATH.id()).size() == 4,
+                "ordinary drawing must still allow identical zones and routes");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void extensionDrawingsRespectTheRegisteredShapeAndLimits(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        try {
+            BlockPos start = helper.absolutePos(new BlockPos(1, 1, 1));
+            helper.assertTrue(DrawnFacilities.zone(colony, level, ZONE.id(), start, start.east(64), Map.of()).isEmpty()
+                    && DrawnFacilities.zone(colony, level, ZONE.id(), Set.of(), Map.of()).isEmpty()
+                    && DrawnFacilities.zone(colony, level, PATH.id(), Set.of(start), Map.of()).isEmpty(),
+                "oversized, empty and wrongly shaped zones must be refused");
+            var points = List.of(start, start.east(), start.south(), start.west());
+            helper.assertTrue(DrawnFacilities.path(colony, level, PATH.id(), points, Map.of()).isEmpty()
+                    && DrawnFacilities.path(colony, level, PATH.id(), List.of(start), Map.of()).isEmpty()
+                    && DrawnFacilities.path(colony, level, ZONE.id(), points, Map.of()).isEmpty(),
+                "oversized, short and wrongly shaped paths must be refused");
+            helper.assertTrue(colony.claims().isEmpty(), "refused drawings must leave no holding");
+            var path = DrawnFacilities.path(colony, level, PATH.id(), points.subList(0, 2), Map.of()).orElseThrow();
+            helper.assertTrue(path.settings().count("pace") == 2, "missing parameters take the registered default");
+        } finally {
+            colony.raze();
+        }
         helper.succeed();
     }
 

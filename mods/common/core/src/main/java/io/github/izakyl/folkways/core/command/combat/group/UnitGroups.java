@@ -178,6 +178,10 @@ public final class UnitGroups {
 
     /** A complete existing squad keeps its identity; a partial selection becomes one new actual squad. */
     public UnitGroup attackSelection(List<Body> residents, Entity target, ServerPlayer commander) {
+        return attackSelection(residents, target, Optional.of(commander));
+    }
+
+    public UnitGroup attackSelection(List<Body> residents, Entity target, Optional<ServerPlayer> commander) {
         requireServerThread();
         List<Body> people = selection(residents);
         return apply(people, group -> group.startAttack(people, commands.attack(people, target, commander)));
@@ -274,9 +278,13 @@ public final class UnitGroups {
 
     /** Keep the selection around an entity until another order replaces this one. */
     public UnitGroup followSelection(List<Body> residents, Entity target, ServerPlayer commander) {
+        return followSelection(residents, target, Optional.of(commander.getUUID()));
+    }
+
+    public UnitGroup followSelection(List<Body> residents, Entity target, Optional<UUID> commander) {
         requireServerThread();
         List<Body> people = selection(residents);
-        var anchor = new SquadAnchor(target.getUUID(), commander.getUUID());
+        var anchor = new SquadAnchor(target.getUUID(), commander);
         return apply(people, group -> group.startFollow(anchor, people));
     }
 

@@ -32,7 +32,7 @@ if (mapped) {
     layers.add(new File(base, "minecraft/1.21.1"))
 }
 if (rootProject.inheritFabric) {
-    layers.add(new File(base, "fabric1211"))
+    layers.add(new File(base, "platform/fabric1211"))
     layers.add(new File(mods, "minecraft/26.1.2"))
 }
 if (game.startsWith("26.")) layers.add(new File(mods, "minecraft/26"))
@@ -56,7 +56,7 @@ def fabricPages = loader == "fabric" ? layout.buildDirectory.dir("generated/fabr
 if (fabricPages) {
     def adapted = tasks.register("prepareFabricPages", Sync) {
         if (mapped) dependsOn rootProject.prepareMappedSources
-        inputs.file(rootProject.file("../../gradle/shared-mod.gradle"))
+        inputs.file(new File(rootProject.repositoryDir, "gradle/shared-mod.gradle"))
         def lessons = !absent.containsKey("ponder")
         inputs.property("lessons", lessons)
         from(shared) {
@@ -85,7 +85,7 @@ def rendererSources = new File(mods, "minecraft/26.1.2/vanilla/src")
 def renderers = layout.buildDirectory.dir("generated/fabricRenderers").get().asFile
 if (project.name == "vanilla" && loader == "fabric" && rootProject.inheritFabric) {
     def prepare = tasks.register("prepareFabricRenderers", Sync) {
-        inputs.file(rootProject.file("../../gradle/shared-mod.gradle"))
+        inputs.file(new File(rootProject.repositoryDir, "gradle/shared-mod.gradle"))
         inputs.property("minecraft", game)
         from(rendererSources) {
             include "*/java/**/*.java"

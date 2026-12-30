@@ -17,6 +17,7 @@ const NETWORK_IMPORTS = [
   "com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour",
   "io.github.izakyl.folkways.vanilla.create.dispatch.DispatchContent",
   "io.github.izakyl.folkways.vanilla.create.dispatch.DispatchPresence",
+  "io.github.izakyl.folkways.vanilla.create.dispatch.NetworkHandover",
   "io.github.izakyl.folkways.core.shell.create.dispatch.PackageNetworks",
   "io.github.izakyl.folkways.core.vocation.api.Vocations",
   "io.github.izakyl.folkways.core.resident.api.Bodies",
@@ -279,10 +280,11 @@ if (adapter.desksOf(level, network).contains(desk) || !adapter.desksOf(level, ot
 }
 tickerLink.freqId = network;
 var dispatch = (DispatchPresence) colony.service(DispatchContent.ID, Object.class).orElseThrow();
-if (!dispatch.take(network)) throw new IllegalStateException("Network handover refused");
+var administrator = server.getPlayerList().getPlayerByName(args.string("player"));
+if (NetworkHandover.take(colony, network, administrator).refused()) throw new IllegalStateException("Network handover refused");
 if (!dispatch.holds(network)) throw new TaskException("refused", "dispatch took network " + network + " but does not hold it");
 // The network ships on its chain net, which is handed over on its own.
-if (!dispatch.takeChain(level, pos(chains.get(0))) && !dispatch.holdsChain(level, pos(chains.get(0)))) {
+if (NetworkHandover.takeChain(colony, level, pos(chains.get(0))).refused()) {
     throw new TaskException("refused", "dispatch did not take the chain net on");
 }
 return Sync.stamp(Map.of("ok", true, "network", network.toString()));

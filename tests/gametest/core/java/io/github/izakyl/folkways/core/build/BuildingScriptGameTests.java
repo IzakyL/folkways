@@ -268,7 +268,7 @@ public final class BuildingScriptGameTests {
                 UUID.randomUUID(), "Capture", level.getGameTime(),
                 StructureNbt.AirMeaning.EXCAVATE, 100).orElseThrow();
             var presence = colony.service(BuildContent.ID, BuildPresence.class).orElseThrow();
-            var raised = BuildPackets.raised(level, presence, shape, at.south(3), "blueprint:" + id,
+            var raised = Commissions.raised(level, presence, shape, at.south(3), "blueprint:" + id,
                 new CompoundTag(), Direction.NORTH, Marks.EMPTY, Optional.empty());
             helper.startSequence().thenWaitUntil(AsyncWait.until(helper, raised::isDone, "captured blueprint raised"))
                 .thenExecute(() -> {
@@ -404,7 +404,7 @@ public final class BuildingScriptGameTests {
         var id = ResourceLocation.parse("folkways_core:blueprint/" + (broken ? "post_broken" : "post_bed"));
         var shape = StructureNbt.toBlueprint(Templates.blueprint(id).orElseThrow(), level.registryAccess(),
             UUID.randomUUID(), "Bed", level.getGameTime(), StructureNbt.AirMeaning.EXCAVATE, 100).orElseThrow();
-        var raised = BuildPackets.raised(level, presence, shape, anchor, "blueprint:" + id,
+        var raised = Commissions.raised(level, presence, shape, anchor, "blueprint:" + id,
             new CompoundTag(), Direction.NORTH, Marks.EMPTY, Optional.empty());
         helper.startSequence().thenWaitUntil(AsyncWait.until(helper, raised::isDone, "blueprint raised"))
             .thenExecute(() -> {

@@ -141,10 +141,20 @@ public final class FoundingGameTests {
             helper.assertTrue(CurrentColony.of(player).isEmpty(), "the player starts with no colony");
             helper.assertTrue(Founding.admit(server, second, player.getUUID()), "the player joins");
             helper.assertValueEqual(CurrentColony.id(player), Optional.of(second.id()), "the colony acted for");
+            helper.assertTrue(!Founding.switchTo(player, first.id()), "a non-member cannot switch");
+            helper.assertValueEqual(CurrentColony.id(player), Optional.of(second.id()), "a refusal keeps the choice");
             helper.assertTrue(Founding.admit(server, first, player.getUUID()), "a member elsewhere joins too");
             helper.assertValueEqual(CurrentColony.id(player), Optional.of(second.id()), "the colony still acted for");
             helper.assertTrue(Charters.joined(server, player.getUUID()).size() == 2, "the player keeps both");
+            helper.assertTrue(Founding.switchTo(player, first.id()), "the player chooses another colony");
+            helper.assertValueEqual(CurrentColony.id(player), Optional.of(first.id()), "the new choice");
+            helper.assertTrue(Founding.switchTo(player, first.id()), "choosing the same colony again succeeds");
+            first.raze();
+            helper.assertValueEqual(CurrentColony.id(player), Optional.of(second.id()), "the remaining colony");
+            helper.assertTrue(!Founding.switchTo(player, first.id()), "an ended colony cannot be chosen");
+            helper.assertValueEqual(CurrentColony.id(player), Optional.of(second.id()), "the player still acts for it");
             second.raze();
+            helper.assertTrue(CurrentColony.id(player).isEmpty(), "the last colony ended");
             helper.assertTrue(!Founding.admit(server, second, UUID.randomUUID()), "an ended colony admits nobody");
         } finally {
             online.remove(player.getUUID());

@@ -2365,7 +2365,14 @@ public final class VehicleCommandGameTests {
     public static void vehicleCrewAndOwnershipRestoreAfterReload(GameTestHelper helper) {
         Scene f = new Scene(helper, "lav_150", 96, 64);
         f.bindDriver();
-        f.rule("0/" + f.vehicle.getGunName(0), WeaponRules.Mode.ORDERED);
+        var provider = Vehicles.of(f.vehicle).orElseThrow();
+        var key = "0/" + f.vehicle.getGunName(0);
+        var rule = new WeaponRules.Rule(WeaponRules.Mode.ORDERED, 32, false);
+        helper.assertTrue(provider.weaponRule(f.vehicle, key, rule).accepted(), "set a mounted weapon rule");
+        helper.assertFalse(provider.weaponRule(f.vehicle, "-1/" + f.vehicle.getGunName(0), rule).accepted(),
+            "unknown seat refused");
+        helper.assertFalse(provider.weaponRule(f.vehicle, "0/missing", rule).accepted(), "unknown weapon refused");
+        helper.assertValueEqual(provider.rules(f.vehicle), Map.of(key, rule), "only the valid override is stored");
         CompoundTag saved = new CompoundTag();
         helper.assertTrue(f.vehicle.save(saved), "native save includes recursive passengers");
         UUID bodyId = f.body.getUUID();
@@ -2385,9 +2392,7 @@ public final class VehicleCommandGameTests {
                     "colony ownership restores");
                 helper.assertTrue(passenger instanceof ResidentEntity resident && VehicleSeats.holds(restored, resident)
                     && Commands.commandable(resident), "stable seat lease restores and remains commandable");
-                helper.assertFalse(WeaponRules.read(restored.getPersistentData()
-                    .getCompound(WeaponRules.TAG)).isEmpty(),
-                    "weapon rules persist with the hull");
+                helper.assertValueEqual(provider.rules(restored).get(key), rule, "weapon rules persist with the hull");
                 helper.succeed();
             });
         });
@@ -3270,8 +3275,8 @@ public final class VehicleCommandGameTests {
         }
 
         void rule(String weapon, WeaponRules.Mode mode) {
-            vehicle.getPersistentData().put(WeaponRules.TAG,
-                WeaponRules.write(Map.of(weapon, new WeaponRules.Rule(mode, 0, false))));
+            helper.assertTrue(Vehicles.of(vehicle).orElseThrow()
+                .weaponRule(vehicle, weapon, new WeaponRules.Rule(mode, 0, false)).accepted(), "set weapon rule");
         }
 
         void ammo() {

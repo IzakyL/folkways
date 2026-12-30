@@ -12,11 +12,8 @@ import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.colony.charter.CharterRefusal;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
-import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyGround;
-import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -116,10 +113,7 @@ final class Razing {
         if (colony.isEmpty() || ColonyGround.razed(level, colony.get().id())) {
             return;
         }
-        List<UUID> keepers = Charters.of(level.getServer(), colony.get()).members();
         int sentOff = ColonyGround.raze(level, colony.get());
-        // Each keeper's book goes on to another colony they keep, or to none.
-        CurrentColony.refresh(level.getServer(), keepers);
         confirming = false;
         session.close();
         serverPlayer.displayClientMessage(

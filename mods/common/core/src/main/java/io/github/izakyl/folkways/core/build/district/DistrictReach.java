@@ -180,9 +180,10 @@ public final class DistrictReach {
     /** A road climbs in half steps: standing on a slab, a body's feet count in the cell above it. */
     public static boolean onHalfStep(ServerLevel level, BlockPos at) {
         BlockPos below = at.below();
-        var shape = level.getBlockState(below).getCollisionShape(level, below);
+        var state = level.getBlockState(below);
+        var shape = state.getCollisionShape(level, below);
         return !shape.isEmpty() && shape.max(net.minecraft.core.Direction.Axis.Y) >= 0.5D
-            && !Footing.forbidsStandingAbove(level.getBlockState(below))
+            && !Footing.forbidsStandingAbove(level, below, state)
             && Footing.isPassable(level, at) && Footing.isPassable(level, at.above());
     }
 

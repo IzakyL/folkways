@@ -94,7 +94,7 @@ public final class Containers {
         if (!level.isLoaded(pos)) {
             return Optional.empty();
         }
-        BlockState state = level.getBlockState(pos);
+        BlockState state = Loaded.state(level, pos);
         BlockEntity entity = blockEntity(level, pos).orElse(null);
         if (state.getBlock() instanceof ChestBlock && entity instanceof ChestBlockEntity chest) {
             if (state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) {
@@ -104,7 +104,7 @@ public final class Containers {
             if (!level.isLoaded(other)) {
                 return Optional.empty();
             }
-            BlockState adjacent = level.getBlockState(other);
+            BlockState adjacent = Loaded.state(level, other);
             if (adjacent.getBlock() == state.getBlock()
                     && adjacent.getValue(ChestBlock.TYPE) != ChestType.SINGLE
                     && adjacent.getValue(ChestBlock.TYPE) != state.getValue(ChestBlock.TYPE)
@@ -163,7 +163,7 @@ public final class Containers {
         if (!level.isLoaded(clicked)) {
             return clicked.immutable();
         }
-        BlockState state = level.getBlockState(clicked);
+        BlockState state = Loaded.state(level, clicked);
         if (!(state.getBlock() instanceof ChestBlock)
             || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) {
             return clicked.immutable();

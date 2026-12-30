@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.resident.api.WorkRule;
 import io.github.izakyl.folkways.core.transport.api.TransportPublication;
+import io.github.izakyl.folkways.core.transport.api.TransportTravel;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Stall;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -209,6 +210,11 @@ public final class Trial implements Colony {
     @Override
     public List<Workshop> workshopsIn(ResourceKey<Level> dimension) {
         return colony.workshopsIn(dimension);
+    }
+
+    @Override
+    public TransportTravel travel(ServerLevel level) {
+        return colony.travel(level);
     }
 
     @Override

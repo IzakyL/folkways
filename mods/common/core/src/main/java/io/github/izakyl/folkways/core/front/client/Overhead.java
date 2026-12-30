@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.front.client;
 
 import com.mojang.blaze3d.platform.Window;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -24,7 +23,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * The view from above: the camera let go of the player's eyes to fly where it is steered, and the book worked
- * with the mouse from there. The player stands where they were, and still has to hold the book.
+ * with the mouse from there. The player stays put and holds the book unless an extension keeps the view open.
  */
 public final class Overhead {
     /**
@@ -56,6 +55,7 @@ public final class Overhead {
     private static final OverheadLens LENS = new OverheadLens();
     private static OverheadBackdrop backdrop;
     private static OverheadLens.Angles alignmentStart;
+    private static Session session;
 
     public static void registerBackdrop(OverheadBackdrop map) {
         backdrop = map;
@@ -182,20 +182,70 @@ public final class Overhead {
         return minecraft.screen != null && !(minecraft.screen instanceof OverheadScreen);
     }
 
+    /** A handle to one view kept open by an extension. Use it on the client thread. */
+    public static final class Session {
+        private Session() {
+        }
+
+        public boolean active() {
+            return session == this;
+        }
+
+        /** Safe to repeat, even after the player or another extension opened a new view. */
+        public void release() {
+            if (active()) {
+                leave(Minecraft.getInstance());
+            }
+        }
+    }
+
+    /**
+     * Replaces the current view on the client thread, looking from the given spot at the focus.
+     * No book need be held, and neither the view key nor Escape closes it. Keep the returned handle
+     * to {@link Session#release() release} the view. Empty when there is no player or level.
+     */
+    public static Optional<Session> keep(Minecraft minecraft, Vec3 from, Vec3 focus) {
+        if (minecraft.player == null || minecraft.level == null) {
+            return Optional.empty();
+        }
+        leave(minecraft);
+        Session opened = new Session();
+        session = opened;
+        Vec3 look = focus.subtract(from);
+        open(minecraft, from, (float) Math.toDegrees(Math.atan2(-look.x, look.z)),
+            (float) Math.toDegrees(Math.atan2(-look.y, look.horizontalDistance())));
+        Overhead.focus = focus;
+        return Optional.of(opened);
+    }
+
+    /** Whether an extension keeps the view open. */
+    public static boolean kept() {
+        return session != null;
+    }
+
+    private static boolean allowed(LocalPlayer player) {
+        return kept() || ColonyTools.colony(player).isPresent();
+    }
+
     static void toggle(Minecraft minecraft) {
         if (on()) {
-            leave(minecraft);
+            if (!kept()) {
+                leave(minecraft);
+            }
             return;
         }
         LocalPlayer player = minecraft.player;
-        if (player == null || minecraft.level == null || minecraft.screen != null
-            || HeldBook.bound(player).isEmpty()) {
+        if (player == null || minecraft.level == null || minecraft.screen != null || !allowed(player)) {
             return;
         }
         // It starts up behind the player, looking down at where they stand.
         Vec3 back = Vec3.directionFromRotation(0.0F, player.getYRot()).scale(-RISE);
+        open(minecraft, player.getEyePosition().add(back.x, RISE, back.z), player.getYRot(), TILT);
+    }
+
+    private static void open(Minecraft minecraft, Vec3 at, float yaw, float pitch) {
         eye = new Marker(EntityType.MARKER, minecraft.level);
-        place(player.getEyePosition().add(back.x, RISE, back.z), player.getYRot(), TILT);
+        place(at, yaw, pitch);
         minecraft.setCameraEntity(eye);
         minecraft.setScreen(new OverheadScreen());
     }
@@ -216,6 +266,8 @@ public final class Overhead {
         CardDock.DOCK.reset();
         ControlMenus.reset();
         eye = null;
+        session = null;
+        BookTools.putAway();
         focus = null;
         subject = null;
         selectedCard = null;
@@ -228,7 +280,7 @@ public final class Overhead {
             return;
         }
         if (minecraft.player == null || minecraft.level != eye.level() || minecraft.getCameraEntity() != eye
-            || HeldBook.bound(minecraft.player).isEmpty()) {
+            || !allowed(minecraft.player)) {
             leave(minecraft);
             return;
         }
@@ -492,7 +544,7 @@ public final class Overhead {
      */
     public static boolean show(Minecraft minecraft, Vec3 spot) {
         LocalPlayer player = minecraft.player;
-        if (player == null || HeldBook.bound(player).isEmpty()) {
+        if (player == null || !allowed(player)) {
             return false;
         }
         if (minecraft.screen != null && !(minecraft.screen instanceof OverheadScreen)) {

@@ -397,6 +397,26 @@ public final class LivingEffectsGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void timeUnloadedIsNotTimeWithoutCompany(GameTestHelper helper) {
+        Mood mood = new Mood();
+        mood.remember(Mood.Kind.CHATTED, 4, 0);
+        for (long now = 0; now <= Mood.DAY; now += 200) { mood.step(now, 20, Rest.RESTED, 0, 0, false); }
+        double before = mood.value;
+        Mood reloaded = new Mood(); reloaded.load(Reader.of(mood.save()));
+        for (Mood away : List.of(mood, reloaded)) {
+            long back = 11L * Mood.DAY;
+            away.step(back, 20, Rest.RESTED, 0, 0, false);
+            helper.assertValueEqual(away.reasons.get("social"), 0, "ten days unloaded are not ten days alone");
+            helper.assertTrue(Math.abs(away.value - before) < 1, "nor do they shift the mood at once");
+            for (long now = back; now < back + Mood.DAY; now += 200) { away.step(now, 20, Rest.RESTED, 0, 0, false); }
+            helper.assertValueEqual(away.reasons.get("social"), 0, "two days lived without company are bearable");
+            away.step(back + Mood.DAY, 20, Rest.RESTED, 0, 0, false);
+            helper.assertValueEqual(away.reasons.get("social"), -4, "a longer time lived alone still weighs");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void moodHistoryIsBoundedAndSurvivesReload(GameTestHelper helper) {
         Mood mood = new Mood();
         mood.remember(Mood.Kind.CHATTED, 4, 10L * Mood.DAY);

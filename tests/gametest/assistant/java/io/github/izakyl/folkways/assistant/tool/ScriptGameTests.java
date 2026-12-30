@@ -192,7 +192,10 @@ public final class ScriptGameTests {
                         "glob returns full paths");
                 return expect(helper, fixture, host, "set(\"facilities/new/example\", {})",
                         "unknown_state_path", true);
-            });
+            }).thenCompose(ignored -> expect(helper, fixture, host,
+                "set('extensions/construction/raise', {})", "unknown_state_path", true))
+            .thenCompose(ignored -> expect(helper, fixture, host,
+                "Construction.raise()", "syntax_error", true));
         finish(helper, fixture, check);
     }
 

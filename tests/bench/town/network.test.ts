@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Lie, PIECE, Walk, clashes, piecesOf, planNetwork, selfCrossings, trackOf, type Network, type Pt, type Relief } from "./network.ts";
+import { Lie, type Relief } from "../../shared/terrain/relief.ts";
+import { PIECE, Walk, clashes, piecesOf, planNetwork, selfCrossings, trackOf, type Network, type Pt } from "./network.ts";
 
 // Gentle temperate land on a 16-block grid around the origin, with a mountain rising west of x = -420; `at` can sink a
 // lake into it or flatten the mountain.

@@ -123,8 +123,8 @@ public final class BuildingFacilityGameTests {
         var raised = Rounds.drawOnce(level, pattern, new Hint.Zone(anchor, anchor.east().south()), chosen,
             Direction.NORTH).thenCompose(once -> {
                 var drafted = (Rounds.Once.Drafted) once;
-                return BuildPackets.raised(level, presence, drafted.blueprint(), drafted.corner(),
-                    "pattern:" + patternId, BuildPackets.maintenance(chosen.save(), autoDamageControl),
+                return Commissions.raised(level, presence, drafted.blueprint(), drafted.corner(),
+                    "pattern:" + patternId, Commissions.maintenance(chosen.save(), autoDamageControl),
                     Direction.NORTH, drafted.marks(), Optional.empty());
             });
         helper.startSequence().thenWaitUntil(AsyncWait.until(helper, raised::isDone, "building raised"))

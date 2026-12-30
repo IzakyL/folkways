@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -80,7 +81,7 @@ public final class Ports {
 
     public static void registerItem(ResourceLocation owner, int priority, ItemResolver resolver) {
         Objects.requireNonNull(resolver, "resolver");
-        register(ResourceKind.ITEM, owner, priority, true, (level, at) -> {
+        register(ResourceKind.ITEM, owner, priority, true, part -> true, (level, at) -> {
             BlockPos pos = at.block(level);
             return resolver.at(level, pos)
                 .<Port<ItemStack>>map(port -> itemCheck.check(level, pos, priority, port))
@@ -111,7 +112,8 @@ public final class Ports {
         return current == null ? Optional.empty() : current.observation(at);
     }
 
-    private record Entry(ResourceLocation owner, int priority, boolean defaultItem, Resolver<?> resolver) {
+    private record Entry(ResourceLocation owner, int priority, boolean defaultItem,
+                         Predicate<String> maySupply, Resolver<?> resolver) {
     }
 
     private static final Map<ResourceKind<?>, ResourceKind<?>> KINDS = new ConcurrentHashMap<>(Map.of(
@@ -140,11 +142,18 @@ public final class Ports {
 
     public static <R> void register(ResourceKind<R> kind, ResourceLocation owner, int priority,
             Resolver<R> resolver) {
-        register(kind, owner, priority, false, resolver);
+        register(kind, owner, priority, part -> true, resolver);
+    }
+
+    /** The predicate must accept every part this resolver may supply. Discovery still asks all resolvers. */
+    public static <R> void register(ResourceKind<R> kind, ResourceLocation owner, int priority,
+            Predicate<String> maySupply, Resolver<R> resolver) {
+        register(kind, owner, priority, false, maySupply, resolver);
     }
 
     private static synchronized <R> void register(ResourceKind<R> kind, ResourceLocation owner, int priority,
-            boolean defaultItem, Resolver<R> resolver) {
+            boolean defaultItem, Predicate<String> maySupply, Resolver<R> resolver) {
+        Objects.requireNonNull(maySupply, "maySupply");
         Objects.requireNonNull(owner, "owner");
         Objects.requireNonNull(resolver, "resolver");
         if (!KINDS.containsKey(kind)) {
@@ -154,7 +163,7 @@ public final class Ports {
         if (next.stream().anyMatch(entry -> entry.owner().equals(owner))) {
             throw new IllegalStateException(owner + " already resolves " + kind + " ports");
         }
-        next.add(new Entry(owner, priority, defaultItem, resolver));
+        next.add(new Entry(owner, priority, defaultItem, maySupply, resolver));
         next.sort(Comparator.comparingInt(Entry::priority).reversed());
         Map<ResourceKind<?>, List<Entry>> all = new java.util.HashMap<>(resolvers);
         all.put(kind, List.copyOf(next));
@@ -175,7 +184,7 @@ public final class Ports {
         boolean item = kind.equals(ResourceKind.ITEM);
         boolean defaultPart = item && part.equals(part(kind));
         for (Entry entry : resolvers.getOrDefault(kind, List.of())) {
-            if (item && entry.defaultItem() != defaultPart) {
+            if ((item && entry.defaultItem() != defaultPart) || !entry.maySupply().test(part)) {
                 continue;
             }
             for (Port<R> port : ((Resolver<R>) entry.resolver()).at(level, pos)) {

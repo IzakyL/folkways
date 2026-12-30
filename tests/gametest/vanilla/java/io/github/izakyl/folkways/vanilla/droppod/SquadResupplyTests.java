@@ -14,10 +14,18 @@ import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysPlayerAttachments;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
+import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
+import io.github.izakyl.folkways.core.work.api.Need;
+import io.github.izakyl.folkways.core.work.api.NodeSpec;
+import io.github.izakyl.folkways.core.work.api.Outcome;
+import io.github.izakyl.folkways.core.work.api.PersonalSupply;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
+import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.core.work.api.Workload;
+import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
@@ -30,6 +38,8 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -113,6 +123,22 @@ public final class SquadResupplyTests {
         var roof = WorldPos.of(level, member.blockPosition());
         var inside = WorldPos.of(level, hauler.blockPosition());
         var crate = WorldPos.of(level, landing);
+        var owner = ResourceLocation.fromNamespaceAndPath("folkways_test", "quiver");
+        var refill = NodeSpec.of(UUID.randomUUID(), owner, WorkSite.on(member), Stances.WHEREVER, Workload.Once.of(0))
+            .needs(new Need(ItemSpec.of(Items.ARROW), 3, true)).done();
+        var quiver = new PersonalSupply() {
+            int arrows;
+
+            public NodeSpec spec() {
+                return refill;
+            }
+
+            public Outcome commit(ServerLevel world, Worker who) {
+                helper.assertValueEqual(who.resident().id(), member.id(), "the member fills their own quiver");
+                arrows += who.supplied().stream().filter(stack -> stack.is(Items.ARROW)).mapToInt(ItemStack::getCount).sum();
+                return Outcome.done();
+            }
+        };
         helper.startSequence().thenWaitUntil(() -> {
             var graph = ColonyWays.published(colony.id(), level);
             helper.assertTrue(graph.isPresent(), "the colony publishes its ways");
@@ -137,6 +163,11 @@ public final class SquadResupplyTests {
             .thenExecute(() -> {
                 helper.assertTrue(member.distanceToSqr(pod) < 36, "the member walked to the pod");
                 helper.assertValueEqual(pod.supplies().countItem(Items.ARROW), 8, "only the requested arrows moved");
+                colony.submit(owner, level.dimension(), Grown.of(quiver), (id, how) -> { });
+            }).thenWaitUntil(() -> helper.assertValueEqual(quiver.arrows, 3, "the add-on receives its supplies"))
+            .thenExecute(() -> {
+                helper.assertValueEqual(pod.supplies().countItem(Items.ARROW), 5, "the receipt drew from the pod");
+                helper.assertValueEqual(member.pack().count(Items.ARROW), 8, "receipt goods did not enter the pack");
             }).thenSucceed();
     }
 

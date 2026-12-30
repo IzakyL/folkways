@@ -34,16 +34,30 @@ public final class CurrentColony {
 
     // The chosen colony while the player still keeps it.
     public static Optional<Colony> of(ServerPlayer player) {
+        return PlayerChoice.get(player).flatMap(id -> kept(player, id));
+    }
+
+    private static Optional<Colony> kept(ServerPlayer player, UUID id) {
         MinecraftServer server = player.getServer();
-        return PlayerChoice.get(player)
-            .filter(id -> !Colonies.razed(server, id))
-            .flatMap(id -> Colonies.of(server, id))
-            .filter(colony -> Charters.member(server, colony, player.getUUID()));
+        if (Colonies.razed(server, id)) {
+            return Optional.empty();
+        }
+        return Colonies.of(server, id).filter(colony -> Charters.member(server, colony, player.getUUID()));
     }
 
     public static void choose(ServerPlayer player, Colony colony) {
-        PlayerChoice.set(player, Optional.of(colony.id()));
+        choose(player, colony.id());
+    }
+
+    public static boolean choose(ServerPlayer player, UUID colony) {
+        if (kept(player, colony).isEmpty()) {
+            return false;
+        }
+        if (PlayerChoice.get(player).filter(colony::equals).isEmpty()) {
+            PlayerChoice.set(player, Optional.of(colony));
+        }
         tell(player);
+        return true;
     }
 
     // A colony the player no longer keeps gives way to one they still do, or to none.

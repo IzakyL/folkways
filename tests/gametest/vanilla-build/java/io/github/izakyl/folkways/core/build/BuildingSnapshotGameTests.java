@@ -67,7 +67,7 @@ public final class BuildingSnapshotGameTests {
                 UUID.randomUUID(), "Snapshot", level.getGameTime(), StructureNbt.AirMeaning.EXCAVATE, 100)
                 .orElseThrow();
             var presence = colony.service(BuildContent.ID, BuildPresence.class).orElseThrow();
-            var raised = BuildPackets.raised(level, presence, shape, at.south(3), "blueprint:" + id,
+            var raised = Commissions.raised(level, presence, shape, at.south(3), "blueprint:" + id,
                 new CompoundTag(), Direction.NORTH, Marks.EMPTY, Optional.empty());
             helper.startSequence().thenWaitUntil(AsyncWait.until(helper, raised::isDone, "blueprint raised"))
                 .thenExecute(() -> {

@@ -19,12 +19,13 @@ Each project composes four source directories under `mods/`. Keep saves separate
 | `common/<module>` | Shared Java 17 gameplay, including Labor, planning, reservations, production, UI and scripts |
 | `minecraft/<version>/<module>` | Game signatures, item formats, codecs, rendering and recipe data |
 | `loader/<loader>/<module>` | Registration, event dispatch, networking and loader-specific hooks |
-| `<platform>/<module>` | Dependencies, metadata and exceptions specific to one game and loader combination |
+| `platform/<platform>/<module>` | Dependencies, metadata and exceptions specific to one game and loader combination |
 
 Minecraft 1.20.1 and 1.21.1 skip Stonecutter. Fabric 1.21.11, Fabric 26.4.1 and NeoForge 26.1.2
 use Stonecutter to preprocess shared code, the 1.21.1 game adapters and the selected loader in a separate build
 directory. The two newer Fabric ports also reuse the Fabric 1.21.1 adapters and the game adapters in
 `minecraft/26.1.2`. Use Stonecutter for mechanical API changes and small adapters for changes in behavior.
+Its replacement rules live in `gradle/stonecutter/rules/`, with those for a single game version in `rules/<version>/`.
 Declare each overlapping Java path in the module's `platformOverrides`. The last matching layer wins.
 `checkSourceLayout` compares the compiler inputs with the full original source trees and rejects missing
 files and undeclared or stale overrides. Keep the planner, orders and resident behavior shared.
@@ -119,7 +120,7 @@ affects other systems through contributions.
 - **State is the world.** A facility judges itself only from the blocks and readings it involves. When they are
   missing or wrong it reports an `invalidReason`, submits no nodes and publishes no contributions, but stays
   registered and recovers once the cause is gone. A failed routine is resubmitted and replans from fresh readings.
-  Drawn facilities are removed only by explicit deletion on their card, by the AI agent or by a script.
+  Drawn facilities stay until a player, the AI agent, a script or an add-on explicitly removes them.
 - **Levels.** Residents and facilities are each filed in a tree of groups, like files in folders. A setting is taken
   from the nearest level that has it: the member, its groups from the inside out, then the whole colony. For residents
   these are equipment, working hours, threat response and work rules (`ResidentSettings`, with each resident's own work
@@ -152,6 +153,11 @@ affects other systems through contributions.
   definitions (`DefinedFacilities`), including those a blueprint adds in `on_built`, from blocks recognized as
   workstations (`Prefabs`) and from entities or services such as minecarts, trains and build orders
   (`RuntimeFacilities`).
+- **Registering facilities from code.** `BlockEnrollment` registers a block or point once, even if an add-on calls
+  it again, and can sweep a box for selected kinds. Each successful call to `DrawnFacilities.zone` or
+  `DrawnFacilities.path` creates a new holding. Keep its id to look it up or erase it through `Fronts.of(colony)`.
+  For retries, `ensureZone` and `ensurePath` reuse a match by kind, world positions and effective settings.
+  A match may belong to a player. Check `created()` before adding the id to a cleanup list.
 - **Operation cards.** A facility definition binds controls to routines and chooses which routines its card offers.
   Linking a station or labelling a block in a pattern does not generate an operation card. Loaded trains and carts
   only supply parts: the same train can supply a drive and cargo ports while a facility offers only the loading
@@ -202,6 +208,27 @@ Founding.enroll(colony, resident);                      // a loaded resident of 
 
 A colony with no members already works. Joining one never costs a player the colonies they keep, and one handed to a
 team admits nobody except through the team. The mod remembers the colony's id so that it starts it only once.
+`Founding.switchTo` lets a player act for a colony they already belong to. When `Colony.raze` ends a colony, its
+active members switch to another colony they keep, if any.
+
+Vanilla's `Settlers.admit` brings in a waiting settler under the usual immigration rules. The add-on can choose
+where they arrive or let Vanilla find a place near the colony's holdings.
+
+### Residents without a colony
+
+A place an add-on keeps account of by itself, such as a distant settlement, can still have people to be seen in it.
+`AmbientResidents` in Vanilla's `person/ambient` puts out a resident who only looks alive:
+
+```java
+AmbientResidents.spawn(level, position, id, life);      // the id fixes its name and look
+interface AmbientLife { Optional<AmbientScene> next(ResidentEntity resident); }   // where to stand, doing what, for how long
+```
+
+The add-on decides hours, trades and places; Folkways has the resident walk there, go through the motions, sleep, and
+fight or flee. It uses up and makes nothing, no colony can take it in, and it is never saved: the add-on puts it out
+when its place loads and discards it when the place stops ticking. Only its death is real.
+`AmbientLife.finished` reports completion, interruption or an unreachable destination for each scene.
+`died` reports a confirmed death and `removed` reports departure from the level, including unloading.
 
 ## Systems built on the foundations
 
@@ -210,15 +237,19 @@ team admits nobody except through the team. The mod remembers the colony's id so
 `core/travel` keeps a way graph (`WayGraph`) for each colony: `Waypoints` places and links points where residents walk,
 and `Roaming` explores and prunes. Facility contributions add hop edges and change which edges can be used. Edges are
 timed at real walking speed, faster on blocks in the `folkways_core:fast_walk` tag, so residents prefer paving; block
-changes retire the edges they affect.
+changes retire the edges they affect. `Colony.travel` captures a read-only view for comparing travel
+times. An unexplored route gives `Later` and the query starts no exploration.
 
 Walking on foot (`Walking` in `core/work/support/walk`) belongs to Core, so every resident kind can name it. Riding,
 carts and the search for air stay in Vanilla. `Legwork` is where a module says which trade a doing's walking trains.
 
 The planner groups work by connected regions of the way graph. Residents work and move goods only within their
 region. A store or job with unexplored footings is not ruled out, so that someone sets off and explores them. A crossing
-joins regions as soon as it appears. A short grace period keeps a temporary gap from disrupting plans. Under squad control, residents fetch personal supplies themselves from the nearest suitable store in their
-region. If none has what they need, the need stays unmet.
+joins regions as soon as it appears. A short grace period keeps a temporary gap from disrupting plans.
+
+Under squad control, residents fetch personal supplies from the nearest suitable store in their region. If none has
+what they need, the need stays unmet. A `PersonalSupply` node lets the resident use the goods at pickup, for example
+to fit a part. Its owner asks again for any shortfall.
 
 ### Stores
 
@@ -226,6 +257,9 @@ A colony's stores are the containers it holds under `ColonyStores.ID`. `core/sto
 usable one to the planner and shows what it holds, and `core/inventory` does the observing and the transfers. Any
 resident that hauls can use them, whichever modules are installed. Gameplay modules build on the same stores: Vanilla
 crafts at a store with a workstation upgrade and keeps stock orders per store.
+
+In Vanilla's Create integration, `NetworkHandover` lets a colony take on or give back package networks and chain
+nets separately. Create still checks the administrator's rights for a package network.
 
 What a resident carries falls into three parts, told apart by count and never by pack cell, so one stack may hold some
 of each. Nothing about it is saved on the items or the pack:
@@ -241,6 +275,22 @@ of each. Nothing about it is saved on the items or the pack:
 In `core/command/combat/group`, `UnitGroup` keeps the squad ID, roster, formation and vehicles carrying members.
 `UnitGroups.form` reuses an exact roster or moves the selected members into a new squad without issuing an order.
 Only disbanding a squad or removing its last member deletes it.
+
+`SquadOrders` in `core/command/api` lets a server add-on form and command squads without a player. Residents in a
+player's selection or shortcuts are unavailable. The add-on can cancel its own order without disbanding the squad
+or interrupting a later order. `Vehicles.Provider.weaponRule` changes one mounted weapon's rule while leaving the
+others free to inherit their profile's settings.
+
+Players and add-ons share `UnitGroups` and the squad card's progress. `Order.status()` reports the phase,
+end reason and failed members. `SquadOrders.find` retrieves a live extension order by squad and order IDs.
+Only membership survives a restart. Check `members` and `idleRoster` before issuing a fresh order.
+
+`Targets` allows explicit attacks on residents of other colonies. Different colonies do not automatically
+fight. `ColonyDamage.sameColony` checks for any shared membership, including for players in multiple colonies.
+Damage from an ally is blocked even if a projectile was marked for another colony.
+
+On the client, `Overhead.keep` opens the usual tools without a held book. The returned session can release
+only its own view. Server requests still require the player's authority over the selected colony.
 
 A squad takes one order at a time. `GroupCommand` tracks each member's progress independently, so a blocked
 member cannot hold up the others at a waypoint. `AreaLoot` assigns each target to one member at a time.
@@ -268,8 +318,20 @@ live under Vanilla's `folkways/pattern/`. `BuildOrders` and `BuildSite` break a 
 `CreativePrinting` places blocks directly in Creative mode. Damage control (`MaintenanceOrders`) repairs against a
 recorded baseline, and a finished construction gets a damage control zone by default. `Buildings` keeps a light record
 of each finished construction for its drawing's `on_built` script, whose changes can be undone and rerun.
-Add-ons call `StandingBuildings.adopt` (`core/build/api`) to record a structure that already stands, such as one placed
-by worldgen, against its blueprint and run that script. Finding the structure and choosing the colony are up to them.
+
+Add-ons use `core/build/api` to manage construction on the server.
+
+- `Construction.commission` files a library blueprint or pattern for the builders. `Construction.raise` places it
+  over server ticks without builders or materials.
+  The order and building share an ID. Use `Construction.lookup` for the order card's progress,
+  `completion` to await a result and `cancel` to stop a pending order. After a reload, subscribe again by ID.
+- For a structure that already stands, `StandingBuildings.adopt` checks it against the blueprint, keeps a building
+  record and runs `on_built` if server policy allows. The record prevents repeat adoption. Under the same checks,
+  `StandingBuildings.runOnBuilt` runs only the hook with `b.id == None`. It creates no record and provides no
+  automatic undo or deduplication. The caller keeps the returned state paths for cleanup. Successful writes
+  remain even if a later write fails.
+- `Demolition.queue` sends residents to dismantle a recorded building. `Demolition.removeNow` clears it immediately.
+  Both retire the record and undo its script changes on acceptance, leaving shared and changed blocks in place.
 
 ### Ship controls
 
@@ -311,7 +373,8 @@ can update incrementally instead of rescanning. Changes that are not block write
 Resident numbers change through `Effects`, a ledger of modifiers that each name their source. Mood, opinions and
 relationship standings are derived from current situations and remembered experiences; only experiences, the housing
 of the last sleep, family ties and two trait IDs are saved. Talk only renders these outcomes, drawing on recent events
-that domains record in Core's in-memory `ColonyTopics` log.
+that domains record in Core's in-memory `ColonyTopics` log. Each speaker in a `Residents.Chat` can draw on a different
+source registered through `Residents.install`. Each source supplies only facts the colony may share with its members.
 
 ### State tree and scripts
 
@@ -324,6 +387,11 @@ nodes/<name>        fields/<name>   residents/…   …
 
 Writes go into a `StateDraft` for preview and apply once confirmed; a `Scope` limits what may be written. The
 agent's tools, buildings' `on_built` scripts and the Starlark runtime (`core/script`) all use this tree.
+
+Trusted server-side Java code can use `StateContext.forExtension(colony, id, origin, scope)` without a player.
+The id identifies the add-on, the scope limits writes, and operations requiring a player still need one. Assistant tools
+and client requests have no access to this context or other privileged Java entry points. On the client,
+`AssistantClient.prefill` opens a draft question with an optional selection box for the player to edit and send.
 
 ## Persistence
 

@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.transport.api.TransportTravel;
 import io.github.izakyl.folkways.core.travel.api.TravelSources;
 import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
 import io.github.izakyl.folkways.core.travel.internal.Faring;
@@ -44,16 +45,27 @@ public final class PointTravelGameTests {
     public static void aNativePointCanBeReachedOnDemandAndReleased(GameTestHelper helper)
             throws ReflectiveOperationException {
         try (var rig = new Rig(helper)) {
+            var start = WorldPos.of(rig.level, rig.body.blockPosition());
+            var kind = rig.body.routeKind();
+            var initial = rig.colony.travel(rig.level);
+            helper.assertTrue(initial.estimate(kind, start, rig.at, rig.level.getGameTime()) instanceof TransportTravel.Later
+                && ColonyWays.published(rig.colony.id(), rig.level).isEmpty(), "querying does not create the graph");
             ColonyWays.advance(rig.data, rig.level);
             var held = rig.colony.hold(OWNER, new Claimed.Point(rig.at)).orElseThrow();
             ColonyWays.advance(rig.data, rig.level);
             Set<BlockPos> workable = Reach.workableCells(rig.level, rig.at.cell());
             BlockPos goal = workable.stream().filter(feet -> feet.getY() == rig.body.blockPosition().getY())
                 .min(Comparator.comparingDouble(feet -> feet.distSqr(rig.body.blockPosition()))).orElseThrow();
-            Faring route = answering(rig.data, rig.level).journey(rig.body.resident(),
-                WorldPos.of(rig.level, rig.body.blockPosition()), Set.of(WorldPos.of(rig.level, goal)));
+            var destination = WorldPos.of(rig.level, goal);
+            Faring route = answering(rig.data, rig.level).journey(rig.body.resident(), start, Set.of(destination));
             helper.assertTrue(route instanceof Faring.Yes yes && yes.by().ticks() > 0,
                 "the actual path engine finds a walking journey to the composter's real working footing: " + route);
+            var latest = rig.colony.travel(rig.level);
+            helper.assertTrue(latest.estimate(kind, start, destination, rig.level.getGameTime())
+                    instanceof TransportTravel.Yes trip && trip.ticks() > 0,
+                "a fresh view prices the newly explored walk");
+            helper.assertTrue(initial.estimate(kind, start, destination, rig.level.getGameTime())
+                instanceof TransportTravel.Later, "the earlier view remains a snapshot");
             ColonyWays.advance(rig.data, rig.level);
             helper.assertTrue(rig.level.getBlockEntity(rig.at.cell()) == null
                     && rig.level.getBlockState(rig.at.cell()).getValue(ComposterBlock.LEVEL) == 5,

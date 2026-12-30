@@ -115,16 +115,7 @@ public final class ResidentArrivalGameTests {
         var level = helper.getLevel();
         Colony colony = Colonies.mint(level.getServer());
         try {
-            BlockPos foot = helper.absolutePos(new BlockPos(1, 1, 1));
-            level.setBlock(foot, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST), 2);
-            level.setBlock(foot.east(), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST)
-                .setValue(BedBlock.PART, BedPart.HEAD), 2);
-            colony.hold(LivingContent.BED, new Claimed.Block(WorldPos.of(level, foot))).orElseThrow();
-            BlockPos chest = helper.absolutePos(new BlockPos(4, 1, 1));
-            level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
-            ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.BREAD, 64));
-            WorldPos store = WorldPos.of(level, chest);
-            colony.stores(PersonContent.ID, level.dimension(), List.of(store));
+            WorldPos store = supplyOneBed(helper, colony);
             ColonyData data = ColonyData.find(level.getServer(), colony.id()).orElseThrow();
             data.inventory().advance(level, data.works(), Map.of());
             var food = LivingContent.settlerNeeds(colony, level.getServer()).stream()
@@ -142,7 +133,7 @@ public final class ResidentArrivalGameTests {
             data.inventory().changed(Stash.at(store));
             helper.assertFalse(colony.inventory().snapshot().coverage().complete(), "dirty food is incomplete");
             var asked = new Endorsement.Called(colony, colony.view(level),
-                helper.makeMockPlayer(GameType.SURVIVAL), foot, PersonBody.ID);
+                helper.makeMockPlayer(GameType.SURVIVAL), helper.absolutePos(new BlockPos(1, 1, 1)), PersonBody.ID);
             var answer = new Immigration().answer(asked).orElseThrow();
             helper.assertTrue(answer instanceof Endorsed.Pending,
                 "last-known sufficient food waits while coverage is incomplete");
@@ -151,6 +142,57 @@ public final class ResidentArrivalGameTests {
             helper.assertTrue(queue.waiting() == waiting - 1 && !colony.residents().isEmpty(),
                 "the pending admission retries after the observation is published");
         } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void settlersWaitAndRecheckTheirLandingWithoutAPlayer(GameTestHelper helper) throws Exception {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        try {
+            BlockPos at = helper.absolutePos(new BlockPos(3, 1, 3));
+            level.setBlockAndUpdate(at.below(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState());
+            helper.assertValueEqual(Settlers.admit(colony, level, at).refusal().orElseThrow().key(),
+                Notice.of(ImmigrationRefusal.NOBODY_WAITING).key(), "a call without a player needs a waiting settler");
+
+            WorldPos store = supplyOneBed(helper, colony);
+            var data = ColonyData.find(level.getServer(), colony.id()).orElseThrow();
+            data.inventory().advance(level, data.works(), Map.of());
+            var people = colony.service(PersonContent.ID, PersonPresence.class).orElseThrow();
+            var field = PersonPresence.class.getDeclaredField("settlers");
+            field.setAccessible(true);
+            var queue = (SettlerQueue) field.get(people);
+            long now = level.getServer().overworld().getDayTime();
+            queue.gather(now - FolkwaysVanillaConfig.settlerIntervalTicks(), 0);
+            queue.gather(now, 0);
+            helper.assertValueEqual(Settlers.waiting(colony), 1, "one waiting settler");
+
+            data.inventory().changed(Stash.at(store));
+            helper.assertTrue(Settlers.admit(colony, level, at) instanceof Attempt.Pending, "food is being counted");
+            level.setBlockAndUpdate(at.above(), Blocks.STONE.defaultBlockState());
+            data.inventory().advance(level, data.works(), Map.of());
+            people.tick(level.getServer());
+            helper.assertTrue(colony.residents().isEmpty(), "the retry checks clearance again");
+            helper.assertValueEqual(Settlers.waiting(colony), 1, "blocked arrivals keep their place");
+
+            level.setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState());
+            data.inventory().changed(Stash.at(store));
+            helper.assertTrue(Settlers.admit(colony, level, at) instanceof Attempt.Pending, "a new request can wait");
+            data.inventory().advance(level, data.works(), Map.of());
+            people.tick(level.getServer());
+            helper.assertValueEqual(Settlers.waiting(colony), 0, "one place consumed");
+            helper.assertValueEqual(colony.residents().size(), 1, "one resident admitted automatically");
+            helper.assertValueEqual(resident(level, colony.residents().getFirst().id()).blockPosition(), at,
+                "the supplied arrival site survives a retry");
+            helper.assertTrue(LivingContent.arrivalBeds(colony, level.getServer()).isEmpty(), "bed assigned");
+        } finally {
+            for (var who : colony.residents()) {
+                resident(level, who.id()).discard();
+            }
             colony.raze();
         }
         helper.succeed();
@@ -283,6 +325,21 @@ public final class ResidentArrivalGameTests {
             second.raze();
         }
         helper.succeed();
+    }
+
+    private static WorldPos supplyOneBed(GameTestHelper helper, Colony colony) {
+        var level = helper.getLevel();
+        BlockPos foot = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(foot, Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST), 2);
+        level.setBlock(foot.east(), Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.EAST)
+            .setValue(BedBlock.PART, BedPart.HEAD), 2);
+        colony.hold(LivingContent.BED, new Claimed.Block(WorldPos.of(level, foot))).orElseThrow();
+        BlockPos chest = helper.absolutePos(new BlockPos(4, 1, 1));
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.BREAD, 64));
+        WorldPos store = WorldPos.of(level, chest);
+        colony.stores(PersonContent.ID, level.dimension(), List.of(store));
+        return store;
     }
 
     private static ResidentEntity spawn(GameTestHelper helper) {

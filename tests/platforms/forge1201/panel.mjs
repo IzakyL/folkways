@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { targets } from "../../shared/harness/platform.ts";
 import { launchPair } from "@izakyl/blockwright-client";
 import { readPanel } from "../../ldlib2/index.ts";
 import { defineTask, screen, input, javaTask, minecraft, player, tick, world } from "@izakyl/blockwright-minecraft";
@@ -75,7 +76,7 @@ export async function runScenario() {
   const agentMod = process.env.FORGE_AGENT;
   const id = randomUUID();
   const pair = await launchPair({
-    config: "blockwright-forge.toml",
+    config: targets.forge1201.config,
     loader: "forge",
     server: { agentMod, instance: `panel-server-${id}` },
     client: { agentMod, instance: `panel-client-${id}` },

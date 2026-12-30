@@ -106,6 +106,11 @@ public interface Body {
         return state().colony();
     }
 
+    /** Whether a colony may take this body in at all, whoever asks. */
+    default boolean enlistable() {
+        return true;
+    }
+
     default void joinColony(UUID colony) {
         state().bindTo(colony);
         enrolled();

@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.world.api.Loaded;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
@@ -35,7 +36,7 @@ public record ContainerFacility(WorldPos site, FacilityExtent body, Set<WorldPos
     public static Collection<WorldPos> chestCells(ServerLevel level, WorldPos at) {
         if (at.in(level) && level.isLoaded(at.block(level))) {
             BlockPos pos = at.block(level);
-            var state = level.getBlockState(pos);
+            var state = Loaded.state(level, pos);
             if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
                 return List.of(at, WorldPos.of(level, pos.relative(ChestBlock.getConnectedDirection(state))));
             }

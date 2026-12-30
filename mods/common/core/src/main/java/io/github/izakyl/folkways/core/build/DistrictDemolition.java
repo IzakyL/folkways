@@ -1,7 +1,9 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.build.api.Demolition.Result;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
 import io.github.izakyl.folkways.core.build.district.SurfaceCell;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import java.util.ArrayList;
@@ -152,32 +154,83 @@ public final class DistrictDemolition {
         return result;
     }
 
+    public static Result demolish(Colony colony, ServerLevel level, UUID id, boolean print) {
+        if (!level.getServer().isSameThread()) {
+            throw new IllegalStateException("Buildings are demolished on the server thread");
+        }
+        Building building = Colonies.of(level.getServer(), colony.id()).filter(current -> current == colony)
+            .flatMap(current -> Buildings.all(current).stream().filter(record -> record.id().equals(id)).findFirst())
+            .orElse(null);
+        if (building == null) {
+            return Result.UNKNOWN_BUILDING;
+        }
+        if (!building.anchor().in(level.dimension())) {
+            return Result.WRONG_DIMENSION;
+        }
+        Set<BlockPos> cells = new HashSet<>(building.cells());
+        for (Colony owner : Colonies.all(level.getServer())) {
+            for (Building other : Buildings.all(owner)) {
+                if (other != building && other.anchor().sameRealm(building.anchor())) {
+                    other.cells().forEach(cells::remove);
+                }
+            }
+        }
+        Removal removal = new Removal(building, cells);
+        if (!loaded(level, removal)) {
+            return Result.UNLOADED;
+        }
+        Set<BlockPos> matching = matching(level, removal);
+        if (matching.isEmpty()) {
+            return Result.NO_MATCHING_BLOCKS;
+        }
+        if (!remove(level, colony, building, matching, print, id)) {
+            return Result.ORDER_REFUSED;
+        }
+        return print ? Result.REMOVED : Result.QUEUED;
+    }
+
     public boolean apply(ServerLevel level, Colony colony, boolean print, UUID district) {
         for (Removal removal : removals) {
-            if (removal.cells().stream().anyMatch(at -> !level.hasChunkAt(at))) {
+            if (!loaded(level, removal)) {
                 return false;
             }
         }
         for (Removal removal : removals) {
-            Map<BlockPos, BlockState> expected = placed(level, removal.building());
-            Set<BlockPos> matching = new HashSet<>();
-            for (BlockPos at : removal.cells()) {
-                if (level.getBlockState(at).equals(expected.get(at))) {
-                    matching.add(at);
-                }
-            }
-            if (!print && !matching.isEmpty() && !BuildOrders.demolish(colony, level, matching, district)) {
+            if (!remove(level, colony, removal.building(), matching(level, removal), print, district)) {
                 return false;
             }
-            Buildings.delete(colony, removal.building());
-            if (print) {
-                ChangeCauses.resident(() -> {
-                    for (BlockPos at : matching) {
-                        level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
-                    return null;
-                });
+        }
+        return true;
+    }
+
+    private static boolean loaded(ServerLevel level, Removal removal) {
+        return removal.cells().stream().allMatch(level::hasChunkAt);
+    }
+
+    private static Set<BlockPos> matching(ServerLevel level, Removal removal) {
+        Map<BlockPos, BlockState> expected = placed(level, removal.building());
+        Set<BlockPos> matching = new HashSet<>();
+        for (BlockPos at : removal.cells()) {
+            if (level.getBlockState(at).equals(expected.get(at))) {
+                matching.add(at);
             }
+        }
+        return matching;
+    }
+
+    private static boolean remove(ServerLevel level, Colony colony, Building building, Set<BlockPos> matching,
+            boolean print, UUID source) {
+        if (!print && !matching.isEmpty() && !BuildOrders.demolish(colony, level, matching, source)) {
+            return false;
+        }
+        Buildings.delete(colony, building);
+        if (print) {
+            ChangeCauses.resident(() -> {
+                for (BlockPos at : matching) {
+                    level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+                return null;
+            });
         }
         return true;
     }

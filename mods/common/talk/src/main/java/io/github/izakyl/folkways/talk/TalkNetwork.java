@@ -14,14 +14,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class TalkNetwork {
     static final String VERSION = "5";
 
     private static Consumer<TalkPacket> receiver = packet -> { };
-    private static final ResourceLocation LIVING = PlatformIds.of("folkways_vanilla", "living");
 
     private TalkNetwork() {
     }
@@ -45,12 +43,11 @@ public final class TalkNetwork {
     private static void send(Residents.Chat chat) {
         var firstEntity = chat.level().getEntity(chat.first());
         var secondEntity = chat.level().getEntity(chat.second());
-        var source = Residents.source(LIVING).orElse(null);
-        if (firstEntity == null || secondEntity == null || source == null) {
+        if (firstEntity == null || secondEntity == null) {
             return;
         }
-        var first = source.snapshot(chat.level(), chat.colony(), chat.first());
-        var second = source.snapshot(chat.level(), chat.colony(), chat.second());
+        var first = chat.firstSnapshot();
+        var second = chat.secondSnapshot();
         if (first.isEmpty() || second.isEmpty()) {
             return;
         }

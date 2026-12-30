@@ -30,6 +30,7 @@ import io.github.izakyl.folkways.core.resident.api.ResidentKind;
 import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.WorkExertion;
+import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Arrays;
 import java.util.List;
@@ -97,7 +98,7 @@ public final class LivingContent {
 
     public static void declare(Declaring declaring) {
         io.github.izakyl.folkways.core.front.api.read.Residents.install(ID, new ResidentSnapshots());
-        DiningTables.installKeepout();
+        Footing.register(DiningTables::matchesAdapter);
         InventoryProviders.register(DiningInventory.ID, new DiningInventory());
         declaring.colony(ID, scope -> {
             LivingPresence state = new LivingPresence(scope.colony());

@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.transport.api.TransportPublication;
+import io.github.izakyl.folkways.core.transport.api.TransportTravel;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Stall;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -49,6 +50,16 @@ public interface Colony {
                           Collection<TransportPublication.Offering> modes);
 
     TransportPublication transports();
+
+    /**
+     * Captures the colony's published ways in this dimension on the server thread. Use the resident's route kind
+     * and departure game tick to compare destinations. A known obstruction gives {@link TransportTravel.No}.
+     * An unexplored route or unpublished graph gives {@link TransportTravel.Later}. Reading never starts
+     * exploration. Capture again to see new ways.
+     */
+    default TransportTravel travel(ServerLevel level) {
+        return TransportTravel.UNKNOWN;
+    }
 
     default long transportVersion() {
         return transports().version();
@@ -181,6 +192,10 @@ public interface Colony {
     default void licencesChanged() {
     }
 
+    /**
+     * Ends the colony for good. Each keeper acting for it goes on to another colony they keep, or to none.
+     * A caller acting on a player's behalf must check the founder's rights before calling.
+     */
     void raze();
 
     <T> Optional<T> service(ResourceLocation owner, Class<T> type);

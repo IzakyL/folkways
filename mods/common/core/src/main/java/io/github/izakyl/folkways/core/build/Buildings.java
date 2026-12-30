@@ -173,7 +173,7 @@ public final class Buildings {
     public static UndoResult rerun(Colony colony, Building building) {
         UndoResult result = undo(colony, building);
         if (result.failed().isEmpty()) {
-            all(colony).stream().filter(record -> record.id().equals(building.id())).findFirst()
+            find(colony, building.id())
                 .ifPresent(record -> execute(colony, record, Optional.empty(), false));
         }
         return result;
@@ -194,6 +194,10 @@ public final class Buildings {
             record.facing(), record.cells(), record.marks(), record.builtAt(),
             record.ledger(), record.problems(), record.script()));
         return true;
+    }
+
+    static Optional<Building> find(Colony colony, UUID id) {
+        return Optional.ofNullable(cached(colony).buildings().get(id));
     }
 
     static boolean exists(Colony colony, UUID id) {

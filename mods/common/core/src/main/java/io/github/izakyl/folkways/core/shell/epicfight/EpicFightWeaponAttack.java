@@ -2,8 +2,8 @@ package io.github.izakyl.folkways.core.shell.epicfight;
 
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.Loadouts;
+import io.github.izakyl.folkways.core.combat.api.Targets;
 import io.github.izakyl.folkways.core.combat.api.WeaponHands;
-import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.shell.epicfight.api.EpicFightCombatant;
 import io.github.izakyl.folkways.core.shell.epicfight.api.EpicFightStrike;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -209,8 +209,8 @@ public final class EpicFightWeaponAttack implements EpicFightStrike {
     private boolean permitted(LivingEntity foe) {
         return lease.getAsBoolean() && foe instanceof Mob mob && foe.level() == body.level() && foe.isAlive() && !foe.isRemoved()
             && (explicitTarget == null ? patch.hostile(mob)
-                : explicitTarget == foe && !mob.isAlliedTo(body) && !body.isAlliedTo(mob)
-                    && Bodies.of(mob).isEmpty()
+                : explicitTarget == foe
+                    && Targets.explicitlyAttackable(mob, body, body)
                     && explicitPermission.getAsBoolean())
             && body.hasLineOfSight(foe)
             && body.distanceTo(foe) <= Loadouts.using(body.getMainHandItem())

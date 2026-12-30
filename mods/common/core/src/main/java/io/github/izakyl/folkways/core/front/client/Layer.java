@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.FolkwaysClientConfig;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 
@@ -34,7 +33,7 @@ public enum Layer {
 
     private static boolean firstPerson() {
         var player = Minecraft.getInstance().player;
-        return player != null && HeldBook.bound(player).isPresent() || withoutBook();
+        return player != null && ColonyTools.colony(player).isPresent() || withoutBook();
     }
 
     public boolean cards() {

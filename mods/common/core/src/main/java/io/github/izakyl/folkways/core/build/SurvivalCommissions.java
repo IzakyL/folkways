@@ -152,7 +152,7 @@ public final class SurvivalCommissions implements Commissioning.Source {
         return Optional.empty();
     }
 
-    private static Chosen settings(Pattern pattern, CompoundTag saved) {
+    static Chosen settings(Pattern pattern, CompoundTag saved) {
         CompoundTag effective = Chosen.of(pattern.knobs(), ColonySettings.byDefault(pattern.knobs())).save();
         for (String key : saved.getAllKeys()) {
             Schema.Setting declared = pattern.knobs().find(key).orElseThrow(IllegalArgumentException::new);
@@ -340,11 +340,11 @@ public final class SurvivalCommissions implements Commissioning.Source {
         Pattern pattern = pattern(request).orElseThrow();
         var site = BuildContent.presenceIn(colony.service(BuildContent.ID, Object.class)).orElseThrow();
         Chosen chosen = settings(pattern, request.settings());
-        return Rounds.drawOnce(level, pattern, hint(request), chosen, request.facing())
-            .thenCompose(once -> once instanceof Rounds.Once.Drafted drafted
-                ? BuildPackets.raised(level, site, drafted.blueprint(), drafted.corner(), pattern.id().toString(),
-                    chosen.save(), request.facing(), drafted.marks(), Optional.of(player.getUUID()))
-                : CompletableFuture.completedFuture(new Commissioning.Result(false,
-                    ((Rounds.Once.Refused) once).why(), Optional.of("raise_failed"))));
+        var placement = new Commissions.Request("", true, true, Optional.of(player.getUUID()),
+            player.getGameProfile().getName(), () -> !player.isRemoved() && player.isCreative());
+        return Commissions.pattern(level, site, placement, pattern, hint(request), chosen, request.facing(),
+                Optional.ofNullable(written))
+            .thenApply(result -> new Commissioning.Result(result.filed(), result.message(),
+                result.filed() ? Optional.empty() : Optional.of("raise_failed")));
     }
 }

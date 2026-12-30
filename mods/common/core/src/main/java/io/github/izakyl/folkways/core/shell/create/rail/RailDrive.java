@@ -44,7 +44,7 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
     public static void install() {
         RuntimeFacilities.register(RailDrive::facility);
         Controls.register(PlatformIds.parse("folkways_core:rail/drive"), Controls.SPECIFIC,
-            (level, cell) -> !cell.in(level) ? List.of()
+            part -> part.startsWith("destination/"), (level, cell) -> !cell.in(level) ? List.of()
                 : level.getEntitiesOfClass(CarriageContraptionEntity.class, new AABB(cell.block(level)).inflate(2),
                     entity -> WorldSpaces.at(entity).equals(cell)).stream().flatMap(entity -> drive(entity).stream())
                     .<Signal>map(drive -> drive).toList());

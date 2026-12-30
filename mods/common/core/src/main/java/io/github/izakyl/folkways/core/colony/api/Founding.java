@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -46,6 +47,15 @@ public final class Founding {
     public static boolean admit(MinecraftServer server, Colony colony, UUID player) {
         return standing(server, colony)
             && Charters.admit(server, colony, player).filter(why -> why != CharterRefusal.ALREADY_MEMBER).isEmpty();
+    }
+
+    /**
+     * Chooses which of the player's colonies they act for and tells their client, without opening the book.
+     * Does not admit them. Returns false and leaves their choice alone if the colony has ended or they do not
+     * keep it.
+     */
+    public static boolean switchTo(ServerPlayer player, UUID colony) {
+        return CurrentColony.choose(player, colony);
     }
 
     /**

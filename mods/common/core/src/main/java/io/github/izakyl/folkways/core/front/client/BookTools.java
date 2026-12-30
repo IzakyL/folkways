@@ -263,6 +263,8 @@ public final class BookTools {
     /** The gesture the book was last turned to here, until the server's copy of the book catches up. */
     private static Shape.Gesture turned;
     private static long turnedAt;
+    /** The gesture drawn with where no book is held, in a view from above that an extension keeps open. */
+    private static Shape.Gesture bookless = BookGestures.DEFAULT;
     /**
      * What a shape is handed to from above, by key; it holds only while the book draws that way. Nothing, to begin
      * with: from above, a click then picks what it lands on, until something is picked to draw.
@@ -336,7 +338,7 @@ public final class BookTools {
         Minecraft minecraft = Minecraft.getInstance();
         Shape.Gesture held = minecraft.player == null ? BookGestures.DEFAULT
             : HeldBook.any(minecraft.player).map(book -> ColonyBookItem.gesture(book.stack()))
-                .orElse(BookGestures.DEFAULT);
+                .orElse(bookless);
         if (turned != null) {
             if (turned == held || Util.getMillis() - turnedAt > TURN_TRUSTED_MS) {
                 turned = null;
@@ -459,12 +461,17 @@ public final class BookTools {
 
     private static void turnTo(Shape.Gesture gesture) {
         Minecraft minecraft = Minecraft.getInstance();
-        Optional<HeldBook> book = minecraft.player == null ? Optional.empty() : HeldBook.any(minecraft.player);
-        if (book.isEmpty()) {
+        if (minecraft.player == null || !ColonyTools.atHand(minecraft.player)) {
             return;
         }
         if (gesture() != gesture) {
             drop();
+        }
+        Optional<HeldBook> book = HeldBook.any(minecraft.player);
+        if (book.isEmpty()) {
+            turned = null;
+            bookless = gesture;
+            return;
         }
         turned = gesture;
         turnedAt = Util.getMillis();
@@ -535,7 +542,7 @@ public final class BookTools {
         Optional<Entry> found = entry(key);
         Optional<Draft<?>> draft = found.flatMap(entry -> draft(gesture())).filter(Draft::ready);
         Optional<UUID> colony = Optional.ofNullable(Minecraft.getInstance().player)
-            .flatMap(HeldBook::bound).map(HeldBook::colonyId);
+            .flatMap(ColonyTools::colony);
         if (draft.isEmpty() || colony.isEmpty() || !found.get().draws(gesture())) {
             return false;
         }
@@ -561,7 +568,7 @@ public final class BookTools {
     static boolean give(Kind kind, CompoundTag settings) {
         Optional<Draft<?>> draft = draft(kind.gesture()).filter(Draft::ready);
         Optional<UUID> colony = Optional.ofNullable(Minecraft.getInstance().player)
-            .flatMap(HeldBook::bound).map(HeldBook::colonyId);
+            .flatMap(ColonyTools::colony);
         if (draft.isEmpty() || colony.isEmpty() || kind.gesture() != gesture()) {
             return false;
         }
@@ -608,8 +615,14 @@ public final class BookTools {
         };
     }
 
+    /** Forgets the gesture drawn with where no book was held, as the view from above closes. */
+    static void putAway() {
+        bookless = BookGestures.DEFAULT;
+    }
+
     static void reset() {
         turned = null;
+        putAway();
         target = "";
         open = Category.TAKING;
         lastIn.clear();

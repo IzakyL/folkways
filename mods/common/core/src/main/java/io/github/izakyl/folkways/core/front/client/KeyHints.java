@@ -4,7 +4,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.ui.screen.Desk;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,11 +38,10 @@ public final class KeyHints {
         if (Overhead.on() || Overhead.screened(minecraft) || minecraft.player == null || minecraft.options.hideGui) {
             return;
         }
-        Optional<HeldBook> book = HeldBook.any(minecraft.player);
-        if (book.isEmpty()) {
+        if (!ColonyTools.atHand(minecraft.player)) {
             return;
         }
-        List<Cue> cues = inHand(minecraft, book.get());
+        List<Cue> cues = inHand(minecraft);
         draw(graphics, cues, (graphics.guiHeight() - cues.size() * CueLines.LINE) / 2);
     }
 
@@ -53,11 +51,10 @@ public final class KeyHints {
         if (!Overhead.activeScreen() || minecraft.player == null || minecraft.options.hideGui) {
             return;
         }
-        Optional<HeldBook> book = HeldBook.any(minecraft.player);
-        if (book.isEmpty()) {
+        if (!ColonyTools.atHand(minecraft.player)) {
             return;
         }
-        List<Cue> cues = inHand(minecraft, book.get());
+        List<Cue> cues = inHand(minecraft);
         if (cues.isEmpty()) {
             return;
         }
@@ -158,12 +155,16 @@ public final class KeyHints {
         CueLines.draw(graphics, font, cues, MARGIN, top);
     }
 
-    private static List<Cue> inHand(Minecraft minecraft, HeldBook book) {
+    private static List<Cue> inHand(Minecraft minecraft) {
+        boolean bound = ColonyTools.colony(minecraft.player).isPresent();
         List<Cue> cues = new ArrayList<>();
         boolean compactToolHints =
             Overhead.on() && OverheadTools.selectedHandler().map(OverheadTools.Handler::compactHints).orElse(false);
-        if (book.colonyId() == null) {
-            cues.add(Cue.of("folkways.keys.open", Cue.Key.USE));
+        if (!bound) {
+            // Using a book opens it to choose a colony; a view kept open without one has nothing to use.
+            if (!Overhead.on()) {
+                cues.add(Cue.of("folkways.keys.open", Cue.Key.USE));
+            }
         } else if (HeldPlacement.holding()) {
             placing(cues);
         } else {
@@ -189,7 +190,7 @@ public final class KeyHints {
             }
         }
         // From above, Tab wears its badge on the mode switch, and the wheel on the picked book tool.
-        if (!Overhead.on() && book.colonyId() != null) {
+        if (!Overhead.on() && bound) {
             cues.add(Cue.of("folkways.keys.gesture", Cue.Key.SNEAK, Cue.Key.WHEEL));
         }
         if (Overhead.on() && !compactToolHints) {
@@ -198,14 +199,16 @@ public final class KeyHints {
             cues.add(Cue.of("folkways.keys.overhead.up", Cue.Key.JUMP));
             cues.add(Cue.of("folkways.keys.overhead.down", Cue.Key.SNEAK));
             // The wheel's nearer and farther is told by the zoom bar, which stays when a tool's hints replace these.
-            cues.add(Cue.of("folkways.keys.overhead.leave", Cue.Key.OVERHEAD));
+            if (!Overhead.kept()) {
+                cues.add(Cue.of("folkways.keys.overhead.leave", Cue.Key.OVERHEAD));
+            }
         }
         if (Overhead.on()) {
             cues.add(Cue.of("folkways.keys.overhead.pan", Cue.Key.MIDDLE, Cue.Key.DRAG));
             if (!Overhead.aligning()) {
                 cues.add(Cue.of("folkways.keys.overhead.orbit", Cue.Key.ALTERNATE, Cue.Key.MIDDLE, Cue.Key.DRAG));
             }
-        } else if (book.colonyId() != null) {
+        } else if (bound) {
             cues.add(Cue.of("folkways.keys.overhead", Cue.Key.OVERHEAD));
         }
         return cues;

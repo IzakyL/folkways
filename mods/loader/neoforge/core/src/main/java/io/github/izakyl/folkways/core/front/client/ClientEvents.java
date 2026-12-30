@@ -70,7 +70,7 @@ public final class ClientEvents {
         FolkwaysClientGameEvents.bookForUse(minecraft, event.getHand()).ifPresent(book -> {
             event.setCanceled(true);
             event.setSwingHand(false);
-            FolkwaysClientGameEvents.useBook(minecraft, book);
+            FolkwaysClientGameEvents.useBook(minecraft, book.colonyId());
         });
     }
 

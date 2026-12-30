@@ -34,20 +34,20 @@ public final class CartIntegration {
     public static void install() {
         RuntimeFacilities.register(CartIntegration::facility);
         Controls.register(PlatformIds.parse("folkways_core:carts/drive"), Controls.SPECIFIC,
-            (level, cell) -> !cell.in(level) ? List.of()
+            part -> part.startsWith("destination/"), (level, cell) -> !cell.in(level) ? List.of()
                 : level.getEntitiesOfClass(AbstractDrawnEntity.class, new AABB(cell.block(level)),
                     cart -> WorldSpaces.at(cart).equals(cell)).stream().<Signal>map(CartDrive::new).toList());
         Ports.register(ResourceKind.ITEM, PlatformIds.parse("folkways_core:carts/cargo"), Ports.SPECIFIC,
-            (level, cell) -> !cell.in(level) ? List.of()
+            part -> part.startsWith("cargo/"), (level, cell) -> !cell.in(level) ? List.of()
                 : level.getEntitiesOfClass(AbstractCargoCart.class, new AABB(cell.block(level)),
                     cart -> WorldSpaces.at(cart).equals(cell)).stream()
                     .<Port<ItemStack>>map(CartCargo::new).toList());
         Controls.register(PlatformIds.parse("folkways_core:carts/plowing"), Controls.SPECIFIC,
-            (level, cell) -> !cell.in(level) ? List.of()
+            part -> part.startsWith("plowing/"), (level, cell) -> !cell.in(level) ? List.of()
                 : level.getEntitiesOfClass(PlowEntity.class, new AABB(cell.block(level)),
                     plow -> WorldSpaces.at(plow).equals(cell)).stream().<Signal>map(CartPlowing::new).toList());
         Ports.register(ResourceKind.ITEM, PlatformIds.parse("folkways_core:carts/tools"), Ports.SPECIFIC,
-            (level, cell) -> !cell.in(level) ? List.of()
+            part -> part.startsWith("tools/"), (level, cell) -> !cell.in(level) ? List.of()
                 : level.getEntitiesOfClass(PlowEntity.class, new AABB(cell.block(level)),
                     plow -> WorldSpaces.at(plow).equals(cell)).stream().<Port<ItemStack>>map(CartTools::new).toList());
 

@@ -338,9 +338,8 @@ public final class GroundStatePaths {
         if (!WorldPos.of(level, cell).equals(at) || before.filter(claim -> !registeredBlock(claim)).isPresent()) {
             throw new OperationRegistry.Refused("invalid_arguments");
         }
-        if (kind != null && (ColonySites.accepting(level, cell).filter(kind::equals).isEmpty()
-                || !ColonySites.anchor(level, cell).equals(cell)
-                || (kind.shape() instanceof Shape.Block && level.getBlockEntity(cell) == null))) {
+        if (kind != null && ColonySites.candidate(level, cell)
+                .filter(site -> site.kind().equals(kind) && site.anchor().equals(cell) && site.present(level)).isEmpty()) {
             throw new OperationRegistry.Refused("invalid_arguments");
         }
         return new OperationRegistry.Plan(Component.translatable(kind == null ? "folkways.tool.block.release" : "folkways.tool.block.add"),
